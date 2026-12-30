@@ -44,7 +44,7 @@ export interface ProjectTestActivity {
   sessionId: string
   requestId: string
   commandId: string
-  phase: 'running' | 'stopping' | 'finalizing' | 'finished'
+  phase: 'running' | 'stopping' | 'finalizing' | 'finished' | 'stale'
   outcome?: ProjectTestRunStatus | 'unverified'
 }
 
@@ -53,5 +53,5 @@ export interface ProjectTestApi {
   runProjectTest(sessionId: string, commandId: string): Promise<ProjectTestRunResult>
   cancelProjectTest(sessionId: string, requestId?: string): Promise<boolean>
   getProjectTestActivity(sessionId: string): Promise<ProjectTestActivity | null>
-  onProjectTestActivity(listener: (activity: ProjectTestActivity) => void): () => void
+  onProjectTestActivity(listener: (activity: ProjectTestActivity) => void, includeReviewChanges?: boolean): () => void
 }

@@ -38,6 +38,19 @@ function notifyTest(activity: ProjectTestActivity | null): void {
   }
 }
 
+// Only the requesting window received the result. Do not keep a window,
+// event, source text or test log alive for the lifetime of a commit review.
+function staleNotice(win: BrowserWindow, sessionId: string, commandId: string, requestId: string) {
+  const original = new WeakRef(win)
+  return () => {
+    const target = original.deref()
+    if (target && ownsTestWindow(target, sessionId)) {
+      const activity: ProjectTestActivity = { sessionId, commandId, requestId, phase: 'stale' }
+      target.webContents.send('project-test:activity', activity)
+    }
+  }
+}
+
 export async function handleProjectTestIpc(
   event: IpcMainInvokeEvent,
   rawAction: unknown,
@@ -47,7 +60,8 @@ export async function handleProjectTestIpc(
   assertTrustedWorkflowLedgerSender(event)
   const action = requiredAction(rawAction)
   const sessionId = requiredIdentifier(rawSessionId, 'Session ID')
-  if (!ownsTestWindow(BrowserWindow.fromWebContents(event.sender), sessionId)) {
+  const origin = BrowserWindow.fromWebContents(event.sender)
+  if (!origin || !ownsTestWindow(origin, sessionId)) {
     throw new Error('请从主工作台或原任务窗口操作项目测试。')
   }
   const session = sessionManager.get(sessionId)
@@ -87,7 +101,8 @@ export async function handleProjectTestIpc(
       const result = source.workspaceId && source.workItemId
         ? await withProjectTestRun(source, execute)
         : await execute(sessionManager.getTaskRun(sessionId))
-      if (!request.signal.aborted) rememberProjectTest(sessionId, result, before)
+      if (!request.signal.aborted) rememberProjectTest(sessionId, result, before, feedback?.recheck,
+        staleNotice(origin, sessionId, commandId, request.requestId))
       else if (result.status === 'passed' && !result.evidenceError) {
         result.evidenceError = '测试结束时许可已变化，请重新确认后再测试。'
       }

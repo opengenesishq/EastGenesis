@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { ProjectTestRunResult } from '../shared/types'
+import type { TestRecheck } from './agent/project-test-feedback'
 import { gitStatus } from './git/git-helper'
 import { isolatedLocalGitEnv, withSafeLocalGitConfig } from './git/safe-git'
 import { isRuntimePath } from './git/runtime-paths'
@@ -25,7 +26,8 @@ interface ProjectTestRevision {
 // Matches the lifetime of the review panel. Reopening the application never
 // grants a commit based on a raw JSON file or a renderer-provided run ID.
 type VerifiedTest = NonNullable<ReturnType<typeof takePassedProjectTest>>
-const reviews = new Map<string, { cwd: string; digest?: string; passed?: VerifiedTest }>()
+const reviews = new Map<string, { cwd: string; digest?: string; passed?: VerifiedTest;
+  recheck?: TestRecheck; stale?: () => void }>()
 
 export function clearProjectTestReview(sessionId: string): void {
   const review = reviews.get(sessionId)
@@ -76,14 +78,15 @@ export async function projectTestRevision(cwd: string): Promise<ProjectTestRevis
   } catch { return }
 }
 
-export function rememberProjectTest(sessionId: string, result: ProjectTestRunResult, revision?: ProjectTestRevision): void {
+export function rememberProjectTest(sessionId: string, result: ProjectTestRunResult, revision?: ProjectTestRevision,
+  recheck?: TestRecheck, stale?: () => void): void {
   clearProjectTestReview(sessionId)
   const passed = takePassedProjectTest(sessionId, result)
   if (!revision) return
   reviews.delete(sessionId)
   if (reviews.size >= 512) reviews.delete(reviews.keys().next().value!)
   reviews.set(sessionId, passed && passed.cwd === revision.cwd && passed.testedDigest === revision.digest
-    ? { cwd: revision.cwd, digest: revision.digest, passed }
+    ? { cwd: revision.cwd, digest: revision.digest, passed, recheck, stale }
     : { cwd: revision.cwd })
 }
 
@@ -91,24 +94,42 @@ type Review = { ok: true; runId?: string } | { ok: false; error: string }
 
 /** Apply the same rule as the commit panel at the main-process boundary. */
 export async function projectTestCommitReadiness(cwd: string, sessionId: string): Promise<Review> {
-  const discovery = discoverProjectTests(cwd)
-  if (!discovery.ok) return { ok: false, error: '无法核对项目测试命令，请刷新后重新检查。' }
   const proof = reviews.get(sessionId)
+  // A different worktree or a newer pass cannot inherit this check. The
+  // status is advisory and never supplies evidence for the commit gate.
+  function report(reason?: TestRecheck['reason']): void {
+    if (!proof?.passed || proof.cwd !== resolve(cwd) || reviews.get(sessionId) !== proof) return
+    if (proof.recheck) proof.recheck.reason = reason
+    if (reason && proof.stale) {
+      const notify = proof.stale
+      proof.stale = undefined
+      try { notify() } catch { /* Closing a renderer does not change the preflight. */ }
+    }
+  }
+  const discovery = discoverProjectTests(cwd)
+  if (!discovery.ok) {
+    report('unknown')
+    return { ok: false, error: '无法核对项目测试命令，请刷新后重新检查。' }
+  }
   if (!discovery.commands.length) {
     if (proof?.cwd !== resolve(cwd)) return { ok: true }
+    report('command')
     clearProjectTestReview(sessionId)
     return { ok: false, error: '原项目测试命令已消失，请检查项目配置后重新运行测试。' }
   }
   const passed = proof?.passed
   if (!passed || passed.cwd !== resolve(cwd) || !discovery.commands.some(c => c.id === passed.commandId)) {
+    report('command')
     return { ok: false, error: '当前会话还没有可核对的通过记录，请运行项目测试。' }
   }
   const current = await projectTestRevision(cwd)
   if (reviews.get(sessionId) !== proof) return { ok: false, error: '项目测试记录已更换，请重新核对。' }
   if (!current || current.digest !== proof?.digest || !projectTestEvidenceMatches(passed)) {
+    report(current && current.digest !== proof?.digest ? 'revision' : 'unknown')
     clearProjectTestReview(sessionId)
     return { ok: false, error: '项目内容或测试记录已变化或无法核对，请检查改动并重新运行测试。' }
   }
+  report()
   if (current.mixedIndex) {
     return { ok: false, error: '同一文件的暂存内容与已测试的工作区版本不同，请先核对暂存范围。' }
   }

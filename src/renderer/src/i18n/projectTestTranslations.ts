@@ -22,8 +22,13 @@ export const PROJECT_TEST_TRANSLATIONS = {
   projectTestsStdout: { zh: '标准输出', en: 'stdout' },
   projectTestsStderr: { zh: '错误输出', en: 'stderr' },
   projectTestsOutputEmpty: { zh: '没有输出', en: 'No output' },
-  projectTestsEvidenceFailed: { zh: '证据写入失败', en: 'Evidence write failed' },
-  projectTestStatus_passed: { zh: '通过', en: 'Passed' },
+  projectTestsEvidenceFailed: { zh: '测试证据待核对', en: 'Check the test evidence' },
+  projectTestStatus_passed: { zh: '命令当时通过', en: 'Command passed at the time' },
+  projectTestStatus_unverified: { zh: '当前版本待核对', en: 'Current revision unverified' },
+  projectTestScope: {
+    zh: '仅显示所选命令当时的结果。未核对测试覆盖范围或修复是否正确。',
+    en: 'This is the selected command’s historical result. Test coverage and correctness of the fix were not verified.'
+  },
   projectTestStatus_failed: { zh: '失败', en: 'Failed' },
   projectTestStatus_cancelled: { zh: '已取消', en: 'Cancelled' },
   projectTestStatus_timed_out: { zh: '超时', en: 'Timed out' },

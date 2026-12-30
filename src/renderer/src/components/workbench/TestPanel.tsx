@@ -11,6 +11,7 @@ import { useProjectTests, type ProjectTestOutputStream } from './useProjectTests
 export default function TestPanel(): React.JSX.Element {
   const t = useT()
   const tests = useProjectTests()
+  const commandMissing = !!tests.result && !tests.commands.some(command => command.id === tests.result?.commandId)
 
   return (
     <div className="test-panel" data-project-test-panel>
@@ -69,8 +70,11 @@ export default function TestPanel(): React.JSX.Element {
             ? (tests.finalizing ? 'projectTestsFinalizing' : tests.cancelPending ? 'projectTestsStopping' : 'projectTestsRunning')
             : tests.otherOutcome === 'cancelled' ? 'projectTestStatus_cancelled'
               : tests.otherOutcome ? 'projectTestsCheckOrigin' : 'projectTestsNoResult')} />}
-          {tests.result && tests.stale && <div role="status" className="notice notice-info">{t('projectReviewTestsStale')}</div>}
-          {tests.result && <TestResult result={tests.result} stream={tests.stream} onStream={tests.setStream} />}
+          {tests.result && (tests.stale || commandMissing) && <div role="status" className="notice notice-info">
+            {t(commandMissing ? 'projectReviewCommandChanged' : 'projectReviewTestsStale')}
+          </div>}
+          {tests.result && <TestResult result={tests.result} stream={tests.stream} onStream={tests.setStream}
+            stale={tests.stale || commandMissing || Boolean(tests.error)} />}
         </section>
       </div>
     </div>
@@ -79,19 +83,28 @@ export default function TestPanel(): React.JSX.Element {
 
 function TestResult(props: {
   result: ProjectTestRunResult
+  stale: boolean
   stream: ProjectTestOutputStream
   onStream(stream: ProjectTestOutputStream): void
 }): React.JSX.Element {
   const t = useT()
   const { result, stream, onStream } = props
   const output = stream === 'stdout' ? result.stdout : result.stderr
+  // Keep the exit code and output even when the record is no longer usable.
+  const uncertain = result.status === 'passed' && (props.stale || result.exitCode !== 0 ||
+    !!result.evidenceError || !result.evidenceId || result.evidenceId !== result.runId)
+  const status = uncertain ? 'unverified' : result.status
   return (
-    <div className="test-result" data-project-test-result={result.status}>
+    <div className="test-result" data-project-test-result={result.status} data-project-test-validity={status}>
       <div className="test-result-summary">
-        <span className={`test-status test-status-${result.status}`}>{t(`projectTestStatus_${result.status}`)}</span>
+        <span className={`test-status test-status-${status}`}>{t(`projectTestStatus_${status}`)}</span>
+        <bdi>{result.label}</bdi>
         <span>{t('projectTestsDuration')}: {formatDuration(result.durationMs)}</span>
         <span>{t('projectTestsExitCode')}: {result.exitCode ?? '-'}</span>
       </div>
+      {result.status === 'passed' && <div className="test-evidence" role="status">
+        {t('projectTestScope')}
+      </div>}
       {(result.evidenceId || result.workflowArtifactId) && (
         <div className="test-evidence" data-project-test-evidence>
           <span>{t('projectTestsEvidence')}</span>

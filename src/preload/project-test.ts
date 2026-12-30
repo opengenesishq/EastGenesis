@@ -12,8 +12,11 @@ export const projectTestApi: Pick<AgentDeskApi,
   runProjectTest: (sessionId, commandId) => invokeProjectTest<ProjectTestRunResult>('run', sessionId, commandId),
   cancelProjectTest: (sessionId, requestId) => invokeProjectTest<boolean>('cancel', sessionId, requestId),
   getProjectTestActivity: (sessionId) => invokeProjectTest<ProjectTestActivity | null>('activity', sessionId),
-  onProjectTestActivity: cb => {
-    const listener = (_event: Electron.IpcRendererEvent, activity: ProjectTestActivity) => cb(activity)
+  onProjectTestActivity: (cb, includeReviewChanges) => {
+    const listener = (_event: Electron.IpcRendererEvent, activity: ProjectTestActivity) => {
+      // Original subscribers understand only the command lifecycle.
+      if (activity.phase !== 'stale' || includeReviewChanges === true) cb(activity)
+    }
     ipcRenderer.on('project-test:activity', listener)
     return () => { ipcRenderer.removeListener('project-test:activity', listener) }
   }
