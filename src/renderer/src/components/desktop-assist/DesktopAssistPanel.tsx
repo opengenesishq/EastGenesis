@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, Crosshair, Eye, ListChecks, Monitor, MousePointer2, RefreshCw, Search, ShieldCheck } from 'lucide-react'
-import type { DesktopAssistMode, DesktopControl, DesktopObservation, DesktopTarget } from '../../../../shared/desktop-assist-types'
+import type { DesktopAssistMode, DesktopControl, DesktopObservation, DesktopPollToken, DesktopTarget } from '../../../../shared/desktop-assist-types'
 import { desktopVoicePhrases, previewRemaining } from '../../../../shared/desktop-assist-types'
 import { localVoiceAdapter } from './local-voice'
 import { AUTO_MODEL } from '../../../../shared/types'
@@ -97,6 +97,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     return false
   }
   const [follow,setFollow]=useState(false)
+  const pauseFollow=useRef<(() => void) | undefined>(undefined)
   const [changes,setChanges]=useState(0)
   const [onlyChanges,setOnlyChanges]=useState(false)
   const [polling,setPolling]=useState(false)
@@ -292,12 +293,20 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     const current=()=>live.current && generation.current===seq
     let stopped=false
     let timer:number|undefined
-    const stop=():void=>{
+    let pending:DesktopPollToken|undefined
+    const cancel=():void=>{
+      if(stopped)return
       if (timer)window.clearTimeout(timer)
       stopped=true
+      // Unmount and policy revocation already release the full picker.
+      if(pending && current())void api.cancelDesktopPoll(pending).catch(()=>undefined)
+    }
+    const stop=():void=>{
+      cancel()
       setFollow(false)
       setReviewed(false)
     }
+    pauseFollow.current=stop
     const pauseWhenHidden=():void=>{ if(document.hidden) stop() }
     const poll=async ():Promise<void>=>{
       if(stopped || !current())return
@@ -307,15 +316,20 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
       }
       setPolling(true)
       try {
-        const next=await api.pollDesktopTarget(view.target.key,view.revision)
+        pending={target:view.target.key,revision:view.revision,pollId:crypto.randomUUID()}
+        const next=await api.pollDesktopTarget(pending.target,pending.revision,pending.pollId)
+        pending=undefined
         if(!current())return
-        // If a change arrived just after pause, display the actual new view.
+        // A change committed before cancellation may still be crossing IPC.
+        // Neither the old view nor the late one can be reviewed after pause.
+        if(stopped && next)throw new Error('Follow paused')
         if(next) {
           setView(next);setReviewed(false);resetPins();setChanges(n=>n+1);setQuery('')
           if(!next.changes?.items.length)setOnlyChanges(false)
           setNotice(t('控件有变化，已清空选择。','Controls changed. Selection cleared.'))
         } else if(!stopped) timer=window.setTimeout(poll,1350)
       } catch {
+        pending=undefined
         if(current()) {
           stop();setPoint('');setPins([]);setView(undefined);setTargets([]);setRefreshNeeded(true);setQuery('')
           setWarning(t('已停止跟随。窗口或权限已变化，请重新选择。','Stopped following. Refresh the list and choose a window again.'))
@@ -325,7 +339,11 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     }
     document.addEventListener('visibilitychange',pauseWhenHidden)
     timer=window.setTimeout(poll,1350)
-    return ()=>{stopped=true;if(timer)window.clearTimeout(timer);document.removeEventListener('visibilitychange',pauseWhenHidden)}
+    return ()=>{
+      cancel()
+      if(pauseFollow.current===stop)pauseFollow.current=undefined
+      document.removeEventListener('visibilitychange',pauseWhenHidden)
+    }
   },[follow,view?.revision,policyBlocked,local,expired])
   const showPoint=():void=>{void run('point',async current=>{
     if(!view || !selected || !readyNow()) return
@@ -489,6 +507,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
             <label><EGCheck bare data-assist-follow checked={follow} disabled={!!busy || voice || !follow && polling || policyBlocked}
               onChange={event=>{
                 const on=event.target.checked
+                if(!on)pauseFollow.current?.()
                 setReviewed(false);setNotice('');setWarning('');setFollow(on)
                 if(on)setChanges(0)
               }}/>

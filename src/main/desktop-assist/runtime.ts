@@ -121,7 +121,8 @@ export function stopDesktopTurn(id: string): void {
   if (!binding || binding.stopped) return
   binding.stopped = true
   binding.mission.stop()
-  binding.interrupted()
+  // Aborting the session must outlive an already detached status observer.
+  try { binding.interrupted() } catch { /* the engine still has to interrupt */ }
 }
 
 export function endDesktopTurn(id: string, runId?: string): void {

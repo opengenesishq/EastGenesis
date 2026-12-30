@@ -178,6 +178,13 @@ export interface PracticeAudioReply {
   pcm?:ArrayBuffer
 }
 
+/** Cancels one follow read only. A target and revision can outlive many reads. */
+export interface DesktopPollToken {
+  target:string
+  revision:string
+  pollId:string
+}
+
 export interface DesktopAssistApi {
   reviewPracticeStep(request:PracticeHandoff):Promise<PracticeReview>
   desktopPracticeAudio(request:PracticeAudioRequest):Promise<PracticeAudioReply>
@@ -190,7 +197,8 @@ export interface DesktopAssistApi {
   desktopAssistAvailable: boolean
   listDesktopTargets(): Promise<DesktopTarget[]>
   observeDesktopTarget(key: string): Promise<DesktopObservation>
-  pollDesktopTarget(target: string, revision: string): Promise<DesktopObservation | undefined>
+  pollDesktopTarget(target: string, revision: string, pollId: string): Promise<DesktopObservation | undefined>
+  cancelDesktopPoll(token:DesktopPollToken): Promise<void>
   checkDesktopPractice(sessionId: string): Promise<PracticeResult>
   stopDesktopPractice(sessionId: string): Promise<void>
   reopenDesktopTarget(previousSessionId: string): Promise<DesktopObservation>

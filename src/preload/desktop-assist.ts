@@ -1,5 +1,8 @@
 import { ipcRenderer } from 'electron'
-import type { DesktopAssistApi, DesktopAssistEvent } from '../shared/desktop-assist-types'
+import type { DesktopAssistApi, DesktopAssistEvent, DesktopPollToken } from '../shared/desktop-assist-types'
+
+const release = (scope?: string | DesktopPollToken): Promise<void> =>
+  ipcRenderer.invoke('appFeatures:invoke','desktop-assist','release',scope)
 
 export const desktopAssistApi: DesktopAssistApi = {
   recognizeDesktopSpeech: input => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','speech',input),
@@ -7,7 +10,8 @@ export const desktopAssistApi: DesktopAssistApi = {
   desktopAssistAvailable: process.platform === 'win32',
   listDesktopTargets: () => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','list'),
   observeDesktopTarget: key => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','observe',key),
-  pollDesktopTarget: (target,revision) => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','poll',{target,revision}),
+  pollDesktopTarget: (target,revision,pollId) => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','poll',{target,revision,pollId}),
+  cancelDesktopPoll: ({target,revision,pollId}) => release({target,revision,pollId}),
   startDesktopChecklist: request => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','checklist',request),
   reviewPracticeStep: input => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','review-practice',input),
   desktopPracticeAudio: input => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','practice-audio',input),
@@ -26,7 +30,7 @@ export const desktopAssistApi: DesktopAssistApi = {
   stopDesktopPractice: id => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','stop-practice',id),
   reopenDesktopTarget: id => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','reopen',id),
   pointAtDesktopControl: (target,revision,point) => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','point',{target,revision,point}),
-  releaseDesktopTarget: key => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','release',key),
+  releaseDesktopTarget: key => release(key),
   startDesktopAssist: input => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','start',input),
   takeOverDesktop: id => ipcRenderer.invoke('appFeatures:invoke','desktop-assist','stop',id),
   onDesktopAssistReturn: callback => {

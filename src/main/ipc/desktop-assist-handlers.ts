@@ -12,6 +12,7 @@ import { resolveProviderRuntimeTarget } from '../provider/providerRuntimeTarget'
 import type { ProviderConnectionIdentity } from '../../shared/provider-connection-identity'
 import { sessionManager } from '../sessionManager'
 import { ControlMap, DesktopMission, desktopPrompt, projectTarget } from '../desktop-assist/controls'
+import { cancelDesktopPoll, followDesktopSelection, type FollowSelection } from '../desktop-assist/follow'
 import { DesktopBridgeError, WindowsAssistBridge, type NativeTarget, type NativeView } from '../desktop-assist/windows-bridge'
 import { offlineSpeech } from '../desktop-assist/offline-speech'
 import { PracticeAudio } from '../desktop-assist/practice-audio'
@@ -30,17 +31,15 @@ import { createUnassignedSession } from './unassigned-session'
 
 export type DesktopAssistAction = 'list' | 'observe' | 'poll' | 'reopen' | 'point' | 'release' | 'start' | 'stop' | 'speech' | 'cancel-speech' | 'practice' | 'stop-practice' | 'checklist' | 'checklist-poll' | 'practice-audio' | 'review-practice'
 interface Choice { native: NativeTarget; display: DesktopTarget; previewStarted?: boolean }
-interface Picker {
+interface Picker extends FollowSelection {
   owner: WebContents
   bridge: WindowsAssistBridge
   indicators: DesktopIndicators
   choices: Map<string,Choice>
   connections:Map<string,ProviderConnectionIdentity>
   timer: NodeJS.Timeout
-  selected?: ControlMap
   step?: Omit<PracticeReview, 'view'> & { ref:string; zh:boolean }
   detachReview?: () => void
-  lastPoll?: number
   busy: boolean
   starting?: boolean
   preview?: AbortController
@@ -71,6 +70,11 @@ let preparing: Picker | undefined
 let recent: { owner: WebContents; id: string; target: NativeTarget; until: number; steadyUntil: number; timer: NodeJS.Timeout
   phase:'stopped'|'ended'; sequence:number; hint?: PracticeHint; watch?: AbortController; dismiss?: () => void } | undefined
 let revokeGeneration = 0
+// Only for disposal, never an admission or permission check. A detached
+// observer or failed worker cannot keep another owner's grant alive.
+function dispose(operation?: () => void): void {
+  try { operation?.() } catch { /* continue retiring the other resources */ }
+}
 function returnTimeLeft(prior: NonNullable<typeof recent>): number {
   const left = Math.min(prior.until - Date.now(), prior.steadyUntil - performance.now())
   if (left > 0 && recent === prior) return left
@@ -78,10 +82,12 @@ function returnTimeLeft(prior: NonNullable<typeof recent>): number {
   return 0
 }
 function clearRecent(): void {
-  recent?.watch?.abort()
-  recent?.dismiss?.()
-  if (recent) clearTimeout(recent.timer)
+  const prior=recent
+  if (!prior) return
   recent = undefined
+  clearTimeout(prior.timer)
+  prior.watch?.abort()
+  dispose(prior.dismiss)
 }
 
 const pickerStops = ['revoked','released','superseded','navigation','renderer-gone','expired'] as const
@@ -90,22 +96,25 @@ function discard(owner: WebContents, expected?: Picker, reason: PickerStop = 're
   const picker = pickers.get(owner)
   if (!picker || (expected && picker !== expected)) return
   pickers.delete(owner)
-  picker.preview?.abort(reason)
+  disposePicker(picker,reason)
+}
+function disposePicker(picker:Picker, reason:PickerStop): void {
+  const {owner,checklist}=picker
   clearTimeout(picker.timer)
-  picker.detachReview?.()
-  picker.speech?.abort()
-  picker.bridge.close()
-  picker.indicators.close()
   picker.selected = undefined
-  const audio=picker.checklist?.audio
-  if(audio){
-    audio.close()
-    if(!owner.isDestroyed())owner.send('desktop-assist:practice-audio-end',picker.checklist!.plan.id)
-  }
-  picker.checklist?.detach?.()
   picker.checklist=undefined
   picker.connections.clear()
   picker.choices.clear()
+  picker.preview?.abort(reason)
+  dispose(picker.detachReview)
+  picker.speech?.abort()
+  dispose(()=>picker.bridge.close())
+  dispose(()=>picker.indicators.close())
+  if(checklist?.audio){
+    dispose(()=>checklist.audio?.close())
+    dispose(()=>{if(!owner.isDestroyed())owner.send('desktop-assist:practice-audio-end',checklist.plan.id)})
+  }
+  dispose(checklist?.detach)
 }
 // A submitted preview leaves the picker map before the session's send queue
 // admits it. Closing that same dialog must also revoke this pending grant.
@@ -127,17 +136,20 @@ function listen(owner: WebContents): void {
 }
 export function revokeDesktopAccess(): void {
   revokeGeneration++
+  // Disconnect all pickers before the first external teardown callback.
+  const pending=[...pickers.values()]
+  pickers.clear()
   const prior = recent
   clearRecent()
-  if (prior && !prior.owner.isDestroyed()) {
+  running?.takeOver()
+  for (const picker of pending) disposePicker(picker,'revoked')
+  if (prior) {
     // Invalidate the shortcut in the original renderer as well. Preserve
     // visible cancellation feedback for an interrupted one-shot check.
     const update: DesktopAssistEvent = { sessionId:prior.id, sequence:prior.sequence+1,
       at:Date.now(), phase:prior.phase, ...(prior.watch ? {practiceStopped:true} : {}) }
-    try { prior.owner.send('desktop-assist:state',update) } catch { /* renderer detached */ }
+    dispose(()=>{if(!prior.owner.isDestroyed())prior.owner.send('desktop-assist:state',update)})
   }
-  running?.takeOver()
-  for (const owner of pickers.keys()) discard(owner)
 }
 
 function requireOwner(picker: Picker): void {
@@ -167,7 +179,7 @@ async function practice(owner: WebContents, id: unknown): Promise<PracticeResult
   prior.hint=undefined
   const watch=prior.watch=new AbortController()
   const bridge=new WindowsAssistBridge()
-  const close=():void=>bridge.close()
+  const close=():void=>dispose(()=>bridge.close())
   watch.signal.addEventListener('abort',close,{once:true})
   let timedOut=false
   const duration=Math.min(30_000,returnTimeLeft(prior))
@@ -510,10 +522,16 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
     let stopping = false
     let finished = false
     let pendingWrite: string | undefined
+    const ownerPresent = (): boolean => {
+      try { return !owner.isDestroyed() } catch { return false }
+    }
+    const closeIndicators = (keepLastPoint = false): (() => void) | undefined => {
+      try { return indicators.close(keepLastPoint) } catch { return undefined }
+    }
     const emit = (entry: Omit<DesktopAssistEvent,'at'|'sequence'|'sessionId'>): void => {
       // A late UIA reply must never replace a completed takeover or restore
       // the active button. Preserve uncertainty even if the worker hangs.
-      if (finished || owner.isDestroyed() || (stopping && entry.phase !== 'stopped')) return
+      if (finished || !ownerPresent() || (stopping && entry.phase !== 'stopped')) return
       const update: DesktopAssistEvent = { ...entry, sessionId:id, sequence:++sequence, at:Date.now(), shortcut,
         ...(pendingWrite ? {ref:pendingWrite,verification:'unconfirmed'} : {}) }
       try { owner.send('desktop-assist:state',update) } catch { /* observer detached */ }
@@ -525,7 +543,7 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
       if (stopping || running?.id !== id) return
       stopping = true
       pendingWrite = mission.pendingWriteRef
-      indicators.close()
+      closeIndicators()
       emit({phase:'stopped'})
     }
     const takeOver = (): void => {
@@ -566,12 +584,12 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
     let dispatched = false
     const finish = (): void => {
       clearTimeout(timer)
-      const dismiss = indicators.close(!stopping)
       if (running?.id === id) running = undefined
       pendingWrite ??= mission.pendingWriteRef
+      const dismiss = closeIndicators(!stopping)
       const phase = stopping ? 'stopped' : 'ended'
       let returnUntil: number | undefined
-      if (dispatched && !guideInvalidated && generation===revokeGeneration && !owner.isDestroyed() && getSettings().guiAutomationEnabled && canInspect(target)) {
+      if (dispatched && !guideInvalidated && generation===revokeGeneration && ownerPresent() && getSettings().guiAutomationEnabled && canInspect(target)) {
         clearRecent()
         returnUntil=Date.now()+120_000
         const timer = setTimeout(() => { if (recent?.timer === timer) clearRecent() }, 120_000)
@@ -800,6 +818,9 @@ export async function handleDesktopAssistIpc(event: IpcMainInvokeEvent, action: 
   if (action === 'reopen') return reopen(owner,raw)
   const picker = pickers.get(owner)
   if (action === 'release') {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      return cancelDesktopPoll(picker,raw)
+    }
     const current = picker ?? (preparing?.owner===owner ? preparing : undefined)
     if (current && (raw === undefined || (typeof raw === 'string' &&
         (current.starting ? current.selected?.observation.target.key===raw : current.choices.has(raw))))) releasePicker(current)
@@ -851,25 +872,11 @@ export async function handleDesktopAssistIpc(event: IpcMainInvokeEvent, action: 
     const data = raw as DesktopAssistRequest
     if (action === 'poll') {
       const {map,target}=validateSelection(picker,data)
-      requireInspection(target)
-      if (picker.lastPoll && Date.now()-picker.lastPoll<750) throw new Error('刷新过于频繁。')
-      picker.lastPoll=Date.now()
-      // No pixels are requested while the control tree is unchanged.
-      const current=await picker.bridge.observe(target,false)
-      requireOwner(picker)
-      requireFreshPreview(map)
-      requireInspection(target)
-      if (current.version===map.version) return
-      const view=await picker.bridge.observe(target,true)
-      requireOwner(picker)
-      requireFreshPreview(map)
-      requireInspection(target)
-      if (view.version===map.version) return
-      const next=map.follow(view)
-      requireFreshPreview(next)
-      const preview=next.compare(map)
-      picker.selected=next
-      return preview
+      return await followDesktopSelection(picker,map,raw,image=>picker.bridge.observe(target,image),current=>{
+        requireOwner(picker)
+        requireFreshPreview(current)
+        requireInspection(target)
+      })
     }
     if (action === 'point') {
       const {map,target} = validateSelection(picker,data)

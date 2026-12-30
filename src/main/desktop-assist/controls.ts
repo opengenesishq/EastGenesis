@@ -226,7 +226,9 @@ export class DesktopMission {
   stop(): void {
     if (this.halted) return
     this.halted = true
-    this.bridge.close()
+    // Closing a failed worker must not block interruption of the session or
+    // erase the pending-write evidence. Never re-dispatch after a close fault.
+    try { this.bridge.close() } catch { /* local authority already revoked */ }
   }
   private resolve(name: string, input: Record<string, unknown>): Descriptor {
     if (!this.active || this.busy || this.operations >= 30) throw new DesktopBridgeError('cancelled')

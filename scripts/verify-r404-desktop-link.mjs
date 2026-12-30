@@ -1,36 +1,11 @@
 // Renderer -> real desktop preload API -> isolated in-memory transport ->
 // real IPC handler and runtime -> renderer. No native window or device APIs.
 import assert from 'node:assert/strict'
-import { Module } from 'node:module'
-import { basename,join,relative } from 'node:path'
-import { mkdirSync,mkdtempSync,readFileSync,realpathSync,writeFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { setPriority,constants } from 'node:os'
-
-const root=fileURLToPath(new URL('../',import.meta.url))
-const shell=realpathSync(process.env.EG_CHROME||'')
-assert.match(basename(shell),/^chrome-headless-shell(?:\.exe)?$/i)
-setPriority(0,constants.priority.PRIORITY_BELOW_NORMAL)
-const base=join(root,'tmp/r404')
-mkdirSync(base,{recursive:true})
-const run=mkdtempSync(join(base,'desktop-link-'))
-const home=join(run,'home'),tmp=join(run,'tmp')
-mkdirSync(home)
-mkdirSync(tmp)
-Object.assign(process.env,{HOME:home,USERPROFILE:home,LOCALAPPDATA:home,APPDATA:home,
-  TMP:tmp,TEMP:tmp,TMPDIR:tmp,EG_CHROME:shell,GOMAXPROCS:'1',ELECTRON_OVERRIDE_DIST_PATH:tmp})
-const {offlineRenderer}=await import('./fixtures/r404-offline-renderer.mjs')
-
-// Import the project's fake window/bridge factory, without entering its CLI.
-// The extra exports are local to this test process. Product files are unchanged.
-const fixturePath=join(root,'scripts/desktop-takeover-required.cjs')
-const sandbox=new Module(fixturePath)
-sandbox.filename=fixturePath
-sandbox.paths=Module._nodeModulePaths(join(root,'scripts'))
-sandbox._compile(readFileSync(fixturePath,'utf8')+
-  '\nObject.assign(module.exports,{createWindow,RecordingBridge})\n',fixturePath)
-const {createWindow,RecordingBridge,preview,settings,provider,deferred,runtime,revoke}=sandbox.exports
-const report={checks:[],transports:[],unexpected:[]}
+import { join,relative } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { desktopTransport } from './fixtures/r404-desktop-transport.mjs'
+const {fixture,root,run,plugin,report,attach:transport,offlineRenderer}=await desktopTransport('desktop-link-')
+const {createWindow,RecordingBridge,preview,settings,provider,deferred,runtime,revoke}=fixture
 let live
 let delivery=Promise.resolve()
 const realObservation={...preview,controls:[preview.controls[0],{...preview.controls[0],x:100,label:'Private second control',
@@ -45,33 +20,18 @@ RecordingBridge.prototype.practiceState=async function(){
   return scenario.heldRead.promise
 }
 const allowed=new Set(['list','observe','release','checklist','checklist-poll','review-practice','start','stop','practice','stop-practice'])
-const plugin={name:'in-memory-desktop-preload',setup(builder){
-  builder.initialOptions.define['process.platform']='"win32"'
-  builder.onResolve({filter:/^electron$/},()=>({path:'transport',namespace:'mock-ipc'}))
-  builder.onLoad({filter:/.*/,namespace:'mock-ipc'},()=>({loader:'js',contents:[
-    'const listeners=new Map()',
-    'window.notify=(name,data)=>{for(const listener of listeners.get(name)??[])listener({},data)}',
-    'export const ipcRenderer={',
-    ' invoke: (...args)=>window.invokeDesktop(...args),',
-    ' on: (name,fn)=>{const handlers=listeners.get(name)??new Set();handlers.add(fn);listeners.set(name,handlers)},',
-    ' removeListener: (name,fn)=>listeners.get(name)?.delete(fn)',
-    '}'
-  ].join('\n')}))
-}}
-async function attach(page){
-  await page.exposeFunction('invokeDesktop',async(channel,namespace,action,payload)=>{
-    const scenario=live
-    if(!scenario||channel!=='appFeatures:invoke'||namespace!=='desktop-assist'||!allowed.has(action)){
-      report.unexpected.push(String(action))
-      throw Error('Unexpected request')
-    }
-    scenario.calls.push(action)
-    if(action==='start')scenario.request=payload
-    const result=await scenario.ipc(action,payload)
-    await delivery
-    return result
-  })
-}
+const attach=transport(allowed,async(action,payload)=>{
+  const scenario=live
+  if(!scenario){
+    report.unexpected.push(String(action))
+    throw Error('Unexpected request')
+  }
+  scenario.calls.push(action)
+  if(action==='start')scenario.request=payload
+  const result=await scenario.ipc(action,payload)
+  await delivery
+  return result
+})
 async function exercise([page]){
   const expect=selector=>page.waitForSelector(selector,{visible:true,timeout:5000})
   const activate=async(selector,button='Enter')=>{

@@ -176,20 +176,32 @@ export class DesktopIndicators {
     this.monitor.webContents.send('desktop-control:progress',label,
       position?position.row*5+position.column:-1,Boolean(reverted||mark==='opposite'))
   }
+  private dismiss(win: BrowserWindow | undefined): void {
+    if (!win) return
+    try { if (!win.isDestroyed()) win.destroy() }
+    catch {
+      // A detached overlay is not allowed to prevent dismissal of the other
+      // window. Hide it if Electron is still able to address this instance.
+      try { win.hide() } catch { /* no longer addressable */ }
+    }
+  }
   private clearPoint(): void {
     clearTimeout(this.markerTimer)
     this.markerTimer = undefined
-    if (this.marker && !this.marker.isDestroyed()) this.marker.destroy()
+    const marker = this.marker
     this.marker = undefined
+    this.dismiss(marker)
   }
   /** A completed lesson can leave its last visible hint briefly. Its owner
    * can still dismiss that hint on navigation, revocation or reselection. */
   close(keepLastPoint = false): (() => void) | undefined {
     if (this.done) return
     this.done = true
-    if (this.shortcut) globalShortcut.unregister(this.shortcut)
+    if (this.shortcut) {
+      try { globalShortcut.unregister(this.shortcut) } catch { /* continue dismissing both windows */ }
+    }
     if (!keepLastPoint || !this.markerTimer) this.clearPoint()
-    if (this.monitor && !this.monitor.isDestroyed()) this.monitor.destroy()
+    this.dismiss(this.monitor)
     this.monitor = undefined
     if (this.marker) return this.clearPoint.bind(this)
   }
