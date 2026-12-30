@@ -13,6 +13,7 @@
  *   - Okapi BM25 ranking with bounded, evidence-bearing quotations.
  */
 import { forEachKnowledgeTerm, knowledgePassages, knowledgeTerms, minimumCoverage, tokenize } from './knowledge-passages'
+import { cutsKnowledgeToken, knowledgeSelector, type KnowledgeTextEdges } from './knowledge-selectors'
 export { tokenize } from './knowledge-passages'
 
 export interface KnowledgeDoc {
@@ -32,7 +33,7 @@ export interface ChunkOptions {
   maxChunks?: number
 }
 
-export interface KnowledgeChunk {
+export interface KnowledgeChunk extends KnowledgeTextEdges {
   id: string
   docId: string
   docTitle?: string
@@ -117,6 +118,8 @@ export function chunkDocument(doc: KnowledgeDoc, options?: ChunkOptions): Knowle
       source: doc.source,
       text: raw.slice(start, end).trimEnd(),
       index,
+      ...(cutsKnowledgeToken(raw, start) && { cutsTokenBefore: true }),
+      ...(cutsKnowledgeToken(raw, end) && { cutsTokenAfter: true }),
       startOffset: start
     })
     if (end >= stop || (maxChunks > 0 && chunks.length >= maxChunks)) break
@@ -189,6 +192,7 @@ export function retrieve(
   if (!limit || !queryTokens.length || !chunks.length) return []
 
   const minimum = minimumCoverage(queryTokens)
+  const selector = knowledgeSelector(query)
   const candidates: { chunk: KnowledgeChunk; score: number; upperBound: number }[] = []
   for (const chunk of chunks) {
     const perChunk = stats.tokenCountsPerChunk.get(chunk.id)
@@ -205,7 +209,7 @@ export function retrieve(
   let complete = 0
   for (const { chunk, score, upperBound } of candidates) {
     if (complete >= limit || (complete && upperBound < queryTokens.length)) break
-    for (const passage of knowledgePassages(chunk.text, queryTokens, snippetLength, limit, '…')) {
+    for (const passage of knowledgePassages(chunk.text, queryTokens, snippetLength, limit, '…', selector, chunk)) {
       const { coverage, first, last, snippet } = passage
       // Adjacent chunks overlap. Cite a given word span once, while retaining
       // independent passages in the same source (even in the same chunk).

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { knowledgePassages, knowledgeTerms } from '../../shared/knowledge-passages'
+import { knowledgeSelector, type KnowledgeSelector } from '../../shared/knowledge-selectors'
 import type {
   ProjectKnowledgePreviewConnector,
   ProjectKnowledgeSearchConnectorError,
@@ -59,6 +60,7 @@ export async function searchProjectKnowledge(
   )
   const searchedAt = Date.now()
   const terms = knowledgeTerms(query)
+  const selector = knowledgeSelector(query)
   const limit = normalizeLimit(input.limit)
   if (!terms.length) {
     return {
@@ -68,7 +70,7 @@ export async function searchProjectKnowledge(
   }
   const localCandidates = discoverProjectKnowledgeSources(workspace)
     .filter((source) => readableSource(workspace, source.resourceId))
-    .flatMap(source => sourcePassages(source.content, terms, limit, basename(source.path), query)
+    .flatMap(source => sourcePassages(source.content, terms, limit, selector, basename(source.path), query, source.truncated)
       .map(passage => ({ source, ...passage })))
   const fullLocal = localCandidates.some(row => row.score >= terms.length)
   const sources = localCandidates
@@ -175,7 +177,7 @@ export async function searchProjectKnowledge(
         throw new Error('Project connector cache changed during read; result was discarded')
       }
       connectorWorkspace = current
-      const passages = sourcePassages(read.data, terms, limit)
+      const passages = sourcePassages(read.data, terms, limit, selector)
       if (!passages.length || !read.citation.contentDigest) continue
       const evidenceId = `connector-search:${workspace.id}:${resource.id}:${queryDigest.slice(7)}:${evidenceScopeDigest.slice(7)}:${read.citation.contentDigest.slice(7)}:${read.citation.retrievedAt}`
       await createWorkflowEvidence({
@@ -327,8 +329,11 @@ function normalizeLimit(value: unknown): number {
   return Math.min(MAX_LIMIT, value)
 }
 
-function sourcePassages(content: string, terms: string[], limit: number, file?: string, query?: string) {
-  const passages = knowledgePassages(content, terms, MAX_SNIPPET_CHARS, limit, '...')
+function sourcePassages(
+  content: string, terms: string[], limit: number, selector?: KnowledgeSelector, file?: string, query?: string,
+  truncated?: boolean
+) {
+  const passages = knowledgePassages(content, terms, MAX_SNIPPET_CHARS, limit, '...', selector, { cutsTokenAfter: truncated })
   // Keep explicit filename lookup, without matching unrelated parent directory
   // names or letting a repeated term outrank a more complete quotation.
   const name = file?.normalize('NFC').toLowerCase()

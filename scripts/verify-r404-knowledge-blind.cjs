@@ -1,0 +1,195 @@
+'use strict'
+// Collect the two real retrieval projections before opening the answer key.
+// No model, live connector, local HTTP receiver, Electron runtime or installed browser.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { createHash } = require('node:crypto')
+const { Module } = require('node:module')
+const { execFileSync } = require('node:child_process')
+const { join, resolve } = path
+const repo = resolve(__dirname, '..')
+const base = '77e9d92c87a137770c23765306b787395fcc3e1f'
+const before = process.argv.includes('--before')
+const temp = join(repo, 'tmp', 'r404')
+fs.mkdirSync(temp, { recursive: true })
+const work = fs.realpathSync(fs.mkdtempSync(join(temp, 'knowledge-blind-')))
+assert.equal(path.dirname(work), fs.realpathSync(temp))
+assert.equal(fs.realpathSync(temp), temp)
+for (const key of ['USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'TMPDIR',
+  'CAOGEN_USER_DATA_DIR', 'CAOGEN_USER_DATA', 'ELECTRON_OVERRIDE_DIST_PATH']) process.env[key] = work
+process.env.GOMAXPROCS = '1'
+os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL)
+require('tsx/cjs')
+const sessions = join(work, 'sessions')
+const projects = join(work, 'projects')
+fs.mkdirSync(sessions)
+fs.mkdirSync(projects)
+
+const rejectedReads = []
+let network = 0
+global.fetch = require('node:net').Socket.prototype.connect = () => {
+  network++
+  throw Error('No network permitted in this fixture')
+}
+const fixtures = join(__dirname, 'fixtures', 'r404-knowledge-blind')
+const sha = text => createHash('sha256').update(text).digest('hex')
+const pins = {
+  'library.json': '54cdac458316af6c3c222e1bedf9f8fa42c521378e35b6504e9952413d80ff60',
+  'questions.json': '7a3abf41ef484a0778a50120e879f56067db861b42bc99ee5a78343469a689c0',
+  'protocol.md': 'c1aa855a4d79454abea74f62d003297cec3bbfe95613a097c33f1374f9aebdb9',
+  'gold.json': '9ca7ac520f18e89b70be4cab6cde4d9cfa16bb0d1dc79cd928db2629e444170e',
+  'score.cjs': 'c997989323669225a99feaa80bdced615e0f7605d97b0fc47d333562a551ab62'
+}
+function verify(name) {
+  const file = join(fixtures, name)
+  assert.equal(sha(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')), pins[name], name)
+  return file
+}
+const docs = require(verify('library.json'))
+const questions = require(verify('questions.json'))
+verify('protocol.md')
+const shared = docs.filter(d => d.scope === 'open')
+const isolated = docs.filter(d => d.scope !== 'open')
+assert.equal(shared.length, 20)
+assert.equal(isolated.length, 2)
+const pathFor = d => join(work, 'files', d.id, d.source)
+const forbidden = new Set(isolated.map(pathFor))
+
+const modules = new Set(['src/shared/knowledge-passages.ts', 'src/shared/knowledge-corpus.ts',
+  'src/main/project-workspace/project-knowledge-search.ts'])
+if (!before) modules.add('src/shared/knowledge-selectors.ts')
+const seen = {}
+const ts = Module._extensions['.ts']
+Module._extensions['.ts'] = (mod, file) => {
+  const key = path.relative(repo, file).split(path.sep).join('/')
+  if (!modules.has(key)) return ts(mod, file)
+  const source = before
+    ? execFileSync('git', ['show', base + ':' + key], { cwd: repo, encoding: 'utf8', windowsHide: true })
+    : fs.readFileSync(file, 'utf8')
+  seen[key] = sha(source.replace(/\r\n/g, '\n'))
+  if (!before) return ts(mod, file)
+  mod._compile(require('esbuild').transformSync(source, { loader: 'ts', format: 'cjs', target: 'node24' }).code, file)
+}
+
+const read = fs.readFileSync
+fs.readFileSync = function (file, ...args) {
+  if (typeof file === 'string' && forbidden.has(resolve(file))) {
+    rejectedReads.push(file)
+    throw Error('Attempted to read unauthorized document')
+  }
+  return read.call(this, file, ...args)
+}
+const save = (name, value) => fs.writeFileSync(join(work, name), JSON.stringify(value, null, 2) + '\n', { flag: 'wx' })
+const handlers = new Map()
+const sent = []
+function mock(dependency, exports) {
+  const id = require.resolve(dependency)
+  require.cache[id] = { id, filename: id, loaded: true, exports }
+}
+mock('electron', { app: { getPath: () => sessions }, BrowserWindow: { fromWebContents: sender => sender },
+  ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) } })
+mock('../src/main/desktop-window-registry', { desktopWindowRole: () => 'task' })
+mock('../src/main/task-window', { taskSessionForWindow: sender => sender.owner })
+mock('../src/main/sessionManager', { sessionManager: {
+  whenInitialized: async () => {},
+  get: id => ({ meta: { id, status: 'idle', createdAt: 12345, workspaceId: id } }),
+  send: async (id, { text }) => { sent.push({ id, text }); return true }
+} })
+require('../src/main/ipc/knowledge-handlers').registerKnowledgeIpc()
+const { openProjectWorkspaceStore } = require('../src/main/project-workspace/store')
+const { searchProjectKnowledge } = require('../src/main/project-workspace/project-knowledge-search')
+const { listWorkflowEvidence } = require('../src/main/task/workflow-ledger-api')
+const invoke = (name, owner, id, ...args) => handlers.get('knowledge:' + name)(
+  { sender: { owner, isDestroyed: () => false } }, id, ...args)
+
+async function setup() {
+  const store = await openProjectWorkspaceStore(projects)
+  const resources = docs.map(doc => {
+    const file = pathFor(doc)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, doc.content, { flag: 'wx' })
+    return { id: doc.id, kind: 'knowledge_base', path: file, ...(doc.scope === 'deny' && { egressPolicy: 'deny' }) }
+  })
+  for (const [id, list] of [['shared', shared], ['other', isolated]]) {
+    const payload = list.map(({ scope, ...rest }) => rest)
+    assert.equal((await invoke('store', id, id, payload)).stored, list.length)
+    const authorized = resources.filter((r, i) => (docs[i].scope === 'other') === (id === 'other'))
+    await store.createWorkspace({ id, name: id, kind: 'office', resources: authorized })
+  }
+  await assert.rejects(invoke('ask', 'shared', 'other', 'GLASSNAVE'), /无法访问其他任务/)
+  await assert.rejects(invoke('ask', 'other', 'shared', 'Saltmarsh'), /无法访问其他任务/)
+  assert.equal(sent.length, 0)
+}
+
+async function collect({ id, query }) {
+  const cursor = sent.length
+  const reply = await invoke('ask', 'shared', 'shared', query, { limit: 3 })
+  assert.equal(reply.accepted, reply.hitCount > 0)
+  assert.equal(sent.length, cursor + Number(reply.accepted))
+  const prompt = sent[cursor]?.text
+  let rows = []
+  if (reply.accepted) {
+    assert.equal(sent[cursor].id, 'shared')
+    const ending = '\n\n用户问题:' + query
+    assert.ok(prompt.endsWith(ending))
+    rows = prompt.split('【参考资料】\n').at(-1).slice(0, -ending.length).split('\n')
+  }
+  assert.equal(reply.hitCount, rows.length)
+  assert.equal(reply.citations.length, rows.length)
+  assert.equal(reply.citationSources?.length ?? 0, rows.length)
+  const session = rows.map((line, n) => {
+    const tag = '[' + (n + 1) + '] '
+    assert.ok(line.startsWith(tag))
+    const source = reply.citationSources[n]
+    const doc = shared.find(d => d.id === source.docId)
+    assert.ok(doc)
+    assert.deepEqual(source, { docId: doc.id, title: doc.title, source: doc.source })
+    assert.equal(reply.citations[n], tag + '「' + doc.title + ' · ' + doc.source + '」')
+    return { number: n + 1, ...source, snippet: line.slice(tag.length) }
+  })
+  assert.deepEqual(reply.sources.map(s => s.docId), [...new Set(session.map(s => s.docId))])
+  const result = await searchProjectKnowledge(projects, { projectId: 'shared', query, limit: 3 })
+  assert.equal(result.connectors.length + result.connectorErrors.length, 0)
+  const project = result.results.map((r, n) => {
+    const doc = shared.find(d => d.id === r.resourceId)
+    assert.ok(doc)
+    assert.equal(r.path, pathFor(doc))
+    assert.equal(r.source, r.path)
+    assert.equal(r.version, 'sha256:' + sha(doc.content))
+    assert.equal(r.contentDigest, r.version)
+    return { number: n + 1, docId: r.resourceId, path: path.relative(work, r.path), version: r.version,
+      evidenceId: r.evidenceId, snippet: r.snippet }
+  })
+  return { id, query, reply, prompt, session, project }
+}
+
+async function run() {
+  await setup()
+  const rows = []
+  for (const q of questions) rows.push(await collect(q))
+  const ledger = await listWorkflowEvidence({ projectId: 'shared' }, projects)
+  for (const row of rows) {
+    for (const item of row.project) {
+      assert.ok(ledger.some(e => e.evidenceId === item.evidenceId &&
+        'sha256:' + e.contentDigest === item.version && e.metadata?.resourceId === item.docId &&
+        e.metadata?.queryDigest === 'sha256:' + sha(row.query)))
+    }
+  }
+  for (const d of isolated) assert.ok(!JSON.stringify({ rows, ledger }).includes(d.content), d.id)
+  assert.deepEqual(rejectedReads, [])
+  assert.equal(network, 0)
+  assert.equal(Object.keys(seen).length, modules.size)
+  save('raw.json', { pins, seen, rows, ledger })
+  verify('gold.json')
+  const score = require(verify('score.cjs'))
+  const session = score(rows, 'session')
+  const project = score(rows, 'project')
+  save('scores.json', { session, project })
+  console.log(JSON.stringify({ status: 'measured', before, work: path.relative(repo, work), queries: rows.length,
+    sends: sent.length, evidence: ledger.length, network, rejectedReads: rejectedReads.length,
+    session: session.summary, project: project.summary }))
+}
+
+run().catch(error => { console.error(work, error); process.exitCode = 1 })

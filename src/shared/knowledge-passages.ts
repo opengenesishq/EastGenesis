@@ -1,8 +1,11 @@
+import { selectorLocations, type KnowledgeSelector, type KnowledgeTextEdges } from './knowledge-selectors'
+
 /** Shared, deterministic lexical matching for session and project citations. */
 interface TermMatch {
   token: string
   start: number
   end: number
+  selectorStart?: number
 }
 
 export interface KnowledgePassage {
@@ -59,12 +62,16 @@ export function minimumCoverage(terms: readonly string[]): number {
 
 // Sliding counts give a linear pass over all occurrences, including later dense
 // matches when every query term has already appeared separately in the preamble.
-function bestWindow(matches: TermMatch[], length: number, minimum: number, missing: Set<string>) {
+function bestWindow(matches: TermMatch[], length: number, minimum: number, missing: Set<string>, constrained: boolean) {
   const counts = new Map<string, number>()
   let left = 0
   let fresh = 0
   let best: { first: number; last: number; coverage: number; fresh: number } | undefined
-  for (const { token, end } of matches) {
+  // Once a selector has ended, the latest such span is always at least as
+  // compact as an earlier one. Keep its full extent even for repeated tokens.
+  let anchor = -Infinity
+  for (const { token, end, selectorStart } of matches) {
+    if (selectorStart !== undefined) anchor = selectorStart
     if (!counts.has(token) && missing.has(token)) fresh++
     counts.set(token, (counts.get(token) ?? 0) + 1)
     while (end - matches[left].start > length || counts.get(matches[left].token)! > 1) {
@@ -76,8 +83,8 @@ function bestWindow(matches: TermMatch[], length: number, minimum: number, missi
         if (missing.has(previous)) fresh--
       }
     }
-    if (!fresh || counts.size < minimum) continue
-    const first = matches[left].start
+    if (!fresh || counts.size < minimum || (constrained && end - anchor > length)) continue
+    const first = constrained ? Math.min(matches[left].start, anchor) : matches[left].start
     if (!best || fresh > best.fresh ||
       (fresh === best.fresh && (counts.size > best.coverage ||
         (counts.size === best.coverage && end - first < best.last - best.first)))) {
@@ -96,17 +103,33 @@ export function knowledgePassages(
   terms: readonly string[],
   length: number,
   limit: number,
-  ellipsis: string
+  ellipsis: string,
+  selector?: KnowledgeSelector,
+  edges?: KnowledgeTextEdges
 ): KnowledgePassage[] {
+  const anchors = selector && selectorLocations(text, selector, edges)
+  if (anchors && !anchors.length) return []
   const missing = new Set(terms)
   const minimum = minimumCoverage(terms)
   let matches: TermMatch[] = []
   forEachKnowledgeTerm(text, (token, start, end) => {
     if (missing.has(token) && end - start <= length) matches.push({ token, start, end })
   })
+  // Mark the last lexical match in each exact locator. It may not cover the
+  // entire suffix (for instance the article "A" may be part of a badge ID).
+  if (anchors) {
+    let next = 0
+    for (const { start, end } of anchors) {
+      while (next < matches.length && matches[next].end <= end) next++
+      const last = matches[next - 1]
+      if (!last || last.start < start || end - start > length) continue
+      last.selectorStart = start
+      last.end = end
+    }
+  }
   const passages: KnowledgePassage[] = []
   while (missing.size && matches.length >= minimum && passages.length < limit) {
-    const best = bestWindow(matches, length, minimum, missing)
+    const best = bestWindow(matches, length, minimum, missing, Boolean(selector))
     if (!best) break
     const { first, last, coverage } = best
     // Leave more room after the terms for the answer, keeping the entire match.
