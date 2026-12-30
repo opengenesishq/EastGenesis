@@ -1,0 +1,95 @@
+{
+  "scope": "offline-device-commit",
+  "releaseApproved": false,
+  "baseline": {
+    "commit": "5d04dd6cd09fe7903b4a08814ebc98d584c8b43f",
+    "files": 4831,
+    "sha256": "588b0553c556babd2fc65fa776b37e32fe4cc0145f6a5b748ef66d6a57e2597c"
+  },
+  "runs": [
+    {
+      "folder": "device-commit-before",
+      "sha256": "6f9bc9acc3af03c66996ab4a382ee4dbc12ac47f41c4c2b7b13ece5bf3352031",
+      "result": {
+        "checks": 30,
+        "passed": 24,
+        "injected": 8,
+        "network": 0,
+        "failures": [
+          {
+            "name": "encrypted/refused/new",
+            "issues": [
+              "partial login"
+            ],
+            "injections": 1,
+            "poolWrites": 1
+          },
+          {
+            "name": "encrypted/refused/same",
+            "issues": [
+              "partial login",
+              "original credential replaced"
+            ],
+            "injections": 1,
+            "poolWrites": 1
+          },
+          {
+            "name": "encrypted/refused/new account",
+            "issues": [
+              "partial login"
+            ],
+            "injections": 1,
+            "poolWrites": 1
+          },
+          {
+            "name": "session/refused/new",
+            "issues": [
+              "partial login"
+            ],
+            "injections": 1,
+            "poolWrites": 1
+          },
+          {
+            "name": "session/refused/same",
+            "issues": [
+              "partial login",
+              "original credential replaced"
+            ],
+            "injections": 1,
+            "poolWrites": 1
+          },
+          {
+            "name": "session/refused/new account",
+            "issues": [
+              "partial login"
+            ],
+            "injections": 1,
+            "poolWrites": 1
+          }
+        ]
+      }
+    },
+    {
+      "folder": "device-commit-after1",
+      "sha256": "3e56534f0289f65f42dc27392d68362ed40de4ab59a1bc4d22597c2bd9d4c053",
+      "result": {
+        "checks": 30,
+        "passed": 30,
+        "injected": 8,
+        "network": 0,
+        "failures": []
+      }
+    },
+    {
+      "folder": "device-commit-reg1",
+      "sha256": "3e56534f0289f65f42dc27392d68362ed40de4ab59a1bc4d22597c2bd9d4c053",
+      "result": {
+        "checks": 30,
+        "passed": 30,
+        "injected": 8,
+        "network": 0,
+        "failures": []
+      }
+    }
+  ]
+}

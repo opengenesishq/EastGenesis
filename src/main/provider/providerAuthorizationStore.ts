@@ -20,7 +20,7 @@ import type {
   ProviderAuthorizationQuotaView,
   ProviderAuthorizationService
 } from '../../shared/provider-authorization-types'
-import type { ProviderCredentialStorage } from '../../shared/types'
+import type { ProviderCredentialStorage, ProviderView } from '../../shared/types'
 import type { ProviderCredentialRecord } from '../providerCredentialBroker'
 import {
   forgetProviderCredential,
@@ -31,7 +31,7 @@ import {
   storeProviderCredential
 } from '../providerCredentialRuntime'
 import { normalizeProviderAuthorizationAccountPolicy } from './providerAuthorizationRouting'
-import { stageProviderAuthorizationPoolDigest } from '../providers'
+import { getProvider, getProviderConnectionIdentity, stageProviderAuthorizationPoolDigest } from '../providers'
 import { changedAuthorizationPools, readAuthorizationPoolDocument } from './providerAuthorizationPoolIdentity'
 import { withProviderStoreMutationLock } from './providerStoreMutationLock'
 
@@ -138,6 +138,41 @@ interface AuthorizationAccountInput {
 
 export function storeProviderAuthorizationAccount(input: AuthorizationAccountInput): ProviderAuthorizationAccountView {
   return writeAuthorizationAccount(input)
+}
+
+/** Both stores share the same reentrant writer lock. A failed connection
+ * publication must not leave a new principal or replace a working refresh
+ * credential. Roll back only a known, unchanged intermediate state. */
+export function commitDeviceAuthorizationAccount(
+  input: AuthorizationAccountInput, bind: () => ProviderView
+): { account: ProviderAuthorizationAccountView; provider: ProviderView } {
+  return withProviderStoreMutationLock(app.getPath('userData'), () => {
+    const { providerId, id, service = 'xai-oauth' } = input
+    const before = clone(load())
+    const scope = credentialRef(providerId, id, service).providerId
+    const credentials = snapshotProviderCredentials(scope)
+    const account = writeAuthorizationAccount(input)
+    const staged = load()
+    const expected = getProvider(providerId)?.connectionIdentity
+    try {
+      return { account, provider: bind() }
+    } catch (error) {
+      try {
+        // Refuse to overwrite a separately published connection, including
+        // one that reached disk before its caller observed a write error.
+        const current = getProviderConnectionIdentity(providerId)
+        if (load() !== staged || current.generationId !== expected?.generationId || current.revision !== expected.revision) {
+          throw new Error('Provider changed while completing authorization')
+        }
+        persist(before)
+        restoreProviderCredentials(scope, credentials)
+        grants.delete(grantKey(providerId, id, service))
+      } catch (recovery) {
+        throw new AggregateError([error, recovery], '授权保存失败，无法确认原账号已恢复。请先重新核对连接。')
+      }
+      throw error
+    }
+  })
 }
 
 export function rotateProviderAuthorizationAccount(grant: ProviderAuthorizationGrant, refreshToken: string): void {

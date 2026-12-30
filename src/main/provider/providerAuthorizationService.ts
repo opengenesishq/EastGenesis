@@ -28,7 +28,7 @@ import {
   removeProviderAuthorizationAccount,
   resolveProviderAuthorizationRefreshToken,
   rotateProviderAuthorizationAccount,
-  storeProviderAuthorizationAccount,
+  commitDeviceAuthorizationAccount,
   type ProviderAuthorizationGrant
 } from './providerAuthorizationStore'
 import {
@@ -282,21 +282,14 @@ function completeAuthorization(
   now: number
 ): Extract<ProviderAuthorizationPollResult, { status: 'authorized' }> {
   const identity = authorizationIdentity(credentials)
-  storeProviderAuthorizationAccount({
+  const { provider, account } = commitDeviceAuthorizationAccount({
     id: identity.accountId,
     providerId,
     service: credentials.service,
     label: identity.label,
     refreshToken: authorizationStoredCredential(credentials),
     authenticatedAt: now
-  })
-  const provider = installAuthorization(requireOpenAiProvider(providerId), credentials, identity.label, models, now, false)
-  const account = listProviderAuthorizationAccountsFromStore(
-    providerId,
-    identity.accountId,
-    credentials.service
-  ).find((item) => item.id === identity.accountId)
-  if (!account) throw new Error('Provider authorization account could not be loaded')
+  }, () => installAuthorization(requireOpenAiProvider(providerId), credentials, identity.label, models, now, false))
   return { status: 'authorized', account, provider }
 }
 
