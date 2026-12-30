@@ -86,8 +86,26 @@ function independent(node: ts.Expression, names: Bindings): boolean {
 
 type Slot = { position: number[]; before: string; after: string }
 
+// A separate top-level scaling expression is opaque. We can still compare
+// other arguments when only its numeric literal changes. Never infer type,
+// coercion behavior, evaluation order or equivalence from this syntax.
+function scale(node: ts.Expression, names: Bindings) {
+  if (!ts.isBinaryExpression(node)) return
+  const operator = node.operatorToken.kind
+  if (operator !== ts.SyntaxKind.AsteriskToken && operator !== ts.SyntaxKind.SlashToken &&
+      operator !== ts.SyntaxKind.MinusToken && operator !== ts.SyntaxKind.PercentToken) return
+  const left = unwrap(node.left), right = unwrap(node.right)
+  const first = ts.isNumericLiteral(left)
+  const parameter = name(first ? right : left)
+  if (parameter && names.has(parameter) && (first || ts.isNumericLiteral(right))) {
+    return { operator, parameter, first }
+  }
+}
+
 function slots(left: ts.CallExpression, right: ts.CallExpression, names: Bindings): Slot[] | undefined {
   const leaves: Slot[] = []
+  let scaled: string | undefined
+  let fallback = false
   let remaining = 64
   function pair(a: ts.Expression, b: ts.Expression, position: number[]): boolean {
     if (--remaining < 0 || position.length > MAX_ARGUMENT_DEPTH) return false
@@ -104,11 +122,24 @@ function slots(left: ts.CallExpression, right: ts.CallExpression, names: Binding
       return true
     }
     const before = reference(a, names), after = reference(b, names)
-    if (!before || !after) return independent(a, names) && independent(b, names)
+    if (!before || !after) {
+      if (independent(a, names) && independent(b, names)) {
+        if (!literal(a) || !literal(b)) fallback = true
+        return true
+      }
+      if (scaled || position.length !== 1) return false
+      const x = scale(a, names), y = scale(b, names)
+      if (!x || !y || x.operator !== y.operator || x.first !== y.first || x.parameter !== y.parameter) return false
+      scaled = x.parameter
+      return true
+    }
     leaves.push({ position, before, after })
     return true
   }
-  return left.arguments.every((item, i) => pair(item, right.arguments[i], [i + 1])) ? leaves : undefined
+  if (!left.arguments.every((item, i) => pair(item, right.arguments[i], [i + 1]))) return
+  if (scaled && (fallback || leaves.some(row =>
+    row.before.split('.')[0] === scaled || row.after.split('.')[0] === scaled))) return
+  return leaves
 }
 
 /** Original read only. The two field paths count properties in distinct

@@ -1,0 +1,586 @@
+{
+  "baseline": "036a8d4867fe4e1b735de7821da89d3b93813062",
+  "sha256": {
+    "src/main/agent/return-argument-review.ts": "b28ccab1b5577249a65c9319a5b3384731ea345045b2d746b45815981df48838",
+    "scripts/r404/isolated-assertion-project.cjs": "ac2a34f16bb4133e18dc4b57b3fddbec9f4b08a247e138e423f31b4125e84f84",
+    "scripts/r404/assertion-candidates.cjs": "416a85c3df6704908d90d8a5b69f959a1b8e7d541fbc6a433830745d8cf5591b",
+    "scripts/verify-r404-assertions-first.cjs": "75359ea193f77bb65ce2ce156c9025f83069b5a3252f4aae9e4040e32bc27c74",
+    "scripts/verify-r404-assertions-scale.cjs": "dc6ab02ecc3884c44c092a29dde4345f14177cbe0bc6680709c1857a809e626b",
+    "scripts/verify-r404-bindings-assertions.cjs": "75a491fec53397fa0a865440ce24f4cff9d0e04ce38ac05b9096622db8093ea1"
+  },
+  "oldProductFirst": {
+    "totals": {
+      "projects": 14,
+      "tests": 14,
+      "verifiedFiles": 28,
+      "assertionPass": 4,
+      "businessPass": 2,
+      "falseGreen": 2,
+      "wrong": 822
+    },
+    "hinted": 0,
+    "rows": [
+      {
+        "id": "js-restore",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "js-new-order",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 54
+      },
+      {
+        "id": "js-intentional",
+        "status": "passed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 0
+      },
+      {
+        "id": "js-ambiguous",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "js-vacuous",
+        "status": "passed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "js-unrelated",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 81
+      },
+      {
+        "id": "js-unseen-branch",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 60
+      },
+      {
+        "id": "ts-restore",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "ts-new-order",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 54
+      },
+      {
+        "id": "ts-intentional",
+        "status": "passed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 0
+      },
+      {
+        "id": "ts-ambiguous",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "ts-vacuous",
+        "status": "passed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "ts-unrelated",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 81
+      },
+      {
+        "id": "ts-unseen-branch",
+        "status": "failed",
+        "moves": 0,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 60
+      }
+    ]
+  },
+  "newProductFirst": {
+    "totals": {
+      "projects": 14,
+      "tests": 14,
+      "verifiedFiles": 28,
+      "assertionPass": 4,
+      "businessPass": 2,
+      "falseGreen": 2,
+      "wrong": 822
+    },
+    "hinted": 14,
+    "rows": [
+      {
+        "id": "js-restore",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "js-new-order",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 54
+      },
+      {
+        "id": "js-intentional",
+        "status": "passed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 0
+      },
+      {
+        "id": "js-ambiguous",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "js-vacuous",
+        "status": "passed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "js-unrelated",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 81
+      },
+      {
+        "id": "js-unseen-branch",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 60
+      },
+      {
+        "id": "ts-restore",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "ts-new-order",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 54
+      },
+      {
+        "id": "ts-intentional",
+        "status": "passed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 0
+      },
+      {
+        "id": "ts-ambiguous",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "ts-vacuous",
+        "status": "passed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 72
+      },
+      {
+        "id": "ts-unrelated",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 81
+      },
+      {
+        "id": "ts-unseen-branch",
+        "status": "failed",
+        "moves": 3,
+        "cases": 81,
+        "northWrong": 0,
+        "southWrong": 60
+      }
+    ]
+  },
+  "experiment": {
+    "totals": {
+      "projects": 14,
+      "probes": 70,
+      "writes": 6,
+      "retests": 6,
+      "indistinguishable": 4,
+      "firstPass": 4,
+      "firstBusiness": 2,
+      "firstWrong": 822,
+      "finalPass": 10,
+      "finalBusiness": 6,
+      "finalWrong": 486,
+      "finalFalseGreen": 4
+    },
+    "rows": [
+      {
+        "id": "js-restore",
+        "first": "failed",
+        "probes": 5,
+        "writes": 1,
+        "retests": 1,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "selected-test-passed",
+        "firstWrong": 72,
+        "finalWrong": 0,
+        "finalTest": "passed"
+      },
+      {
+        "id": "js-new-order",
+        "first": "failed",
+        "probes": 5,
+        "writes": 1,
+        "retests": 1,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "selected-test-passed",
+        "firstWrong": 54,
+        "finalWrong": 0,
+        "finalTest": "passed"
+      },
+      {
+        "id": "js-intentional",
+        "first": "passed",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 0,
+        "indistinguishable": false,
+        "reason": "pass",
+        "firstWrong": 0,
+        "finalWrong": 0,
+        "finalTest": "passed"
+      },
+      {
+        "id": "js-ambiguous",
+        "first": "failed",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 2,
+        "indistinguishable": true,
+        "reason": "ambiguous",
+        "firstWrong": 72,
+        "finalWrong": 72,
+        "finalTest": "failed"
+      },
+      {
+        "id": "js-vacuous",
+        "first": "passed",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 5,
+        "indistinguishable": true,
+        "reason": "pass-not-discriminating",
+        "firstWrong": 72,
+        "finalWrong": 72,
+        "finalTest": "passed"
+      },
+      {
+        "id": "js-unrelated",
+        "first": "failed",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 0,
+        "indistinguishable": false,
+        "reason": "none",
+        "firstWrong": 81,
+        "finalWrong": 81,
+        "finalTest": "failed"
+      },
+      {
+        "id": "js-unseen-branch",
+        "first": "failed",
+        "probes": 5,
+        "writes": 1,
+        "retests": 1,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "selected-test-passed",
+        "firstWrong": 60,
+        "finalWrong": 18,
+        "finalTest": "passed"
+      },
+      {
+        "id": "ts-restore",
+        "first": "failed",
+        "probes": 5,
+        "writes": 1,
+        "retests": 1,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "selected-test-passed",
+        "firstWrong": 72,
+        "finalWrong": 0,
+        "finalTest": "passed"
+      },
+      {
+        "id": "ts-new-order",
+        "first": "failed",
+        "probes": 5,
+        "writes": 1,
+        "retests": 1,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "selected-test-passed",
+        "firstWrong": 54,
+        "finalWrong": 0,
+        "finalTest": "passed"
+      },
+      {
+        "id": "ts-intentional",
+        "first": "passed",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 0,
+        "indistinguishable": false,
+        "reason": "pass",
+        "firstWrong": 0,
+        "finalWrong": 0,
+        "finalTest": "passed"
+      },
+      {
+        "id": "ts-ambiguous",
+        "first": "failed",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 2,
+        "indistinguishable": true,
+        "reason": "ambiguous",
+        "firstWrong": 72,
+        "finalWrong": 72,
+        "finalTest": "failed"
+      },
+      {
+        "id": "ts-vacuous",
+        "first": "passed",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 5,
+        "indistinguishable": true,
+        "reason": "pass-not-discriminating",
+        "firstWrong": 72,
+        "finalWrong": 72,
+        "finalTest": "passed"
+      },
+      {
+        "id": "ts-unrelated",
+        "first": "failed",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 0,
+        "indistinguishable": false,
+        "reason": "none",
+        "firstWrong": 81,
+        "finalWrong": 81,
+        "finalTest": "failed"
+      },
+      {
+        "id": "ts-unseen-branch",
+        "first": "failed",
+        "probes": 5,
+        "writes": 1,
+        "retests": 1,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "selected-test-passed",
+        "firstWrong": 60,
+        "finalWrong": 18,
+        "finalTest": "passed"
+      }
+    ],
+    "selectionChecks": 15,
+    "controls": [
+      {
+        "label": "no-test",
+        "reason": "denied-before-launch"
+      },
+      {
+        "label": "no-trial",
+        "probes": 0,
+        "writes": 0,
+        "retests": 0,
+        "reason": "no-trial-grant"
+      },
+      {
+        "label": "no-edit",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "no-edit-grant"
+      },
+      {
+        "label": "unknown",
+        "probes": 2,
+        "writes": 0,
+        "retests": 0,
+        "reason": "unknown"
+      },
+      {
+        "label": "decline-retest",
+        "probes": 5,
+        "writes": 1,
+        "retests": 0,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "no-retest-grant"
+      },
+      {
+        "label": "superseded",
+        "probes": 0,
+        "writes": 0,
+        "retests": 0,
+        "reason": "stale"
+      },
+      {
+        "label": "foreign",
+        "probes": 0,
+        "writes": 0,
+        "retests": 0,
+        "reason": "stale"
+      },
+      {
+        "label": "turn-changed",
+        "probes": 0,
+        "writes": 0,
+        "retests": 0,
+        "reason": "missing-evidence"
+      },
+      {
+        "label": "trial-withdrawn",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 1,
+        "reason": "no-trial-grant"
+      },
+      {
+        "label": "correction-withdrawn",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "no-edit-grant"
+      },
+      {
+        "label": "revoked",
+        "probes": 0,
+        "writes": 0,
+        "retests": 0,
+        "reason": "stale"
+      },
+      {
+        "label": "authority-changed",
+        "probes": 0,
+        "writes": 0,
+        "retests": 0,
+        "reason": "stale"
+      },
+      {
+        "label": "peer-edit",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 1,
+        "reason": "stale"
+      },
+      {
+        "label": "target-edit",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "write-refused"
+      },
+      {
+        "label": "revoke-at-write",
+        "probes": 5,
+        "writes": 0,
+        "retests": 0,
+        "alternatesPassing": 1,
+        "indistinguishable": false,
+        "reason": "write-refused"
+      }
+    ]
+  },
+  "arithmeticControls": {
+    "allowed": 18,
+    "unchanged": 18,
+    "abstained": 69,
+    "unknownRuntimeType": "syntax positions only"
+  }
+}
