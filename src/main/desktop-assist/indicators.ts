@@ -62,7 +62,7 @@ export class DesktopIndicators {
       if (this.done || this.marker!==marker || marker.isDestroyed()) return false
       beforeShow?.()
       marker.showInactive()
-      this.markerTimer=setTimeout(()=>this.clearPoint(),4800)
+      this.markerTimer=setTimeout(()=>{if(this.marker===marker)this.clearPoint()},4800)
       return marker.isVisible()
     } catch {if(this.marker===marker)this.clearPoint();return false}
   }
@@ -83,7 +83,7 @@ export class DesktopIndicators {
       if (this.done || this.marker !== outline || outline.isDestroyed()) return false
       beforeShow?.()
       outline.showInactive()
-      this.markerTimer = setTimeout(() => this.clearPoint(), 2800)
+      this.markerTimer = setTimeout(() => { if (this.marker === outline) this.clearPoint() }, 2800)
       return outline.isVisible()
     } catch { if (this.marker === outline) this.clearPoint(); return false }
   }
@@ -178,14 +178,19 @@ export class DesktopIndicators {
   }
   private clearPoint(): void {
     clearTimeout(this.markerTimer)
+    this.markerTimer = undefined
     if (this.marker && !this.marker.isDestroyed()) this.marker.destroy()
     this.marker = undefined
   }
-  close(keepLastPoint = false): void {
+  /** A completed lesson can leave its last visible hint briefly. Its owner
+   * can still dismiss that hint on navigation, revocation or reselection. */
+  close(keepLastPoint = false): (() => void) | undefined {
     if (this.done) return
     this.done = true
     if (this.shortcut) globalShortcut.unregister(this.shortcut)
     if (!keepLastPoint || !this.markerTimer) this.clearPoint()
     if (this.monitor && !this.monitor.isDestroyed()) this.monitor.destroy()
+    this.monitor = undefined
+    if (this.marker) return this.clearPoint.bind(this)
   }
 }

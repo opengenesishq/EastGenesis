@@ -68,11 +68,18 @@ let preparing: Picker | undefined
 // Only the most recent window may be offered locally for a short follow-up.
 // A practice hint contains an opaque control identity and an enumerated or
 // numeric state. Opening a one-shot check requires an explicit user action.
-let recent: { owner: WebContents; id: string; target: NativeTarget; until: number; timer: NodeJS.Timeout
-  phase:'stopped'|'ended'; sequence:number; hint?: PracticeHint; watch?: AbortController } | undefined
+let recent: { owner: WebContents; id: string; target: NativeTarget; until: number; steadyUntil: number; timer: NodeJS.Timeout
+  phase:'stopped'|'ended'; sequence:number; hint?: PracticeHint; watch?: AbortController; dismiss?: () => void } | undefined
 let revokeGeneration = 0
+function returnTimeLeft(prior: NonNullable<typeof recent>): number {
+  const left = Math.min(prior.until - Date.now(), prior.steadyUntil - performance.now())
+  if (left > 0 && recent === prior) return left
+  if (recent === prior) clearRecent()
+  return 0
+}
 function clearRecent(): void {
   recent?.watch?.abort()
+  recent?.dismiss?.()
   if (recent) clearTimeout(recent.timer)
   recent = undefined
 }
@@ -138,6 +145,7 @@ function requireOwner(picker: Picker): void {
 }
 function newPicker(owner: WebContents): Picker {
   recent?.watch?.abort()
+  if (recent?.owner === owner) recent.dismiss?.()
   if (running || preparing) throw new Error('已有桌面协作，请先接管或等待结束。')
   discard(owner,undefined,'superseded')
   const picker: Picker = { owner, busy:true, bridge:new WindowsAssistBridge(), indicators:new DesktopIndicators(),
@@ -150,7 +158,7 @@ function newPicker(owner: WebContents): Picker {
 // Only a live renderer in the original window may use the one-shot hint.
 async function practice(owner: WebContents, id: unknown): Promise<PracticeResult> {
   const prior=recent
-  if (!prior || prior.owner!==owner || prior.id!==id || Date.now()>=prior.until ||
+  if (!prior || prior.owner!==owner || prior.id!==id || !returnTimeLeft(prior) ||
     !prior.hint || prior.watch || running || preparing || pickers.size) return 'unavailable'
   assertEnabled()
   requireInspection(prior.target)
@@ -162,10 +170,10 @@ async function practice(owner: WebContents, id: unknown): Promise<PracticeResult
   const close=():void=>bridge.close()
   watch.signal.addEventListener('abort',close,{once:true})
   let timedOut=false
-  const duration=Math.min(30_000,prior.until-Date.now())
+  const duration=Math.min(30_000,returnTimeLeft(prior))
   const timer=setTimeout(()=>{timedOut=true;watch.abort()},duration)
   const allowed=():boolean=> !owner.isDestroyed() && recent===prior && prior.watch===watch &&
-    Date.now()<prior.until && !running && !preparing && pickers.size===0 &&
+    returnTimeLeft(prior)>0 && !running && !preparing && pickers.size===0 &&
     canInspect(prior.target) && canInspect(prior.target,'gui_point')
   try {
     const result=await watchPractice(hint,()=>bridge.practiceState(prior.target,hint.scope),
@@ -183,7 +191,7 @@ async function practice(owner: WebContents, id: unknown): Promise<PracticeResult
 
 async function reopen(owner: WebContents, id: unknown) {
   const prior=recent
-  if (!prior || prior.owner!==owner || prior.id!==id || Date.now()>=prior.until || running || preparing) {
+  if (!prior || prior.owner!==owner || prior.id!==id || !returnTimeLeft(prior) || running || preparing) {
     throw new Error('原窗口快捷入口已失效，请重新选择。')
   }
   assertEnabled()
@@ -513,17 +521,43 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
         try { indicators.updateMission(entry,zh) } catch { takeOver() }
       }
     }
-    const takeOver = (): void => {
+    const interrupted = (): void => {
       if (stopping || running?.id !== id) return
       stopping = true
       pendingWrite = mission.pendingWriteRef
-      stopDesktopTurn(id)
       indicators.close()
       emit({phase:'stopped'})
+    }
+    const takeOver = (): void => {
+      if (stopping || running?.id !== id) return
+      stopDesktopTurn(id)
       void sessionManager.interrupt(id).catch(() => { /* already revoked at dispatch */ })
     }
-    const mission = new DesktopMission(mode,bridge,target,scoped,(rect,ref,view,visible) =>
-      visible ? indicators.point(rect,ref) : indicators.diagram(view,ref,getSettings().language==='zh'), emit, Date.now, step?.goal)
+    const assertOwner = (): void => {
+      if (owner.isDestroyed() || running?.id !== id || stopping) throw new Error('桌面授权已失效。')
+      assertEnabled()
+      assertReceiver()
+      requireInspection(target)
+    }
+    let guideInvalidated = false
+    const checkGuide = (): void => {
+      try {
+        assertOwner()
+        if (!mission.active) throw new DesktopBridgeError('cancelled')
+        requireInspection(target,'gui_point')
+      } catch (error) {
+        guideInvalidated = true
+        takeOver()
+        throw error
+      }
+    }
+    const mission = new DesktopMission(mode,bridge,target,scoped,(rect,ref,view,visible) => {
+      // Both native positioning and loading the indicator yield to the event
+      // loop. Neither a late result nor a changed policy may show a marker.
+      checkGuide()
+      return visible ? indicators.point(rect,ref,checkGuide)
+        : indicators.diagram(view,ref,getSettings().language==='zh',checkGuide)
+    }, emit, Date.now, step?.goal)
     const messageId = 'desktop-assist:' + randomUUID()
     const timer = setTimeout(takeOver,10*60_000)
     const generation = revokeGeneration
@@ -532,17 +566,18 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
     let dispatched = false
     const finish = (): void => {
       clearTimeout(timer)
-      indicators.close(!stopping)
+      const dismiss = indicators.close(!stopping)
       if (running?.id === id) running = undefined
       pendingWrite ??= mission.pendingWriteRef
       const phase = stopping ? 'stopped' : 'ended'
       let returnUntil: number | undefined
-      if (dispatched && generation===revokeGeneration && !owner.isDestroyed() && getSettings().guiAutomationEnabled && canInspect(target)) {
+      if (dispatched && !guideInvalidated && generation===revokeGeneration && !owner.isDestroyed() && getSettings().guiAutomationEnabled && canInspect(target)) {
         clearRecent()
         returnUntil=Date.now()+120_000
-        recent={ owner, id, target, phase, sequence:sequence+1, until:returnUntil, timer:setTimeout(clearRecent,120_000),
+        const timer = setTimeout(() => { if (recent?.timer === timer) clearRecent() }, 120_000)
+        recent={ owner, id, target, phase, sequence:sequence+1, until:returnUntil, steadyUntil:performance.now()+120_000, timer, dismiss,
           hint:!stopping && mode==='guide' ? mission.practice : undefined }
-      }
+      } else dismiss?.()
       emit({phase,returnUntil,practice:recent?.id===id ? recent.hint?.kind : undefined})
       finished = true
     }
@@ -556,12 +591,7 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
         requireFreshPreview(map)
         admitted = true
       },
-      assertOwner() {
-        if (owner.isDestroyed() || running?.id !== id || stopping) throw new Error('桌面授权已失效。')
-        assertEnabled()
-        assertReceiver()
-        requireInspection(target)
-      }, finish })
+      assertOwner, interrupted, finish })
     running = {owner,id,takeOver}
     shortcut = await indicators.start(window,zh,takeOver,false,()=>{
       if (started && !stopping && running?.id===id && !owner.isDestroyed()) owner.send('desktop-assist:return',id)

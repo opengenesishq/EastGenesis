@@ -1,0 +1,201 @@
+// Production footer, event reducer, keyboard actions and one-shot checking.
+// No OS input, real windows, permission grants, provider or native bridge.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { basename,join,relative } from 'node:path'
+import { mkdirSync,mkdtempSync,realpathSync,writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { setPriority,constants } from 'node:os'
+
+const root=fileURLToPath(new URL('../',import.meta.url))
+const shell=realpathSync(process.env.EG_CHROME||'')
+assert.match(basename(shell),/^chrome-headless-shell(?:\.exe)?$/i)
+setPriority(0,constants.priority.PRIORITY_BELOW_NORMAL)
+const base=join(root,'tmp/r404')
+mkdirSync(base,{recursive:true})
+const run=mkdtempSync(join(base,'desktop-pause-ui-'))
+const home=join(run,'home'),tmp=join(run,'tmp')
+mkdirSync(home)
+mkdirSync(tmp)
+Object.assign(process.env,{HOME:home,USERPROFILE:home,LOCALAPPDATA:home,APPDATA:home,
+  TMP:tmp,TEMP:tmp,TMPDIR:tmp,EG_CHROME:shell,GOMAXPROCS:'1',ELECTRON_OVERRIDE_DIST_PATH:tmp})
+const {offlineRenderer}=await import('./fixtures/r404-offline-renderer.mjs')
+const baseline=process.argv.includes('--baseline')?'6e171de95a5c4c295f121c58eef875e9b7fdf6c9':null
+const report={baseline,loaded:[],checks:[]}
+const plugins=baseline?[{name:'desktop-reference',setup(build){
+  build.onLoad({filter:/[\\/]desktop-assist[\\/](PracticeCheck|DesktopAssist)\.tsx$/},args=>{
+    const file=relative(root,args.path).split('\\').join('/')
+    const contents=execFileSync('git',['show',baseline+':'+file],{cwd:root,windowsHide:true,
+      env:{...process.env,GIT_NO_LAZY_FETCH:'1',GIT_TERMINAL_PROMPT:'0'}})
+    report.loaded.push(file)
+    return {contents,loader:'tsx'}
+  })
+}}]:[]
+async function exercise([page,other]){
+  if(baseline)assert.equal(report.loaded.length,2)
+  await page.waitForFunction(()=>window.demo.ready())
+  const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  const run=async(command,...args)=>{
+    const result=await page.evaluate((command,args)=>window.demo[command](...args),command,args)
+    await settle()
+    return result
+  }
+  const snapshot=()=>page.evaluate(()=>window.demo.snapshot())
+  const key=async(selector,button='Enter')=>{
+    if(!await page.$(selector))return
+    await page.focus(selector)
+    await page.keyboard.press(button)
+    await settle()
+  }
+  for(const language of ['zh','en']){
+    await page.setViewport({width:language==='zh'?360:460,height:650})
+    const check=(name,ok)=>report.checks.push({language,name,ok:!!ok})
+    const begin=(practice=false)=>run('start',language,practice)
+    const emit=(...args)=>run('emit',...args)
+    const end=(...args)=>run('settle',...args)
+    const start='[data-start-practice]',stop='[data-stop-practice]',take='[data-assist-take-over]'
+    const first=await begin(true)
+    check('practice offered after a real guide event',(await snapshot()).check==='ready')
+    await key(start)
+    let s=await snapshot()
+    check('one check, no new selection while active',s.check==='watching'&&s.checks===1&&!s.canReturn)
+    await key(stop,'Space')
+    await key(stop,'Enter')
+    s=await snapshot()
+    check('one stop intent while waiting for acknowledgement',s.stops===1&&!s.canStop)
+    await end('check',true,'on')
+    s=await snapshot()
+    check('early result cannot overtake explicit stop',s.check!=='on'&&!s.canReturn)
+    await end('stopping',true)
+    s=await snapshot()
+    check('confirmed stop releases the footer',s.check==='cancelled'&&s.canReturn)
+    await begin(true)
+    await key(start)
+    await key(stop)
+    await end('stopping',true)
+    await end('check',true,'on')
+    s=await snapshot()
+    check('late readback cannot overwrite stop',s.check==='cancelled'&&s.stops===1&&s.canReturn)
+    await begin(true)
+    await key(start)
+    await key(stop)
+    await end('stopping',false)
+    s=await snapshot()
+    check('failed stop is visible and retryable',s.canStop&&!s.canReturn&&!s.content.includes('private transport details')&&
+      s.content.includes(language==='zh'?'重试':'try again'))
+    await key(stop)
+    await end('stopping',true)
+    await end('check',true,'on')
+    s=await snapshot()
+    check('retry stop without another read',s.check==='cancelled'&&s.stops===2&&s.checks===1)
+    await begin(true)
+    await key(start)
+    await end('check',true,'on')
+    s=await snapshot()
+    check('normal one-shot result retained',s.check==='on'&&s.stops===0&&s.canReturn)
+    await begin(true)
+    await key(start)
+    await run('switch',language)
+    await end('check',true,'on')
+    s=await snapshot()
+    check('switching tasks cancels old check',!s.check&&s.stops===1)
+    await begin(true)
+    await key(start)
+    await emit('ended',4,{practiceStopped:true})
+    await end('check',true,'on')
+    s=await snapshot()
+    check('revoked access hides return and late practice',s.check==='cancelled'&&!s.canReturn)
+    const id=await begin()
+    await emit('waiting',2,{action:'synthetic',ref:'1.1'})
+    await run('returnTo','unrelated')
+    check('ignore foreign return',!(await snapshot()).navigation)
+    await run('returnTo',id)
+    check('active return stays available',(await snapshot()).navigation===1)
+    await key(take)
+    await key(take,'Space')
+    check('duplicate takeover sends once',(await snapshot()).takeovers===1)
+    await emit('stopped',3,{ref:'1.1',verification:'unconfirmed'})
+    await end('takeover',false)
+    s=await snapshot()
+    check('late failure cannot replace terminal receipt',s.phase==='stopped'&&!s.alert&&!s.canTakeOver)
+    check('uncertain action is never marked complete',s.content.includes(language==='zh'?'勿重复执行':'do not retry'))
+    await emit('stopped',4,{ref:'1.1',verification:'unconfirmed',returnUntil:Date.now()+120000})
+    check('terminal follow-up can offer a new preview',(await snapshot()).canReturn)
+    await run('returnTo',id)
+    check('ended return cannot select a live task',(await snapshot()).navigation===1)
+    await emit('executing',2)
+    check('lower sequence ignored',(await snapshot()).phase==='stopped')
+    await emit('running',1)
+    check('duplicate running cannot revive stopped session',(await snapshot()).phase==='stopped')
+    const next=await begin()
+    await emit('waiting',2)
+    await emit('running',1,{},first)
+    s=await snapshot()
+    check('old start cannot displace current takeover',s.phase==='waiting'&&s.canTakeOver)
+    await emit('executing',3,{},next)
+    await emit('ended',4,{},next)
+    await begin()
+    await key(take)
+    await end('takeover',false)
+    s=await snapshot()
+    check('active failure offers safe retry',!!s.alert&&s.canTakeOver&&!s.content.includes('private transport details'))
+    await key(take)
+    await emit('stopped',2)
+    await end('takeover',true)
+    s=await snapshot()
+    check('retry ends without stale warning',s.phase==='stopped'&&!s.alert&&s.takeovers===2)
+    check('no side effects',s.forbidden.length===0)
+  }
+  const check=(name,ok)=>report.checks.push({language:'zh/en',name,ok:!!ok})
+  const second=async(command,...args)=>{
+    const result=await other.evaluate((command,args)=>window.demo[command](...args),command,args)
+    await other.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+    return result
+  }
+  await other.waitForFunction(()=>window.demo.ready())
+  const left=await run('start','zh',true)
+  const right=await second('start','en')
+  await second('emit','waiting',2)
+  await key('[data-start-practice]')
+  check('first page starts one local practice',(await snapshot()).check==='watching')
+  check('second page retains independent takeover',(await second('snapshot')).canTakeOver)
+  await second('returnTo',left)
+  check('foreign return cannot select another page',(await second('snapshot')).navigation===0)
+  await other.focus('[data-assist-take-over]')
+  await other.keyboard.press('Enter')
+  await second('emit','stopped',3)
+  check('second page takes over its task',(await second('snapshot')).takeovers===1)
+  check('other takeover leaves practice intact',(await snapshot()).check==='watching'&&!(await snapshot()).stops)
+  await key('[data-stop-practice]')
+  await run('switch','zh')
+  check('unmount pending stop does not send it twice',(await snapshot()).stops===1)
+  await run('start','zh')
+  await run('emit','waiting',2)
+  await run('settle','check',true,'on')
+  await run('settle','stopping',false)
+  const a=await snapshot()
+  check('late practice responses do not replace a new task',a.phase==='waiting'&&a.canTakeOver&&!a.check&&!a.alert)
+  await second('settle','takeover',false)
+  const b=await second('snapshot')
+  check('second page retains receipt without late error',b.phase==='stopped'&&!b.alert)
+  await second('emit','executing',4,{},right)
+  check('newer sequence cannot revert terminal phase',(await second('snapshot')).phase==='stopped')
+  await run('emit','ended',3)
+  await run('emit','running',1,{},left)
+  check('first task cannot replace a later finished task',(await snapshot()).phase==='ended')
+  check('no control processing crossed pages',a.takeovers===0&&b.checks===0&&b.stops===0)
+  check('both pages remain isolated',!a.forbidden.length&&!b.forbidden.length)
+}
+console.log('Evidence',relative(root,run))
+try {
+  report.environment=await offlineRenderer({entry:join(root,'scripts/verify-r404-desktop-pause.jsx'),plugins,panes:2},exercise)
+  const failed=report.checks.filter(check=>!check.ok)
+  console.log(JSON.stringify({passed:report.checks.length-failed.length,total:report.checks.length,
+    ...report.environment,failed:failed.map(check=>check.language+' '+check.name)}))
+  if(failed.length)process.exitCode=1
+} catch(error) {
+  report.failure=String(error?.message).slice(0,350)
+  throw error
+} finally {
+  writeFileSync(join(run,'result.json'),JSON.stringify(report,null,2),{flag:'wx'})
+}

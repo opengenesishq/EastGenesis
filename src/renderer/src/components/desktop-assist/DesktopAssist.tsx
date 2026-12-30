@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { CircleStop, MonitorCog, MousePointer2, X } from 'lucide-react'
 import type { DesktopAssistEvent } from '../../../../shared/desktop-assist-types'
@@ -10,6 +10,9 @@ import './desktop-assist.css'
 
 const Panel = lazy(() => import('./DesktopAssistPanel'))
 let current: DesktopAssistEvent[] = []
+// Each desktop session has exactly one turn. Remember only recent ids, never
+// labels or contents, so a repeated start cannot displace a newer session.
+const started = new Set<string>()
 const listeners = new Set<() => void>()
 const snapshot = (): DesktopAssistEvent[] => current
 function subscribe(listener: () => void): () => void {
@@ -18,8 +21,13 @@ function subscribe(listener: () => void): () => void {
 }
 function receive(update: DesktopAssistEvent): void {
   const last = current.at(-1)
-  if (update.phase === 'running') current = []
-  else if (last?.sessionId !== update.sessionId || last.sequence >= update.sequence) return
+  if (update.phase === 'running') {
+    if (started.has(update.sessionId)) return
+    started.add(update.sessionId)
+    if (started.size > 128) started.delete(started.values().next().value!)
+    current = []
+  } else if (last?.sessionId !== update.sessionId || last.sequence >= update.sequence ||
+      ((last.phase === 'stopped' || last.phase === 'ended') && update.phase !== last.phase)) return
   current = [...current.slice(-31),update]
   for (const listener of listeners) listener()
 }
@@ -101,10 +109,27 @@ export function DesktopAssistProgress({id}:{id:string}): React.JSX.Element | nul
   const events = useSyncExternalStore(subscribe,snapshot)
   const [dismissed,setDismissed] = useState(false)
   const [error,setError] = useState('')
+  const requested = useRef(false)
+  const [pending,setPending] = useState(false)
   const zh = useStore(state=>state.settings.language==='zh')
   const last = events.at(-1)
   if (!last || last.sessionId !== id || dismissed) return null
   const terminal = ['ended','stopped'].includes(last.phase)
+  const takeOver = async (): Promise<void> => {
+    if (terminal || requested.current) return
+    requested.current = true
+    setPending(true)
+    setError('')
+    try {
+      await window.agentDesk.takeOverDesktop(id)
+    } catch {
+      const live = snapshot().at(-1)
+      if (live?.sessionId !== id || live.phase === 'ended' || live.phase === 'stopped') return
+      requested.current = false
+      setPending(false)
+      setError(zh?'请核对当前状态。':'Check current status.')
+    }
+  }
   const action = events.filter(e=>e.ref || e.action).at(-1)
   const status = last.phase === 'waiting' ? (zh?'等待你确认':'Waiting for your decision')
     : last.phase === 'executing' ? (zh?'正在处理':'Working')
@@ -124,12 +149,12 @@ export function DesktopAssistProgress({id}:{id:string}): React.JSX.Element | nul
   return <div className="desktop-assist-progress" data-assist-phase={last.phase}>
     <MousePointer2 size={15} aria-hidden="true"/>
     <div role="status"><strong>{status}</strong> {terminal && !label ? '' : action?.label} {label}
-      {error && <span role="alert">{error}</span>}
+      {!terminal && error && <span role="alert">{error}</span>}
     </div>
     {terminal
       ? <EGButton variant="ghost" size="sm" aria-label={zh?'收起':'Dismiss'} icon={<X size={14}/>} onClick={()=>setDismissed(true)}/>
       : <EGButton variant="danger" size="sm" icon={<CircleStop size={15}/>} data-assist-take-over
-          onClick={()=>void window.agentDesk.takeOverDesktop(id).catch(()=>setError(zh?'请核对当前状态。':'Check current status.'))}>
+          disabled={pending} onClick={()=>void takeOver()}>
         {zh?'接管':'Take over'}
       </EGButton>}
   </div>

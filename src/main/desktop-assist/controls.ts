@@ -197,6 +197,8 @@ export class DesktopMission {
   private readonly spent = new Set<string>()
   private handedOff = false
   private readonly expires: number
+  private readonly started = performance.now()
+  private expired = false
   constructor(
     readonly mode: DesktopAssistMode,
     private readonly bridge: WindowBridge,
@@ -210,7 +212,14 @@ export class DesktopMission {
     this.expires = now() + 10 * 60_000
   }
 
-  get active(): boolean { return !this.halted && this.now() < this.expires }
+  get active(): boolean {
+    if (this.halted || this.expired) return false
+    // A pending timer is not authorization. A suspended process and a wall
+    // clock adjustment must not extend a mission or revive a spent deadline.
+    const elapsed = performance.now() - this.started
+    if (!(elapsed >= 0 && elapsed < 10 * 60_000 && this.now() < this.expires)) this.expired = true
+    return !this.expired
+  }
   get observation(): DesktopObservation { return this.map.observation }
   /** Closing a bridge cannot undo a write already handed to the native app. */
   get pendingWriteRef(): string | undefined { return this.writeRef }

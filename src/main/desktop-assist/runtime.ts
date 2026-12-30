@@ -71,6 +71,8 @@ interface Binding {
   previewCurrent(): boolean
   /** Only at admission. Follow-up tool checks use the mission deadline. */
   assertAdmission(): void
+  /** The task page can interrupt independently of the floating strip. */
+  interrupted(): void
   finish(): void
   runId?: string
   stopped?: boolean
@@ -116,15 +118,19 @@ export function bindDesktopSend(meta: SessionMeta, messageId: string | undefined
 
 export function stopDesktopTurn(id: string): void {
   const binding = bindings.get(id)
-  if (!binding) return
+  if (!binding || binding.stopped) return
   binding.stopped = true
   binding.mission.stop()
+  binding.interrupted()
 }
 
 export function endDesktopTurn(id: string, runId?: string): void {
   const binding = bindings.get(id)
   if (!binding || (runId && runId !== binding.runId)) return
-  stopDesktopTurn(id)
+  // A normally completed lesson may keep the already visible marker until
+  // its short timer expires. An interruption removes it immediately.
+  binding.stopped = true
+  binding.mission.stop()
   bindings.delete(id)
   binding.finish()
 }
@@ -209,5 +215,10 @@ export async function runDesktopCall(
   if (!binding || !inspectDesktopCall(meta,runId,name,input) || signal?.aborted || !authorize()) {
     return {ok:false,output:'桌面操作已取消。'}
   }
-  return binding.mission.execute(name,input,invocation,signal,attempt)
+  const abort = (): void => {
+    if (bindings.get(meta.id) === binding) stopDesktopTurn(meta.id)
+  }
+  signal?.addEventListener('abort', abort, { once: true })
+  try { return await binding.mission.execute(name,input,invocation,signal,attempt) }
+  finally { signal?.removeEventListener('abort', abort) }
 }
