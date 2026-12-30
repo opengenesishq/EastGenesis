@@ -61,3 +61,7 @@ node scripts/verify-r404-durable-inventory.mjs
 ```
 
 [新增检查](../../scripts/verify-r404-durable-inventory.mjs)共 16 项，含 7 项反例。它另行核对调用者、排他发布、临时豁免和 Git 目录归属，拒绝把真实数据标成临时文件、填错委托、把普通改名说成已同步、凭空提升恢复等级或将预演配置写回项目。此结果不覆盖设备断电、崩溃后真实重启及人工验收。
+
+## 后续修复
+
+首次登记提交 `6c44b27` 保留了 9 个缺口。[Code Forge 验证回执](code-forge-receipts.md)改为排他发布后，原门禁在 `test-results/durable-write-inventory/2026-12-30T08-26-00-015Z/report.json` 再次通过 13 项。归属检查也通过 16 项，并新增对回执委托路径的核对。仍有 149 个模块、677 处调用。112 项已实现待验证、29 项豁免、8 个缺口，含原 3 个格式版本缺口，0 项标记为已验证恢复，`requirementStatus=open`。

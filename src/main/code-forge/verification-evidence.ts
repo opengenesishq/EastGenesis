@@ -47,9 +47,18 @@ export function finishCodeForgeVerification(capture: CodeForgeVerificationCaptur
     outputDigest: stableValueDigest(result.output), exitCode: result.exitCode, commandTermination: result.commandTermination }
   const serializable = JSON.parse(JSON.stringify(body)) as Omit<VerificationReceipt, 'digest'>
   const file = assertReceiptPath(capture, true)
-  try { lstatSync(file); throw new Error('此工具调用已有冻结验证记录，不能覆盖') }
+  const conflict = '此工具调用已有冻结验证记录，不能覆盖'
+  try { lstatSync(file); throw new Error(conflict) }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
-  writeDurableFileSync(file, JSON.stringify({ ...serializable, digest: stableValueDigest(serializable) }))
+  // The preflight check gives a clear error for existing paths. Only an
+  // exclusive publication can preserve the first receipt if a writer races it.
+  try {
+    writeDurableFileSync(file, JSON.stringify({ ...serializable, digest: stableValueDigest(serializable) }), { replace: false })
+  } catch (error) {
+    const failure = error as NodeJS.ErrnoException | undefined
+    if (failure?.code === 'EEXIST' && failure.syscall === 'link') throw new Error(conflict, { cause: error })
+    throw error
+  }
 }
 
 /** Missing/stale records explain a skipped result; shell stdout can never create a passed receipt. */

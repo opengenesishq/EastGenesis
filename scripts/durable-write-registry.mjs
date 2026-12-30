@@ -67,11 +67,10 @@ export const DURABLE_WRITE_REGISTRY = [
     'Writes preferences, pruned history and download state to three separate JSON files.',
     'The preferences revision protects changes. The files lack a schema version, and history and downloads are bare arrays.'
   ),
-  gap(
-    'src/main/code-forge/verification-evidence.ts', 'VerificationReceipt', '1', 'atomic_fsync_rename',
-    'Binds verification to the native run, tool call, source observations and digests of the command and result.',
-    'The existing-file check precedes a separate replacing write. A racing receipt could be overwritten between those operations.',
-    'audit_log'
+  audit(
+    'src/main/code-forge/verification-evidence.ts', 'VerificationReceipt', '1', 'delegated_atomic', 'implemented_unverified',
+    'Exclusively publishes the first receipt per native run and tool call, binding the source version, command and result digests.',
+    { delegate: 'src/main/durable-file.ts' }
   ),
   journal(
     'src/main/git/pull-request-workspace-service.ts', 'PullRequestWorkspaceSnapshot, PullRequestWorkspaceEvidence and SelectionReceipt',

@@ -58,8 +58,8 @@ const purgeDelegates = new Map([
   ['data-lifecycle/task-execution-authority-data-files.ts', ['purgeTaskExecutionAuthorityFiles']],
   ['media/media-files.ts', ['purgeLegacyMediaProviderOutputFiles', 'purgeMediaProjectFiles']]
 ])
-const exclusive = ['data-lifecycle/preparation-portability.ts', 'data-lifecycle/submission-receipt-portability.ts',
-  'ipc/composer-review-handlers.ts']
+const exclusive = ['code-forge/verification-evidence.ts', 'data-lifecycle/preparation-portability.ts',
+  'data-lifecycle/submission-receipt-portability.ts', 'ipc/composer-review-handlers.ts']
 function assertDelegate(entry, file, delegate) {
   assert.equal(entry.strategy, 'delegated_atomic', file)
   assert.equal(entry.delegate, main(delegate), file)
@@ -75,7 +75,7 @@ check('five removal helpers identify their real callers', () => {
     }
   }
 })
-check('exclusive imports and user saves have an actual no-replace delegate', () => {
+check('exclusive receipts, imports and user saves have an actual no-replace delegate', () => {
   for (const file of exclusive) {
     assertDelegate(writers.get(file), file, 'durable-file.ts')
     assert.match(source(file), /writeDurableFile(?:Sync)?\([^\n]*replace:\s*false/)
