@@ -17,7 +17,93 @@ const noFailures = r => none(r.failures)
 const noTransport = r => r.network === 0 && none(r.failed)
 const offlineRenderer = (r, panes) => r.panes === panes && r.network === 0 && r.rendererErrors === 0 && r.shutdown === 'normal'
 const singleRenderer = r => offlineRenderer(r, 1)
+const restoredRoutes = r => noFailures(r) && r.rows.length === 16 &&
+  new Set(r.rows.map(row => row.name + '/' + row.phase)).size === 16 &&
+  r.rows.every(row => row.network === 0 && row.unexpected === 0 && row.actions === 0 &&
+    row.automatic === 0 && row.audit === true && row.sealed === true && row.redacted === true)
+const memoryMatrix = (variant, size) => exact(size, r => r.suite === 'r404-memory-continuity' &&
+  r.variant === variant && r.mode === 'current' && r.synthetic === true && r.processes === 3 &&
+  noTransport(r) && none(r.indeterminate) && r.compression.length === 3 &&
+  r.compression.some(row => row.id === 'C.pack' && row.summaries > 0 && row.savedInThisTurn) &&
+  r.compression.some(row => row.id === 'C.restore' && row.summaries > 0 && row.savedInThisTurn))
+const argumentReview = (r, n) => r.tested === 144*n && r.accepted === 144*n && r.exact === 144*n &&
+  r.missed === 0 && r.correctRejected === 0 && r.unexpected === 0 && r.faultyHints === 24*n &&
+  r.intendedHints === 12*n && r.otherHints === 0
+const trials = (rows, count) => rows.length === count &&
+  rows.every(row => typeof row.id === 'string' && row.id.length > 0) && new Set(rows.map(row => row.id)).size === count
+const inlineResults = text => {
+  const lines = text.split('\n').filter(line => line.startsWith('{'))
+  try {
+    return lines.length === 3 && ['chat','responses','messages'].every((kind, i) => {
+      const report = JSON.parse(lines[i])
+      const a = report.first, b = report.second
+      return report.kind === kind && a.projects === 22 && a.requests === 154 && a.calls === 132 &&
+        a.writes === 44 && a.readbacks === 44 && a.pre === 20 && a.post === 2 && a.misplaced === 0 &&
+        a.maxBytes <= 203 && a.cases === 2816 && a.wrong === 366 && a.failed === 8 && a.failures.length === 8 &&
+        b.projects === 2 && b.requests === 14 && b.calls === 12 && b.writes === 4 && b.readbacks === 4 &&
+        b.pre === 2 && b.post === 0 && b.misplaced === 0 && b.maxBytes <= 203 && b.cases === 256 &&
+        b.wrong === 0 && b.failed === 0 && none(b.failures)
+    }) && text.endsWith('}')
+  } catch { return false }
+}
 const completion = new Map(Object.entries({
+  'verify-r404-handoff-authors': [exact(45, r => noTransport(r) && r.revision === 'worktree' && r.processes === 2)],
+  'verify-r404-memory-continuity': [memoryMatrix('original', 54)],
+  'memory-compression-wide': [memoryMatrix('wide', 3)],
+  'memory-compression-compact': [memoryMatrix('compact', 3)],
+  'verify-r404-memory-projection': [exact(29, r => noTransport(r) && r.firstProbe === false &&
+    new Set(r.sends.map(s => s.protocol)).size === 3 && r.sends.every(s => s.requests > 0 && s.reads > 0))],
+  'verify-r404-memory-actions': [/memory-actions 41\/41 passed; network 0$/],
+  'verify-r404-memory-authority': [/memory-authority 33\/33 passed; network 0$/],
+  'memory-authority-barriers': [/memory-barriers 53\/53 passed; network 0$/],
+  'verify-r404-desktop-pause': [exact(100, r => none(r.failed))],
+  'verify-r404-desktop-cancel': [exact(55, r => none(r.failed))],
+  'verify-r404-desktop-snapshot': [exact(80, r => none(r.failed))],
+  'verify-r404-desktop-prewarm': [exact(67, r => none(r.failed))],
+  'desktop-pause-ui': [exact(60, r => none(r.failed) && offlineRenderer(r, 2))],
+  'desktop-pause-link': [exact(86, r => none(r.failed) && singleRenderer(r))],
+  'desktop-cancel-ui': [exact(142, r => none(r.failed) && offlineRenderer(r, 2))],
+  'desktop-discovery': [exact(42, r => noTransport(r) && r.rendererErrors === 0 && r.trials === 3 && r.shutdown === 'normal')],
+  'verify-r404-health-storage': [exact(28, r => noFailures(r) && r.readers === 3)],
+  'verify-r404-health-status': [exact(80, r => noFailures(r) && r.surfaces === 2)],
+  'verify-r404-health-queue': [exact(12, noFailures)],
+  'verify-r404-knowledge-selectors': [terminalObject(r => r.checks === 37 && r.passed === 37 && noFailures(r))],
+  'verify-r404-health-quit': [exact(27, noFailures)],
+  'verify-r404-key-completion': [exact(32, r => noFailures(r) && r.requests === 7 && r.network === 0)],
+  'verify-r404-routing-preflight': [exact(400, r => noFailures(r) && r.requests === 10 && r.network === 0)],
+  'verify-r404-dispatch-ledger': [exact(126, r => noFailures(r) && r.requests === 14 && r.network === 0)],
+  'verify-r404-bindings-guards': [terminalObject(r => r.ast === 40 && r.malformed === 16 &&
+    r.scenarios.join('/') === 'confirmed/revoked/stale/preview/changed' && r.rendering.join('/') === 'zh/en')],
+  'verify-r404-bindings-read': [terminalObject(r => r.baseline === false && r.distinctFiles === 48 && r.matched === 48 &&
+    r.newHints === 48 && r.controls === 25 && r.falseHints === 0 && r.actualToolReads === 24 &&
+    r.actualToolHints === 24 && r.actualToolReadbackHints === 0 && r.additionalPositive === 5)],
+  'verify-r404-bindings-tools': [terminalObject(r => noFailures(r) && argumentReview(r.proposals, 2) &&
+    argumentReview(r.receipts, 1) && argumentReview(r.projection, 1) && r.runs.readback === 144 &&
+    r.runs.afterFailed === 24 && r.runs.afterPassed === 120 && r.runs.examples === 7488 && r.runs.afterWrong === 672)],
+  'verify-r404-assertions-oracle': [terminalObject(({totals:t,rows}) => trials(rows, 14) &&
+    t.projects === 14 && t.holdoutPerPhase === 2268 && t.firstAssertionPass === 4 && t.firstBusinessPass === 2 &&
+    t.firstWrong === 822 && t.firstFalseGreen === 2)],
+  'verify-r404-assertions-scale': [terminalObject(r => r.allowed === 18 && r.unchanged === 18 && r.abstained === 69)],
+  'verify-r404-assertions-first': [terminalObject(({totals:t,rows,hinted}) => trials(rows, 14) && hinted === 14 &&
+    t.projects === 14 && t.tests === 14 && t.verifiedFiles === 28 && t.assertionPass === 4 && t.businessPass === 2 &&
+    t.falseGreen === 2 && t.wrong === 822)],
+  'verify-r404-bindings-assertions': [terminalObject(({totals:t,rows}) => trials(rows, 14) &&
+    t.projects === 14 && t.probes === 70 && t.writes === 6 && t.retests === 6 && t.firstWrong === 822 &&
+    t.firstPass === 4 && t.firstBusiness === 2 && t.finalPass === 10 && t.finalBusiness === 6 &&
+    t.finalFalseGreen === 4 && t.finalWrong === 486)],
+  'verify-r404-test-continuity': [terminalObject(r => r.projects === 14 && r.failedPreserved === 10 &&
+    r.historical === 4 && r.stale === 4 && r.coverage === 4 && r.restored === 4)],
+  'verify-r404-test-display': [terminalObject(r => r.misleading === 0 && r.invalid === 16 &&
+    r.otherStatuses === 10 && r.restored === 2)],
+  'verify-r404-test-ownership': [terminalObject(r => r.leaks === 0 && r.late === 0 && r.missed === 0 && r.unrelated === 0)],
+  'verify-r404-test-events': [/Original subscribers, exact recipient, task scope, destroyed views and cleanup passed$/],
+  'verify-r404-inline-oracle': [terminalObject(r => r.projects === 22 && r.files === 44 && r.inputs === 2816 &&
+    r.initialFailed === 24 && r.defaultFailed === 22 && r.initialWrong === 1326 && r.defaultWrong === 1146)],
+  'verify-r404-inline-guards': [terminalObject(r => r.staticCases === 88 && r.headings === 11 &&
+    r.fileScenarios === 7 && r.passed === true)],
+  'verify-r404-inline-tools': [inlineResults],
+  'verify-r404-memory-rollback': [/memory-rollback 24\/24 passed; network 0$/],
+  'verify-r404-memory-revisions': [/memory-revisions 31\/31 passed; network 0$/],
   'verify-r404-resource-budget': [exact(32, r => noFailures(r) && r.network === 0 && r.requests === 3)],
   'verify-r404-resource-limits': [exact(13366, r => r.sections === 1214 && r.prefixes === 12150)],
   'resource-panel': [exact(42, r => noFailures(r) && singleRenderer(r))],
@@ -41,10 +127,9 @@ const completion = new Map(Object.entries({
     r.examplesPerPhase === 14976 && r.twins === 24 && r.beforeFailed === 288 && r.afterFailed === 48 && r.correct === 240)],
   'verify-r404-circuit': [exact(25, noFailures)],
   'verify-r404-circuit-runtime': [exact(49, r => noFailures(r) && r.network === 0)],
-  'verify-r404-route-restart': [exact(16, r => noFailures(r) && r.rows.length === 16 &&
-    new Set(r.rows.map(row => row.name + '/' + row.phase)).size === 16 &&
-    r.rows.every(row => row.network === 0 && row.unexpected === 0 && row.actions === 0 &&
-      row.automatic === 0 && row.audit === true && row.sealed === true && row.redacted === true))],
+  'verify-r404-route-restart': [exact(16, restoredRoutes)],
+  'verify-r404-route-restart-background': [exact(16, r => restoredRoutes(r) &&
+    r.rows.every(row => row.history === 'background' && row.providersWithResults > 0))],
   'provider-credential-eligibility-required': [/PASS provider-credential-eligibility 20$/],
   'frozen-continuation-eligibility-required': [/PASS frozen-continuation-eligibility 27$/],
   'provider-capability-card-required': [terminalObject(r => r.status === 'passed' && r.checks.length === 7 &&

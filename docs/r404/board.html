@@ -280,7 +280,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>数据生命周期</span></div>
 <h2><a href="#CTX-04">CTX-04</a>把压缩包纳入会话残留核对</h2>
 <p><b>R403</b>　压缩包持久化和生命周期入口有通过记录。原始损坏、清理失败与跨会话隔离样本未交接。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　压缩包生命周期 9 项。会话资料归属与清理 53 项，首发争用 10 项。真实断电、安装迁移仍待验证。<div class="records"><a href="goals.md">目标修订与任务策略</a>　<a href="memory.md">跨会话记忆</a>　<a href="durable-inventory.md">文件写入清单</a>　<a href="knowledge-storage.md">会话资料存取</a>　<a href="memory-continuity.md">记忆撤回后重开</a>　<a href="memory-actions.md">版本与记忆操作</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　压缩包生命周期 9 项。会话资料归属与清理 53 项，首发争用 10 项。真实断电、安装迁移仍待验证。<div class="records"><a href="goals.md">目标修订与任务策略</a>　<a href="memory.md">跨会话记忆</a>　<a href="durable-inventory.md">文件写入清单</a>　<a href="knowledge-storage.md">会话资料存取</a>　<a href="memory-continuity.md">记忆撤回后重开</a>　<a href="memory-actions.md">版本与记忆操作</a>　<a href="memory-authority.md">权限保存与重启风险</a>　<a href="memory-revisions.md">同时间的旧记录</a></div></div>
 <details><summary>原条件与 2 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>清单覆盖会话对应的压缩包、临时文件及损坏包。分别验归档、恢复、清理和失败重试，其他会话保持原样。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -318,7 +318,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>主进程</span></div>
 <h2><a href="#SES-01">SES-01</a>重启后继续原会话</h2>
 <p><b>R403</b>　重启与侧栏入口可追溯，完整复跑保留。两窗的原始状态和追问日志待补。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　重开与旧稿 168 项。记忆撤回原组 21/54 到 51/54，含 1 失败和 2 不可判。面板并发 41 项，客户端重开另验。<div class="records"><a href="continuity.md">重载与交接</a>　<a href="memory.md">跨会话记忆</a>　<a href="draft-storage.md">追问落盘</a>　<a href="session-source.md">重开、分叉与旧稿</a>　<a href="route-restart.md">重开后接收方</a>　<a href="memory-actions.md">版本与记忆操作</a>　<a href="memory-continuity.md">记忆撤回后重开</a>　<a href="handoff-authors.md">跨协议说话人归属</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　重开与旧稿 168 项。记忆撤回原组 21/54 到 51/54，含 1 失败和 2 不可判。面板并发 41 项，客户端重开另验。<div class="records"><a href="continuity.md">重载与交接</a>　<a href="memory.md">跨会话记忆</a>　<a href="draft-storage.md">追问落盘</a>　<a href="session-source.md">重开、分叉与旧稿</a>　<a href="route-restart.md">重开后接收方</a>　<a href="memory-actions.md">版本与记忆操作</a>　<a href="memory-continuity.md">记忆撤回后重开</a>　<a href="handoff-authors.md">跨协议说话人归属</a>　<a href="memory-authority.md">权限保存与重启风险</a>　<a href="memory-revisions.md">同时间的旧记录</a></div></div>
 <details><summary>原条件与 4 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>先固定注册表 8 项及打开竞态。正常退出重启后，鼠标和回车各测一遍，两窗可见原问答、新回复及终态。追问只发 1 次，无需刷新。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -406,7 +406,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tags"><b class="">部分证据</b><span>本期 · P1</span><span>测试工程</span></div>
 <h2><a href="#QA-01">QA-01</a>固化恢复及审批回归</h2>
 <p><b>R403</b>　复验说明记载 150 行中 26 行复用。124 个独立命令与断言组合，55 个有旧反例，69 个缺具名反例。逐条对照未交接。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　审批中断、回执争用、工作树替换、重开和请求账本有复测。原 Windows 写入拒绝保留，真实断电待测。<div class="records"><a href="coding-recovery.md">轮次与读回</a>　<a href="routing.md">路由中断与重试</a>　<a href="code-forge-receipts.md">失败回执</a>　<a href="durable-inventory.md">文件写入清单</a>　<a href="goal-publication.md">启动回执与归档</a>　<a href="preparation-permission.md">准备区授权与撤回</a>　<a href="merge-rollback.md">合并与恢复</a>　<a href="route-restart.md">重开后接收方</a>　<a href="memory-actions.md">版本与记忆操作</a>　<a href="health-history.md">冷却与重开记录</a>　<a href="routing-preflight.md">请求发送前撤权</a>　<a href="test-continuity.md">测试结果失效</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　审批中断、回执争用、工作树替换、重开和请求账本有复测。原 Windows 写入拒绝保留，真实断电待测。<div class="records"><a href="coding-recovery.md">轮次与读回</a>　<a href="routing.md">路由中断与重试</a>　<a href="code-forge-receipts.md">失败回执</a>　<a href="durable-inventory.md">文件写入清单</a>　<a href="goal-publication.md">启动回执与归档</a>　<a href="preparation-permission.md">准备区授权与撤回</a>　<a href="merge-rollback.md">合并与恢复</a>　<a href="route-restart.md">重开后接收方</a>　<a href="memory-actions.md">版本与记忆操作</a>　<a href="health-history.md">冷却与重开记录</a>　<a href="routing-preflight.md">请求发送前撤权</a>　<a href="test-continuity.md">测试结果失效</a>　<a href="memory-authority.md">权限保存与重启风险</a>　<a href="desktop-prewarm.md">备用进程与截止时间</a></div></div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>保留原启动 11、恢复 10、历史 4、注册表 8、状态与侧栏 26、并行待办 7 项。改为稳定入口，校验旧版可失败、修后可过，保留额外渲染层 41 与流式 43 项。</dd>
 <dt>退出依据</dt><dd>旧用例逐条对应到现有命令和结果，区分通过、失败、跳过、未启动，保留原反例与复跑日志。</dd>
@@ -443,7 +443,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>原生工具与审计</span></div>
 <h2><a href="#AUD-01">AUD-01</a>从用户决定查到实际效果</h2>
 <p><b>R403</b>　原生工具审计与效果入口清单有报告记录，决定回环 42 例。未核对全部实际效果原文。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　留存写入、测试失败、撤回、审计不可用及权限实际状态。待核对完整用户操作因果链。<div class="records"><a href="project-review.md">逐块撤回与项目测试</a>　<a href="code-forge-receipts.md">失败回执</a>　<a href="coding-recovery.md">轮次与读回</a>　<a href="project-feedback.md">项目测试反馈</a>　<a href="preparation-permission-followup.md">首次授权与界面读回</a>　<a href="extensions.md">技能与 MCP</a>　<a href="test-continuity.md">测试结果失效</a>　<a href="routing-preflight.md">请求发送前撤权</a>　<a href="memory-actions.md">版本与记忆操作</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　留存写入、测试失败、撤回、审计不可用及权限实际状态。待核对完整用户操作因果链。<div class="records"><a href="project-review.md">逐块撤回与项目测试</a>　<a href="code-forge-receipts.md">失败回执</a>　<a href="coding-recovery.md">轮次与读回</a>　<a href="project-feedback.md">项目测试反馈</a>　<a href="preparation-permission-followup.md">首次授权与界面读回</a>　<a href="extensions.md">技能与 MCP</a>　<a href="test-continuity.md">测试结果失效</a>　<a href="routing-preflight.md">请求发送前撤权</a>　<a href="memory-actions.md">版本与记忆操作</a>　<a href="memory-authority.md">权限保存与重启风险</a>　<a href="memory-revisions.md">同时间的旧记录</a></div></div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>两引擎、两种存储核对同次决定、最终原因和实际效果。无来源保留未知。策略、撤权、中断分开记录。审计及效果写失败可见且可核对，保留原 20+6 样本。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -664,7 +664,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tags"><b class="bad">发现失败</b><span>本期</span><span>系统交互</span></div>
 <h2><a href="#E2E-02">E2E-02</a>真机输入、缩放和无障碍</h2>
 <p><b>R403</b>　桌面首轮 86/87，接管 28/29、单步 30/30、教学 28/28。Chrome 冷启动首读 0/3，重开 3/3。撤权单独复跑不覆盖首次失败，实体触摸与读屏仍待实机。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　授权、暂停、跨页撤权与交付时机。快照故障 80 项、无界面浏览器 42 项。Windows Chrome 冷启动仍为 0/3。<div class="records"><a href="desktop.md">桌面预览与键盘</a>　<a href="desktop-startup.md">首读与就绪信号</a>　<a href="desktop-pause.md">桌面暂停与接管</a>　<a href="desktop-cancel.md">跟随取消与跨页撤权</a>　<a href="desktop-snapshot.md">Chrome 快照交付</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　授权、暂停、跨页撤权与交付时机。快照故障 80 项、无界面浏览器 42 项。Windows Chrome 冷启动仍为 0/3。<div class="records"><a href="desktop.md">桌面预览与键盘</a>　<a href="desktop-startup.md">首读与就绪信号</a>　<a href="desktop-pause.md">桌面暂停与接管</a>　<a href="desktop-cancel.md">跟随取消与跨页撤权</a>　<a href="desktop-snapshot.md">Chrome 快照交付</a>　<a href="desktop-prewarm.md">备用进程与截止时间</a></div></div>
 <details><summary>原条件与 5 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>Windows 实测 100%、125%、150%、200%，主窗和独立窗最小外框，读屏、中文选词、系统剪贴板、文件选择、拖放、录音转草稿和实体触屏。按支持平台分别记录 macOS、Linux 结论。</dd>
 <dt>退出依据</dt><dd>保留系统版本、硬件、缩放设置和操作记录。按实际支持范围另列 macOS 与 Linux。模拟数据不能替代设备结果。</dd>
@@ -743,7 +743,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tags"><b class="bad">发现失败</b><span>后续</span><span>代码 Agent</span></div>
 <h2><a href="#NEXT-01">NEXT-01</a>多文件编辑与逐项撤回</h2>
 <p><b>R403</b>　库存 61/61。画布 78/134，第三个文件未完成。新盲题 2721/3080，三个文件均写入并读回，选择逻辑仍错误。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　原语义反例 0/64 保留。双文件 144 个项目中仍有 24 个业务错误。另组脚本化纠错后仅 6/14 满足业务盲测，真实模型待验。<div class="records"><a href="coding.md">多文件编辑</a>　<a href="coding-recovery.md">轮次与读回</a>　<a href="project-review.md">逐块撤回与项目测试</a>　<a href="semantic.md">提案与行为差异</a>　<a href="project-feedback.md">项目测试反馈</a>　<a href="refactor.md">重命名与并发撤回</a>　<a href="merge-rollback.md">合并与恢复</a>　<a href="bindings-protocol.md">跨文件参数测试规范</a>　<a href="bindings.md">参数来源</a>　<a href="bindings-assertions.md">断言与业务盲测</a>　<a href="test-continuity.md">测试结果失效</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　原语义反例 0/64 仍保留。双文件样本 120/144，另一组脚本化修正后 6/14。附带断言新组 22/44 到 36/44，实模待测。<div class="records"><a href="coding.md">多文件编辑</a>　<a href="coding-recovery.md">轮次与读回</a>　<a href="project-review.md">逐块撤回与项目测试</a>　<a href="semantic.md">提案与行为差异</a>　<a href="project-feedback.md">项目测试反馈</a>　<a href="refactor.md">重命名与并发撤回</a>　<a href="merge-rollback.md">合并与恢复</a>　<a href="bindings-protocol.md">跨文件参数测试规范</a>　<a href="bindings.md">参数来源</a>　<a href="bindings-assertions.md">断言与业务盲测</a>　<a href="test-continuity.md">测试结果失效</a>　<a href="inline.md">用户断言与函数返回值</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>两文件任务保留失败和修复后测试结果，保留一项、撤回一项，磁盘内容一致。之后评估行内建议、分块接受和跨任务切换。</dd>
 <dt>退出依据</dt><dd>提交前只接受与当前修订一致的真实测试结果。过期或重复撤回不得再次影响磁盘。</dd>
@@ -791,7 +791,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tags"><b class="bad">发现失败</b><span>后续</span><span>上下文</span></div>
 <h2><a href="#NEXT-04">NEXT-04</a>长上下文与多模态</h2>
 <p><b>R403</b>　固定长对话旧题 4/4，新题 1/4。多模态真实输入、模型容量与外发范围另验。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　截断、工具恢复与伪造引用有对照。另查说话人及多轮原话，真实多模态新盲题待测。<div class="records"><a href="context.md">压缩与原文</a>　<a href="continuity.md">重载与交接</a>　<a href="routing.md">路由中断与重试</a>　<a href="project-preview.md">外发与资料版本</a>　<a href="context-recovery.md">摘要故障与原话</a>　<a href="resource-budget.md">资料截断与正文范围</a>　<a href="context-attribution.md">原话归属与窗口限制</a>　<a href="handoff-authors.md">跨协议说话人归属</a>　<a href="memory-continuity.md">记忆撤回后重开</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　截断、工具恢复与伪造引用有对照。另查说话人及多轮原话，真实多模态新盲题待测。<div class="records"><a href="context.md">压缩与原文</a>　<a href="continuity.md">重载与交接</a>　<a href="routing.md">路由中断与重试</a>　<a href="project-preview.md">外发与资料版本</a>　<a href="context-recovery.md">摘要故障与原话</a>　<a href="resource-budget.md">资料截断与正文范围</a>　<a href="context-attribution.md">原话归属与窗口限制</a>　<a href="handoff-authors.md">跨协议说话人归属</a>　<a href="memory-continuity.md">记忆撤回后重开</a>　<a href="knowledge-blind.md">新语料独立检索测量</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>按图片、长历史和视频逐项验证可用模型、容量、实际输入与外发范围。无法接管时准确说明原因。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -825,7 +825,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>知识库</span></div>
 <h2><a href="#IDEA-02">IDEA-02</a>知识库召回与引用</h2>
 <p><b>R403</b>　知识库 4 组 97 项为模拟检查。另有 24 题开发对照，两种检索在无答案题中都误召回 2/6。最终回答未验证。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　原归档 24 题的两条本地路径均命中 20/20 字段、拒答 6/6。另验缓存、截断和资料清理，仍需独立新语料。<div class="records"><a href="knowledge.md">来源、引用与拒答</a>　<a href="knowledge-storage.md">会话资料存取</a>　<a href="resource-budget.md">资料截断与正文范围</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　旧 24 题复验。新语料会话检索 19/48、项目 20/48，修后各 38/48。仍有空答、错投和无关引文。<div class="records"><a href="knowledge.md">来源、引用与拒答</a>　<a href="knowledge-storage.md">会话资料存取</a>　<a href="resource-budget.md">资料截断与正文范围</a>　<a href="knowledge-blind.md">新语料独立检索测量</a></div></div>
 <details><summary>原条件与 2 份依据</summary><dl>
 <dt>原验收条件</dt><dd>核查重排、引用和问答接线，评估项目与自由知识库切换、向量召回和重启读回。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>

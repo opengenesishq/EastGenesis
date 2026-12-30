@@ -24,14 +24,33 @@ current('context', ['context-recovery-scopes', 'context-recovery-faults'])
 add('context', 'verify-r404-context-attribution.cjs', { timeout: 540 })
 current('context', ['context-attribution-transfer', 'context-attribution-budget', 'context-attribution-review'])
 
-current('memory', ['memory'])
+current('context', ['handoff-authors'])
+current('memory', ['memory', 'memory-actions', 'memory-projection', 'memory-rollback', 'memory-revisions'])
+add('memory', 'verify-r404-memory-authority.cjs', { timeout: 480 })
+add('memory', 'verify-r404-memory-authority.cjs', {
+  id: 'memory-authority-barriers', extra: ['--barriers'], timeout: 480
+})
+// The complete original matrix remains in the extended plan, including
+// three observations that cannot fit the supplied 8192-token declaration.
+add('memory', 'verify-r404-memory-continuity.cjs', { extended: true, timeout: 600 })
+for (const variant of ['wide', 'compact']) {
+  add('memory', 'verify-r404-memory-continuity.cjs', {
+    id: 'memory-compression-' + variant, extra: ['--' + variant], timeout: 420
+  })
+}
 inherited('memory', ['memory-management', 'memory-preferences', 'legacy-memory-import', 'memory-retention',
   'layered-memory-portability', 'session-memory-purge'], 'ts')
 inherited('memory', ['memory-management-bridge'], 'mjs', [])
 
 current('coding', ['coding', 'coding-selectors', 'coding-protocol', 'coding-ui', 'coding-turns'], tsx)
 current('coding', ['semantic', 'semantic-tools'], tsx)
-current('coding', ['bindings-oracle'])
+current('coding', ['bindings-oracle', 'assertions-oracle', 'inline-oracle'])
+current('coding', ['bindings-guards', 'assertions-scale', 'test-display', 'test-ownership', 'inline-guards'], tsx)
+current('coding', ['test-events'])
+for (const [job, timeout] of [
+  ['bindings-tools', 1200], ['bindings-read', 480], ['assertions-first', 600],
+  ['bindings-assertions', 900], ['test-continuity', 600], ['inline-tools', 900]
+]) add('coding', 'verify-r404-' + job + '.cjs', { loader: tsx, timeout })
 add('coding', 'verify-r404-project-feedback.cjs', { loader: tsx, timeout: 360 })
 current('coding', ['project-feedback-races'], tsx)
 current('extensions', ['extensions'], tsx)
@@ -73,20 +92,25 @@ inherited('planning', ['goal-intake', 'goal-objective-boundary', 'goal-request-r
 inherited('planning', ['goal-due-inheritance'])
 
 current('knowledge', ['knowledge', 'knowledge-labels', 'knowledge-evidence'])
-current('knowledge', ['knowledge-storage', 'knowledge-publication'])
+current('knowledge', ['knowledge-storage', 'knowledge-publication', 'knowledge-selectors'])
 for (const name of ['corpus', 'merge', 'qa', 'rerank']) {
   add('knowledge', 'knowledge-' + name + '.spec.ts', { extended: true,
     loader: ['--require', './scripts/verify-r404-knowledge-offline.cjs', '--import', './scripts/run-spec.mjs'] })
 }
 
-current('desktop', ['desktop', 'desktop-chrome', 'desktop-panel', 'desktop-startup'])
+current('desktop', ['desktop', 'desktop-chrome', 'desktop-panel', 'desktop-startup',
+  'desktop-pause', 'desktop-cancel', 'desktop-snapshot', 'desktop-prewarm'])
 add('desktop', 'verify-r404-browser-lifecycle.mjs')
 inherited('desktop', ['desktop-takeover', 'desktop-practice-handoff', 'desktop-checklist',
   'desktop-practice-plan', 'desktop-practice-frames', 'desktop-assist-evidence'])
 inherited('desktop', ['desktop-control-inventory'], 'mjs', [])
 
 current('routing', ['routing-wait', 'routing', 'circuit', 'circuit-runtime'], tsx)
-add('routing', 'verify-r404-route-restart.cjs', { loader: tsx, timeout: 600 })
+add('routing', 'verify-r404-route-restart.cjs', { id: 'verify-r404-route-restart-background', loader: tsx, timeout: 600 })
+current('routing', ['health-storage', 'health-status', 'health-queue', 'key-completion'], tsx)
+current('routing', ['health-quit'])
+add('routing', 'verify-r404-routing-preflight.cjs', { loader: tsx, timeout: 540 })
+current('budget', ['dispatch-ledger'], tsx)
 inherited('routing', ['provider-credential-eligibility', 'frozen-continuation-eligibility'])
 inherited('routing', ['provider-capability-card'], 'ts')
 inherited('routing', ['provider-identity-rotation'], 'ts')
@@ -135,6 +159,10 @@ export function suites({ group, extended, browser, benchmark, build }) {
       selected.push({ id: 'browser-' + name, group: 'browser', timeout: 210, args: ['scripts/verify-r404-browser.mjs', name] })
     }
     for (const [id, entry, timeout] of [
+      ['desktop-pause-ui', 'verify-r404-desktop-pause', 360],
+      ['desktop-pause-link', 'verify-r404-desktop-link', 360],
+      ['desktop-cancel-ui', 'verify-r404-desktop-cancel', 420],
+      ['desktop-discovery', 'verify-r404-desktop-discovery', 300],
       ['render-selection', 'verify-r404-render-selection', 240],
       ['welcome-task-strategy', 'welcome-task-strategy-required', 360],
       ['outbound-preview', 'composer-outbound-preview-required', 360],
