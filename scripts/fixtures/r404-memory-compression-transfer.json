@@ -1,0 +1,9 @@
+{
+  "source": "e84c8ce",
+  "protocol": "chat",
+  "rows": ["C.open", "C.pack", "C.restore"],
+  "variants": {
+    "wide": { "window": 20480, "repeatLength": 10500, "output": 1000 },
+    "compact": { "window": 8192, "repeatLength": 2750, "output": 1000 }
+  }
+}
