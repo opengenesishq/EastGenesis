@@ -21,8 +21,10 @@ export function readAuthorizationPoolDocument(rootDir: string): unknown {
   if (Array.isArray(raw)) return raw
   // Always re-read after taking the lock. An active writer may already have
   // finished the publication, or a previous process may have exited.
-  return withProviderStoreMutationLock(rootDir, () =>
-    settleDevicePublication(rootDir, ProviderStoreRepository.readDigestAt(rootDir)))
+  return withProviderStoreMutationLock(rootDir, () => {
+    const readDigest = () => ProviderStoreRepository.readDigestAt(rootDir)
+    return settleDevicePublication(rootDir, readDigest(), readDigest)
+  })
 }
 
 export function changedAuthorizationPools(before: unknown, after: unknown): Array<{ providerId: string; digest: string }> {

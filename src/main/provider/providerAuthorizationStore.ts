@@ -30,7 +30,7 @@ import {
   storeProviderCredential
 } from '../providerCredentialRuntime'
 import { normalizeProviderAuthorizationAccountPolicy } from './providerAuthorizationRouting'
-import { getProviderConnectionIdentity, stageProviderAuthorizationPoolDigest } from '../providers'
+import { getProviderConnectionIdentity, readProviderProfileStoreDigestStrict, stageProviderAuthorizationPoolDigest } from '../providers'
 import { changedAuthorizationPools, providerAuthorizationPoolDigest, readAuthorizationPoolDocument } from './providerAuthorizationPoolIdentity'
 import { DevicePublicationUncertainError, prepareDevicePublication, type DeviceAuthorizationCommit } from './providerDevicePublication'
 import { withProviderStoreMutationLock } from './providerStoreMutationLock'
@@ -163,7 +163,8 @@ export function commitDeviceAuthorizationAccount(
         prepare: (previous, desired) => {
           if (prepared) throw new Error('Duplicate device publication')
           prepared = true
-          prepareDevicePublication(root, previous, desired, before, current, current.indexOf(next))
+          return prepareDevicePublication(root, previous, desired, before, current, current.indexOf(next),
+            readProviderProfileStoreDigestStrict)
         }
       })
       if (!prepared) throw new Error('Missing device publication')

@@ -21,7 +21,7 @@ interface Publication {
 
 export interface DeviceAuthorizationCommit {
   authorizationPoolDigest: string
-  prepare(before: string, after: string): void
+  prepare(before: string, after: string): () => undefined
 }
 
 export class DevicePublicationUncertainError extends Error {
@@ -50,26 +50,32 @@ export function readPoolFile(root: string): unknown {
   }
 }
 
-function replace(root: string, expected: unknown, value: unknown): void {
+function guard(root: string, expected: unknown, providerDigest: string, readDigest: () => string): () => undefined {
+  return () => {
+    if (JSON.stringify(readPoolFile(root)) !== JSON.stringify(expected) || readDigest() !== providerDigest) invalid()
+    return undefined
+  }
+}
+
+function replace(root: string, value: unknown, beforePublish: () => undefined): void {
   const content = JSON.stringify(value, null, 2) + '\n'
   if (Buffer.byteLength(content) > MAX_BYTES) throw new Error('Provider authorization store is too large')
-  writeDurableFileSync(poolFile(root), content, {
-    mode: 0o600,
-    beforePublish: () => {
-      if (JSON.stringify(readPoolFile(root)) !== JSON.stringify(expected)) invalid()
-      return undefined
-    }
-  })
+  writeDurableFileSync(poolFile(root), content, { mode: 0o600, beforePublish })
 }
 
 // Called with the provider mutation lock. A prepared login may replace one
 // account or append one. Refuse to stage any other simultaneous pool edits.
 export function prepareDevicePublication(
-  root: string, before: string, after: string, prior: unknown[], accounts: unknown[], index: number
-): void {
+  root: string, before: string, after: string, prior: unknown[], accounts: unknown[], index: number,
+  readDigest: () => string
+): () => undefined {
   const payload: Publication = { format: FORMAT, before, after, index, accounts, previous: prior[index] }
   if (JSON.stringify(previousPool(payload)) !== JSON.stringify(prior)) invalid()
-  replace(root, prior, { ...payload, checksum: checksum(payload) })
+  const staged = { ...payload, checksum: checksum(payload) }
+  replace(root, staged, guard(root, prior, before, readDigest))
+  // Check both stores again after flushing the connection temp file. Another
+  // writer may not honor the application lock (e.g. an external restore).
+  return guard(root, staged, before, readDigest)
 }
 
 function previousPool(payload: Publication): unknown[] {
@@ -93,7 +99,7 @@ function previousPool(payload: Publication): unknown[] {
 /** Resolve a prepared pool before another connection mutation or a pool
  * read. Never guess on missing receipts, damage or a third provider state.
  * A failed cleanup leaves the same durable decision for the next process. */
-export function settleDevicePublication(root: string, providerDigest: string): unknown[] {
+export function settleDevicePublication(root: string, providerDigest: string, readDigest: () => string): unknown[] {
   const raw = readPoolFile(root)
   if (Array.isArray(raw)) return raw
   if (!raw || typeof raw !== 'object') invalid()
@@ -102,6 +108,6 @@ export function settleDevicePublication(root: string, providerDigest: string): u
   const prior = previousPool(payload)
   const selected = providerDigest === payload.before ? prior :
     providerDigest === payload.after ? payload.accounts : invalid()
-  replace(root, raw, selected)
+  replace(root, selected, guard(root, raw, providerDigest, readDigest))
   return selected
 }

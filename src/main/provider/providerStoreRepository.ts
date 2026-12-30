@@ -101,7 +101,7 @@ export class ProviderStoreRepository {
         const disk = this.assertMutationAllowed(root, action, options)
         // A previous writer may have stopped between the two file replacements.
         // Resolve its durable decision before changing the connection digest.
-        settleDevicePublication(root, disk)
+        settleDevicePublication(root, disk, () => this.readDigestStrictUnlocked())
         return mutation()
       } finally {
         this.mutationOptions.pop()
@@ -110,14 +110,14 @@ export class ProviderStoreRepository {
     })
   }
 
-  persist(): void {
+  persist(beforePublish?: () => undefined): void {
     if (this.mutationDepth <= 0) throw new Error('Provider Store 写入必须持有 mutation lock')
     const serialized = this.dependencies.serialize(this.cache ?? [])
     const expectedWriteDigest = this.mutationOptions.at(-1)?.expectedWriteDigest
     if (expectedWriteDigest !== undefined && digestProviderStoreValue(serialized) !== expectedWriteDigest) {
       throw new ProviderStoreMutationBlockedError('Provider Store 写入结果与 operation journal 不一致')
     }
-    writeProviderStoreAtomic(this.providersFile(), serialized)
+    writeProviderStoreAtomic(this.providersFile(), serialized, beforePublish)
     this.loadedLegacyDocument = false
   }
 
@@ -245,8 +245,8 @@ function readBoundedUtf8(descriptor: number, maxBytes: number): string {
   return Buffer.concat(chunks, total).toString('utf8')
 }
 
-function writeProviderStoreAtomic(file: string, providers: Provider[]): void {
-  writeDurableFileSync(file, `${JSON.stringify(providerStoreDocument(providers), null, 2)}\n`, { mode: 0o600 })
+function writeProviderStoreAtomic(file: string, providers: Provider[], beforePublish?: () => undefined): void {
+  writeDurableFileSync(file, `${JSON.stringify(providerStoreDocument(providers), null, 2)}\n`, { mode: 0o600, beforePublish })
   tightenProviderFileMode(file)
 }
 

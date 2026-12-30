@@ -876,10 +876,10 @@ function updateProviderConnection(
       const before = persistedProviderStoreDigest(list), after = persistedProviderStoreDigest(nextList)
       if (before === after && !device) { providerStore.replace(nextList); return view }
       writeAutomaticProviderProfileBackup(app.getPath('userData'), 'provider-update', list, persistedProviders(list))
-      device?.prepare(before, after)
+      const beforePublish = device?.prepare(before, after)
       providerStore.replace(nextList)
       try {
-        persistUnlocked()
+        providerStore.persist(beforePublish)
       } catch (error) {
         if (!device) throw error
         // A replacement may have reached disk before its acknowledgement was
