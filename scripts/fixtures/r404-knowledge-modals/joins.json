@@ -1,0 +1,14 @@
+[
+  {"id":"J01","kind":"join","query":"河畔社的学员能否领取手册？","document":"河畔社学员可以领取手册，不允许领取手册。","expected":"河畔社学员可以领取手册，不允许领取手册。"},
+  {"id":"J02","kind":"join","query":"河畔社的学员能否领取手册？","document":"河畔社学员允许领取背包，不可以领取手册。","expected":"河畔社学员允许领取背包，不可以领取手册。"},
+  {"id":"J03","kind":"join","query":"河畔社的学员能否领取手册？","document":"河畔社学员\r\n不允许领取手册。","expected":"河畔社学员\r\n不允许领取手册。"},
+  {"id":"J04","kind":"join","query":"河畔社的学员能否领取手册？","document":"河畔社学员允许领取手册，不允许领取背包。","expected":"河畔社学员允许领取手册，"},
+  {"id":"J05","kind":"join","query":"河畔社的学员能否领取手册？","document":"河畔社学员可以领取手册，新学员不允许领取手册。","expected":"河畔社学员可以领取手册，"},
+  {"id":"J06","kind":"join","query":"河畔社的学员能否领取手册？","document":"河畔社学员允许领取背包。不允许领取手册。","expected":""},
+  {"id":"J07","kind":"join","query":"Can West field trainees claim manuals?","document":"West field trainees are permitted to claim manuals, are not allowed to claim manuals.","expected":"West field trainees are permitted to claim manuals, are not allowed to claim manuals."},
+  {"id":"J08","kind":"join","query":"Can West field trainees claim manuals?","document":"West field trainees may claim bags, may not claim manuals.","expected":"West field trainees may claim bags, may not claim manuals."},
+  {"id":"J09","kind":"join","query":"Can West field trainees claim manuals?","document":"West field trainees\r\nare not permitted to claim manuals.","expected":"West field trainees\r\nare not permitted to claim manuals."},
+  {"id":"J10","kind":"join","query":"Can West field trainees claim manuals?","document":"West field trainees may claim manuals, may not claim bags.","expected":"West field trainees may claim manuals,"},
+  {"id":"J11","kind":"join","query":"Can West field trainees claim manuals?","document":"West field trainees are allowed to claim manuals, new trainees are not permitted to claim manuals.","expected":"West field trainees are allowed to claim manuals,"},
+  {"id":"J12","kind":"join","query":"Can West field trainees claim manuals?","document":"West field trainees can claim bags. May staff are not permitted to claim manuals.","expected":""}
+]

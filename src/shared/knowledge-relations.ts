@@ -1,4 +1,5 @@
 import { knowledgePassages, knowledgeTerms, type KnowledgePassage } from './knowledge-passages'
+import { policyRows, resumesPolicy, reversesAction } from './knowledge-modals'
 import type { KnowledgeSelector, KnowledgeTextEdges } from './knowledge-selectors'
 
 /** These alternatives supply search terms only. Neither a permission nor a
@@ -16,6 +17,7 @@ const han = /\p{Script=Han}/gu
 
 interface Relation {
   terms: string[]
+  request: string
   alternatives: RegExp[]
   inheritedSubject?: string
   actor?: string
@@ -58,7 +60,7 @@ function chinesePermission(text: string): Relation | undefined {
   const remaining = extractTerms(action, actions, alternatives)
   const terms = knowledgeTerms(subject + ' ' + remaining)
   if (terms.length < 3) return
-  return { terms, alternatives, inheritedSubject, actor: compact(subject) }
+  return { terms, request: action, alternatives, inheritedSubject, actor: compact(subject) }
 }
 
 function englishPermission(text: string): Relation | undefined {
@@ -70,7 +72,7 @@ function englishPermission(text: string): Relation | undefined {
   const alternatives: RegExp[] = []
   const terms = knowledgeTerms(extractTerms(clause, englishActions, alternatives))
   if (terms.length < 4) return
-  return { terms, alternatives, requiredWord: terms.find(term => /^[a-z]{3,}$/u.test(term)) }
+  return { terms, request: clause, alternatives, requiredWord: terms.find(term => /^[a-z]{3,}$/u.test(term)) }
 }
 
 export function knowledgeRelation(query: string): Relation | undefined {
@@ -80,52 +82,34 @@ export function knowledgeRelation(query: string): Relation | undefined {
 }
 
 const separator = /(?<=[。！？；;?!，])|(?<=,)(?!\d)|[\r\n]+|(?<=\.)\s+/u
-const chineseResume = /^(?:也|还|亦|但|另外|同时|并且|但是|且|仍)(?:允许|禁止|不可|不能|不得|获准|可|能|须)/u
-const englishResume = /^(?:and|but|yet|also|they)\s+(?:may|can|cannot|must|could|not|are\s+(?:not\s+)?(?:permitted|allowed|forbidden))\b/iu
 const condition = /^(?:(?:但|且)?(?:最迟|最早|仅限|前提是|条件是|不得超过|不超过|至多|至少|除非|每(?:人|次|天|日)限)|(?:but\s+)?(?:only\s+(?:if|until|after|before|when|with)|provided\s+that|unless|no\s+(?:later|earlier|more)\s+than)\b)/iu
-
-function statedAction(relation: Relation, line: string) {
-  const declaration = relation.actor
-    ? /(?:允许|禁止|获准|不得|不可|不能|可以|必须|须)(.+)$/u.exec(line)
-    : /\b(?:(?:must|may|can|could)(?:\s+not)?|cannot|not)\s+(.+)$/iu.exec(line)
-  if (!declaration) return
-  const negative = /(?:禁止|不得|不可|不能|\b(?:cannot|not)\b)/iu.test(declaration[0])
-  let action = declaration[1].replace(/[。；;，,.!?！？]+$/u, '').trim().toLowerCase()
-  // Use the same action vocabulary as the question but keep objects and
-  // directions intact. The quote itself always uses the untouched source.
-  for (const [index, pattern] of relation.alternatives.entries()) action = action.replace(pattern, '\0' + index)
-  return { action, negative }
-}
-
-function reversesAction(relation: Relation, previous: string, line: string): boolean {
-  const first = statedAction(relation, previous)
-  const second = statedAction(relation, line)
-  return Boolean(first?.action && first.action === second?.action && first.negative !== second.negative)
-}
 
 /** Join at most one adjacent clause. A permission attached to a second
  * explicit subject must not complete the requested subject's earlier clause. */
-function continuesRecord(relation: Relation, previous: string, line: string, gap: string): boolean {
-  if (!previous || /[；;]$/u.test(previous) || /\n[ \t]*\n/u.test(gap.replace(/\r\n?/gu, '\n'))) return false
+function continuesRecord(relation: Relation, previous: string, line: string, gap: string, contrast: boolean): boolean {
+  if (!previous || gap.trim() || /[；;]$/u.test(previous) || /\n[ \t]*\n/u.test(gap.replace(/\r\n?/gu, '\n'))) return false
   const wrapped = /[\r\n]/u.test(gap) && !/[。！？?!.]$/u.test(previous)
+  const joined = wrapped || /[，,]$/u.test(previous)
   if (relation.actor) {
     const actor = relation.actor
     const heading = previous.length <= actor.length * 2 && compact(previous)
     if (heading && heading.length >= 2 && heading.length < actor.length &&
         actor.startsWith(heading) && compact(line).startsWith(actor.slice(heading.length))) return true
     if (relation.inheritedSubject && previous.includes(relation.inheritedSubject) && child.exec(line)?.index === 0) return true
-    if (chineseResume.test(line)) return true
-    if ((wrapped || /[，,]$/u.test(previous)) &&
-        /^(?:允许|禁止|获准|不得|不可|不能|可以|必须|须)/u.test(line)) return true
+    if (resumesPolicy(true, line, joined)) return true
     return wrapped && /(?:允许|禁止|获准|不得|不可|不能|可以|必须|须)$/u.test(previous)
   }
   if (/\b(?:Dr|Mr|Mrs|Ms|Prof|(?:[A-Z]\.)+[A-Z])\.$/u.test(previous)) return true
-  if (englishResume.test(line)) {
-    if (/^they\b/iu.test(line) && /\b(?:from|with|and|or|among)\b/iu.test(previous)) return false
+  if (resumesPolicy(false, line, joined)) {
+    if (/^(?:(?:and|but|yet|also)\s+)?they\b/iu.test(line)) {
+      if (/\b(?:from|with|among)\b/iu.test(previous)) return false
+      // A list could name other people. Keep the narrower exception for an
+      // already quoted action that the continuation explicitly contradicts.
+      if (!contrast && /\b(?:and|or)\b/iu.test(previous)) return false
+    }
     return true
   }
-  if (wrapped && (/^(?:may|must|can|cannot|could)\b/iu.test(line) ||
-      /\b(?:may|must|can|cannot|could|not)$/iu.test(previous))) return true
+  if (wrapped && /\b(?:may|must|can|cannot|could|not)$/iu.test(previous)) return true
   // A comma-separated list of objects may share a single governing verb.
   return previous.endsWith(',') && /^(?:(?:and|or)\s+)?[a-z-]+[,\.]$/iu.test(line)
 }
@@ -144,7 +128,8 @@ export function relationPassages(
   let cursor = 0
   let previous = ''
   let previousStart = 0
-  for (const row of text.split(separator)) {
+  const chinese = Boolean(relation.actor)
+  for (const row of policyRows(text.split(separator), chinese)) {
     const line = row.trim()
     if (!line) continue
     const from = text.indexOf(line, cursor)
@@ -152,7 +137,10 @@ export function relationPassages(
     const actor = relation.actor
     const gap = text.slice(cursor, from)
     const qualifies = /[，,]$/u.test(previous) && !/[\r\n]/u.test(gap) && condition.test(line)
-    const carry = qualifies || continuesRecord(relation, previous, line, gap)
+    const prior = results.at(-1)
+    const extend = prior && prior.first >= previousStart && prior.last <= from && end - previousStart <= length
+    const contrast = Boolean(extend && reversesAction(chinese, relation.request, relation.alternatives, previous, line))
+    const carry = qualifies || continuesRecord(relation, previous, line, gap, contrast)
     const start = carry ? previousStart : from
     cursor = end
     previous = line
@@ -160,9 +148,7 @@ export function relationPassages(
     // An explicit condition or the opposite policy on the very same action
     // changes the answer. Preserve the contiguous text within the quote cap,
     // even when only one result was requested.
-    const prior = results.at(-1)
-    if (carry && prior && prior.first >= start && prior.last <= from && end - start <= length &&
-        (qualifies || reversesAction(relation, text.slice(start, from).trim(), line))) {
+    if (carry && extend && (qualifies || contrast)) {
       prior.last = end
       prior.snippet = (start ? ellipsis : '') + text.slice(start, end).replace(/\s+/g, ' ').trim() +
         (end < text.length ? ellipsis : '')

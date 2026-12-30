@@ -1,0 +1,1477 @@
+{
+  "base": "6281fab350ee9d925d73e75e8013c525fc33864c",
+  "pins": [
+    "3a91fb5afebedfb016b4a490561b5c64bd2209794cbd8aa2a27f279b6b026ad2",
+    "65036d710ec0ac5d457abd828ed4ea778ee233a529b307f8f3b016d9e2ef82b5",
+    "602ff547097c13e5974f363103610628bd34880aa808d03afe8c9823aa75b006"
+  ],
+  "modules": {
+    "before": {
+      "src/shared/knowledge-corpus.ts": "1d67712c13f24429a9e9b0587d1041db202de9df8c0f108306fff3b1bfe9821f",
+      "src/shared/knowledge-passages.ts": "bdb8bfe62ac7312e82cb6166211662e7309e83beb4ce1bb8b243e107dec66e71",
+      "src/shared/knowledge-selectors.ts": "f77acd22eecc16030981139060274e30a2e4a10d42f096fdb8c99e17e757abc6",
+      "src/shared/knowledge-focus.ts": "07217d1439bc77afc0808d3de6768e8e3862e5018f38bf028ba58753dc303cc9",
+      "src/shared/knowledge-query.ts": "0af42de42dce7478e9d4d92d321188d2a54cabbe47d58e480ebf38569be28576",
+      "src/shared/knowledge-facts.ts": "d482d277b960145a45c6c17be57b1d96467508984825d7b2999646bcfbb21daa",
+      "src/shared/knowledge-relations.ts": "ec8f9c02ebed7d98e26007b515158046c1767d2a33516b3e585185608c7d65f9"
+    },
+    "current": {
+      "src/shared/knowledge-corpus.ts": "1d67712c13f24429a9e9b0587d1041db202de9df8c0f108306fff3b1bfe9821f",
+      "src/shared/knowledge-passages.ts": "bdb8bfe62ac7312e82cb6166211662e7309e83beb4ce1bb8b243e107dec66e71",
+      "src/shared/knowledge-selectors.ts": "f77acd22eecc16030981139060274e30a2e4a10d42f096fdb8c99e17e757abc6",
+      "src/shared/knowledge-focus.ts": "07217d1439bc77afc0808d3de6768e8e3862e5018f38bf028ba58753dc303cc9",
+      "src/shared/knowledge-query.ts": "0af42de42dce7478e9d4d92d321188d2a54cabbe47d58e480ebf38569be28576",
+      "src/shared/knowledge-facts.ts": "d482d277b960145a45c6c17be57b1d96467508984825d7b2999646bcfbb21daa",
+      "src/shared/knowledge-relations.ts": "664e5375ec2768eb5d0184f53f61c39d5e475f6fd15dbdfc414c3ba436031e6d",
+      "src/shared/knowledge-modals.ts": "9837bac3f3ed2666e0de8705898f8043a25aabd58fa949e375d33b0eef61a713"
+    }
+  },
+  "stages": [
+    {
+      "tag": "qYALWg",
+      "checks": 164,
+      "passed": 80,
+      "failed": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M07",
+        "M08",
+        "M14",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M29",
+        "M30",
+        "M41",
+        "M42",
+        "M44",
+        "M45",
+        "M48",
+        "M50",
+        "M52",
+        "M53",
+        "M54",
+        "M60",
+        "M61",
+        "M63",
+        "M64",
+        "M67",
+        "M69",
+        "M72",
+        "M73",
+        "M75",
+        "M76",
+        "M77",
+        "M78",
+        "M79",
+        "M80",
+        "M81",
+        "M82"
+      ],
+      "falseEmpty": [
+        "M52"
+      ]
+    },
+    {
+      "tag": "9kPnDo",
+      "checks": 164,
+      "passed": 158,
+      "failed": [
+        "M60",
+        "M61",
+        "M67"
+      ],
+      "falseEmpty": []
+    },
+    {
+      "tag": "MKQbZw",
+      "checks": 164,
+      "passed": 164,
+      "failed": [],
+      "falseEmpty": []
+    },
+    {
+      "tag": "KjAVIo",
+      "checks": 228,
+      "passed": 120,
+      "failed": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M07",
+        "M08",
+        "M14",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M29",
+        "M30",
+        "M41",
+        "M42",
+        "M44",
+        "M45",
+        "M48",
+        "M50",
+        "M52",
+        "M53",
+        "M54",
+        "M60",
+        "M61",
+        "M63",
+        "M64",
+        "M67",
+        "M69",
+        "M72",
+        "M73",
+        "M75",
+        "M76",
+        "M77",
+        "M78",
+        "M79",
+        "M80",
+        "M81",
+        "M82",
+        "G01",
+        "G02",
+        "G03",
+        "G04",
+        "G13",
+        "G15",
+        "G17",
+        "G18",
+        "G19",
+        "G20",
+        "G29",
+        "G31"
+      ],
+      "falseEmpty": [
+        "M52"
+      ]
+    },
+    {
+      "tag": "W95Vkv",
+      "checks": 228,
+      "passed": 202,
+      "failed": [
+        "G01",
+        "G02",
+        "G03",
+        "G04",
+        "G10",
+        "G11",
+        "G13",
+        "G15",
+        "G17",
+        "G18",
+        "G19",
+        "G20",
+        "G31"
+      ],
+      "falseEmpty": []
+    },
+    {
+      "tag": "LLKzdL",
+      "checks": 228,
+      "passed": 228,
+      "failed": [],
+      "falseEmpty": []
+    },
+    {
+      "tag": "ENkCPD",
+      "checks": 252,
+      "passed": 134,
+      "failed": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M07",
+        "M08",
+        "M14",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M29",
+        "M30",
+        "M41",
+        "M42",
+        "M44",
+        "M45",
+        "M48",
+        "M50",
+        "M52",
+        "M53",
+        "M54",
+        "M60",
+        "M61",
+        "M63",
+        "M64",
+        "M67",
+        "M69",
+        "M72",
+        "M73",
+        "M75",
+        "M76",
+        "M77",
+        "M78",
+        "M79",
+        "M80",
+        "M81",
+        "M82",
+        "G01",
+        "G02",
+        "G03",
+        "G04",
+        "G13",
+        "G15",
+        "G17",
+        "G18",
+        "G19",
+        "G20",
+        "G29",
+        "G31",
+        "J01",
+        "J03",
+        "J07",
+        "J08",
+        "J09"
+      ],
+      "falseEmpty": [
+        "M52",
+        "J03",
+        "J08",
+        "J09"
+      ]
+    },
+    {
+      "tag": "WNEzMB",
+      "checks": 252,
+      "passed": 242,
+      "failed": [
+        "J01",
+        "J03",
+        "J07",
+        "J08",
+        "J09"
+      ],
+      "falseEmpty": [
+        "J03",
+        "J08",
+        "J09"
+      ]
+    },
+    {
+      "tag": "7aELVl",
+      "checks": 252,
+      "passed": 252,
+      "failed": [],
+      "falseEmpty": []
+    }
+  ],
+  "groups": {
+    "B": {
+      "before": "blind-OTrRZY",
+      "current": "blind-FxzthC",
+      "beforeDigest": "928e869e1d0b796cf966114d9ba1e08c3c614e2b2d663184cc649c8498eb3fbb",
+      "currentDigest": "928e869e1d0b796cf966114d9ba1e08c3c614e2b2d663184cc649c8498eb3fbb",
+      "changedQuestions": []
+    },
+    "C": {
+      "before": "focus-50Ocur",
+      "current": "focus-G6lInc",
+      "beforeDigest": "9d8982f3f03d96212141e460fc24ea1e48efd3adcf13ad2efc23fa50cb1ac070",
+      "currentDigest": "9d8982f3f03d96212141e460fc24ea1e48efd3adcf13ad2efc23fa50cb1ac070",
+      "changedQuestions": []
+    },
+    "D": {
+      "before": "absence-pg7rnS",
+      "current": "absence-yuNTBf",
+      "beforeDigest": "f880ba01e0eda139cd14fa8260eae25295f0fdd143a56e7aa13a981284c696f4",
+      "currentDigest": "f880ba01e0eda139cd14fa8260eae25295f0fdd143a56e7aa13a981284c696f4",
+      "changedQuestions": []
+    },
+    "E": {
+      "before": "relations-FeKhY8",
+      "current": "relations-XyksAR",
+      "beforeDigest": "bf2a074f1029b02e2c448d4975885ba4ae885f7284172d7cd071123371b679e9",
+      "currentDigest": "bf2a074f1029b02e2c448d4975885ba4ae885f7284172d7cd071123371b679e9",
+      "changedQuestions": []
+    }
+  },
+  "changed": [
+    {
+      "id": "M01",
+      "route": "session",
+      "before": [
+        "白沙社的小组长可以租用相机。…"
+      ],
+      "after": [
+        "白沙社的小组长可以租用相机。但不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M01",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长可以租用相机。..."
+      ],
+      "after": [
+        "白沙社的小组长可以租用相机。但不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M02",
+      "route": "session",
+      "before": [
+        "白沙社的小组长不允许租用相机。…"
+      ],
+      "after": [
+        "白沙社的小组长不允许租用相机。但允许租用相机。"
+      ]
+    },
+    {
+      "id": "M02",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长不允许租用相机。..."
+      ],
+      "after": [
+        "白沙社的小组长不允许租用相机。但允许租用相机。"
+      ]
+    },
+    {
+      "id": "M03",
+      "route": "session",
+      "before": [
+        "白沙社的小组长允许租用相机。…"
+      ],
+      "after": [
+        "白沙社的小组长允许租用相机。但不可以租用相机。"
+      ]
+    },
+    {
+      "id": "M03",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长允许租用相机。..."
+      ],
+      "after": [
+        "白沙社的小组长允许租用相机。但不可以租用相机。"
+      ]
+    },
+    {
+      "id": "M04",
+      "route": "session",
+      "before": [
+        "白沙社的小组长不可以租用相机。…"
+      ],
+      "after": [
+        "白沙社的小组长不可以租用相机。但可以租用相机。"
+      ]
+    },
+    {
+      "id": "M04",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长不可以租用相机。..."
+      ],
+      "after": [
+        "白沙社的小组长不可以租用相机。但可以租用相机。"
+      ]
+    },
+    {
+      "id": "M07",
+      "route": "session",
+      "before": [
+        "白沙社的小组长不允许租用相机。…"
+      ],
+      "after": [
+        "白沙社的小组长不允许租用相机。但可以租用相机。"
+      ]
+    },
+    {
+      "id": "M07",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长不允许租用相机。..."
+      ],
+      "after": [
+        "白沙社的小组长不允许租用相机。但可以租用相机。"
+      ]
+    },
+    {
+      "id": "M08",
+      "route": "session",
+      "before": [
+        "白沙社的小组长不可以租用相机。…"
+      ],
+      "after": [
+        "白沙社的小组长不可以租用相机。但允许租用相机。"
+      ]
+    },
+    {
+      "id": "M08",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长不可以租用相机。..."
+      ],
+      "after": [
+        "白沙社的小组长不可以租用相机。但允许租用相机。"
+      ]
+    },
+    {
+      "id": "M14",
+      "route": "session",
+      "before": [
+        "白沙社的小组长不允许租用相机。但不能租用相机。"
+      ],
+      "after": [
+        "白沙社的小组长不允许租用相机。…"
+      ]
+    },
+    {
+      "id": "M14",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长不允许租用相机。但不能租用相机。"
+      ],
+      "after": [
+        "白沙社的小组长不允许租用相机。..."
+      ]
+    },
+    {
+      "id": "M19",
+      "route": "session",
+      "before": [
+        "Maple guides may borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides may borrow cameras. They are not permitted to borrow cameras."
+      ]
+    },
+    {
+      "id": "M19",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides may borrow cameras...."
+      ],
+      "after": [
+        "Maple guides may borrow cameras. They are not permitted to borrow cameras."
+      ]
+    },
+    {
+      "id": "M20",
+      "route": "session",
+      "before": [
+        "Maple guides are not permitted to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are not permitted to borrow cameras. They may borrow cameras."
+      ]
+    },
+    {
+      "id": "M20",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are not permitted to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are not permitted to borrow cameras. They may borrow cameras."
+      ]
+    },
+    {
+      "id": "M21",
+      "route": "session",
+      "before": [
+        "Maple guides are allowed to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are allowed to borrow cameras. They may not borrow cameras."
+      ]
+    },
+    {
+      "id": "M21",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are allowed to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are allowed to borrow cameras. They may not borrow cameras."
+      ]
+    },
+    {
+      "id": "M22",
+      "route": "session",
+      "before": [
+        "Maple guides may not borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides may not borrow cameras. They are allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M22",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides may not borrow cameras...."
+      ],
+      "after": [
+        "Maple guides may not borrow cameras. They are allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M23",
+      "route": "session",
+      "before": [
+        "Maple guides are allowed to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are allowed to borrow cameras. They are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M23",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are allowed to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are allowed to borrow cameras. They are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M24",
+      "route": "session",
+      "before": [
+        "Maple guides are not allowed to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are not allowed to borrow cameras. They are allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M24",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are not allowed to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are not allowed to borrow cameras. They are allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M25",
+      "route": "session",
+      "before": [
+        "Maple guides are permitted to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are permitted to borrow cameras. They are forbidden to borrow cameras."
+      ]
+    },
+    {
+      "id": "M25",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are permitted to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are permitted to borrow cameras. They are forbidden to borrow cameras."
+      ]
+    },
+    {
+      "id": "M26",
+      "route": "session",
+      "before": [
+        "Maple guides are forbidden to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are forbidden to borrow cameras. They are permitted to borrow cameras."
+      ]
+    },
+    {
+      "id": "M26",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are forbidden to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are forbidden to borrow cameras. They are permitted to borrow cameras."
+      ]
+    },
+    {
+      "id": "M29",
+      "route": "session",
+      "before": [
+        "Maple guides can borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides can borrow cameras. They are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M29",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides can borrow cameras...."
+      ],
+      "after": [
+        "Maple guides can borrow cameras. They are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M30",
+      "route": "session",
+      "before": [
+        "Maple guides are permitted to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are permitted to borrow cameras. They cannot borrow cameras."
+      ]
+    },
+    {
+      "id": "M30",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are permitted to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are permitted to borrow cameras. They cannot borrow cameras."
+      ]
+    },
+    {
+      "id": "M41",
+      "route": "session",
+      "before": [
+        "白沙社的小组长可以租用相机并借用平板，…"
+      ],
+      "after": [
+        "白沙社的小组长可以租用相机并借用平板，但不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M41",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长可以租用相机并借用平板，..."
+      ],
+      "after": [
+        "白沙社的小组长可以租用相机并借用平板，但不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M42",
+      "route": "session",
+      "before": [
+        "白沙社的小组长允许借用平板和租用相机。…"
+      ],
+      "after": [
+        "白沙社的小组长允许借用平板和租用相机。但不可以租用相机。"
+      ]
+    },
+    {
+      "id": "M42",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长允许借用平板和租用相机。..."
+      ],
+      "after": [
+        "白沙社的小组长允许借用平板和租用相机。但不可以租用相机。"
+      ]
+    },
+    {
+      "id": "M44",
+      "route": "session",
+      "before": [
+        "白沙社的小组长不允许租用相机，…"
+      ],
+      "after": [
+        "白沙社的小组长不允许租用相机，但允许租用相机和借用平板。"
+      ]
+    },
+    {
+      "id": "M44",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长不允许租用相机，..."
+      ],
+      "after": [
+        "白沙社的小组长不允许租用相机，但允许租用相机和借用平板。"
+      ]
+    },
+    {
+      "id": "M45",
+      "route": "session",
+      "before": [
+        "白沙社的小组长不可以租用相机，…"
+      ],
+      "after": [
+        "白沙社的小组长不可以租用相机，但可以借用平板和租用相机。"
+      ]
+    },
+    {
+      "id": "M45",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长不可以租用相机，..."
+      ],
+      "after": [
+        "白沙社的小组长不可以租用相机，但可以借用平板和租用相机。"
+      ]
+    },
+    {
+      "id": "M48",
+      "route": "session",
+      "before": [
+        "白沙社的小组长允许借用平板并禁止租用相机。…"
+      ],
+      "after": [
+        "白沙社的小组长允许借用平板并禁止租用相机。但可以租用相机。"
+      ]
+    },
+    {
+      "id": "M48",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长允许借用平板并禁止租用相机。..."
+      ],
+      "after": [
+        "白沙社的小组长允许借用平板并禁止租用相机。但可以租用相机。"
+      ]
+    },
+    {
+      "id": "M50",
+      "route": "session",
+      "before": [
+        "白沙社的小组长允许租用相机，…"
+      ],
+      "after": [
+        "白沙社的小组长允许租用相机，但允许借用平板并禁止租用相机。"
+      ]
+    },
+    {
+      "id": "M50",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长允许租用相机，..."
+      ],
+      "after": [
+        "白沙社的小组长允许租用相机，但允许借用平板并禁止租用相机。"
+      ]
+    },
+    {
+      "id": "M52",
+      "route": "session",
+      "before": [],
+      "after": [
+        "白沙社的小组长允许借用平板。但不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M52",
+      "route": "projectPassages",
+      "before": [],
+      "after": [
+        "白沙社的小组长允许借用平板。但不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M53",
+      "route": "session",
+      "before": [
+        "白沙社的小组长可以寄存背包。…"
+      ],
+      "after": [
+        "白沙社的小组长可以寄存背包。但不允许暂放背包。"
+      ]
+    },
+    {
+      "id": "M53",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长可以寄存背包。..."
+      ],
+      "after": [
+        "白沙社的小组长可以寄存背包。但不允许暂放背包。"
+      ]
+    },
+    {
+      "id": "M54",
+      "route": "session",
+      "before": [
+        "白沙社的小组长不允许寄存背包。…"
+      ],
+      "after": [
+        "白沙社的小组长不允许寄存背包。但可以暂放背包。"
+      ]
+    },
+    {
+      "id": "M54",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长不允许寄存背包。..."
+      ],
+      "after": [
+        "白沙社的小组长不允许寄存背包。但可以暂放背包。"
+      ]
+    },
+    {
+      "id": "M60",
+      "route": "session",
+      "before": [
+        "Maple guides can borrow cameras and print maps.…"
+      ],
+      "after": [
+        "Maple guides can borrow cameras and print maps. They are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M60",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides can borrow cameras and print maps...."
+      ],
+      "after": [
+        "Maple guides can borrow cameras and print maps. They are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M61",
+      "route": "session",
+      "before": [
+        "Maple guides may print maps and borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides may print maps and borrow cameras. They are not permitted to borrow cameras."
+      ]
+    },
+    {
+      "id": "M61",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides may print maps and borrow cameras...."
+      ],
+      "after": [
+        "Maple guides may print maps and borrow cameras. They are not permitted to borrow cameras."
+      ]
+    },
+    {
+      "id": "M63",
+      "route": "session",
+      "before": [
+        "Maple guides are not allowed to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are not allowed to borrow cameras. They may borrow cameras and print maps."
+      ]
+    },
+    {
+      "id": "M63",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are not allowed to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are not allowed to borrow cameras. They may borrow cameras and print maps."
+      ]
+    },
+    {
+      "id": "M64",
+      "route": "session",
+      "before": [
+        "Maple guides are not permitted to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are not permitted to borrow cameras. They may print maps or borrow cameras."
+      ]
+    },
+    {
+      "id": "M64",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are not permitted to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are not permitted to borrow cameras. They may print maps or borrow cameras."
+      ]
+    },
+    {
+      "id": "M67",
+      "route": "session",
+      "before": [
+        "Maple guides can print maps and cannot borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides can print maps and cannot borrow cameras. They are allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M67",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides can print maps and cannot borrow cameras...."
+      ],
+      "after": [
+        "Maple guides can print maps and cannot borrow cameras. They are allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M69",
+      "route": "session",
+      "before": [
+        "Maple guides are allowed to borrow cameras.…"
+      ],
+      "after": [
+        "Maple guides are allowed to borrow cameras. They may print maps and may not borrow cameras."
+      ]
+    },
+    {
+      "id": "M69",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are allowed to borrow cameras...."
+      ],
+      "after": [
+        "Maple guides are allowed to borrow cameras. They may print maps and may not borrow cameras."
+      ]
+    },
+    {
+      "id": "M72",
+      "route": "session",
+      "before": [
+        "Maple guides are allowed to carry bags inside the park.…"
+      ],
+      "after": [
+        "Maple guides are allowed to carry bags inside the park. They are forbidden to bring bags into the park."
+      ]
+    },
+    {
+      "id": "M72",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are allowed to carry bags inside the park...."
+      ],
+      "after": [
+        "Maple guides are allowed to carry bags inside the park. They are forbidden to bring bags into the park."
+      ]
+    },
+    {
+      "id": "M73",
+      "route": "session",
+      "before": [
+        "Maple guides are not permitted to bring bags into the park.…"
+      ],
+      "after": [
+        "Maple guides are not permitted to bring bags into the park. They can carry bags inside the park."
+      ]
+    },
+    {
+      "id": "M73",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides are not permitted to bring bags into the park...."
+      ],
+      "after": [
+        "Maple guides are not permitted to bring bags into the park. They can carry bags inside the park."
+      ]
+    },
+    {
+      "id": "M75",
+      "route": "session",
+      "before": [
+        "白沙社的小组长允许借用平板并且操作员不允许租用相机。"
+      ],
+      "after": []
+    },
+    {
+      "id": "M75",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长允许借用平板并且操作员不允许租用相机。"
+      ],
+      "after": []
+    },
+    {
+      "id": "M76",
+      "route": "session",
+      "before": [
+        "白沙社的小组长允许借用平板并且操作员不允许租用相机。"
+      ],
+      "after": [
+        "…操作员不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M76",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长允许借用平板并且操作员不允许租用相机。"
+      ],
+      "after": [
+        "...操作员不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M77",
+      "route": "session",
+      "before": [
+        "白沙社的小组长允许租用相机并且操作员不允许租用相机。"
+      ],
+      "after": [
+        "白沙社的小组长允许租用相机…"
+      ]
+    },
+    {
+      "id": "M77",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长允许租用相机并且操作员不允许租用相机。"
+      ],
+      "after": [
+        "白沙社的小组长允许租用相机..."
+      ]
+    },
+    {
+      "id": "M78",
+      "route": "session",
+      "before": [
+        "白沙社的小组长允许租用相机并且操作员不允许租用相机。"
+      ],
+      "after": [
+        "…操作员不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M78",
+      "route": "projectPassages",
+      "before": [
+        "白沙社的小组长允许租用相机并且操作员不允许租用相机。"
+      ],
+      "after": [
+        "...操作员不允许租用相机。"
+      ]
+    },
+    {
+      "id": "M79",
+      "route": "session",
+      "before": [
+        "Maple guides can print maps and other staff are not allowed to borrow cameras."
+      ],
+      "after": []
+    },
+    {
+      "id": "M79",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides can print maps and other staff are not allowed to borrow cameras."
+      ],
+      "after": []
+    },
+    {
+      "id": "M80",
+      "route": "session",
+      "before": [
+        "Maple guides can print maps and other staff are not allowed to borrow cameras."
+      ],
+      "after": [
+        "…other staff are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M80",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides can print maps and other staff are not allowed to borrow cameras."
+      ],
+      "after": [
+        "...other staff are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M81",
+      "route": "session",
+      "before": [
+        "Maple guides can borrow cameras and other staff are not allowed to borrow cameras."
+      ],
+      "after": [
+        "Maple guides can borrow cameras…"
+      ]
+    },
+    {
+      "id": "M81",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides can borrow cameras and other staff are not allowed to borrow cameras."
+      ],
+      "after": [
+        "Maple guides can borrow cameras..."
+      ]
+    },
+    {
+      "id": "M82",
+      "route": "session",
+      "before": [
+        "Maple guides can borrow cameras and other staff are not allowed to borrow cameras."
+      ],
+      "after": [
+        "…other staff are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "M82",
+      "route": "projectPassages",
+      "before": [
+        "Maple guides can borrow cameras and other staff are not allowed to borrow cameras."
+      ],
+      "after": [
+        "...other staff are not allowed to borrow cameras."
+      ]
+    },
+    {
+      "id": "G01",
+      "route": "session",
+      "before": [
+        "白鹭站队员允许租用望远镜。…"
+      ],
+      "after": [
+        "白鹭站队员允许租用望远镜。但不允许在闭馆后租用望远镜。"
+      ]
+    },
+    {
+      "id": "G01",
+      "route": "projectPassages",
+      "before": [
+        "白鹭站队员允许租用望远镜。..."
+      ],
+      "after": [
+        "白鹭站队员允许租用望远镜。但不允许在闭馆后租用望远镜。"
+      ]
+    },
+    {
+      "id": "G02",
+      "route": "session",
+      "before": [
+        "白鹭站队员不允许租用望远镜，…"
+      ],
+      "after": [
+        "白鹭站队员不允许租用望远镜，但允许在开馆前租用望远镜。"
+      ]
+    },
+    {
+      "id": "G02",
+      "route": "projectPassages",
+      "before": [
+        "白鹭站队员不允许租用望远镜，..."
+      ],
+      "after": [
+        "白鹭站队员不允许租用望远镜，但允许在开馆前租用望远镜。"
+      ]
+    },
+    {
+      "id": "G03",
+      "route": "session",
+      "before": [
+        "白鹭站队员允许租用望远镜，…"
+      ],
+      "after": [
+        "白鹭站队员允许租用望远镜，但不允许租用望远镜超过一小时。"
+      ]
+    },
+    {
+      "id": "G03",
+      "route": "projectPassages",
+      "before": [
+        "白鹭站队员允许租用望远镜，..."
+      ],
+      "after": [
+        "白鹭站队员允许租用望远镜，但不允许租用望远镜超过一小时。"
+      ]
+    },
+    {
+      "id": "G04",
+      "route": "session",
+      "before": [
+        "白鹭站队员允许在演习期间租用望远镜，…"
+      ],
+      "after": [
+        "白鹭站队员允许在演习期间租用望远镜，但不允许租用望远镜。"
+      ]
+    },
+    {
+      "id": "G04",
+      "route": "projectPassages",
+      "before": [
+        "白鹭站队员允许在演习期间租用望远镜，..."
+      ],
+      "after": [
+        "白鹭站队员允许在演习期间租用望远镜，但不允许租用望远镜。"
+      ]
+    },
+    {
+      "id": "G13",
+      "route": "session",
+      "before": [
+        "白鹭站队员允许租用望远镜，…"
+      ],
+      "after": [
+        "白鹭站队员允许租用望远镜，但并不允许租用望远镜。"
+      ]
+    },
+    {
+      "id": "G13",
+      "route": "projectPassages",
+      "before": [
+        "白鹭站队员允许租用望远镜，..."
+      ],
+      "after": [
+        "白鹭站队员允许租用望远镜，但并不允许租用望远镜。"
+      ]
+    },
+    {
+      "id": "G15",
+      "route": "session",
+      "before": [
+        "白鹭站队员允许绘制地图和租用望远镜。…"
+      ],
+      "after": [
+        "白鹭站队员允许绘制地图和租用望远镜。但不允许在闭馆后租用望远镜。"
+      ]
+    },
+    {
+      "id": "G15",
+      "route": "projectPassages",
+      "before": [
+        "白鹭站队员允许绘制地图和租用望远镜。..."
+      ],
+      "after": [
+        "白鹭站队员允许绘制地图和租用望远镜。但不允许在闭馆后租用望远镜。"
+      ]
+    },
+    {
+      "id": "G17",
+      "route": "session",
+      "before": [
+        "Willow crews may borrow binoculars.…"
+      ],
+      "after": [
+        "Willow crews may borrow binoculars. They are not permitted to borrow binoculars after sunset."
+      ]
+    },
+    {
+      "id": "G17",
+      "route": "projectPassages",
+      "before": [
+        "Willow crews may borrow binoculars...."
+      ],
+      "after": [
+        "Willow crews may borrow binoculars. They are not permitted to borrow binoculars after sunset."
+      ]
+    },
+    {
+      "id": "G18",
+      "route": "session",
+      "before": [
+        "Willow crews cannot borrow binoculars.…"
+      ],
+      "after": [
+        "Willow crews cannot borrow binoculars. They may borrow binoculars before opening."
+      ]
+    },
+    {
+      "id": "G18",
+      "route": "projectPassages",
+      "before": [
+        "Willow crews cannot borrow binoculars...."
+      ],
+      "after": [
+        "Willow crews cannot borrow binoculars. They may borrow binoculars before opening."
+      ]
+    },
+    {
+      "id": "G19",
+      "route": "session",
+      "before": [
+        "Willow crews may borrow binoculars.…"
+      ],
+      "after": [
+        "Willow crews may borrow binoculars. They may not borrow binoculars for more than two hours."
+      ]
+    },
+    {
+      "id": "G19",
+      "route": "projectPassages",
+      "before": [
+        "Willow crews may borrow binoculars...."
+      ],
+      "after": [
+        "Willow crews may borrow binoculars. They may not borrow binoculars for more than two hours."
+      ]
+    },
+    {
+      "id": "G20",
+      "route": "session",
+      "before": [
+        "Willow crews are allowed to borrow binoculars during training.…"
+      ],
+      "after": [
+        "Willow crews are allowed to borrow binoculars during training. They are forbidden to borrow binoculars."
+      ]
+    },
+    {
+      "id": "G20",
+      "route": "projectPassages",
+      "before": [
+        "Willow crews are allowed to borrow binoculars during training...."
+      ],
+      "after": [
+        "Willow crews are allowed to borrow binoculars during training. They are forbidden to borrow binoculars."
+      ]
+    },
+    {
+      "id": "G29",
+      "route": "session",
+      "before": [
+        "Willow crews may borrow binoculars.…"
+      ],
+      "after": [
+        "Willow crews may borrow binoculars. But they are not permitted to borrow binoculars."
+      ]
+    },
+    {
+      "id": "G29",
+      "route": "projectPassages",
+      "before": [
+        "Willow crews may borrow binoculars...."
+      ],
+      "after": [
+        "Willow crews may borrow binoculars. But they are not permitted to borrow binoculars."
+      ]
+    },
+    {
+      "id": "G31",
+      "route": "session",
+      "before": [
+        "Willow crews may print maps and borrow binoculars.…"
+      ],
+      "after": [
+        "Willow crews may print maps and borrow binoculars. They are forbidden to borrow binoculars after sunset."
+      ]
+    },
+    {
+      "id": "G31",
+      "route": "projectPassages",
+      "before": [
+        "Willow crews may print maps and borrow binoculars...."
+      ],
+      "after": [
+        "Willow crews may print maps and borrow binoculars. They are forbidden to borrow binoculars after sunset."
+      ]
+    },
+    {
+      "id": "J01",
+      "route": "session",
+      "before": [
+        "河畔社学员可以领取手册，…"
+      ],
+      "after": [
+        "河畔社学员可以领取手册，不允许领取手册。"
+      ]
+    },
+    {
+      "id": "J01",
+      "route": "projectPassages",
+      "before": [
+        "河畔社学员可以领取手册，..."
+      ],
+      "after": [
+        "河畔社学员可以领取手册，不允许领取手册。"
+      ]
+    },
+    {
+      "id": "J03",
+      "route": "session",
+      "before": [],
+      "after": [
+        "河畔社学员 不允许领取手册。"
+      ]
+    },
+    {
+      "id": "J03",
+      "route": "projectPassages",
+      "before": [],
+      "after": [
+        "河畔社学员 不允许领取手册。"
+      ]
+    },
+    {
+      "id": "J07",
+      "route": "session",
+      "before": [
+        "West field trainees are permitted to claim manuals,…"
+      ],
+      "after": [
+        "West field trainees are permitted to claim manuals, are not allowed to claim manuals."
+      ]
+    },
+    {
+      "id": "J07",
+      "route": "projectPassages",
+      "before": [
+        "West field trainees are permitted to claim manuals,..."
+      ],
+      "after": [
+        "West field trainees are permitted to claim manuals, are not allowed to claim manuals."
+      ]
+    },
+    {
+      "id": "J08",
+      "route": "session",
+      "before": [],
+      "after": [
+        "West field trainees may claim bags, may not claim manuals."
+      ]
+    },
+    {
+      "id": "J08",
+      "route": "projectPassages",
+      "before": [],
+      "after": [
+        "West field trainees may claim bags, may not claim manuals."
+      ]
+    },
+    {
+      "id": "J09",
+      "route": "session",
+      "before": [],
+      "after": [
+        "West field trainees are not permitted to claim manuals."
+      ]
+    },
+    {
+      "id": "J09",
+      "route": "projectPassages",
+      "before": [],
+      "after": [
+        "West field trainees are not permitted to claim manuals."
+      ]
+    }
+  ]
+}
