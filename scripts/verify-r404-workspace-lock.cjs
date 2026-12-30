@@ -12,7 +12,8 @@ const compile=name=>{
   const file=join(__dirname,'../src/main/project-workspace',name+'.ts')
   const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-  return compileFunction(js,['module','require','process','Date','setTimeout','clearTimeout'])
+  const execute=compileFunction(js,['exports','module','require','process','Date','setTimeout','clearTimeout'])
+  return (module,...args)=>execute(module.exports,module,...args)
 }
 const errors={exports:{}}
 compile('errors')(errors)
