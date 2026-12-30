@@ -47,7 +47,7 @@ add('storage', 'verify-r404-durable-inventory.mjs')
 inherited('storage', ['durable-write-inventory'], 'mjs', [])
 add('storage', 'verify-r404-draft-storage.cjs', { id: 'session-follow-up-rounds', extended: true, extra: ['--rounds'] })
 
-inherited('planning', ['plan-confirmation-contract'], 'mjs', [])
+inherited('planning', ['plan-confirmation-contract'], 'mjs')
 inherited('planning', ['goal-intake', 'goal-objective-boundary', 'goal-request-requirements',
   'session-goal-revision', 'goal-continuation', 'project-goal-submission', 'project-goal-start', 'project-goal-preparation'], 'ts')
 inherited('planning', ['goal-due-inheritance'])

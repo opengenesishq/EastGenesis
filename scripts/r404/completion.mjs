@@ -17,6 +17,8 @@ const completion = new Map(Object.entries({
   'headless-review-required': [/Passed 40 Failed 0\b/],
   'discard-source-review-required': [/^PASS 10\s*$/m],
   'project-test-lifetime-required': [/PASS concurrent sessions, owned cancellation, queued work, reused command, finalization/],
+  'verify-r404-durable-inventory': [/"historical":\s*41\b/, /"removed":\s*5\b/, /"passed":\s*16\b/, /}\s*$/],
+  'plan-confirmation-contract-required': [/"passedChecks":\s*15\b/, /"totalChecks":\s*15\b/, /}\s*$/],
   'project-goal-submission-required': [/"status":\s*"passed"/, /}\s*$/],
   'project-goal-start-required': [/Project goal start: 11\/11 passed/],
   'project-goal-preparation-required': [/Project goal preparation: 15\/15\b/],

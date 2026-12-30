@@ -31,7 +31,8 @@ function historicalRegistrations(node) {
   ts.forEachChild(node, historicalRegistrations)
 }
 historicalRegistrations(registryAst)
-const oldTree = new Set(gitRead('ls-tree', '-r', '--name-only', base, '--', 'src/main').split(/\r?\n/))
+// Snapshot jobs execute in a nested export. Read from the Git tree root, not its cwd prefix.
+const oldTree = new Set(gitRead('ls-tree', '--full-tree', '-r', '--name-only', base, '--', 'src/main').split(/\r?\n/))
 const removed = [...old].filter(file => !oldTree.has(file)).sort()
 const additions = DURABLE_WRITE_REGISTRY.filter(entry => !old.has(entry.file))
 const legacy = additions.filter(entry => oldTree.has(entry.file))
