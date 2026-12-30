@@ -23,6 +23,7 @@ import {
 } from '../agent/dag-finalization'
 import {
   applyTaskDagAutoMerge,
+  canResumeDagPatchOperation,
   projectUserConfirmedVerification,
   resumeTaskDagRollback,
   skippedTaskDagAutoMerge,
@@ -368,7 +369,12 @@ export class TaskDagFinalizationCoordinator {
     effect: EffectRecord
   ): Promise<void> {
     const current = this.records.get(fallback.executionId)
-    if (!current || !isTaskDagFinalizationWaiting(current)) return
+    if (!current || current.revision !== fallback.revision || !isTaskDagFinalizationWaiting(current) ||
+        !operationBelongsToRecord(current, operationId)) return
+    if (!await canResumeDagPatchOperation(current, operationId, effect)) return
+    // Waiting for another finalizer or reading Git may outlive this notification.
+    const latest = await taskDagOperationEffect(operationId)
+    if (!latest || !sameOperationRevision(effect, latest)) return
     const phase = current.rollbackOperationIds.includes(operationId) ? 'rollback_pending' : 'merging'
     const autoMergeResult = projectSettledOperationReceipt(current, operationId, effect.status)
     const next = transitionTaskDagFinalization(current, phase, {
@@ -583,7 +589,22 @@ function compareEffectRecencyDescending(left: EffectRecord, right: EffectRecord)
 }
 
 function operationBelongsToRecord(record: TaskDagFinalizationRecord, operationId: string): boolean {
-  return record.patchOperationIds.includes(operationId) || record.rollbackOperationIds.includes(operationId)
+  // An uncertain verifier is resolved by the user, never by a late patch callback.
+  if (record.verification.status === 'started') return false
+  const merge = record.autoMergeResult
+  const reverse = merge?.rollback?.attempted
+  const receipts = reverse ? merge.rollback?.entries : merge?.entries
+  const operationIds = reverse ? record.rollbackOperationIds : record.patchOperationIds
+  return operationIds.includes(operationId) && Boolean(receipts?.some(entry =>
+    entry.operationId === operationId && (entry.reconciliationRequired ||
+      (entry.status === 'failed' && (!entry.effectStatus || isUnresolvedEffectStatus(entry.effectStatus))))))
+}
+
+function sameOperationRevision(expected: EffectRecord, actual: EffectRecord): boolean {
+  return expected.id === actual.id && expected.runId === actual.runId && expected.sessionId === actual.sessionId &&
+    expected.generation === actual.generation && expected.revision === actual.revision &&
+    expected.updatedAt === actual.updatedAt && expected.status === actual.status &&
+    expected.targetDigest === actual.targetDigest && expected.intentDigest === actual.intentDigest
 }
 
 function projectSettledOperationReceipt(

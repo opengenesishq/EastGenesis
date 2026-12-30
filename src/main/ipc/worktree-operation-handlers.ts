@@ -25,7 +25,8 @@ import {
   type ManagedWorktreeRemoveTarget
 } from '../git/managed-worktree-effect'
 import { applySquashPatch, patchSha256, reverseSquashPatch } from '../worktreeMerge'
-import { reconcileEffect } from '../task/effect-reconciler'
+import { reconcileEffect, type EffectReconciliationResult } from '../task/effect-reconciler'
+import { hasVerifiedPatchDirectories } from '../task/operation-effect-reconciler'
 import { listTaskRuns } from '../task/task-snapshot'
 import type {
   InteractiveOperationEffectOutcome,
@@ -291,8 +292,18 @@ function projectDagPatchReplay(
   effect: EffectRecord,
   operationId: string,
   scopeId: string,
-  reconciliation: { kind: string }
+  reconciliation: EffectReconciliationResult
 ): WorktreeApplyResult | null {
+  if (!hasVerifiedPatchDirectories(reconciliation)) {
+    return {
+      ok: false,
+      error: '无法核实原仓库、Git 公共目录或工作树身份，已暂停自动合并。请核对后再继续。',
+      effectStatus: effect.status,
+      operationId,
+      snapshotId: scopeId,
+      reconciliationRequired: true
+    }
+  }
   const manuallyConfirmed = effect.evidence.some(
     (item) => item.kind === 'manual_confirmation' && item.verifier === 'human-v1'
   )

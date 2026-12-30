@@ -297,6 +297,14 @@ function addPatchPath(paths: Set<string>, repoRoot: string, value: string): void
   paths.add(relativePath)
 }
 
+// Only this in-process observation proves that all three physical directories
+// still match. A persisted status, copied result or error string cannot supply it.
+const verifiedPatchDirectories = new WeakSet<EffectReconciliationResult>()
+
+export function hasVerifiedPatchDirectories(result: EffectReconciliationResult): boolean {
+  return verifiedPatchDirectories.has(result)
+}
+
 export async function reconcileWorktreePatchApply(
   target: Extract<EffectTarget, { kind: 'worktree_patch_apply' }>,
   context: OperationEffectReconcilerContext
@@ -305,6 +313,21 @@ export async function reconcileWorktreePatchApply(
   if (!repositoriesMatchTarget(repositories, target, context)) {
     return context.unresolved({ kind: target.kind, reason: 'worktree patch 的仓库或文件系统身份已变化' })
   }
+  const result = await reconcilePatchInVerifiedDirectories(target, repositories, context)
+  // Git checks and artifact reads are asynchronous. A replacement at the same
+  // path during those reads must not inherit the observation for the old tree.
+  if (!repositoriesMatchTarget(repositories, target, context)) {
+    return context.unresolved({ kind: target.kind, reason: '核对补丁期间仓库或工作树身份发生变化' })
+  }
+  verifiedPatchDirectories.add(result)
+  return result
+}
+
+async function reconcilePatchInVerifiedDirectories(
+  target: Extract<EffectTarget, { kind: 'worktree_patch_apply' }>,
+  repositories: ReconciliationRepositories,
+  context: OperationEffectReconcilerContext
+): Promise<EffectReconciliationResult> {
   const [currentHead, currentWorktreeHead] = await Promise.all([
     context.gitText(repositories.repoRoot, ['rev-parse', '--verify', 'HEAD^{commit}']),
     context.gitText(repositories.worktreePath, ['rev-parse', '--verify', 'HEAD^{commit}'])

@@ -1,3 +1,4 @@
+import { summarizeDagMerge } from './auto-merge-receipts'
 import { spawnSync } from 'node:child_process'
 import { parseWslHostPath } from '../wsl/binding'
 import { existsSync, readFileSync } from 'node:fs'
@@ -40,6 +41,7 @@ export interface TaskDagAutoMergeSession {
 export interface RunTaskDagAutoMergeOptions {
   execution: TaskDagExecutionView
   sessions: TaskDagAutoMergeSession[]
+  previous?: TaskDagAutoMergeView
   verificationCommand?: string
   verificationTimeoutMs?: number
   applyPatch: (input: TaskDagAutoMergePatchInput) => Promise<WorktreeApplyResult>
@@ -89,6 +91,7 @@ type MergeTaskEntry = TaskDagAutoMergeEffectEntry & { repoRoot?: string }
 
 interface MergeTaskInput {
   executionId: string
+  previous?: TaskDagAutoMergeView
   entryIndex: number
   taskState: TaskDagExecutionTask
   sessionMap: Map<string, TaskDagAutoMergeSession>
@@ -139,6 +142,7 @@ async function mergeTaskPatches(options: RunTaskDagAutoMergeOptions): Promise<Au
   for (const [entryIndex, taskState] of tasks.entries()) {
     const entry = await mergeTask({
       executionId: options.execution.id,
+      previous: options.previous,
       entryIndex,
       taskState,
       sessionMap,
@@ -204,7 +208,14 @@ async function rollbackFailedVerification(
     taskDagAutoMergeProgress(state.startedAt, state.repoRoot, state.entries, state.applied, verification)
   )
   const rollback = await rollbackAppliedPatches(state.applied, options.rollbackPatch)
-  if (rollback.ok) markAppliedEntriesRolledBack(state.entries, state.applied)
+  // A later reverse conflict must not hide the already confirmed rollback prefix.
+  const reversed = [...state.applied].reverse()
+  rollback.entries?.forEach((receipt, index) => {
+    const patch = reversed[index]
+    if (!patch || receipt.taskId !== patch.input.taskId || receipt.status !== 'rolled-back') return
+    const entry = state.entries[patch.entryIndex]
+    if (entry?.status === 'merged') entry.status = 'rolled-back'
+  })
   return rollback
 }
 
@@ -213,33 +224,15 @@ function buildAutoMergeView(
   verification: TaskDagAutoMergeVerification,
   rollback: TaskDagAutoMergeRollback | undefined
 ): TaskDagAutoMergeEffectView {
-  const mergedCount = state.entries.filter((entry) => entry.status === 'merged').length
-  const blockedCount = state.entries.filter((entry) => entry.status === 'blocked').length
-  const skippedCount = state.entries.filter((entry) => entry.status === 'skipped').length
-  const failedCount = state.entries.filter((entry) => entry.status === 'failed').length
-  const rolledBackCount = state.entries.filter((entry) => entry.status === 'rolled-back').length
-  const status = summarizeStatus({
-    mergedCount,
-    blockedCount,
-    failedCount,
-    rolledBackCount,
-    verification,
-    rollback
-  })
   return {
     enabled: true,
-    status,
     startedAt: state.startedAt,
     completedAt: Date.now(),
     repoRoot: state.repoRoot,
     entries: state.entries,
-    mergedCount,
-    blockedCount,
-    skippedCount,
     verification,
     rollback,
-    summary: buildSummary(mergedCount, blockedCount, skippedCount, failedCount, rolledBackCount, verification),
-    error: status === 'failed' ? firstError(state.entries, verification, rollback) : undefined
+    ...summarizeDagMerge(state.entries, verification, rollback)
   }
 }
 
@@ -264,16 +257,6 @@ function appendReconciliationSkips(
       status: 'skipped',
       error: `前序 patch Effect 尚未唯一收敛:${unsettled.taskId}/${unsettled.effectStatus ?? 'missing'}`
     })
-  }
-}
-
-function markAppliedEntriesRolledBack(
-  entries: TaskDagAutoMergeEffectEntry[],
-  applied: AppliedPatch[]
-): void {
-  for (const patch of applied) {
-    const entry = entries[patch.entryIndex]
-    if (entry?.status === 'merged') entry.status = 'rolled-back'
   }
 }
 
@@ -309,15 +292,12 @@ async function mergeTask(input: MergeTaskInput): Promise<MergeTaskEntry> {
   const selection = selectMergeTask(input)
   if ('entry' in selection) return selection.entry
   const { taskId, sessionId, session } = selection
+  const identity = { taskId, sessionId, branch: session.branch, worktreePath: session.worktreePath, repoRoot: session.repoRoot }
 
   const inspect = inspectMerge(session.repoRoot, session.worktreePath, session.baseSha)
   if (!inspect.ok) {
     return {
-      taskId,
-      sessionId,
-      branch: session.branch,
-      worktreePath: session.worktreePath,
-      repoRoot: session.repoRoot,
+      ...identity,
       status: 'failed',
       error: resultError(inspect, '合并检查失败')
     }
@@ -326,11 +306,7 @@ async function mergeTask(input: MergeTaskInput): Promise<MergeTaskEntry> {
   const patch = createSquashPatch(session.repoRoot, session.worktreePath, patchOutputRoot(), session.baseSha)
   if (!patch.ok) {
     return {
-      taskId,
-      sessionId,
-      branch: session.branch,
-      worktreePath: session.worktreePath,
-      repoRoot: session.repoRoot,
+      ...identity,
       status: 'failed',
       changedFiles: inspect.changedFiles,
       insertions: inspect.insertions,
@@ -340,13 +316,24 @@ async function mergeTask(input: MergeTaskInput): Promise<MergeTaskEntry> {
     }
   }
 
+  const digest = patchSha256(patch.patchText)
+  const prior = input.previous?.entries.find(entry => entry.taskId === taskId && entry.operationId)
+  // An authorization to retry a specific effect must never cover a different
+  // diff regenerated from the same child session, even if it is now empty.
+  if (prior && (prior.sessionId !== sessionId || prior.worktreePath !== session.worktreePath ||
+      input.previous?.repoRoot !== session.repoRoot || prior.patchSha256 !== digest ||
+      (prior.commitSha && prior.commitSha !== patch.headSha))) {
+    return {
+      ...prior,
+      repoRoot: session.repoRoot,
+      status: 'failed',
+      reconciliationRequired: true,
+      error: '子工作树或补丁已偏离原操作，未自动写入。请核对并重新审阅。'
+    }
+  }
   if (!patch.patchText.trim()) {
     return {
-      taskId,
-      sessionId,
-      branch: session.branch,
-      worktreePath: session.worktreePath,
-      repoRoot: session.repoRoot,
+      ...identity,
       status: 'skipped',
       changedFiles: 0,
       insertions: 0,
@@ -357,7 +344,6 @@ async function mergeTask(input: MergeTaskInput): Promise<MergeTaskEntry> {
     }
   }
 
-  const digest = patchSha256(patch.patchText)
   const patchInput: TaskDagAutoMergePatchInput = {
     executionId: input.executionId,
     taskId,
@@ -371,22 +357,26 @@ async function mergeTask(input: MergeTaskInput): Promise<MergeTaskEntry> {
     patchText: patch.patchText
   }
 
+  return applyPreparedPatch({ input, session, taskId, sessionId, inspect, patchInput })
+}
+
+interface PreparedPatch {
+  input: MergeTaskInput
+  session: ReadyAutoMergeSession
+  taskId: string
+  sessionId: string
+  inspect: InspectMergeSuccess
+  patchInput: TaskDagAutoMergePatchInput
+}
+
+async function applyPreparedPatch(args: PreparedPatch): Promise<MergeTaskEntry> {
+  const { input, session, taskId, sessionId, inspect, patchInput } = args
   if (input.replayPatch) {
     const replay = await input.replayPatch(patchInput)
-    if (replay) {
-      return mergePatchResultEntry({
-        input,
-        session,
-        taskId,
-        sessionId,
-        inspect,
-        patchInput,
-        result: replay
-      })
-    }
+    if (replay) return mergePatchResultEntry({ ...args, result: replay })
   }
 
-  const canApply = canFastApplyPatch(session.repoRoot, patch.patchText)
+  const canApply = canFastApplyPatch(session.repoRoot, patchInput.patchText)
   if (!canApply.ok || !canApply.canApply) {
     const conflicts = loadConflicts(session.repoRoot, session.worktreePath, session.baseSha)
     const resolver = buildConflictResolverRequest({
@@ -407,8 +397,8 @@ async function mergeTask(input: MergeTaskInput): Promise<MergeTaskEntry> {
       insertions: inspect.insertions,
       deletions: inspect.deletions,
       conflictRisk: inspect.conflictRisk,
-      patchSha256: digest,
-      patchPath: patch.path,
+      patchSha256: patchInput.patchSha256,
+      patchPath: patchInput.patchPath,
       error: resultError(canApply, 'patch 无法干净应用'),
       conflicts,
       resolverPrompt: resolver.prompt
@@ -421,28 +411,12 @@ async function mergeTask(input: MergeTaskInput): Promise<MergeTaskEntry> {
   } catch (error) {
     apply = { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
-  return mergePatchResultEntry({
-    input,
-    session,
-    taskId,
-    sessionId,
-    inspect,
-    patchInput,
-    result: apply
-  })
+  return mergePatchResultEntry({ ...args, result: apply })
 }
 
-function mergePatchResultEntry(args: {
-  input: MergeTaskInput
-  session: ReadyAutoMergeSession
-  taskId: string
-  sessionId: string
-  inspect: InspectMergeSuccess
-  patchInput: TaskDagAutoMergePatchInput
-  result: WorktreeApplyResult
-}): MergeTaskEntry {
+function mergePatchResultEntry(args: PreparedPatch & { result: WorktreeApplyResult }): MergeTaskEntry {
   const { input, session, taskId, sessionId, inspect, patchInput, result } = args
-  if (!result.ok || result.effectStatus !== 'confirmed') {
+  if (!result.ok || result.effectStatus !== 'confirmed' || result.reconciliationRequired) {
     return {
       taskId,
       sessionId,
@@ -456,6 +430,7 @@ function mergePatchResultEntry(args: {
       conflictRisk: inspect.conflictRisk,
       patchSha256: patchInput.patchSha256,
       patchPath: patchInput.patchPath,
+      commitSha: patchInput.headSha,
       effectStatus: result.effectStatus,
       operationId: result.operationId,
       reconciliationRequired: result.reconciliationRequired,
@@ -465,10 +440,7 @@ function mergePatchResultEntry(args: {
     }
   }
 
-  input.applied.push({
-    entryIndex: input.entryIndex,
-    input: patchInput
-  })
+  if (result.applied) input.applied.push({ entryIndex: input.entryIndex, input: patchInput })
   return {
     taskId,
     sessionId,
@@ -680,19 +652,20 @@ async function rollbackPatchThroughEffect(
     return {
       taskId: input.taskId,
       status: 'failed',
+      reconciliationRequired: true,
       error: error instanceof Error ? error.message : String(error)
     }
   }
-  if (!result.ok || result.effectStatus !== 'confirmed') {
+  if (!result.ok || !result.applied || result.effectStatus !== 'confirmed' || !result.operationId || result.reconciliationRequired) {
     return {
       taskId: input.taskId,
       status: 'failed',
       effectStatus: result.effectStatus,
       operationId: result.operationId,
-      reconciliationRequired: result.reconciliationRequired,
+      reconciliationRequired: result.reconciliationRequired || !result.operationId || !result.effectStatus || result.effectStatus === 'confirmed',
       error: !result.ok
         ? resultError(result, '通过 Operation Effect Gateway 回滚 patch 失败')
-        : `Rollback Operation Effect 未确认生效:${result.effectStatus ?? 'missing'}`
+        : '无法确认反向补丁已经生效，请核对工作区和回执。'
     }
   }
   return {
@@ -721,50 +694,6 @@ function resultError(value: unknown, fallback: string): string {
     if (typeof error === 'string' && error.trim()) return error
   }
   return fallback
-}
-
-function summarizeStatus(input: {
-  mergedCount: number
-  blockedCount: number
-  failedCount: number
-  rolledBackCount: number
-  verification: TaskDagAutoMergeVerification
-  rollback?: TaskDagAutoMergeView['rollback']
-}): TaskDagAutoMergeView['status'] {
-  if (input.rolledBackCount > 0) return 'rolled-back'
-  if (input.rollback && !input.rollback.ok) return 'failed'
-  if (input.failedCount > 0) return 'failed'
-  if (input.blockedCount > 0) return input.mergedCount > 0 ? 'partial' : 'failed'
-  if (input.verification.status === 'failed') return 'failed'
-  return 'success'
-}
-
-function buildSummary(
-  mergedCount: number,
-  blockedCount: number,
-  skippedCount: number,
-  failedCount: number,
-  rolledBackCount: number,
-  verification: TaskDagAutoMergeVerification
-): string {
-  return [
-    `自动合并: ${mergedCount} 已合并`,
-    blockedCount > 0 ? `${blockedCount} 阻塞` : '',
-    failedCount > 0 ? `${failedCount} 失败` : '',
-    skippedCount > 0 ? `${skippedCount} 跳过` : '',
-    rolledBackCount > 0 ? `${rolledBackCount} 已回滚` : '',
-    `验收: ${verification.status}`
-  ]
-    .filter(Boolean)
-    .join(' / ')
-}
-
-function firstError(
-  entries: TaskDagAutoMergeEntry[],
-  verification: TaskDagAutoMergeVerification,
-  rollback?: TaskDagAutoMergeView['rollback']
-): string | undefined {
-  return entries.find((entry) => entry.error)?.error ?? verification.error ?? rollback?.error
 }
 
 function patchOutputRoot(): string {

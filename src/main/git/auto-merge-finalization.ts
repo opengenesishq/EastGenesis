@@ -4,12 +4,15 @@ import {
   taskDagAutoMergePatchOperationId
 } from '../ipc/worktree-operation-handlers'
 import { executeInteractiveOperationEffect } from '../task/operation-effect-gateway'
+import { effectRecordIntegrityMatches } from '../task/effect-record-integrity'
 import { transitionTaskDagFinalization } from '../agent/dag-finalization'
+import { summarizeDagRollback } from './auto-merge-receipts'
 import {
   runTaskDagAutoMerge,
   type TaskDagAutoMergeProgress
 } from './auto-merger'
 import type {
+  EffectRecord,
   EffectStatus,
   TaskDagAutoMergeRollbackEntry,
   TaskDagAutoMergeView,
@@ -34,6 +37,34 @@ interface RollbackPlanAttempt {
   entry: TaskDagAutoMergeRollbackEntry
   confirmed: boolean
   needsReconciliation: boolean
+}
+
+/** A notification identifies a possible resolution. It cannot override a later
+ * reconciliation conflict or grant a fresh attempt for an abandoned effect. */
+export async function canResumeDagPatchOperation(
+  record: TaskDagFinalizationRecord, operationId: string, effect: EffectRecord
+): Promise<boolean> {
+  const target = effect.target
+  if (effect.runId !== 'operation:' + operationId || effect.sessionId !== effect.runId ||
+      target.kind !== 'worktree_patch_apply' || !effectRecordIntegrityMatches(effect)) return false
+  const retry = effect.status === 'abandoned' && effect.evidence.some(item =>
+    item.kind === 'retry_authorized' && item.generation === effect.generation)
+  if (!retry && effect.status !== 'confirmed') return false
+  if (!record.rollbackOperationIds.includes(operationId)) {
+    // Forward execution already replays the exact receipt through the normal merge path.
+    const entry = record.autoMergeResult?.entries.find(row => row.operationId === operationId)
+    const session = record.mergeSessions.find(row => row.sessionId === entry?.sessionId)
+    return (target.mode ?? 'apply') === 'apply' && target.patchSha256 === entry?.patchSha256 &&
+      target.repoRoot === session?.repoRoot && target.worktreePath === session.worktreePath &&
+      target.baseSha === session.baseSha
+  }
+  const plan = record.rollbackPatches?.find(row =>
+    taskDagAutoMergePatchOperationId({ ...row, direction: 'reverse' }) === operationId)
+  if (!plan || plan.executionId !== record.executionId || target.mode !== 'reverse') return false
+  const replay = await replayTaskDagAutoMergePatchEffect({ ...plan, direction: 'reverse' })
+  if (!replay) return retry
+  return replay.ok && replay.applied && replay.effectStatus === 'confirmed' &&
+    replay.operationId === operationId && !replay.reconciliationRequired
 }
 
 export async function applyTaskDagAutoMerge(
@@ -72,6 +103,13 @@ export async function resumeTaskDagRollback(
   let entries = [...(initialAutoMerge.rollback?.entries ?? [])]
   for (const plan of plans) {
     const operationId = taskDagAutoMergePatchOperationId({ ...plan, direction: 'reverse' })
+    const prior = entries.find(entry => entry.operationId === operationId || entry.taskId === plan.taskId)
+    // A crash can leave the progress record just before the waiting barrier. Its
+    // conflict still needs resolution even if the original effect can no longer be read.
+    if (prior && (prior.taskId !== plan.taskId || prior.operationId !== operationId ||
+      prior.reconciliationRequired || (prior.effectStatus === 'confirmed' && !isConfirmedRollback(prior)))) {
+      return waitForReconciliation(record, prior.error ?? '反向补丁与已保存的回执不一致，请先核对。', adapter)
+    }
     const settled = settledRollbackEntry(entries, operationId)
     if (isConfirmedRollback(settled)) continue
     if (settled && settled.effectStatus !== 'confirmed') {
@@ -162,11 +200,18 @@ async function runAutoMergeAttempt(
     const autoMerge = await runTaskDagAutoMerge({
       execution,
       sessions: initial.mergeSessions,
+      previous: initial.autoMergeResult,
       verificationCommand: initial.autoMergeOptions?.verificationCommand,
-      replayPatch: (input) => replayTaskDagAutoMergePatchEffect({
-        ...input,
-        projectId: adapter.projectIdForSession(input.sourceSessionId)
-      }),
+      replayPatch: async (input) => {
+        const prior = initial.autoMergeResult?.entries.find(row => row.taskId === input.taskId)
+        if (prior?.operationId && prior.operationId !== taskDagAutoMergePatchOperationId(input)) {
+          return { ok: false, operationId: prior.operationId, reconciliationRequired: true, error: '补丁操作身份不一致，未自动重试。' }
+        }
+        return replayTaskDagAutoMergePatchEffect({
+          ...input,
+          projectId: adapter.projectIdForSession(input.sourceSessionId)
+        })
+      },
       applyPatch: (input) => executeTaskDagAutoMergePatchEffect(
         { ...input, projectId: adapter.projectIdForSession(input.sourceSessionId) },
         executeInteractiveOperationEffect
@@ -290,22 +335,23 @@ async function executeRollbackPlan(
     },
     executeInteractiveOperationEffect
   )
-  const confirmed = result.ok && result.effectStatus === 'confirmed' && result.operationId === operationId
+  const confirmed = result.ok && result.applied && result.effectStatus === 'confirmed' &&
+    result.operationId === operationId && !result.reconciliationRequired
+  const needsReconciliation = Boolean(result.reconciliationRequired) ||
+    result.operationId !== operationId || isUnresolvedEffectStatus(result.effectStatus) ||
+    (result.effectStatus === 'confirmed' && !confirmed)
   const error = 'error' in result
     ? result.error
     : `Rollback Effect 未确认:${result.effectStatus ?? 'missing'}`
   return {
     confirmed,
-    needsReconciliation: !result.operationId ||
-      result.operationId !== operationId ||
-      !result.effectStatus ||
-      isUnresolvedEffectStatus(result.effectStatus),
+    needsReconciliation,
     entry: {
       taskId: plan.taskId,
       status: confirmed ? 'rolled-back' : 'failed',
       effectStatus: result.effectStatus,
       operationId: result.operationId ?? operationId,
-      reconciliationRequired: result.reconciliationRequired,
+      reconciliationRequired: needsReconciliation || undefined,
       ...(!confirmed ? { error } : {})
     }
   }
@@ -357,14 +403,14 @@ function projectDagRollbackAutoMerge(
   error?: string
 ): TaskDagAutoMergeView {
   const rolledBackTaskIds = new Set(
-    rollbackEntries.filter((entry) => entry.status === 'rolled-back').map((entry) => entry.taskId)
+    rollbackEntries.filter(isConfirmedRollback).map((entry) => entry.taskId)
   )
   const entries = base.entries.map((entry) =>
     entry.status === 'merged' && rolledBackTaskIds.has(entry.taskId)
       ? { ...entry, status: 'rolled-back' as const }
       : entry
   )
-  const rollbackOk = state === 'settled' && rollbackEntries.every((entry) => entry.status === 'rolled-back')
+  const rollbackOk = state === 'settled' && rollbackEntries.every(isConfirmedRollback)
   return {
     ...base,
     status: state === 'running' ? 'running' : rollbackOk ? 'rolled-back' : 'failed',
@@ -379,7 +425,7 @@ function projectDagRollbackAutoMerge(
       entries: rollbackEntries.map((entry) => ({ ...entry })),
       ...(rollbackOk ? {} : { error: error ?? 'DAG autoMerge 回滚未完全成功' })
     },
-    summary: rollbackSummary(state, rollbackOk),
+    summary: summarizeDagRollback(entries, rollbackEntries),
     ...(rollbackOk
       ? { error: undefined }
       : state === 'running'
@@ -446,7 +492,7 @@ function patchReceiptError(autoMerge: TaskDagAutoMergeView): string | undefined 
   )
   if (missing) return `DAG patch 缺少 confirmed operation receipt:${missing.taskId}`
   const inconsistent = autoMerge.entries.find((entry) => entry.reconciliationRequired)
-  if (inconsistent) return `DAG patch receipt 与当前目标对账不一致:${inconsistent.taskId}`
+  if (inconsistent) return `DAG 任务 ${inconsistent.taskId} 的工作树或补丁回执与原操作不一致，已暂停自动写入。`
   const unresolved = autoMerge.entries.find((entry) =>
     entry.status === 'failed' && Boolean(entry.patchSha256) && isUnresolvedEffectStatus(entry.effectStatus)
   )
@@ -472,11 +518,4 @@ function rollbackReceiptError(autoMerge: TaskDagAutoMergeView): string | undefin
   return autoMerge.rollback?.attempted && !autoMerge.rollback.ok && entries.length === 0
     ? 'DAG rollback 已启动但没有可验证的逐项 receipt。'
     : undefined
-}
-
-function rollbackSummary(state: 'running' | 'settled' | 'failed', rollbackOk: boolean): string {
-  if (state === 'running') return 'DAG autoMerge 正在按冻结计划恢复回滚。'
-  return rollbackOk
-    ? '验收失败，已通过确认的反向 Effect 回滚全部已应用 patch。'
-    : '验收失败，DAG autoMerge 回滚未完全成功。'
 }
