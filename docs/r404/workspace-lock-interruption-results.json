@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "dateUtc": "2026-12-30",
+  "system": "Windows x64, Node 24.21.0",
+  "baseline": "e2772899745c7403be4a3cc1485cacf5df7293c3",
+  "testsFrozen": "7823d0cbe4dbd6c73003e7363fded56c7d58865c",
+  "sha256": {
+    "productBefore": "e9d5a0d93490da0cf377b6919379c366dff04e105b3659cc2702a4e0da224a57",
+    "productAfter": "ed14d1a911a6b4467a4cf3ef896bc9a99b1982e8f6c3c431d6d4137915404a97",
+    "scripts/verify-r404-workspace-lock-interruption.cjs": "39c6cb8532e66c43e5c4a5ab5fcca65dab96f71486b0b6f97df43be8068febee",
+    "scripts/verify-r404-workspace-lock-reaping.cjs": "144d9fde709288df325a0c6f0c8376025fe9e7df9999b12d99ea4d05e75c1ea9"
+  },
+  "interruption": {
+    "waitUnits": "simulated ms, fast-forward after 2000 ms",
+    "before": {
+      "passed": 9,
+      "total": 15,
+      "rows": [
+        {"name":"written","pass":false,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"stat-first","pass":false,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"written-close","pass":false,"first":"close","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"stat-first-close","pass":false,"first":"close","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"written-queued","pass":false,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"guard-written","pass":false,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"written-stat-denied","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"stat-always","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"identity-read-denied","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"partial","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"partial-restored","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"corrupt-restored","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"copy-before-error","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"copy-before-resume","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"different-owner","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":0,"readable":true,"kept":true,"firstWait":0,"secondWait":2000}
+      ]
+    },
+    "after": {
+      "passed": 15,
+      "total": 15,
+      "rows": [
+        {"name":"written","pass":true,"first":"primary","second":"ok","calls":[2],"writes":1,"closes":1,"stats":1,"readable":true,"kept":false,"firstWait":0,"secondWait":0},
+        {"name":"stat-first","pass":true,"first":"primary","second":"ok","calls":[2],"writes":1,"closes":1,"stats":2,"readable":true,"kept":false,"firstWait":0,"secondWait":0},
+        {"name":"written-close","pass":true,"first":"primary","second":"ok","calls":[2],"writes":1,"closes":1,"stats":1,"readable":true,"kept":false,"firstWait":0,"secondWait":0},
+        {"name":"stat-first-close","pass":true,"first":"primary","second":"ok","calls":[2],"writes":1,"closes":1,"stats":2,"readable":true,"kept":false,"firstWait":0,"secondWait":0},
+        {"name":"written-queued","pass":true,"first":"primary","second":"ok","calls":[2],"writes":1,"closes":1,"stats":1,"readable":true,"kept":false,"firstWait":0,"secondWait":0},
+        {"name":"guard-written","pass":true,"first":"primary","second":"ok","calls":[2],"writes":1,"closes":1,"stats":1,"readable":true,"kept":false,"firstWait":0,"secondWait":0},
+        {"name":"written-stat-denied","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"stat-always","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":2,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"identity-read-denied","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"partial","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"partial-restored","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"corrupt-restored","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"copy-before-error","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"copy-before-resume","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000},
+        {"name":"different-owner","pass":true,"first":"primary","second":"ledger_shadow_lock_timeout","calls":[],"writes":1,"closes":1,"stats":1,"readable":true,"kept":true,"firstWait":0,"secondWait":2000}
+      ]
+    }
+  },
+  "reaping": {
+    "waitUnits": "wall ms including IPC barriers, from lock request to callback",
+    "before": {
+      "passed": 3,
+      "total": 3,
+      "rows": [
+        {"mode":"dead-owner","pass":true,"stable":true,"protectedMs":null,"retired":1,"clean":true,"election":["EEXIST","acquired"],"order":["+left","-left","+right","-right"],"records":[{"role":"left","retired":1,"entries":1,"held":true,"delayMs":67},{"role":"right","retired":0,"entries":1,"held":true,"delayMs":151}]},
+        {"mode":"dead-reaper","pass":true,"stable":true,"protectedMs":null,"retired":1,"clean":true,"election":["EEXIST","acquired"],"order":["+right","-right","+left","-left"],"records":[{"role":"left","retired":0,"entries":1,"held":true,"delayMs":139},{"role":"right","retired":1,"entries":1,"held":true,"delayMs":63}]},
+        {"mode":"new-holder","pass":true,"stable":true,"protectedMs":153,"retired":0,"clean":true,"election":["EEXIST","acquired"],"order":["+right","-right","+left","-left"],"records":[{"role":"left","retired":0,"entries":1,"held":true,"delayMs":363},{"role":"right","retired":0,"entries":1,"held":true,"delayMs":306}]}
+      ]
+    },
+    "after": {
+      "passed": 3,
+      "total": 3,
+      "rows": [
+        {"mode":"dead-owner","pass":true,"stable":true,"protectedMs":null,"retired":1,"clean":true,"election":["EEXIST","acquired"],"order":["+right","-right","+left","-left"],"records":[{"role":"left","retired":0,"entries":1,"held":true,"delayMs":145},{"role":"right","retired":1,"entries":1,"held":true,"delayMs":71}]},
+        {"mode":"dead-reaper","pass":true,"stable":true,"protectedMs":null,"retired":1,"clean":true,"election":["EEXIST","acquired"],"order":["+right","-right","+left","-left"],"records":[{"role":"left","retired":0,"entries":1,"held":true,"delayMs":178},{"role":"right","retired":1,"entries":1,"held":true,"delayMs":85}]},
+        {"mode":"new-holder","pass":true,"stable":true,"protectedMs":149,"retired":0,"clean":true,"election":["EEXIST","acquired"],"order":["+left","-left","+right","-right"],"records":[{"role":"left","retired":0,"entries":1,"held":true,"delayMs":287},{"role":"right","retired":0,"entries":1,"held":true,"delayMs":367}]}
+      ]
+    }
+  },
+  "recheck": {
+    "deterministic": [
+      32,
+      32
+    ],
+    "live": [
+      3,
+      3
+    ],
+    "handover": [
+      11,
+      11
+    ],
+    "publication": [
+      8,
+      8
+    ],
+    "original": [
+      20,
+      20
+    ],
+    "contention": {
+      "processes": 4,
+      "entered": 16,
+      "expectedFailures": 4,
+      "pass": true
+    },
+    "strictLockTypecheck": true
+  },
+  "limitations": {
+    "desktop": false,
+    "productionTimingSample": false,
+    "unsynchronizedChangesAfterLastCheckExcluded": true
+  }
+}

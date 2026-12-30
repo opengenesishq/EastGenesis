@@ -155,6 +155,18 @@ function remember(path: string, claim: Claim): void {
   retired.set(localKey(path), claim)
 }
 
+// A write can report an error after all bytes reached the file. A failed
+// first fstat leaves the same uncertainty. Only the original, still-open
+// handle can establish identity here. A later request must check it again.
+async function witnessInterruptedWrite(path: string, handle: FileHandle, claim: Claim): Promise<void> {
+  if (!claim.bytes || claim.file) return
+  try {
+    const file = await handle.stat({ bigint: true })
+    if (regular(file) && file.size === BigInt(Buffer.byteLength(claim.bytes)) &&
+        await matches(path, { file, bytes: claim.bytes })) claim.file = file
+  } catch { /* Unverifiable writes stay protected. Preserve the original failure. */ }
+}
+
 async function publish(path: string, handle: FileHandle, now: () => number): Promise<Claim> {
   const claim: Claim = { bytes: '' }
   try {
@@ -164,9 +176,12 @@ async function publish(path: string, handle: FileHandle, now: () => number): Pro
       await handle.writeFile(claim.bytes, 'utf8')
       claim.file = await handle.stat?.({ bigint: true })
       await handle.sync()
-    } finally {
-      await handle.close()
+    } catch (error) {
+      await witnessInterruptedWrite(path, handle, claim)
+      try { await handle.close() } catch { /* The publication failure takes precedence. */ }
+      throw error
     }
+    await handle.close()
     await syncDirectory(dirname(path))
     if (!await verifyClaim(path, claim, 'publish')) {
       throw new ProjectWorkspaceError('ledger_shadow_lock_changed', 'Ledger shadow command lock changed during publication')
