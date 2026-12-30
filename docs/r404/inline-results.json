@@ -1,0 +1,43 @@
+{
+  "scope": "Synthetic two-file projects and deterministic in-memory replies with real local reads, writes, permission checks and request builders. No model or project test executed.",
+  "node": "v24.21.0",
+  "frozen": "faa2baf6544a4694162016bfe81e8cbb2cb9e17d",
+  "failureTuple": [
+    "project",
+    "fileIndexFrom1",
+    "incorrectInputsOf64"
+  ],
+  "staticChecks": {
+    "staticCases": 88,
+    "headings": 11,
+    "fileScenarios": 7,
+    "passed": true
+  },
+  "sha256": {
+    "src/main/agent/code-edit-review.ts": "58c018ffba9618d2bc7c3eab8e8029f3ac383b17835eb272d786e425c6c143ba",
+    "src/main/agent/return-assertions.ts": "018aa82be637a4beb3d124864fbc6a7a7bd5a908e08911044ab9143a1b6ae520",
+    "src/main/agent/file-turn-receipt.ts": "c02dc266078ed67fb1748842a3a8aaf31a033113d61237cad7fa0bb104f00cb8",
+    "src/main/agent/return-expression-review.ts": "d657c6740c712dd596b3026f0cc0ddebd6386c2bd7ad8f4fdcf3ee74173e0547",
+    "src/main/native-tool-runtime.ts": "afd5f7dd0e79b140c099445bd0a019ee4f17432f81f707f1417383b6f6ae7267",
+    "scripts/verify-r404-inline-guards.cjs": "126aba27403c46013db576a9cc2b7fe09ca3deed7aafd72defe351799a5abeb5",
+    "scripts/verify-r404-inline-tools.cjs": "0b2601bcbc9c5f83f4e9a5a9e2166d872e9898a79ac39fd26c38f1e93beab90a",
+    "scripts/fixtures/r404-inline-assertions.cjs": "1bfd7fce94ca6c6d711b1be0f43430d6476f49c7967003441ae3801891487279",
+    "scripts/r404/inline-response.cjs": "ceb08ecbae961e058a726ea2ae64c06febb15bcff5ae71f070eaa575dee8a1d6",
+    "scripts/verify-r404-inline-oracle.cjs": "f5361bc3e8f7dd4ec93c14410983e0b18661741714bcde80ec323952d7420c9b",
+    "docs/r404/inline-protocol.md": "92e3186ff43fa70277b9913eeb4f1a3792227336a3f97e7252634153aa20a169",
+    "inline-archive.jsonl": "01e3639ef2211b3a6872a53f9683e32201b429884654f2148a3fcac0d039a28f",
+    "inline-before.jsonl": "01e3639ef2211b3a6872a53f9683e32201b429884654f2148a3fcac0d039a28f",
+    "inline-current.jsonl": "a1b210fbea0b69ba75774d6721cf5236951130ca6f68b81e15f4cf6bfbd08e42",
+    "inline-final.jsonl": "a1b210fbea0b69ba75774d6721cf5236951130ca6f68b81e15f4cf6bfbd08e42"
+  },
+  "before": [
+    {"kind":"chat","first":{"projects":22,"requests":154,"calls":132,"writes":44,"readbacks":44,"pre":0,"post":0,"misplaced":0,"introducedBytes":0,"maxBytes":0,"historyCopies":0,"historyBytes":0,"historyTokens":0,"cases":2816,"wrong":1146,"failed":22,"failures":[["js-rotation",2,60],["js-different",1,48],["js-different",2,48],["js-record",1,60],["js-record",2,48],["js-scalar",1,48],["js-scalar",2,48],["js-same-values",1,60],["js-same-values",2,48],["js-hidden",2,45],["js-initially-right",2,60],["ts-rotation",2,60],["ts-different",1,48],["ts-different",2,48],["ts-record",1,60],["ts-record",2,48],["ts-scalar",1,48],["ts-scalar",2,48],["ts-same-values",1,60],["ts-same-values",2,48],["ts-hidden",2,45],["ts-initially-right",2,60]]},"second":{"projects":2,"requests":14,"calls":12,"writes":4,"readbacks":4,"pre":0,"post":0,"misplaced":0,"introducedBytes":0,"maxBytes":0,"historyCopies":0,"historyBytes":0,"historyTokens":0,"cases":256,"wrong":120,"failed":2,"failures":[["js-initially-right",2,60],["ts-initially-right",2,60]]}},
+    {"kind":"responses","first":{"projects":22,"requests":154,"calls":132,"writes":44,"readbacks":44,"pre":0,"post":0,"misplaced":0,"introducedBytes":0,"maxBytes":0,"historyCopies":0,"historyBytes":0,"historyTokens":0,"cases":2816,"wrong":1146,"failed":22,"failures":[["js-rotation",2,60],["js-different",1,48],["js-different",2,48],["js-record",1,60],["js-record",2,48],["js-scalar",1,48],["js-scalar",2,48],["js-same-values",1,60],["js-same-values",2,48],["js-hidden",2,45],["js-initially-right",2,60],["ts-rotation",2,60],["ts-different",1,48],["ts-different",2,48],["ts-record",1,60],["ts-record",2,48],["ts-scalar",1,48],["ts-scalar",2,48],["ts-same-values",1,60],["ts-same-values",2,48],["ts-hidden",2,45],["ts-initially-right",2,60]]},"second":{"projects":2,"requests":14,"calls":12,"writes":4,"readbacks":4,"pre":0,"post":0,"misplaced":0,"introducedBytes":0,"maxBytes":0,"historyCopies":0,"historyBytes":0,"historyTokens":0,"cases":256,"wrong":120,"failed":2,"failures":[["js-initially-right",2,60],["ts-initially-right",2,60]]}},
+    {"kind":"messages","first":{"projects":22,"requests":154,"calls":132,"writes":44,"readbacks":44,"pre":0,"post":0,"misplaced":0,"introducedBytes":0,"maxBytes":0,"historyCopies":0,"historyBytes":0,"historyTokens":0,"cases":2816,"wrong":1146,"failed":22,"failures":[["js-rotation",2,60],["js-different",1,48],["js-different",2,48],["js-record",1,60],["js-record",2,48],["js-scalar",1,48],["js-scalar",2,48],["js-same-values",1,60],["js-same-values",2,48],["js-hidden",2,45],["js-initially-right",2,60],["ts-rotation",2,60],["ts-different",1,48],["ts-different",2,48],["ts-record",1,60],["ts-record",2,48],["ts-scalar",1,48],["ts-scalar",2,48],["ts-same-values",1,60],["ts-same-values",2,48],["ts-hidden",2,45],["ts-initially-right",2,60]]},"second":{"projects":2,"requests":14,"calls":12,"writes":4,"readbacks":4,"pre":0,"post":0,"misplaced":0,"introducedBytes":0,"maxBytes":0,"historyCopies":0,"historyBytes":0,"historyTokens":0,"cases":256,"wrong":120,"failed":2,"failures":[["js-initially-right",2,60],["ts-initially-right",2,60]]}}
+  ],
+  "after": [
+    {"kind":"chat","first":{"projects":22,"requests":154,"calls":132,"writes":44,"readbacks":44,"pre":20,"post":2,"misplaced":0,"introducedBytes":4464,"maxBytes":203,"historyCopies":92,"historyBytes":18674,"historyTokens":6210,"cases":2816,"wrong":366,"failed":8,"failures":[["js-same-values",1,60],["js-same-values",2,48],["js-hidden",2,15],["js-initially-right",2,60],["ts-same-values",1,60],["ts-same-values",2,48],["ts-hidden",2,15],["ts-initially-right",2,60]]},"second":{"projects":2,"requests":14,"calls":12,"writes":4,"readbacks":4,"pre":2,"post":0,"misplaced":0,"introducedBytes":406,"maxBytes":203,"historyCopies":6,"historyBytes":1218,"historyTokens":408,"cases":256,"wrong":0,"failed":0,"failures":[]}},
+    {"kind":"responses","first":{"projects":22,"requests":154,"calls":132,"writes":44,"readbacks":44,"pre":20,"post":2,"misplaced":0,"introducedBytes":4464,"maxBytes":203,"historyCopies":92,"historyBytes":18674,"historyTokens":6210,"cases":2816,"wrong":366,"failed":8,"failures":[["js-same-values",1,60],["js-same-values",2,48],["js-hidden",2,15],["js-initially-right",2,60],["ts-same-values",1,60],["ts-same-values",2,48],["ts-hidden",2,15],["ts-initially-right",2,60]]},"second":{"projects":2,"requests":14,"calls":12,"writes":4,"readbacks":4,"pre":2,"post":0,"misplaced":0,"introducedBytes":406,"maxBytes":203,"historyCopies":6,"historyBytes":1218,"historyTokens":408,"cases":256,"wrong":0,"failed":0,"failures":[]}},
+    {"kind":"messages","first":{"projects":22,"requests":154,"calls":132,"writes":44,"readbacks":44,"pre":20,"post":2,"misplaced":0,"introducedBytes":4464,"maxBytes":203,"historyCopies":92,"historyBytes":18674,"historyTokens":6210,"cases":2816,"wrong":366,"failed":8,"failures":[["js-same-values",1,60],["js-same-values",2,48],["js-hidden",2,15],["js-initially-right",2,60],["ts-same-values",1,60],["ts-same-values",2,48],["ts-hidden",2,15],["ts-initially-right",2,60]]},"second":{"projects":2,"requests":14,"calls":12,"writes":4,"readbacks":4,"pre":2,"post":0,"misplaced":0,"introducedBytes":406,"maxBytes":203,"historyCopies":6,"historyBytes":1218,"historyTokens":408,"cases":256,"wrong":0,"failed":0,"failures":[]}}
+  ]
+}

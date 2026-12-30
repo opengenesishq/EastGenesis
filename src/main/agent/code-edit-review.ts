@@ -50,6 +50,22 @@ export function requestedCodeReviews(text: string): string[] | undefined {
   return codeReviewRequest(text)?.files
 }
 
+// Only a standalone affirmative acceptance heading and a single terminal
+// JS/TS block in the current user's explicit edit request. No authority.
+export function requestedAssertionBlock(text: string): string | undefined {
+  if (text.length > 24000 || (text.match(/\x60{3}|~{3}/g)?.length ?? 0) !== 2) return
+  const lines = text.trimEnd().split(/\r?\n/)
+  const start = lines.findIndex(line => /^\x60{3}(?:js|ts|javascript|typescript)$/i.test(line))
+  if (start < 2 || lines.at(-1) !== '\x60\x60\x60') return
+  if (!/^(?:(?:必须满足|请确保通过|需要通过)(?:以下|下列|随附)断言|(?:must satisfy|must pass|please satisfy) the following assertions)[。.:：]?$/i
+    .test(lines[start-1])) return
+  const context = lines.slice(0, start-1).join('\n').replace(source,' ')
+  if (/(?:过期|作废|历史|忽略|无视|仅供参考|示例|举例|引用|反例|旧断言|不必满足|无需通过)|\b(?:obsolete|historical|ignore|disregard|outdated|quoted?|sample|examples?|old (?:assertions|checks))\b/i
+    .test(context)) return
+  const block = lines.slice(start+1,-1).join('\n')
+  return block && block.length <= 4096 ? block : undefined
+}
+
 /** This extra constraint never grants editing. The caller has independently
  * identified an ordered, user-requested code review. Ignore quoted examples. */
 export function singleReturnRequested(text: string): boolean {

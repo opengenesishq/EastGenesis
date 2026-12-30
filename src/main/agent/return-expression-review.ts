@@ -4,6 +4,7 @@ import { planSearchReplace, searchReplacementArgs } from './tools/search-replace
 import { formatSelectionExample, mixedNullishOperators, reviewReturnSelection, type SelectionExample } from './return-selector-review'
 import { returnSyntaxIssue, type ReturnSyntaxIssue } from './return-js-syntax'
 import { directArgumentSources, reviewReturnArguments } from './return-argument-review'
+import { inlineAssertionDifference, type InlineAssertions } from './return-assertions'
 import type { ArgumentMove } from '../../shared/argument-moves'
 
 // A small glossary for common no-argument calls, conditional on the receiver
@@ -75,14 +76,14 @@ function localFacts(statement: ts.ReturnStatement) {
 /** Only a complete, digest-verified, single-line source can provide edit facts.
  * An unrecognized expression retains the standard single-line path. */
 export function returnLineReview(file: string, output: string, digest: string,
-  step?: { verified: number; total: number }): { output: string } | undefined {
+  step?: { verified: number; total: number }, assertions?: InlineAssertions): { output: string } | undefined {
   try {
     const page = JSON.parse(output)
     const text = page.material
     if (page.source !== file || page.pages !== undefined || typeof text !== 'string' ||
         text.length > 6000 || createHash('sha256').update(text).digest('hex') !== digest ||
         /[\u2028\u2029]|\r(?!\n)/.test(text) || Object.hasOwn(page, 'currentFunction') ||
-        Object.hasOwn(page, 'fileProgress')) return
+        Object.hasOwn(page, 'fileProgress') || Object.hasOwn(page, 'assertionReview')) return
     const lines = text.split(/\r?\n/)
     if (lines.filter(line => line.trim()).length < 3 ||
         lines.filter(line => /^[ \t]*return\b/.test(line)).length !== 1) return
@@ -100,10 +101,20 @@ export function returnLineReview(file: string, output: string, digest: string,
     if (start.line !== ast.getLineAndCharacterOfPosition(found[0].end).line ||
         !/^[ \t]*return[ \t]+\S/.test(line) || line.length > 4096 ||
         !/^[ \t]*$/.test(line.slice(0, start.character))) return
+    const assertionReview = assertions && inlineAssertionDifference(found[0], file, assertions)
+    if (assertions?.phase === 'after') {
+      if (!assertionReview) return
+      const checked = JSON.stringify({ ...page, assertionReview })
+      return Buffer.byteLength(checked) - Buffer.byteLength(output) <= 400 ? { output: checked } : undefined
+    }
     const currentFunction = localFacts(found[0])
     const fileProgress = step && Number.isSafeInteger(step.verified) && Number.isSafeInteger(step.total) &&
       step.total >= 2 && step.total <= 8 && step.verified >= 0 && step.verified < step.total
         ? { current: step.verified + 1, total: step.total, verified: step.verified } : undefined
+    if (assertionReview) {
+      const checked = JSON.stringify({ ...page, fileProgress, currentFunction, assertionReview })
+      if (Buffer.byteLength(checked) - Buffer.byteLength(output) <= 400) return { output: checked }
+    }
     const argumentSources = directArgumentSources(found[0].expression)
     if (argumentSources) {
       const mapped = JSON.stringify({ ...page, fileProgress, currentFunction: {

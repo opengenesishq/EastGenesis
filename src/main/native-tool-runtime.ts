@@ -8,7 +8,7 @@ import { finalizeOfficeRevisionToolResult } from './office-revision/producer'
 import { randomUUID } from 'node:crypto'
 import { resolve as resolveFile } from 'node:path'
 import { RunFileReads } from './agent/read-context'
-import { codeReviewRequest, codeReviewTools, singleReturnRequested, type EditStep } from './agent/code-edit-review'
+import { codeReviewRequest, codeReviewTools, requestedAssertionBlock, singleReturnRequested, type EditStep } from './agent/code-edit-review'
 import { onlyParametersRequested } from './agent/return-parameter-review'
 import type { ToolDefinition } from './agent/tools/tool-types'
 import { explicitTextLayout, layoutProblem, outputReviewTarget, requestsWriteApproval, type TextLayout } from './agent/text-layout'
@@ -196,6 +196,7 @@ export class NativeToolRuntime {
   private projectTests?: ReturnType<typeof beginCodeTestReview>
   private codeFiles?: string[]
   private singleReturn = false
+  private assertionBlock?: string
   private parametersOnly = false
   private repairRequested = false
   private returnAnchor?: { path: string; run: string; digest: string }
@@ -271,6 +272,7 @@ export class NativeToolRuntime {
     this.projectTests = beginCodeTestReview(this.meta, !!this.codeFiles)
     this.repairRequested = !!request?.repair
     this.singleReturn = !!this.codeFiles && singleReturnRequested(text)
+    this.assertionBlock = this.singleReturn && this.repairRequested ? requestedAssertionBlock(text) : undefined
     this.parametersOnly = this.singleReturn && onlyParametersRequested(text)
     this.returnAnchor = undefined
     this.returnCorrection = undefined
@@ -833,15 +835,21 @@ export class NativeToolRuntime {
         const [file, digest, complete] = data
         if (attempt.decisionRead) this.decisions.record(attempt.runId, ...attempt.decisionRead)
         this.fileReads.record(attempt.runId, cwd, ...data)
-        evidence?.read(file, digest, complete || Boolean(this.codeFiles &&
+        const assertions = this.assertionBlock && this.codeFiles ? { block: this.assertionBlock, files: this.codeFiles } : undefined
+        const verifying = assertions && evidence?.pendingReview()
+        const readback = evidence?.read(file, digest, complete || Boolean(this.codeFiles &&
           this.fileReads.get(attempt.runId, cwd, file) === digest))
+        if (review && assertions && verifying && input.path === verifying && complete && readback === 'same') {
+          const hint = review(verifying, result.output, digest, undefined, { ...assertions, phase: 'after' })
+          if (hint) result = { ...result, output: hint.output }
+        }
         const step = review && this.editStep()
         if (review && step?.action === 'change' && step.singleReturn && input.path === step.path &&
             this.fileReads.get(attempt.runId, cwd, step.path) === digest) {
           const verified = evidence?.receipt()?.outputs.filter(item => item.readback === 'same').length ?? 0
           const progress = this.codeFiles?.indexOf(step.path) === verified
             ? { verified, total: this.codeFiles.length } : undefined
-          const hint = review(step.path, result.output, digest, progress)
+          const hint = review(step.path, result.output, digest, progress, assertions && { ...assertions, phase: 'before' })
           if (hint) {
             this.returnAnchor = { path: step.path, run: attempt.runId, digest }
             result = { ...result, output: hint.output }

@@ -59,11 +59,12 @@ export class FileTurnEvidence {
     return false
   }
 
-  read(file:string, digest:string, complete:boolean):void {
+  read(file:string, digest:string, complete:boolean):Row['readback'] {
     this.reads++
     const write = this.latest.get(resolve(file))
     if (write && complete && /^[0-9a-f]{64}$/.test(digest)) {
       write.row.readback = write.sha256===digest ? 'same' : 'different'
+      return write.row.readback
     }
   }
 
