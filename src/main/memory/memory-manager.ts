@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { writeDurableFile } from '../durable-file'
@@ -47,6 +47,7 @@ export interface MemoryWriteInput {
 
 export interface MemoryUpdateInput {
   expectedUpdatedAt?: string
+  expectedRevision?: string
   title?: string
   body?: string
   tags?: string[]
@@ -188,13 +189,30 @@ async function expireConfiguredEntries(rootDir: string, entries: LayeredMemoryEn
   return retained
 }
 
-export async function deleteMemory(rootDir: string, entryId: string, scope?: MemoryScope, expectedUpdatedAt?: string): Promise<boolean> {
+/** Management-only optimistic version. A restored entry can share an ID and
+ * timestamp with a different body. Retrieval and vector maintenance are not
+ * edits and should leave a user's open form valid. */
+export function layeredMemoryRevision(entry: LayeredMemoryEntry): string {
+  return createHash('sha256').update(JSON.stringify([
+    entry.id, entry.layer, entry.projectHash, entry.sessionId, entry.workItemId,
+    entry.title, entry.body, entry.source, entry.tags, entry.createdAt, entry.updatedAt, entry.archivedAt
+  ])).digest('hex')
+}
+
+function currentRevision(entry: LayeredMemoryEntry, updatedAt?: string, revision?: string): boolean {
+  return (updatedAt === undefined || updatedAt === entry.updatedAt) &&
+    (revision === undefined || revision === layeredMemoryRevision(entry))
+}
+
+export async function deleteMemory(
+  rootDir: string, entryId: string, scope?: MemoryScope, expectedUpdatedAt?: string, expectedRevision?: string
+): Promise<boolean> {
   return mutateStore(rootDir, async () => {
     if (scope) assertMemorySessionWritable(path.dirname(path.resolve(rootDir)), scope)
     const file = await readStore(rootDir)
     const entry = file.entries.find((item) => item.id === entryId)
     if (entry && scope && !inScope(entry, scope)) throw new Error('记忆不属于当前项目或任务')
-    if (entry && expectedUpdatedAt !== undefined && entry.updatedAt !== expectedUpdatedAt) {
+    if (entry && !currentRevision(entry, expectedUpdatedAt, expectedRevision)) {
       throw new Error('记忆已被修改，请刷新列表并核对最新内容后再删除。')
     }
     const next = file.entries.filter((entry) => entry.id !== entryId)
@@ -219,7 +237,7 @@ export async function updateMemory(
     const current = file.entries[index]
     if (scope && !inScope(current, scope)) throw new Error('记忆不属于当前项目或任务')
     if (!isTaskOwnedMemory(current)) assertSharedMemoryContributionAllowed()
-    if (patch.expectedUpdatedAt !== undefined && patch.expectedUpdatedAt !== current.updatedAt) {
+    if (!currentRevision(current, patch.expectedUpdatedAt, patch.expectedRevision)) {
       throw new Error('记忆已被修改，请刷新后重新修订')
     }
     const title = patch.title === undefined ? current.title : requireText(patch.title, 'title')

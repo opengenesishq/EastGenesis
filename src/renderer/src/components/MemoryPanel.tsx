@@ -59,7 +59,9 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
   const [error, setError] = useState('')
   const [acting, setActing] = useState(false)
   const [editingLayeredId, setEditingLayeredId] = useState<string | null>(null)
-  const [layeredDraft, setLayeredDraft] = useState({ title: '', body: '', expectedUpdatedAt: '' })
+  const [layeredDraft, setLayeredDraft] = useState<{
+    title: string; body: string; expectedUpdatedAt: string; expectedRevision?: string
+  }>({ title: '', body: '', expectedUpdatedAt: '' })
 
   const [showForm, setShowForm] = useState(false)
   const [formScope, setFormScope] = useState<'task' | 'project'>('task')
@@ -176,7 +178,7 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
 
   const startLayeredEdit = (entry: LayeredMemoryEntry): void => {
     setEditingLayeredId(entry.id)
-    setLayeredDraft({ title: entry.title, body: entry.body, expectedUpdatedAt: entry.updatedAt })
+    setLayeredDraft({ title: entry.title, body: entry.body, expectedUpdatedAt: entry.updatedAt, expectedRevision: entry.revision })
   }
 
   const saveLayered = async (entry: LayeredMemoryEntry): Promise<void> => {
@@ -186,7 +188,8 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
       const updated = await window.agentDesk.updateLayeredMemory(entry.id, {
         title: layeredDraft.title.trim(),
         body: layeredDraft.body.trim(),
-        expectedUpdatedAt: layeredDraft.expectedUpdatedAt
+        expectedUpdatedAt: layeredDraft.expectedUpdatedAt,
+        expectedRevision: layeredDraft.expectedRevision
       }, sessionId)
       if (!updated) throw new Error('记忆已被删除，请刷新后继续')
       setEditingLayeredId(null)
@@ -202,7 +205,7 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
     setActing(true)
     setError('')
     try {
-      if (!await window.agentDesk.deleteLayeredMemory(entry.id, sessionId, entry.updatedAt)) {
+      if (!await window.agentDesk.deleteLayeredMemory(entry.id, sessionId, entry.updatedAt, entry.revision)) {
         throw new Error('记忆已被删除，请刷新列表。')
       }
       await load()
@@ -586,6 +589,8 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
               <div className="provider-list">
                 {visibleLayered.map((entry) => {
                   const editing = editingLayeredId === entry.id
+                  const changed = editing && (entry.updatedAt !== layeredDraft.expectedUpdatedAt ||
+                    entry.revision !== layeredDraft.expectedRevision)
                   return (
                     <div key={entry.id} className="provider-row memory-row" data-layered-memory-id={entry.id}>
                       <div className="provider-row-body">
@@ -595,6 +600,9 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                         </div>
                         {editing ? (
                           <div className="memory-form">
+                            {changed && <div role="alert" className="notice notice-error">
+                              这条记忆已更新。请先复制需要保留的修改，再取消编辑并核对最新内容。
+                            </div>}
                             <EGInput bare
                               aria-label="记忆标题"
                               value={layeredDraft.title}
@@ -615,7 +623,7 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                       <div className="provider-row-actions">
                         {editing ? (
                           <>
-                            <EGButton type="button" variant="ghost" size="sm" disabled={acting || (!entry.sessionId && !entry.workItemId && !contributionAllowed)} onClick={() => void saveLayered(entry)}>
+                            <EGButton type="button" variant="ghost" size="sm" disabled={acting || changed || (!entry.sessionId && !entry.workItemId && !contributionAllowed)} onClick={() => void saveLayered(entry)}>
                               保存
                             </EGButton>
                             <EGButton type="button" variant="ghost" size="sm" disabled={acting} onClick={() => setEditingLayeredId(null)}>

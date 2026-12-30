@@ -1249,6 +1249,8 @@ export type MemoryLayer = 'working' | 'project' | 'user'
 
 export interface LayeredMemoryEntry {
   id: string
+  /** Attached by the management list only. */
+  revision?: string
   layer: MemoryLayer
   projectHash?: string
   sessionId?: string
@@ -1275,6 +1277,7 @@ export interface LayeredMemoryWriteInput {
 
 export interface LayeredMemoryUpdateInput {
   expectedUpdatedAt?: string
+  expectedRevision?: string
   title?: string
   body?: string
   tags?: string[]
@@ -2880,7 +2883,7 @@ export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHan
   archiveLayeredMemories(olderThanDays?: number): Promise<number>
   exportLayeredMemories(): Promise<string>
   updateLayeredMemory(entryId: string, input: LayeredMemoryUpdateInput, sessionId?: string): Promise<LayeredMemoryEntry | null>
-  deleteLayeredMemory(entryId: string, sessionId?: string, expectedUpdatedAt?: string): Promise<boolean>
+  deleteLayeredMemory(entryId: string, sessionId?: string, expectedUpdatedAt?: string, expectedRevision?: string): Promise<boolean>
   pickDirectory(): Promise<string | null>
   pathForFile(file: File): string
   setDesktopShortcutCapture(active: boolean): Promise<void>

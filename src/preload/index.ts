@@ -555,8 +555,8 @@ const api: AgentDeskApi = {
   exportLayeredMemories: () => ipcRenderer.invoke('memory:layeredExport'),
   updateLayeredMemory: (entryId: string, input: LayeredMemoryUpdateInput, sessionId?: string) =>
     ipcRenderer.invoke('memory:layeredUpdate', entryId, input, sessionId),
-  deleteLayeredMemory: (entryId: string, sessionId?: string, expectedUpdatedAt?: string) =>
-    ipcRenderer.invoke('memory:layeredDelete', entryId, sessionId, expectedUpdatedAt),
+  deleteLayeredMemory: (entryId: string, sessionId?: string, expectedUpdatedAt?: string, expectedRevision?: string) =>
+    ipcRenderer.invoke('memory:layeredDelete', entryId, sessionId, expectedUpdatedAt, expectedRevision),
   pickDirectory: () => ipcRenderer.invoke('dialog:pickDirectory'),
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   onDesktopNotification: (cb) => {

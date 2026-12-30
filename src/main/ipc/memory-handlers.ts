@@ -20,7 +20,7 @@ import type { ProjectMemoryDeletionVersion, SessionMeta } from '../../shared/typ
 import { withTaskMemoryPreferences } from '../memory/memory-preferences'
 import { bindMemoryOwner } from '../memory/memory-session-lifecycle'
 import {
-  addMemory, archiveStaleMemories, deleteMemory, exportMemories, listMemories, searchMemories, updateMemory,
+  addMemory, archiveStaleMemories, deleteMemory, exportMemories, layeredMemoryRevision, listMemories, searchMemories, updateMemory,
   type MemoryScope, type MemorySearchInput, type MemoryUpdateInput
 } from '../memory/memory-manager'
 
@@ -57,7 +57,8 @@ export function registerProjectMemoryIpc(options: ProjectMemoryIpcOptions): void
   })
   ipcMain.handle('memory:layeredList', async (event, sessionId?: string) => {
     assertTrustedWorkflowLedgerSender(event)
-    return withLayeredMemoryScope(options, sessionId, (scope, root) => listMemories(root, scope))
+    return withLayeredMemoryScope(options, sessionId, async (scope, root) =>
+      (await listMemories(root, scope)).map(entry => ({ ...entry, revision: layeredMemoryRevision(entry) })))
   })
   ipcMain.handle('memory:layeredSearch', async (event, sessionId: string | undefined, input: MemorySearchInput) => {
     assertTrustedWorkflowLedgerSender(event)
@@ -78,9 +79,10 @@ export function registerProjectMemoryIpc(options: ProjectMemoryIpcOptions): void
     assertTrustedWorkflowLedgerSender(event)
     return withLayeredMemoryScope(options, sessionId, (scope, root) => updateMemory(root, entryId, input ?? {}, scope))
   })
-  ipcMain.handle('memory:layeredDelete', async (event, entryId: string, sessionId?: string, expectedUpdatedAt?: string) => {
+  ipcMain.handle('memory:layeredDelete', async (event, entryId: string, sessionId?: string, expectedUpdatedAt?: string, expectedRevision?: string) => {
     assertTrustedWorkflowLedgerSender(event)
-    return withLayeredMemoryScope(options, sessionId, (scope, root) => deleteMemory(root, entryId, scope, expectedUpdatedAt))
+    return withLayeredMemoryScope(options, sessionId, (scope, root) =>
+      deleteMemory(root, entryId, scope, expectedUpdatedAt, expectedRevision))
   })
   ipcMain.handle('memory:legacyPreview', async (event, sessionId: string) => {
     assertTrustedWorkflowLedgerSender(event)
