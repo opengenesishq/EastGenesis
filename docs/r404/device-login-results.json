@@ -1,0 +1,408 @@
+{
+  "scope": "synthetic-device-login",
+  "releaseApproved": false,
+  "baseline": "e835f9e486d62231f313a91ca9641a47ba7e004c",
+  "frozen": "7846fac32dc143cf0fc1cc33bbeab71021d419f2",
+  "runnerSha256": "ab62940eec57053b4d8b0acd4605bcb7c9bb93bc304d4226037db421e365749b",
+  "runs": [
+    {
+      "folder": "device-before1",
+      "sha256": "69f870efc1950074aa4438eeac33bc928b2cc2f6da62350669a2c91123d424c9",
+      "labels": {
+        "duplicate exchange": 2,
+        "concurrent result": 2,
+        "commit": 2,
+        "late exchange": 2,
+        "partial login": 2,
+        "late result": 34,
+        "extra request": 19,
+        "late write": 31,
+        "winner lost": 3,
+        "early publication": 10,
+        "extra connection": 1,
+        "discarded active login": 2,
+        "clobbered active login": 2
+      },
+      "result": {
+        "checks": 67,
+        "passed": 17,
+        "network": 0,
+        "failures": [
+          {
+            "name": "provider/control/overlap",
+            "issues": [
+              "duplicate exchange",
+              "concurrent result",
+              "commit"
+            ]
+          },
+          {
+            "name": "provider/control/expires-in-flight",
+            "issues": [
+              "late exchange",
+              "partial login"
+            ]
+          },
+          {
+            "name": "provider/metadata/supersede",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write",
+              "winner lost"
+            ]
+          },
+          {
+            "name": "provider/metadata/failed replacement",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/device/supersede",
+            "issues": [
+              "late result",
+              "late write",
+              "winner lost"
+            ]
+          },
+          {
+            "name": "provider/device/failed replacement",
+            "issues": [
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/supersede",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write",
+              "winner lost"
+            ]
+          },
+          {
+            "name": "provider/token/failed replacement",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/models/supersede",
+            "issues": [
+              "early publication"
+            ]
+          },
+          {
+            "name": "provider/models/failed replacement",
+            "issues": [
+              "early publication",
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/supersede/authorization_pending",
+            "issues": [
+              "late result"
+            ]
+          },
+          {
+            "name": "provider/token/supersede/access_denied",
+            "issues": [
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/supersede/expired_token",
+            "issues": [
+              "late write"
+            ]
+          },
+          {
+            "name": "quick/control/overlap",
+            "issues": [
+              "duplicate exchange",
+              "concurrent result",
+              "commit"
+            ]
+          },
+          {
+            "name": "quick/control/expires-in-flight",
+            "issues": [
+              "late exchange",
+              "partial login"
+            ]
+          },
+          {
+            "name": "quick/metadata/supersede",
+            "issues": [
+              "late result",
+              "extra request"
+            ]
+          },
+          {
+            "name": "quick/metadata/failed replacement",
+            "issues": [
+              "late result",
+              "extra request"
+            ]
+          },
+          {
+            "name": "quick/device/supersede",
+            "issues": [
+              "late result"
+            ]
+          },
+          {
+            "name": "quick/device/failed replacement",
+            "issues": [
+              "late result"
+            ]
+          },
+          {
+            "name": "quick/token/supersede",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "quick/token/failed replacement",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "quick/models/supersede",
+            "issues": [
+              "early publication",
+              "extra connection",
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "quick/models/failed replacement",
+            "issues": [
+              "early publication",
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "quick/token/supersede/authorization_pending",
+            "issues": [
+              "late result"
+            ]
+          },
+          {
+            "name": "provider/metadata/revoke",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/metadata/disable",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/metadata/change address",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/metadata/switch",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/metadata/remove",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/metadata/same identity",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/device/revoke",
+            "issues": [
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/device/disable",
+            "issues": [
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/device/change address",
+            "issues": [
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/device/switch",
+            "issues": [
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/device/remove",
+            "issues": [
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/device/same identity",
+            "issues": [
+              "late result",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/revoke",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/disable",
+            "issues": [
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/change address",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/switch",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/remove",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/token/same identity",
+            "issues": [
+              "late result",
+              "extra request",
+              "late write"
+            ]
+          },
+          {
+            "name": "provider/models/revoke",
+            "issues": [
+              "early publication"
+            ]
+          },
+          {
+            "name": "provider/models/disable",
+            "issues": [
+              "early publication"
+            ]
+          },
+          {
+            "name": "provider/models/change address",
+            "issues": [
+              "early publication"
+            ]
+          },
+          {
+            "name": "provider/models/switch",
+            "issues": [
+              "early publication"
+            ]
+          },
+          {
+            "name": "provider/models/remove",
+            "issues": [
+              "early publication"
+            ]
+          },
+          {
+            "name": "provider/models/same identity",
+            "issues": [
+              "early publication"
+            ]
+          },
+          {
+            "name": "keep active login/access_denied",
+            "issues": [
+              "discarded active login",
+              "clobbered active login"
+            ]
+          },
+          {
+            "name": "keep active login/expired_token",
+            "issues": [
+              "discarded active login",
+              "clobbered active login"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "folder": "device-after1",
+      "sha256": "52929100aa518c39ca6b299b385e06619cd0614920f4e06f4eea85c2ee687607",
+      "labels": {},
+      "result": {
+        "checks": 67,
+        "passed": 67,
+        "network": 0,
+        "failures": []
+      }
+    }
+  ]
+}

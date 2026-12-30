@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import type {
   ProviderAuthorizationPollResult, ProviderAuthorizationQuotaView, ProviderAuthorizationService,
   ProviderDeviceAuthorizationView, ProviderQuickAuthorizationPollResult, ProviderQuickDeviceAuthorizationView
@@ -17,9 +17,7 @@ import type { ProviderCredentialLeaseScope } from '../providerCredentialBroker'
 import {
   fetchXaiOAuthModels,
   fetchXaiOAuthQuota,
-  pollXaiDeviceAuthorization,
   refreshXaiOAuthTokens,
-  startXaiDeviceAuthorization,
   XAI_API_BASE,
   XaiOAuthError,
   type XaiOAuthTokens
@@ -39,6 +37,7 @@ import {
   recordProviderAuthorizationQuota,
   resolveProviderAuthorizationAccountSelection
 } from './providerAuthorizationAccountService'
+import { cancelProviderDeviceLogin, pollDeviceLogin, startDeviceLogin } from './providerDeviceLogin'
 import { beginAuthorizationOperation, type AuthorizationOperation } from './providerAuthorizationOperation'
 import type { ProviderAuthorizationRoutingDecision } from './providerAuthorizationRouting'
 import { providerAuthorizationAccountFetch, providerCredentialFetch } from './providerAuthorizationCredentialFetch'
@@ -46,23 +45,8 @@ import { providerAuthorizationAccountFetch, providerCredentialFetch } from './pr
 const XAI_MODEL_FALLBACK = 'grok-4'
 const REFRESH_BUFFER_MS = 60_000
 
-interface PendingAuthorization {
-  flowId: string
-  mode: 'provider' | 'quick-setup'
-  service: ProviderAuthorizationService
-  providerId?: string
-  deviceAuthId: string
-  userCode: string
-  verificationUri: string
-  expiresAt: number
-  intervalSeconds: number
-  nextPollAt: number
-  tokenEndpoint?: string
-}
-
 type AuthorizationTokens = { service: 'xai-oauth'; tokens: XaiOAuthTokens }
 
-const pending = new Map<string, PendingAuthorization>()
 interface AuthorizedValue<T> {
   operation: AuthorizationOperation
   value: T
@@ -88,22 +72,8 @@ export async function startProviderAuthorization(
 ): Promise<ProviderDeviceAuthorizationView> {
   const { service, fetchImpl, now } = authorizationStartArguments(serviceOrFetch, fetchOrNow, requestedNow)
   const provider = requireOpenAiProvider(providerId, service)
-  prunePending(now)
-  for (const [flowId, flow] of pending) {
-    if (flow.providerId === providerId) pending.delete(flowId)
-  }
-  const flow = await createPendingFlow('provider', service, fetchImpl, now, providerId)
-  pending.set(flow.flowId, flow)
-  updateProvider(providerId, {
-    authorization: {
-      schemaVersion: 1,
-      method: 'device-code',
-      status: 'unconfigured',
-      provider: service,
-      accountRoutingMode: provider.authorization?.accountRoutingMode ?? 'preferred'
-    }
-  })
-  return publicFlow(flow)
+  const flow = await startDeviceLogin(service, fetchImpl, now, provider)
+  return { ...flow, providerId: provider.id }
 }
 
 export async function pollProviderAuthorization(
@@ -112,34 +82,9 @@ export async function pollProviderAuthorization(
   fetchImpl: typeof fetch = fetch,
   now = Date.now()
 ): Promise<ProviderAuthorizationPollResult> {
-  const flow = pending.get(flowId)
-  if (!flow || flow.mode !== 'provider' || flow.providerId !== providerId) {
-    throw new Error('Provider authorization flow was not found')
-  }
-  if (now >= flow.expiresAt) {
-    pending.delete(flowId)
-    markProviderAuthorizationError(providerId, flow.service, 'expired', 'device_code_expired')
-    throw new Error('Provider authorization flow expired')
-  }
-  if (now < flow.nextPollAt) return { status: 'pending', nextPollAt: flow.nextPollAt }
-  flow.nextPollAt = now + flow.intervalSeconds * 1000
-  try {
-    const tokens = await pollAuthorization(flow, fetchImpl, now)
-    pending.delete(flowId)
-    return completeAuthorization(providerId, tokens, fetchImpl, now)
-  } catch (error) {
-    if (authorizationErrorCode(error) === 'authorization_pending') {
-      return { status: 'pending', nextPollAt: flow.nextPollAt }
-    }
-    pending.delete(flowId)
-    markProviderAuthorizationError(
-      providerId,
-      flow.service,
-      authorizationErrorCode(error) === 'expired' ? 'expired' : 'error',
-      authorizationErrorCode(error) ?? 'authorization_failed'
-    )
-    throw error
-  }
+  const id = providerId.trim()
+  return pollDeviceLogin(flowId, id, fetchImpl, now, (tokens, models) =>
+    completeAuthorization(id, { service: 'xai-oauth', tokens }, models, now))
 }
 
 export async function startQuickProviderAuthorization(
@@ -148,13 +93,7 @@ export async function startQuickProviderAuthorization(
   requestedNow = Date.now()
 ): Promise<ProviderQuickDeviceAuthorizationView> {
   const { service, fetchImpl, now } = authorizationStartArguments(serviceOrFetch, fetchOrNow, requestedNow)
-  prunePending(now)
-  for (const [flowId, flow] of pending) {
-    if (flow.mode === 'quick-setup' && flow.service === service) pending.delete(flowId)
-  }
-  const flow = await createPendingFlow('quick-setup', service, fetchImpl, now)
-  pending.set(flow.flowId, flow)
-  return publicQuickFlow(flow)
+  return startDeviceLogin(service, fetchImpl, now)
 }
 
 export async function pollQuickProviderAuthorization(
@@ -162,36 +101,17 @@ export async function pollQuickProviderAuthorization(
   fetchImpl: typeof fetch = fetch,
   now = Date.now()
 ): Promise<ProviderQuickAuthorizationPollResult> {
-  const flow = pending.get(flowId)
-  if (!flow || flow.mode !== 'quick-setup') throw new Error('Quick Provider authorization flow was not found')
-  if (now >= flow.expiresAt) {
-    pending.delete(flowId)
-    throw new Error('Quick Provider authorization flow expired')
-  }
-  if (now < flow.nextPollAt) return { status: 'pending', nextPollAt: flow.nextPollAt }
-  flow.nextPollAt = now + flow.intervalSeconds * 1000
-  let tokens: AuthorizationTokens
-  try {
-    tokens = await pollAuthorization(flow, fetchImpl, now)
-  } catch (error) {
-    if (authorizationErrorCode(error) === 'authorization_pending') {
-      return { status: 'pending', nextPollAt: flow.nextPollAt }
-    }
-    pending.delete(flowId)
-    throw error
-  }
-  pending.delete(flowId)
-  let created: ProviderView | undefined
-  try {
-    created = createProvider(quickProviderInput(flow.service))
-    return await completeAuthorization(created.id, tokens, fetchImpl, now)
-  } catch (error) {
-    if (created) {
+  return pollDeviceLogin(flowId, undefined, fetchImpl, now, (tokens, models) => {
+    const created = createProvider(quickProviderInput('xai-oauth'))
+    try {
+      return completeAuthorization(created.id, { service: 'xai-oauth', tokens }, models, now)
+    } catch (error) {
+      // Only this synchronous commit can see the new, unconfigured provider.
       removeAllProviderAuthorizationAccounts(created.id)
       deleteProvider(created.id)
+      throw error
     }
-    throw error
-  }
+  })
 }
 
 export async function bindProviderAuthorizationAccount(
@@ -293,6 +213,7 @@ export function revokeProviderAuthorization(providerId: string, accountId?: stri
   const service = requireAuthorizationService(provider)
   const targetId = accountId?.trim() || provider.authorization?.accountId
   if (!targetId) throw new Error('Provider authorization account was not found')
+  cancelProviderDeviceLogin(provider.id)
   removeProviderAuthorizationAccount(providerId, targetId, service)
   const bound = provider.authorization?.accountId === targetId
   if (!bound) return toView(provider)
@@ -350,53 +271,16 @@ export async function queryProviderAuthorizationQuota(
 }
 
 export function removeProviderAuthorizations(providerId: string): void {
-  for (const [flowId, flow] of pending) {
-    if (flow.providerId === providerId) pending.delete(flowId)
-  }
+  cancelProviderDeviceLogin(providerId)
   removeAllProviderAuthorizationAccounts(providerId)
 }
 
-async function createPendingFlow(
-  mode: PendingAuthorization['mode'],
-  service: ProviderAuthorizationService,
-  fetchImpl: typeof fetch,
-  now: number,
-  providerId?: string
-): Promise<PendingAuthorization> {
-  const started = await startXaiDeviceAuthorization(fetchImpl)
-  return {
-    flowId: randomUUID(),
-    mode,
-    service,
-    providerId,
-    deviceAuthId: started.deviceAuthId,
-    userCode: started.userCode,
-    verificationUri: started.verificationUri,
-    expiresAt: now + started.expiresInSeconds * 1000,
-    intervalSeconds: started.intervalSeconds,
-    nextPollAt: now,
-    tokenEndpoint: started.tokenEndpoint
-  }
-}
-
-async function pollAuthorization(
-  flow: PendingAuthorization,
-  fetchImpl: typeof fetch,
-  now: number
-): Promise<AuthorizationTokens> {
-  if (!flow.tokenEndpoint) throw new Error('xAI authorization flow was invalid')
-  return {
-    service: flow.service,
-    tokens: await pollXaiDeviceAuthorization(flow.deviceAuthId, flow.tokenEndpoint, fetchImpl, now)
-  }
-}
-
-async function completeAuthorization(
+function completeAuthorization(
   providerId: string,
   credentials: AuthorizationTokens,
-  fetchImpl: typeof fetch,
+  models: string[],
   now: number
-): Promise<Extract<ProviderAuthorizationPollResult, { status: 'authorized' }>> {
+): Extract<ProviderAuthorizationPollResult, { status: 'authorized' }> {
   const identity = authorizationIdentity(credentials)
   storeProviderAuthorizationAccount({
     id: identity.accountId,
@@ -406,8 +290,7 @@ async function completeAuthorization(
     refreshToken: authorizationStoredCredential(credentials),
     authenticatedAt: now
   })
-  const operation = beginAuthorizationOperation(requireOpenAiProvider(providerId), identity.accountId, credentials.service)
-  const provider = await configureProvider(operation, identity.label, credentials, fetchImpl, now)
+  const provider = installAuthorization(requireOpenAiProvider(providerId), credentials, identity.label, models, now, false)
   const account = listProviderAuthorizationAccountsFromStore(
     providerId,
     identity.accountId,
@@ -514,12 +397,20 @@ async function configureProvider(
   fetchImpl: typeof fetch,
   now: number
 ): Promise<ProviderView> {
-  const { accountId, service } = operation.grant
+  const { accountId } = operation.grant
   const { tokens } = credentials
   if (tokens.accountId !== accountId) throw new Error('OAuth refresh returned a different authorization principal')
   operation.requireCurrent()
   const models = await fetchXaiOAuthModels(tokens.accessToken, operation.transport(fetchImpl)).catch(() => [])
-  return operation.commit(previous => updateAuthorizedProvider(previous, {
+  return operation.commit(previous => installAuthorization(previous, credentials, label, models, now, true))
+}
+
+function installAuthorization(
+  previous: Provider, credentials: AuthorizationTokens, label: string, models: string[], now: number, refresh: boolean
+): ProviderView {
+  const { service, tokens } = credentials
+  const { accountId } = tokens
+  return updateAuthorizedProvider(previous, {
     service,
     baseUrl: XAI_API_BASE,
     protocol: 'chat',
@@ -531,7 +422,7 @@ async function configureProvider(
     accountId,
     label,
     now
-  }))
+  }, refresh)
 }
 
 function updateAuthorizedProvider(
@@ -548,7 +439,8 @@ function updateAuthorizedProvider(
     accountId: string
     label: string
     now: number
-  }
+  },
+  refresh: boolean
 ): ProviderView {
   const patch: Parameters<typeof updateProvider>[1] = {
     baseUrl: input.baseUrl,
@@ -572,7 +464,7 @@ function updateAuthorizedProvider(
       accountRoutingMode: previous.authorization?.accountRoutingMode ?? 'preferred'
     }
   }
-  return previous.authorization?.provider === input.service && previous.authorization.accountId === input.accountId
+  return refresh && previous.authorization?.provider === input.service && previous.authorization.accountId === input.accountId
     ? updateProviderForVerifiedOAuthRefresh(previous.id, patch, { service: input.service, accountId: input.accountId })
     : updateProvider(previous.id, patch)
 }
@@ -642,36 +534,6 @@ function quickProviderInput(service: ProviderAuthorizationService): Parameters<t
       provider: service,
       accountRoutingMode: 'preferred'
     }
-  }
-}
-
-function publicFlow(flow: PendingAuthorization): ProviderDeviceAuthorizationView {
-  if (!flow.providerId) throw new Error('Provider authorization flow was invalid')
-  return {
-    flowId: flow.flowId,
-    providerId: flow.providerId,
-    service: flow.service,
-    userCode: flow.userCode,
-    verificationUri: flow.verificationUri,
-    expiresAt: flow.expiresAt,
-    intervalSeconds: flow.intervalSeconds
-  }
-}
-
-function publicQuickFlow(flow: PendingAuthorization): ProviderQuickDeviceAuthorizationView {
-  return {
-    flowId: flow.flowId,
-    service: flow.service,
-    userCode: flow.userCode,
-    verificationUri: flow.verificationUri,
-    expiresAt: flow.expiresAt,
-    intervalSeconds: flow.intervalSeconds
-  }
-}
-
-function prunePending(now: number): void {
-  for (const [flowId, flow] of pending) {
-    if (now >= flow.expiresAt) pending.delete(flowId)
   }
 }
 

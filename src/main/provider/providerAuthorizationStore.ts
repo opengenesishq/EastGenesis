@@ -77,12 +77,35 @@ export function currentProviderAuthorizationGrant(
     item.providerId === providerId && item.id === accountId && item.service === service)
   if (!account || account.policy?.enabled === false) return
   assertCurrentStore(accounts, readAuthorizationPoolDocument(app.getPath('userData')))
+  return grantFor(providerId, accountId, service)
+}
+
+function grantFor(providerId: string, accountId: string, service: ProviderAuthorizationService): ProviderAuthorizationGrant {
   const key = grantKey(providerId, accountId, service)
   const existing = grants.get(key)
   if (existing) return existing
   const grant = Object.freeze({ providerId, accountId, service })
   grants.set(key, grant)
   return grant
+}
+
+/** A device login has no known principal until the token exchange. Observe all
+ * identities for its connection without retaining secrets. Same-account login
+ * replacement changes the grant, while routine refresh and quota reads do not. */
+export function observeProviderLogins(
+  providerId: string, service: ProviderAuthorizationService
+): (principal?: string) => boolean {
+  const read = () => {
+    const accounts = load()
+    assertCurrentStore(accounts, readAuthorizationPoolDocument(app.getPath('userData')))
+    return accounts.filter(item => item.providerId === providerId && item.service === service)
+  }
+  const before = new Set(read().map(item => grantFor(providerId, item.id, service)))
+  return principal => {
+    const current = read()
+    return current.length === before.size && current.every(item =>
+      before.has(grantFor(providerId, item.id, service)) && (item.id !== principal || item.policy?.enabled !== false))
+  }
 }
 
 function assertCurrentStore(accounts: StoredProviderAuthorizationAccount[], disk: unknown): void {
