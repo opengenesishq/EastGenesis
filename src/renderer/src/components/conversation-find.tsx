@@ -2,6 +2,7 @@ import { EGActionIcon, EGButton, EGInput } from '../design-system'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Search } from 'lucide-react'
 import type { ChatItem } from '../store'
+import type { AppLanguage } from '../../../shared/types'
 import { useStore } from '../store'
 import { isShortcutCapture, matchesDesktopShortcut } from '../desktop-keyboard'
 import './conversation-find.css'
@@ -22,13 +23,14 @@ export interface ConversationMatch {
 }
 
 /** Search message bodies, excluding private reasoning and tool parameters. */
-export function findConversationMessages(items: ChatItem[], query: string): ConversationMatch[] {
+export function findConversationMessages(items: ChatItem[], query: string, language: AppLanguage = 'zh'): ConversationMatch[] {
   const needle = query.trim()
   if (!needle) return []
   const expression = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu')
   const matches: ConversationMatch[] = []
   for (const item of items) {
-    const text = item.kind === 'user' || item.kind === 'notice' ? item.text
+    const text = item.kind === 'notice' && language === 'en' && item.english ? item.english
+      : item.kind === 'user' || item.kind === 'notice' ? item.text
       : item.kind === 'assistant' ? item.blocks.filter((block) => block.type === 'text').map((block) => block.text).join('\n\n')
         : item.kind === 'turn-result' && item.isError ? item.resultText ?? '' : ''
     const found = expression.exec(text)
@@ -50,7 +52,8 @@ export function useConversationFind(sessionId: string | null, items: ChatItem[],
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
   const open = Boolean(sessionId && openedFor === sessionId)
-  const matches = useMemo(() => open ? findConversationMessages(items, query) : [], [items, open, query])
+  const language = useStore(state => state.settings.language)
+  const matches = useMemo(() => open ? findConversationMessages(items, query, language) : [], [items, open, query, language])
   const index = Math.max(0, matches.findIndex((match) => match.itemId === selectedId))
   const selected = matches[index]
   const sourceOnly = useMessageHighlight(root, selected, revision)
@@ -191,11 +194,17 @@ function useMessageHighlight(root: React.RefObject<HTMLDivElement>, selected: Co
     const scroll = root.current?.querySelector<HTMLDivElement>('.chat-scroll')
     if (!scroll || !id || !match) return
     let mounted: HTMLElement | undefined
+    let highlighted: Range | undefined
     let pendingMarkdown = false
-    const update = (): void => {
-      if (mounted?.isConnected) return
+    const update = (changes: MutationRecord[] = []): void => {
+      // A revision can replace the public text without changing the message
+      // id or the query. Ignore unrelated streaming and control updates.
+      const editing = mounted?.isConnected
+      if (editing && (!changes.some(change => mounted?.contains(change.target)) ||
+        (highlighted?.toString() === match && mounted?.contains(highlighted.startContainer)))) return
       if (mounted) {
         mounted = undefined
+        highlighted = undefined
         CSS.highlights?.delete('eg-conversation-hit')
       }
       const node = scroll.querySelector<HTMLElement>('.chat-find-selected')
@@ -203,17 +212,20 @@ function useMessageHighlight(root: React.RefObject<HTMLDivElement>, selected: Co
       if (node.querySelector('.md-fallback')) { pendingMarkdown = true; return }
       mounted = node
       const range = renderedMatch(node, match)
+      highlighted = range
       setSourceOnly(!range)
       if (range && typeof Highlight !== 'undefined') CSS.highlights.set('eg-conversation-hit', new Highlight(range))
-      if (pendingMarkdown) {
+      if (pendingMarkdown || (editing && range)) {
         pendingMarkdown = false
-        revealConversationMessage(scroll, node, match)
+        // Respect manual scrolling away from a result while it is being edited.
+        const box = node.getBoundingClientRect(), view = scroll.getBoundingClientRect()
+        if (!editing || (box.top < view.bottom && box.bottom > view.top)) revealConversationMessage(scroll, node, match)
       }
     }
     update()
     // Virtual rows can leave and re-enter the viewport without changing the query.
     const observer = new MutationObserver(update)
-    observer.observe(scroll, { childList: true, subtree: true })
+    observer.observe(scroll, { childList: true, characterData: true, subtree: true })
     return () => {
       observer.disconnect()
       CSS.highlights?.delete('eg-conversation-hit')
