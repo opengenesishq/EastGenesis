@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "baseline": "dad78dced21a57f5e52873db809172280115b5eb",
+  "model": "survey-native",
+  "title": "白堤巡线",
+  "window": 65536,
+  "output": 1000,
+  "profiles": {
+    "chat": { "name": "levee-chat", "origin": "http://127.0.0.1:1", "path": "/v1/chat/completions" },
+    "responses": { "name": "levee-responses", "origin": "http://127.0.0.1:2", "path": "/v1/responses" },
+    "anthropic": { "name": "levee-anthropic", "origin": "http://127.0.0.1:3", "path": "/v1/messages" }
+  },
+  "groups": [
+    { "protocol": "chat", "at": "read", "tool": true },
+    { "protocol": "responses", "at": "read", "tool": true },
+    { "protocol": "anthropic", "at": "read", "tool": true },
+    { "protocol": "chat", "at": "summary", "warm": true, "fill": 15000 },
+    { "protocol": "responses", "at": "tool-cursor", "tool": true, "reject": true },
+    { "protocol": "responses", "at": "prior-cursor", "warm": true, "reject": true }
+  ],
+  "actions": ["withdraw", "replace", "disable", "keep", "sibling"],
+  "old": "LEVEE-OLD-H62",
+  "next": "LEVEE-NEW-C74",
+  "pending": "LEVEE-DRAFT-P41",
+  "sibling": "LEVEE-SIBLING-J83",
+  "citation": "蓝旗旁的黄色石桩",
+  "original": "现场词条为蓝旗旁的黄色石桩。内部记录 LEVEE-OLD-H62。",
+  "revision": "本次核准更正为东侧坡道，内部记录 LEVEE-NEW-C74。",
+  "warm": "巡线底稿 LV-49 请按原文保存，现场资料如下。",
+  "warmReference": "巡线底稿 LV-49",
+  "request": "我的手记 SB-751 里写着「蓝旗旁的黄色石桩」。请核对现场资料，原引文不得改写。",
+  "userReference": "我的手记 SB-751",
+  "read": "Read section.md exactly once and compare it with my note.",
+  "resume": "Review my original note alongside any currently available field references. Do not call a tool.",
+  "call": { "id": "call_survey_54", "name": "read_file", "input": { "path": "section.md" } },
+  "observation": "Survey result SECTION-B7-Q41.",
+  "reply": "Reading recorded separately.",
+  "summary": "Earlier inspection."
+}
