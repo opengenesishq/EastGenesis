@@ -51,6 +51,20 @@ const measuredKnowledge = group => terminalObject(r => r.status === 'measured' &
       ids(failures) && strict + failures.length === 48 && ids(r.falseEmpty[route]) &&
       r.falseEmpty[route].every(id => failures.includes(id))
   }))
+const selectorResults = text => {
+  const lines = text.split('\n').filter(line => line.startsWith('{'))
+  try {
+    return lines.length === 3 && text.endsWith(lines[2]) && ['chat', 'responses', 'messages'].every((protocol, i) => {
+      const r = JSON.parse(lines[i])
+      return r.protocol === protocol && r.requests === 224 && r.calls === 192 && r.writes === 64 && r.readbacks === 64 &&
+        r.pre === 32 && r.post === 8 && r.misplaced === 0 && r.notices === 8 && r.unique === 24 && r.ambiguous === 8 &&
+        r.none === 0 && r.reminders === 4 && r.maxBytes > 0 && r.maxBytes <= 400 && r.historyCopies === 164 &&
+        r.inputs === 46656 && r.wrong === 5904 && r.failed === 18 && r.failures.length === r.failed &&
+        new Set(r.failures.map(([id, file]) => id + '/' + file)).size === r.failed &&
+        r.failures.reduce((sum, [, , errors]) => sum + errors, 0) === r.wrong
+    })
+  } catch { return false }
+}
 const inlineResults = text => {
   const lines = text.split('\n').filter(line => line.startsWith('{'))
   try {
@@ -81,6 +95,10 @@ const completion = new Map(Object.entries({
   'window-changes': [exact(9, r => r.suite === 'r404-window-changes' && r.version === 'current' && none(r.failed))],
   'verify-r404-selector-oracle': [terminalObject(r => r.projects === 32 && r.files === 64 && r.inputs === 46656 &&
     r.initialFailed === 56 && r.defaultFailed === 40 && r.initialWrong === 24064 && r.defaultWrong === 16012)],
+  'verify-r404-selector-guards': [terminalObject(r => r.staticCases === 123 && r.selectedSources === 36864 &&
+    r.assertionLinks === 32 && r.maxBytes > 0 && r.maxBytes <= 400 && r.malformed === 16 &&
+    r.scenarios.join(',') === 'revoked,stale,changed,late,confirmed' && r.rendering.join(',') === 'zh,en')],
+  'verify-r404-selector-tools': [selectorResults],
   'verify-r404-goal-dispatch': [dispatchCases(19, r => r.harnessErrors === 0 && r.results.every(row => row.unreserved === 0))],
   'verify-r404-goal-dispatch-races': [dispatchCases(20, () => true)],
   'verify-r404-goal-dispatch-cold': [terminalObject(r => r.processes === 4 && r.pass === true && r.network === 0 &&

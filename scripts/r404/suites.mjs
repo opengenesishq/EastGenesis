@@ -52,6 +52,8 @@ current('coding', ['coding', 'coding-selectors', 'coding-protocol', 'coding-ui',
 current('coding', ['semantic', 'semantic-tools'], tsx)
 current('coding', ['bindings-oracle', 'assertions-oracle', 'inline-oracle'])
 current('coding', ['selector-oracle'])
+current('coding', ['selector-guards'], tsx)
+add('coding', 'verify-r404-selector-tools.cjs', { loader: tsx, timeout: 900 })
 current('coding', ['bindings-guards', 'assertions-scale', 'test-display', 'test-ownership', 'inline-guards'], tsx)
 current('coding', ['test-events'])
 for (const [job, timeout] of [

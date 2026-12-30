@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "checks": 249,
-  "labels": "10b295575867f20789437412219fd40462a6f1a7ad492f12660b820bfb915dbd",
-  "commands": "27e41cf5fc24d9c9982af86ac046990feaf190421c62b4dbb455cec519b6447f",
+  "checks": 251,
+  "labels": "1da1806c8d564a61a87e7b7415526158770b2956133020956c4973ecdbd80522",
+  "commands": "6e864e7e45dc4fe5dcac8fa3012cbe4cfc3a19d6dbf0bb634fe7f63bc9493f35",
   "runner": {
     "scripts/verify-r404.mjs": "4094b0d14a6bf13754e8fa6f4f2ffe1e27ce39cb08ad08c75397d54581f7fa79",
-    "scripts/r404/suites.mjs": "6fc96e46d40b3e4e39d736aec48cbb119ff596ce7f7081921b83785b3e8b5b9c",
+    "scripts/r404/suites.mjs": "ca3e986aaeeda332b00bb7d74fad1448edcfc862396fcb931496b2a779abf12a",
     "scripts/r404/source.mjs": "d1bbc26b86a6f15e7702326f632f69e932f38fb1c5e150b0199b40d955dd5422",
-    "scripts/r404/completion.mjs": "49f31f60b77b82505b475fe0d1791cfb8a89e0f76e16d35222d29f3ec2ca7315",
+    "scripts/r404/completion.mjs": "8b32ec74938ecce1f9811455b88f5484608fd385dde1159e354555e539321233",
     "scripts/r404/plan-lock.mjs": "0796cdaebfb07baf8cffea0bf9eefa8057887fb083d8b4f62b6e596b0a0685ff"
   }
 }
