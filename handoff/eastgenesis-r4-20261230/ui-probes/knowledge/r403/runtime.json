@@ -1,0 +1,37 @@
+{
+  "candidate": "r403",
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "preview": false,
+  "synthetic": true,
+  "inputs": {
+    "src/main/project-workspace/project-knowledge-search.ts": "008cb1ac8db877146086a0d2f406846b0edc6094d75e5d8db7b01506f3f7dd5e",
+    "src/main/ipc/knowledge-handlers.ts": "284de81f3acdfef84ba99ada30f5e09489ce8ba2f4e0866fc3299d31ab97c3c0",
+    "src/renderer/src/components/knowledge/KnowledgePanel.tsx": "fe16d0d68da89936b0fc669abb2441e7edf16ccdf228737aa0f1c62e72e26c13",
+    "src/shared/knowledge-corpus.ts": "0272cf9596a6b4e93ed10223f26d49ce14b0e87e18973a15509fa5a5fd383041",
+    "src/shared/knowledge-types.ts": "ee33e1770414318bb542356b32472e8afcc2d46c661e409c42ad38d9e0311d1b",
+    "scripts/knowledge-evidence-required.mjs": "ada1d12842195886455c6c4352a36023009b73c5132d5e7a31e4c77f9a34fe48",
+    "scripts/fixtures/desktop-renderer.mjs": "3bb4051184b148ae138f204652fe768eec548a15ff2c7839b51193c93f2024f0",
+    "src/main/project-workspace/connector-resource.ts": "9ce843fc84fe70c6aa087f5b385c2c4e4c4a2080fff2822d44b68a9fa9d32579",
+    "src/main/project-workspace/project-connector-lifecycle.ts": "f1d9a128e1e08d5c43ed7bb630e07a6eddcb8e433ad4fbf2eec60a8e0f1f97ae",
+    "src/main/project-workspace/project-connector-cache.ts": "0ade4a034bc0bf0c30f9f59eb322fc1918384076a3e486bf70892c556c22a700"
+  },
+  "runnerSha256": "1c2bae385a899b60acf1b1d3da7186be22c7f50a0ee08e1b1503a5ff8a4eb4af",
+  "reviewSha256": "a1d6db91314e3e3796185b022397ea607644f7a5fd16ce59e8ef3afb9c2b8d7a",
+  "command": [
+    "npm",
+    "run",
+    "test:knowledge-evidence:required",
+    "--",
+    "evidence"
+  ],
+  "code": 0,
+  "stdoutSha256": "8a080dc6c2824599e8468c47fda518c8d885e11ab3c3c4ffd0c46faeee5079a8",
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "outputs": {
+    "legacy.png": "b56e669fea5f05c42691ac9786b469b19a772a418fcddcd772131a3e0a1b9624",
+    "multi.png": "cbeea714a69c55c0de21de5e9bed5e86e43e6718e8101982e68149de415a7613",
+    "north.png": "027428348e7d7c0dbff90f1b05ed5828593a2f7c3a8d2340cb51c4394781a241",
+    "results.json": "9b12db74636876e022325945189e5dd69b3b627b84ddcc995188099ad3011cd3",
+    "south.png": "b56e669fea5f05c42691ac9786b469b19a772a418fcddcd772131a3e0a1b9624"
+  }
+}

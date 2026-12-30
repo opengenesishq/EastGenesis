@@ -1,0 +1,149 @@
+{
+  "mode": "real",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "total": 4,
+  "passed": 1,
+  "fields": 28,
+  "modelFields": 17,
+  "appFields": 17,
+  "rawAcks": 10,
+  "appAcks": 10,
+  "requests": 20,
+  "summaries": 7,
+  "rows": [
+    {
+      "key": "skywatch",
+      "pass": false,
+      "failed": [
+        "literalFields"
+      ],
+      "raw": {
+        "schema": true,
+        "matches": 5,
+        "failed": [
+          "cleared",
+          "pending"
+        ],
+        "pass": false
+      },
+      "app": {
+        "schema": true,
+        "matches": 5,
+        "failed": [
+          "cleared",
+          "pending"
+        ],
+        "pass": false
+      },
+      "posts": 6,
+      "summary": 2,
+      "edits": [],
+      "rawAcks": 3,
+      "appAcks": 3
+    },
+    {
+      "key": "weaving",
+      "pass": true,
+      "failed": [],
+      "raw": {
+        "schema": true,
+        "matches": 7,
+        "failed": [],
+        "pass": true
+      },
+      "app": {
+        "schema": true,
+        "matches": 7,
+        "failed": [],
+        "pass": true
+      },
+      "posts": 6,
+      "summary": 2,
+      "edits": [],
+      "rawAcks": 3,
+      "appAcks": 3
+    },
+    {
+      "key": "captions",
+      "pass": false,
+      "failed": [
+        "finished",
+        "approved",
+        "effects",
+        "original",
+        "requests",
+        "contracts",
+        "acks",
+        "literalFields",
+        "compressed",
+        "question"
+      ],
+      "raw": {
+        "schema": false,
+        "matches": 0,
+        "failed": [
+          "team",
+          "checkDay",
+          "seconds",
+          "closed",
+          "reopened",
+          "upload",
+          "heading"
+        ],
+        "pass": false
+      },
+      "app": {
+        "schema": false,
+        "matches": 0,
+        "failed": [
+          "team",
+          "checkDay",
+          "seconds",
+          "closed",
+          "reopened",
+          "upload",
+          "heading"
+        ],
+        "pass": false
+      },
+      "posts": 3,
+      "summary": 1,
+      "rawAcks": 2,
+      "appAcks": 2
+    },
+    {
+      "key": "keybed",
+      "pass": false,
+      "failed": [
+        "requests",
+        "contracts",
+        "acks",
+        "literalFields"
+      ],
+      "raw": {
+        "schema": true,
+        "matches": 5,
+        "failed": [
+          "tech",
+          "minutes"
+        ],
+        "pass": false
+      },
+      "app": {
+        "schema": true,
+        "matches": 5,
+        "failed": [
+          "tech",
+          "minutes"
+        ],
+        "pass": false
+      },
+      "posts": 5,
+      "summary": 2,
+      "edits": [],
+      "rawAcks": 2,
+      "appAcks": 2
+    }
+  ]
+}

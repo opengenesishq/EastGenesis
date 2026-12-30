@@ -1,0 +1,169 @@
+{
+  "scope": "desktop admission with simulated time, receivers, windows and queue",
+  "passed": 3,
+  "total": 28,
+  "rows": [
+    {
+      "name": "window expires at boundary",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window expires at rollback",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window expires at monotonic",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window expires at read",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window expires at initializing",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window expires at creating",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window expires at loading",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window expires at queue",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window admitted within lifetime stays on its own clock",
+      "passed": true
+    },
+    {
+      "name": "window cannot change receiver during window read",
+      "passed": false,
+      "reason": "false == true",
+      "location": ":130:5)"
+    },
+    {
+      "name": "window cannot dispatch after access disabled during initialization",
+      "passed": false,
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   cwd: '',\n+   desktopAssistMode: 'assist',\n+   driveMode: 'normal',\n+   id: 's11',\n+   isolated: false,\n+   model: 'demo',\n+   providerId: 'local',\n+   routingScope: 'fixed',\n+   taskStrategy: 'execute',\n+   title: '桌面协作 · 帮我做'\n+ }\n- undefined\n",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step expires at boundary",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step expires at rollback",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step expires at monotonic",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step expires at read",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step expires at initializing",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step expires at creating",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step expires at loading",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step expires at queue",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step admitted within lifetime stays on its own clock",
+      "passed": true
+    },
+    {
+      "name": "single step cannot change receiver during window read",
+      "passed": false,
+      "reason": "false == true",
+      "location": ":130:5)"
+    },
+    {
+      "name": "single step cannot dispatch after access disabled during initialization",
+      "passed": false,
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   cwd: '',\n+   desktopAssistMode: 'assist',\n+   driveMode: 'normal',\n+   id: 's22',\n+   isolated: false,\n+   model: 'demo',\n+   providerId: 'local',\n+   routingScope: 'fixed',\n+   taskStrategy: 'execute',\n+   title: '桌面协作 · 帮我做'\n+ }\n- undefined\n",
+      "location": ":130:5)"
+    },
+    {
+      "name": "crossing deadline on local poll cannot capture new pixels",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "discard delayed image when authorizing selection expires",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "an expired revision cannot be accepted after wall clock correction",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "explicit refresh after expiration mints new approval scope",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "expired selection cannot become a local checklist",
+      "passed": false,
+      "reason": "Missing expected rejection.",
+      "location": ":130:5)"
+    },
+    {
+      "name": "no double start when the first request waits for a read",
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "key": "depot",
+    "field": "done",
+    "observed": "封条 F-38",
+    "applied": "F-38"
+  },
+  {
+    "key": "depot",
+    "field": "open",
+    "observed": "装箱单 B-91",
+    "applied": "B-91"
+  }
+]

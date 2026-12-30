@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "suite": "worktree-git-states",
+  "generatedAt": "2026-12-30T05:54:24.758Z",
+  "platform": "win32",
+  "node": "v24.21.0",
+  "status": "passed",
+  "verifier": "15e8287d4563df638de4ff981193dcebf294d4350aa6043bc7dbc9131d190611",
+  "hashes": {
+    "scripts/workspace-handoff-required.mjs": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+    "src/main/git/workspace-handoff-files.ts": "8d0bca2ccb2b11f3b74f88bf66e3f91ee4d3b9554cb4c48d3c8c7c680ecfabeb",
+    "src/main/workspace-handoff.ts": "09526b4e1b7ac4113781da69dbb3a6505152d6c53e91aedc568d2cb9b03c99ea",
+    "src/main/workspace-handoff-operation.ts": "199788693e5b709c26e393d9a682da618ad0c0cf8716dd244b04c3a71eb192f5",
+    "src/main/managed-worktree-lifecycle.ts": "f80e1be701f71cc454a0cbb9b712519b8687bf77d8155005a2d45631f605df09"
+  },
+  "scope": "Isolated Git repositories with real commits, branches, staged objects and handoff calls. Seven marker files or directories simulate active operations. Service and Electron stubs come from the original fixture.",
+  "exit": 0,
+  "signal": null,
+  "fixture": "10c0f7958e7b98d84b62f15f4466fe130958b11df03563c9545dfe7fcfd9b7ba",
+  "checks": [
+    "capture preserves active marker MERGE_HEAD",
+    "capture preserves active marker CHERRY_PICK_HEAD",
+    "capture preserves active marker REVERT_HEAD",
+    "capture preserves active marker rebase-merge",
+    "capture preserves active marker rebase-apply",
+    "capture preserves active marker sequencer",
+    "capture preserves active marker index.lock",
+    "gitlink index entry blocks capture",
+    "unmerged three-stage index blocks capture without MERGE_HEAD",
+    "source branch rename blocks transfer at unchanged HEAD",
+    "peer branch rename blocks transfer at unchanged HEAD",
+    "source HEAD change invalidates frozen transfer with unchanged index",
+    "independent peer commit is preserved after rejection",
+    "source index-only edit invalidates frozen transfer",
+    "peer index-only edit survives rejection with the handoff lock cleared",
+    "a different Git repository is refused with its index and files intact",
+    "another handoff sentinel remains owned by its original operation",
+    "matching interrupted handoff resumes partial bytes, HEAD and staged state",
+    "idempotent replay preserves committed, staged, working and untracked layers",
+    "post-transfer verification detects an index-only change without undoing it"
+  ]
+}

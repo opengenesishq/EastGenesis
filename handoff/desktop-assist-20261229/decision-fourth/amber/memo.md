@@ -1,0 +1,3 @@
+- Seven technicians arrived. Only five hold a valid licence today. [attendance.txt]
+- At least six licensed technicians must be present to start. Morgan coordinates the next shift. [policy.txt]
+- Requirements not met · The shift cannot start because only five licensed technicians are present, falling short of the required six. [attendance.txt] [policy.txt]

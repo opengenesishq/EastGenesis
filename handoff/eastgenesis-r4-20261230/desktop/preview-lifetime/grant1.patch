@@ -1,0 +1,785 @@
+diff --git a/scripts/desktop-preview-expiry-required.mjs b/scripts/desktop-preview-expiry-required.mjs
+new file mode 100644
+--- /dev/null
++++ b/scripts/desktop-preview-expiry-required.mjs
+@@ -0,0 +1,119 @@
++// Real renderer and controls in offline Chromium. Simulated UIA, clock and model.
++import { checkRenderer } from './fixtures/desktop-renderer.mjs'
++const entry={name:'desktop-expiry',setup(build){
++  build.onResolve({filter:/practice-frames\.js\?url&no-inline$/},()=>({path:'unused',namespace:'audio'}))
++  build.onLoad({filter:/.*/,namespace:'audio'},()=>({contents:"export default 'about:blank'",loader:'js'}))
++  build.onResolve({filter:/^(?:\.\.\/)+store$/},()=>({path:'fixture-store',namespace:'store'}))
++  build.onLoad({filter:/.*/,namespace:'store'},()=>({contents:'export const useStore = pick => pick(window.testStore)',loader:'js'}))
++}}
++await checkRenderer('desktop-expiry.jsx',async ({page,settle,check,shot,report})=>{
++  report.scope='Offline real renderer. All windows, timestamps and submission IPC are local fixtures.'
++  const target='[data-desktop-target]',review='[data-assist-review]',start='[data-assist-start]'
++  const refresh='[data-assist-refresh]', back='[data-assist-back]',expired='[data-assist-expired]'
++  const input='[data-assist-instruction]',toggle='[data-assist-ref="1.1"]'
++  const has=async s=>!!await page.$(s)
++  const click=async s=>{await page.waitForSelector(s); await page.click(s); await settle()}
++  const advance=async (ms,event)=>{await page.evaluate((ms,evt)=>window.advance(ms,evt),ms,event);await settle()}
++  const open=async(lang='zh',theme='light',age=0)=>{
++    await page.evaluate((l,t,a)=>{window.present(l,t);window.age=a},lang,theme,age)
++    await settle()
++    await click(target)
++  }
++  const prepare=async()=>{
++    await click('[data-assist-restrict]')
++    await click(toggle)
++    await page.type(input,'keep my draft')
++    await click(review)
++  }
++  const zero=()=>page.evaluate(()=>!window.submitted.length&&window.reads===1)
++  const contained=()=>page.evaluate(()=>{
++    const card=document.querySelector('[data-assist-expired]')
++    const shell=document.querySelector('[role=dialog]')
++    return !!card && shell.scrollWidth<=shell.clientWidth+1 && card.scrollWidth<=card.clientWidth+1 &&
++      [...card.querySelectorAll('button')].every(el=>{
++        const rect=el.getBoundingClientRect()
++        return rect.width>0&&rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight&&rect.top>=0
++      })
++  })
++  for(const [lang,theme,width,event] of [['en','dark',360,'focus'],['zh','light',1120,'visibilitychange'],
++    ['zh','dark',360,'pageshow'],['en','light',1120,'focus']]){
++    const name=lang+'-'+theme
++    await page.setViewport({width,height:800})
++    await open(lang,theme)
++    await prepare()
++    check(await has(start+':enabled'),name+' current preview ready')
++    await advance(119900,event)
++    check(await has(start+':enabled'),name+' just before deadline')
++    await advance(100,event)
++    check(await has(expired)&&!await has(review)&&!await has(start)&&!await has(toggle),name+' old consent and controls gone')
++    check(await zero()&&await contained(),name+' no automatic refresh or submission and fits width')
++    await shot(name+'-expired')
++    await advance(-120000,'focus')
++    check(await has(expired),name+' backwards correction does not revive')
++    await page.evaluate(()=>{window.waitForUser=true})
++    await page.$eval(refresh,el=>{el.click();el.click()})
++    await settle()
++    check(await page.evaluate(()=>window.reads===2&&!!window.resume)&&!await has(start),name+' one explicit refresh even on double click')
++    await page.evaluate(()=>window.resume())
++    await settle()
++    check(await page.$eval(input,el=>el.value==='keep my draft')&&await has(review+':not(:checked)')&&await has(start+':disabled'),
++      name+' keeps draft and clears consent')
++    check(await has('[data-assist-restrict]:checked')&&!await has('[data-share-ref]:checked'),name+' no broader sharing on refresh')
++    await click(review)
++    check(await has(start+':disabled'),name+' no empty checked-controls grant')
++    await click(toggle)
++    check(await has(review+':not(:checked)'),name+' picking requires new approval')
++    await click(review)
++    await page.evaluate(()=>{window.slowSend=true})
++    await page.$eval(start,el=>{el.click();el.click()})
++    await settle()
++    check(await page.evaluate(()=>window.submitted.length===1&&window.submitted[0].sharedRefs.join()==='1.1'&&
++      window.submitted[0].instruction==='keep my draft'),name+' double activation sends one fresh scoped request to stub')
++    await advance(120001,'focus')
++    check(await has(refresh+':disabled')&&await has(start+':disabled')&&await has(review+':disabled:not(:checked)'),
++      name+' no unverified retry during a pending send')
++    await page.evaluate(()=>window.releaseSend())
++    await settle()
++    check(await has(expired)&&!await has(refresh)&&await has(back),name+' failed handoff requires fresh selection')
++    await click(back)
++    await page.evaluate(()=>{window.waitForUser=false})
++    await click(target)
++    check(await page.$eval(input,el=>el.value==='keep my draft')&&await has(review+':not(:checked)'),name+' no draft loss or old consent after reselect')
++  }
++  for(const lang of ['zh','en']){
++    await page.setViewport({width:360,height:780})
++    await open(lang,'light')
++    await click('[data-assist-mode="local"]')
++    await click('[data-goal-ref] input')
++    await click('[data-checklist-start]')
++    await advance(120000,'focus')
++    check(await has('[data-review-step="assist"]')&&!await has(expired),lang+' active local practice uses its own deadline')
++    await click('[data-review-step="assist"]')
++    await click(review)
++    check(await has(start+':enabled')&&!await has(refresh),lang+' one-control grant starts fresh')
++    await advance(120000,'visibilitychange')
++    check(await has(expired)&&!await has(refresh)&&!await has(review)&&!await has(start)&&await has(back)&&
++      await zero()&&await contained(),lang+' expired step cannot turn into a multi-control refresh')
++    await shot(lang+'-step')
++    await click(back)
++    await click(target)
++    check(await page.$eval(input,el=>el.value==='')&&await has(review+':not(:checked)')&&await has('[data-assist-mode="guide"][aria-pressed="true"]'),
++      lang+' selecting again clears one-step command')
++  }
++  await open()
++  await prepare()
++  await page.$eval(start,button=>{window.advance(120000);button.click()})
++  await settle()
++  check(await zero()&&await has(expired),'late click before timer runs has no IPC side effect')
++  await page.evaluate(()=>{window.badRead=true})
++  await click(refresh)
++  check(await has(back)&&!await has(refresh)&&!await has(start),'failed refresh removes stale controls')
++  await open()
++  await prepare()
++  await advance(-1,'pageshow')
++  check(await has(expired)&&await zero(),'future capture rejected')
++  await open('en','light',119900)
++  await advance(150)
++  await page.waitForSelector(expired,{timeout:1600})
++  check(await zero(),'normal expiration without focus or input')
++},[entry])
+diff --git a/scripts/desktop-preview-lifetime-required.cjs b/scripts/desktop-preview-lifetime-required.cjs
+new file mode 100644
+--- /dev/null
++++ b/scripts/desktop-preview-lifetime-required.cjs
+@@ -0,0 +1,124 @@
++'use strict'
++// The real IPC and binding path with a synthetic clock, local window, and send queue.
++const assert=require('node:assert/strict')
++const {check,rows,deferred,preview,runtime,identity,provider,settings}=require('./desktop-takeover-required.cjs')
++const wall=Date.now, original=Object.getOwnPropertyDescriptor(performance,'now')
++let elapsed=0, steady=0
++Date.now=()=>1800000000000+elapsed
++Object.defineProperty(performance,'now',{configurable:true,value:()=>steady})
++const expire=()=>{elapsed+=120000}
++const clean=(f)=>{
++  assert.equal(f.sent,0)
++  assert.equal(f.writes,0)
++  assert.ok(!f.updates.some(e=>e.returnUntil))
++  if(f.meta)assert.equal(runtime.desktopTools(f.meta.id),undefined)
++}
++async function run(){
++  for(const step of [false,true]){
++    const label=step?'single step':'window'
++    for(const phase of ['boundary','rollback','monotonic','read','initializing','creating','loading','queue']){
++      await check(label+' expires at '+phase,async f=>{
++        if(phase==='boundary')expire()
++        else if(phase==='rollback')elapsed--
++        else if(phase==='monotonic')steady+=120000
++        else if(phase==='read')f.read=()=>{expire();return preview}
++        else if(phase==='queue'){f.queue=deferred();f.entered=deferred()}
++        else f[phase]=expire
++        const rejection=assert.rejects(f.start(),/过期|expired/i)
++        if(phase==='queue'){
++          await f.entered.promise
++          expire()
++          f.queue.resolve()
++        }
++        await rejection
++        clean(f)
++        if(['boundary','rollback','monotonic','read','initializing'].includes(phase))assert.equal(f.meta,undefined)
++        if(phase==='creating')assert.equal(f.messageId,undefined)
++        if(phase==='loading')assert.ok(!f.updates.some(e=>e.phase==='running'))
++      },step)
++    }
++    await check(label+' admitted within lifetime stays on its own clock',async f=>{
++      elapsed+=119999
++      const id=await f.start()
++      assert.equal(f.sent,1)
++      elapsed+=3000
++      runtime.assertDesktopDestination(f.meta,'local','demo',()=>identity,provider.baseUrl)
++      assert.ok(runtime.desktopTools(id).length>0)
++      assert.ok((await f.click()).ok)
++      assert.equal(f.writes,1)
++    },step)
++    await check(label+' cannot change receiver during window read',async f=>{
++      const revision=identity.revision
++      f.read=()=>{identity.revision++;return preview}
++      try {
++        await assert.rejects(f.start(),/模型连接/)
++        clean(f)
++        assert.equal(f.meta,undefined)
++      }finally{identity.revision=revision}
++    },step)
++    await check(label+' cannot dispatch after access disabled during initialization',async f=>{
++      f.initializing=()=>{settings.guiAutomationEnabled=false}
++      try{
++        await assert.rejects(f.start(),/权限/)
++        assert.equal(f.meta,undefined)
++        clean(f)
++      }finally{settings.guiAutomationEnabled=true}
++    },step)
++  }
++  await check('crossing deadline on local poll cannot capture new pixels',async f=>{
++    const before=f.reads.length
++    f.read=()=>{expire();return changedView()}
++    await assert.rejects(f.ipc('poll',f.request),/过期|expired/i)
++    assert.equal(f.reads.length,before+1)
++    assert.equal(f.reads.at(-1).image,false)
++    clean(f)
++  })
++  await check('discard delayed image when authorizing selection expires',async f=>{
++    f.read=(_target,image)=>{if(image)expire();return changedView()}
++    await assert.rejects(f.ipc('poll',f.request),/过期|expired/i)
++    assert.equal(f.reads.at(-1).image,true)
++    clean(f)
++  })
++  await check('an expired revision cannot be accepted after wall clock correction',async f=>{
++    const stamp=elapsed
++    expire()
++    await assert.rejects(f.ipc('poll',f.request),/过期|expired/i)
++    elapsed=stamp
++    await assert.rejects(f.start(),/过期|expired/i)
++    clean(f)
++  })
++  await check('explicit refresh after expiration mints new approval scope',async f=>{
++    expire()
++    await assert.rejects(f.start(),/过期|expired/i)
++    const next=await f.ipc('observe',f.request.target)
++    assert.notEqual(f.request.revision,next.revision)
++    await assert.rejects(f.start())
++    f.request.revision=next.revision
++    await f.start()
++    assert.equal(f.sent,1)
++  })
++  await check('expired selection cannot become a local checklist',async f=>{
++    expire()
++    const {target,revision}=f.request
++    await assert.rejects(f.ipc('checklist',{target,revision,steps:[{ref:'1.1',goal:'on'}]}),/过期|expired/i)
++    clean(f)
++  })
++  await check('no double start when the first request waits for a read',async f=>{
++    const read=deferred()
++    f.read=()=>read.promise
++    const first=f.start()
++    await assert.rejects(f.start())
++    read.resolve(preview)
++    await first
++    assert.equal(f.sent,1)
++    assert.equal(f.writes,0)
++  })
++  console.log(JSON.stringify({scope:'desktop admission with simulated time, receivers, windows and queue',
++    passed:rows.filter(r=>r.passed).length,total:rows.length,rows},null,2))
++}
++function changedView(){return {...preview,version:'D'.repeat(64)}}
++run().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{
++  Date.now=wall
++  if(original)Object.defineProperty(performance,'now',original)
++  else delete performance.now
++})
+diff --git a/scripts/desktop-takeover-required.cjs b/scripts/desktop-takeover-required.cjs
+--- a/scripts/desktop-takeover-required.cjs
++++ b/scripts/desktop-takeover-required.cjs
+@@ -30,7 +30,7 @@
+   }
+   isDestroyed(){return !!this.destroyed}
+   destroy(){this.destroyed=true;this.emit('closed')}
+-  async loadURL(){}
++  async loadURL(){fixture.loading?.()}
+   setAlwaysOnTop(){}
+   showInactive(){}
+   isVisible(){return !this.destroyed}
+@@ -54,7 +54,7 @@
+   close(){fixture.closed++}
+ }
+ const manager = {
+-  async whenInitialized(){},
++  async whenInitialized(){fixture.initializing?.()},
+   async send(id,{messageId}){
+     const f=fixture
+     f.messageId=messageId
+@@ -72,13 +72,16 @@
+   '../desktop-window-registry':{desktopWindowRole:()=> 'main',registerDesktopWindow(){}},
+   '../settings':{getSettings:()=>settings},
+   '../permission/tool-permission':{evaluateToolPermission:()=>({kind:'ask'})},
+-  '../providers':{getProvider:()=>provider,listProviders:()=>[provider],getProviderConnectionIdentity:()=>identity},
++  '../providers':{getProvider:()=>provider,listProviders:()=>[provider],getProviderConnectionIdentity:()=>({...identity})},
+   '../provider/providerRuntimeTarget':{resolveProviderRuntimeTarget:()=>({model:'demo',baseUrl:provider.baseUrl})},
+   '../sessionManager':{sessionManager:manager},
+   '../desktop-assist/windows-bridge':{WindowsAssistBridge:RecordingBridge,DesktopBridgeError},
+   '../desktop-assist/offline-speech':{},'../desktop-assist/practice-audio':{},
+   './workflow-ledger-handlers':{assertTrustedWorkflowLedgerSender(){}},
+-  './unassigned-session':{createUnassignedSession:async options=>(fixture.meta={id:'s'+(++next),...options})}
++  './unassigned-session':{createUnassignedSession:async options=>{
++    fixture.creating?.()
++    return fixture.meta={id:'s'+(++next),...options}
++  }}
+ }
+ const load=Module._load
+ let handle,revoke
+@@ -114,6 +117,7 @@
+   }
+   const request={target:view.target.key,revision:view.revision,point:'1.1',sharedRefs:['1.1'],
+     mode:'assist',instruction,providerId:'local',model:'demo',expectedEndpoint:provider.baseUrl}
++  f.request=request
+   f.start=()=>ipc('start',request)
+   f.click=(attempt,token='click',ref='1.1')=>runtime.runDesktopCall(f.meta,f.run,'gui_click',{ref},token,undefined,()=>true,attempt)
+   f.stop=()=>ipc('stop',f.meta.id)
+@@ -441,4 +445,5 @@
+   console.log(JSON.stringify({scope:'IPC and turn runtime with fake Electron, UIA and send queue',
+     passed:rows.filter(r=>r.passed).length,total:rows.length,rows},null,2))
+ }
+-run().catch(error=>{console.error(error);process.exitCode=1})
++if(require.main===module)run().catch(error=>{console.error(error);process.exitCode=1})
++else module.exports={check,rows,deferred,preview,runtime,identity,provider,settings}
+diff --git a/scripts/fixtures/desktop-expiry.jsx b/scripts/fixtures/desktop-expiry.jsx
+new file mode 100644
+--- /dev/null
++++ b/scripts/fixtures/desktop-expiry.jsx
+@@ -0,0 +1,62 @@
++import { createRoot } from 'react-dom/client'
++import '../../src/renderer/src/design-system/design-tokens.css'
++import '../../src/renderer/src/styles.css'
++import '../../src/renderer/src/components/codex-desktop-shell.css'
++import '../../src/renderer/src/components/desktop-assist/desktop-assist.css'
++import Panel from '../../src/renderer/src/components/desktop-assist/DesktopAssistPanel'
++import { practiceInstruction } from '../../src/shared/desktop-practice-handoff'
++if (!crypto.randomUUID) crypto.randomUUID=()=> 'offline'
++const root=createRoot(document.getElementById('root'))
++const target={key:'local',app:'Example',title:'Sample window'}
++const rect={x:0,y:0,width:100,height:60}
++const controls=[
++  {ref:'1.1',role:'CheckBox',label:'Blue sample',state:'Off',actions:['toggle'],rect},
++  {ref:'1.2',role:'Button',label:'Private other control',actions:['invoke'],rect}
++]
++let revision=0, order=0
++window.now=1800000000000
++Date.now=()=>window.now
++window.advance=(ms,event)=>{
++  window.now+=ms
++  if(event==='visibilitychange')document.dispatchEvent(new Event(event))
++  else if(event)window.dispatchEvent(new Event(event))
++}
++const picture=document.createElement('canvas')
++picture.width=180
++picture.height=80
++const view=()=>({target,controls,width:180,height:80,revision:String(++revision),preview:picture.toDataURL(),
++    capturedAt:Date.now()-(window.age||0),truncated:false})
++const sample=()=>({id:'local-check',phase:'watching',marks:['pending'],remainingMs:52000})
++window.forbidden=[]
++window.agentDesk=new Proxy({
++  listDesktopTargets:async()=>[target],
++  releaseDesktopTarget:async()=>{},
++  observeDesktopTarget:async()=>{
++    window.reads++
++    if(window.badRead)throw Error('No window')
++    if(window.waitForUser)await new Promise(resolve=>window.resume=resolve)
++    return view()
++  },
++  onDesktopChecklistStop:()=>()=>{},
++  startDesktopChecklist:async()=>sample(),
++  pollDesktopChecklist:async()=>sample(),
++  reviewPracticeStep:async({mode,goal})=>({mode,goal,view:{...view(),controls:controls.slice(0,1),preview:undefined},
++    instruction:practiceInstruction(goal,mode,window.testStore.settings.language==='zh')}),
++  startDesktopAssist:async req=>{
++    window.submitted.push(req)
++    if(window.slowSend)await new Promise(resolve=>window.releaseSend=resolve)
++    throw Error('Review again')
++  }
++},{get:(s,k)=>k in s?s[k]:async()=>window.forbidden.push(String(k))})
++window.present=(language,theme)=>{
++  window.reads=0
++  window.submitted=[]
++  window.waitForUser=window.badRead=window.slowSend=false
++  window.age=0
++  window.resume=window.releaseSend=undefined
++  window.testStore={settings:{language,guiAutomationEnabled:true,sandboxMode:'host'},
++    providers:[{id:'fixture',name:'Local',ready:true,baseUrl:'http://127.0.0.1:1234',models:['demo']}]}
++  document.documentElement.lang=language
++  document.documentElement.dataset.theme=theme
++  root.render(<Panel key={++order} seed="" close={()=>window.forbidden.push('close')}/>)
++}
+diff --git a/src/main/desktop-assist/controls.ts b/src/main/desktop-assist/controls.ts
+--- a/src/main/desktop-assist/controls.ts
++++ b/src/main/desktop-assist/controls.ts
+@@ -1,5 +1,6 @@
+ import { randomUUID } from 'node:crypto'
+ import { sharedDesktopControls } from '../../shared/desktop-control-projection'
++import { DESKTOP_PREVIEW_MS, previewRemaining } from '../../shared/desktop-assist-types'
+ import { comparePracticeState, practiceHint, type PracticeHint } from './practice'
+ import type { ChecklistGoal } from '../../shared/desktop-assist-types'
+ import { canReviewPracticeStep, practiceOperation } from '../../shared/desktop-practice-handoff'
+@@ -36,6 +37,14 @@
+  * could otherwise turn an approved "Save" into a click on a different item. */
+ export class ControlMap {
+   readonly observation: DesktopObservation
++  private readonly issuedAt = performance.now()
++  private expired = false
++  // Never extend a preview after a suspended process or a backwards clock adjustment.
++  isCurrentPreview(): boolean {
++    const age = performance.now() - this.issuedAt
++    if (!(age >= 0 && age < DESKTOP_PREVIEW_MS && previewRemaining(this.observation.capturedAt))) this.expired = true
++    return !this.expired
++  }
+   private readonly elements = new Map<string, string>()
+   private readonly identities = new Map<string,string>()
+   readonly version: string
+diff --git a/src/main/desktop-assist/runtime.ts b/src/main/desktop-assist/runtime.ts
+--- a/src/main/desktop-assist/runtime.ts
++++ b/src/main/desktop-assist/runtime.ts
+@@ -67,6 +67,8 @@
+   messageId: string
+   prompt: string
+   assertOwner(): void
++  /** Only at admission. Follow-up tool checks use the mission deadline. */
++  assertAdmission(): void
+   finish(): void
+   runId?: string
+   stopped?: boolean
+@@ -102,6 +104,7 @@
+     throw new Error('桌面任务、接收方或授权已变化，请重新选择。')
+   }
+   binding.assertOwner()
++  binding.assertAdmission()
+   binding.runId = runId
+ }
+ 
+diff --git a/src/main/ipc/desktop-assist-handlers.ts b/src/main/ipc/desktop-assist-handlers.ts
+--- a/src/main/ipc/desktop-assist-handlers.ts
++++ b/src/main/ipc/desktop-assist-handlers.ts
+@@ -214,11 +214,16 @@
+   } catch (error) { discard(owner,picker); throw error }
+ }
+ 
++function requireFreshPreview(map: ControlMap): void {
++  if (!map.isCurrentPreview()) throw new Error(getSettings().language === 'zh'
++    ? '预览已过期，请重新核对窗口。' : 'The preview expired. Review the window again.')
++}
+ function validateSelection(picker: Picker, data: Partial<DesktopAssistRequest>): { map: ControlMap; target: NativeTarget } {
+   const map = picker.selected
+   const choice = data.target && picker.choices.get(data.target)
+-  if (!map || !choice || data.target !== map.observation.target.key || data.revision !== map.observation.revision ||
+-      Date.now() - map.observation.capturedAt > 120_000) throw new Error('画面已过期，请刷新当前窗口。')
++  if (!map || !choice || data.target !== map.observation.target.key || data.revision !== map.observation.revision)
++    throw new Error('画面已过期，请刷新当前窗口。')
++  requireFreshPreview(map)
+   return { map,target:choice.native }
+ }
+ 
+@@ -397,21 +402,33 @@
+   picker.starting = true
+   let sessionId: string | undefined
+   const { owner,bridge,indicators } = picker
++  const checkStep = (): void => {
++    if (step && (step.zh !== (getSettings().language === 'zh') || window.isMinimized() || !window.isVisible()))
++      throw new Error('请重新核对这一步。')
++  }
++  const checkPreview = (): void => {
++    requireOwner(picker)
++    if (validateSelection(picker,request).map !== map) throw new Error('画面已更新，请重新核对。')
++    checkStep()
++    assertEnabled()
++    assertReceiver()
++    requireInspection(target)
++  }
+   try {
+     const view = await bridge.observe(target,false)
+-    requireOwner(picker)
++    checkPreview()
+     if (view.version !== map.version) throw new Error('窗口已变化，请刷新后核对再发送。')
+     const scoped=map.bind(view,request.sharedRefs)
+     const zh=getSettings().language==='zh'
+     const text=desktopPrompt(request.instruction.trim(),mode,scoped,point,zh)
+     await sessionManager.whenInitialized()
+-    requireOwner(picker)
++    checkPreview()
+     const meta = await createUnassignedSession({
+       cwd:'', desktopAssistMode:mode, title:mode === 'guide' ? (zh?'桌面协作 · 教我做':'Desktop assistance · Guide me') : (zh?'桌面协作 · 帮我做':'Desktop assistance · Do it for me'),
+       taskStrategy:mode === 'guide' ? 'view' : 'execute',
+       driveMode:getSettings().driveMode, providerId, model, routingScope:'fixed', isolated:false
+     })
+-    requireOwner(picker)
++    checkPreview()
+     const id = sessionId = meta.id
+     let sequence = 0
+     let shortcut: string | undefined
+@@ -444,6 +461,7 @@
+     const timer = setTimeout(takeOver,10*60_000)
+     const generation = revokeGeneration
+     let started = false
++    let admitted = false
+     const finish = (): void => {
+       clearTimeout(timer)
+       indicators.close(!stopping)
+@@ -451,7 +469,7 @@
+       pendingWrite ??= mission.pendingWriteRef
+       const phase = stopping ? 'stopped' : 'ended'
+       let returnUntil: number | undefined
+-      if (started && generation===revokeGeneration && !owner.isDestroyed() && getSettings().guiAutomationEnabled && canInspect(target)) {
++      if (admitted && generation===revokeGeneration && !owner.isDestroyed() && getSettings().guiAutomationEnabled && canInspect(target)) {
+         clearRecent()
+         returnUntil=Date.now()+120_000
+         recent={ owner, id, target, phase, sequence:sequence+1, until:returnUntil, timer:setTimeout(clearRecent,120_000),
+@@ -461,6 +479,13 @@
+       finished = true
+     }
+     registerDesktopTurn(id, { mission, messageId, providerId, model, identity, endpoint:request.expectedEndpoint, prompt:text,
++      assertAdmission() {
++        // The picker has left the map while waiting for the session queue.
++        // Only this original selection can bind the first turn.
++        requireFreshPreview(map)
++        checkStep()
++        admitted = true
++      },
+       assertOwner() {
+         if (owner.isDestroyed() || running?.id !== id || stopping) throw new Error('桌面授权已失效。')
+         assertEnabled()
+@@ -471,7 +496,7 @@
+     shortcut = await indicators.start(window,zh,takeOver,false,()=>{
+       if (started && !stopping && running?.id===id && !owner.isDestroyed()) owner.send('desktop-assist:return',id)
+     })
+-    requireOwner(picker)
++    checkPreview()
+     if (stopping) throw new Error('桌面协作已停止。')
+     pickers.delete(owner)
+     clearTimeout(picker.timer)
+@@ -480,7 +505,10 @@
+     started=true
+     emit({phase:'running'})
+     const accepted = await sessionManager.send(id,{ text:request.instruction.trim(),messageId })
+-    if (!accepted) throw new Error('未能提交桌面任务，请查看任务记录。')
++    if (!accepted) {
++      if (!admitted) requireFreshPreview(map)
++      throw new Error('未能提交桌面任务，请查看任务记录。')
++    }
+     return id
+   } catch (error) {
+     if (sessionId) endDesktopTurn(sessionId)
+@@ -725,10 +753,12 @@
+       // No pixels are requested while the control tree is unchanged.
+       const current=await picker.bridge.observe(target,false)
+       requireOwner(picker)
++      requireFreshPreview(map)
+       requireInspection(target)
+       if (current.version===map.version) return
+       const view=await picker.bridge.observe(target,true)
+       requireOwner(picker)
++      requireFreshPreview(map)
+       requireInspection(target)
+       if (view.version===map.version) return
+       const next=new ControlMap(map.observation.target,view)
+@@ -743,6 +773,9 @@
+       const {key,item} = map.resolve(data.point)
+       const position = await picker.bridge.point(target,map.version,key)
+       requireOwner(picker)
++      requireFreshPreview(map)
++      requireInspection(target)
++      requireInspection(target,'gui_point')
+       const shown = position.visible ? await picker.indicators.point(position,item.ref)
+         : await picker.indicators.diagram(map.observation,item.ref,getSettings().language==='zh')
+       if (!shown) throw new Error('无法显示标注，请核对窗口位置。')
+diff --git a/src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx b/src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx
+--- a/src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx
++++ b/src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useId, useMemo, useRef, useState } from 'react'
+ import { ArrowLeft, Check, Crosshair, Eye, ListChecks, Monitor, MousePointer2, RefreshCw, Search, ShieldCheck } from 'lucide-react'
+ import type { DesktopAssistMode, DesktopControl, DesktopObservation, DesktopTarget } from '../../../../shared/desktop-assist-types'
+-import { desktopVoicePhrases } from '../../../../shared/desktop-assist-types'
++import { desktopVoicePhrases, previewRemaining } from '../../../../shared/desktop-assist-types'
+ import { localVoiceAdapter } from './local-voice'
+ import { AUTO_MODEL } from '../../../../shared/types'
+ import { EGButton, EGCheck, EGInput, EGModal, EGSelect, EGTextarea } from '../../design-system'
+@@ -71,6 +71,10 @@
+   const [local,setLocal]=useState(false)
+   const [single,setSingle]=useState<PracticeReview>()
+   const [consumed,setConsumed]=useState(false)
++  const [invalid,setInvalid]=useState<string>()
++  const [reselect,setReselect]=useState<string>()
++  const expiryAction=useRef<HTMLDivElement>(null)
++  const expired=Boolean(view && !consumed && (view.revision===invalid || !previewRemaining(view.capturedAt)))
+   const [follow,setFollow]=useState(false)
+   const [changes,setChanges]=useState(0)
+   const [onlyChanges,setOnlyChanges]=useState(false)
+@@ -90,11 +94,11 @@
+   // Returning to a formerly selected option also requires a fresh decision.
+   const proposal=useMemo(()=>Symbol(),[
+     mode,local,modelKey,receiver?.p.baseUrl,receiver?.p.engine,receiver?.p.name,receiver?.p.openaiProtocol,
+-    receiver?.p.activeKeyId,receiver?.p.configuredKeyId,view?.revision,point,pins,text,settings.language,
++    receiver?.p.activeKeyId,receiver?.p.configuredKeyId,view,expired,point,pins,text,settings.language,
+     settings.guiAutomationEnabled,settings.sandboxMode,settings.driveMode,settings.limitedFileExecutionEnabled
+   ])
+   const [approved,setApproved]=useState<symbol>()
+-  const reviewed=approved===proposal
++  const reviewed=!expired && approved===proposal
+   const setReviewed=(checked:boolean):void=>setApproved(checked?proposal:undefined)
+   const [busy,setBusy]=useState('')
+   const search=useRef<HTMLInputElement>(null)
+@@ -167,8 +171,20 @@
+   })}
+   const observe=(key:string):void=>{void run('observe',async current=>{
+     setReviewed(false);resetPins();setQuery('');setOnlyChanges(false)
+-    const observation=await api.observeDesktopTarget(key)
+-    if (current()) setView(observation)
++    try {
++      const observation=await api.observeDesktopTarget(key)
++      if (current()) {
++        setView(observation)
++        if (expired) setNotice(t('已刷新，请重新选择控件并核对。','Preview refreshed. Select controls and review again.'))
++      }
++    } catch (error) {
++      // The main process discards the old selection before starting a new read.
++      if (current() && view) {
++        setInvalid(view.revision)
++        setReselect(view.revision)
++      }
++      throw error
++    }
+   })}
+   useEffect(()=>{
+     live.current=true
+@@ -185,10 +201,39 @@
+       if(!submitted.current) void api.releaseDesktopTarget().catch(()=>undefined)
+     }
+   },[])
++  // A suspended tab may miss its timer. Recheck on resume and again on input.
++  // Never auto-capture new pixels to extend the user's review.
++  useEffect(()=>{
++    if(!view || consumed)return
++    let timer:number|undefined
++    const until=performance.now()+previewRemaining(view.capturedAt)
++    const check=():void=>{
++      window.clearTimeout(timer)
++      const left=Math.min(until-performance.now(),previewRemaining(view.capturedAt))
++      if(left>0){timer=window.setTimeout(check,Math.ceil(left));return}
++      setInvalid(view.revision)
++    }
++    check()
++    window.addEventListener('focus',check)
++    window.addEventListener('pageshow',check)
++    document.addEventListener('visibilitychange',check)
++    return ()=>{
++      window.clearTimeout(timer)
++      window.removeEventListener('focus',check)
++      window.removeEventListener('pageshow',check)
++      document.removeEventListener('visibilitychange',check)
++    }
++  },[view,consumed])
++  useEffect(()=>{
++    if(!expired || !view)return
++    setInvalid(view.revision)
++    setFollow(false);setReviewed(false);setVoice(false);setNotice('')
++    if(document.activeElement===document.body)expiryAction.current?.querySelector('button')?.focus()
++  },[expired,view])
+   // Opt-in local observation. Never queue another read while one is pending,
+   // and never make a consent decision or trigger a send in response to a change.
+   useEffect(()=>{
+-    if(!follow || !view || local)return
++    if(!follow || !view || local || expired)return
+     let stopped=false
+     let timer:number|undefined
+     const stop=():void=>{
+@@ -200,7 +245,7 @@
+     const pauseWhenHidden=():void=>{ if(document.hidden) stop() }
+     const poll=async ():Promise<void>=>{
+       if(stopped || !live.current)return
+-      if(document.hidden || Date.now()-view.capturedAt>=115000 || policyBlocked){
++      if(document.hidden || previewRemaining(view.capturedAt)<=5000 || policyBlocked){
+         stop();setNotice(t('本地跟随已暂停，请刷新后核对。','Local updates paused. Refresh before reviewing.'))
+         return
+       }
+@@ -225,9 +270,10 @@
+     document.addEventListener('visibilitychange',pauseWhenHidden)
+     timer=window.setTimeout(poll,1350)
+     return ()=>{stopped=true;if(timer)window.clearTimeout(timer);document.removeEventListener('visibilitychange',pauseWhenHidden)}
+-  },[follow,view?.revision,policyBlocked,local])
++  },[follow,view?.revision,policyBlocked,local,expired])
+   const showPoint=():void=>{void run('point',async current=>{
+-    if(!view || !selected) return
++    if(!view || !selected || expired) return
++    if(!previewRemaining(view.capturedAt)){setInvalid(view.revision);return}
+     const surface=await api.pointAtDesktopControl(view.target.key,view.revision,selected.ref)
+     if(current()) setNotice(surface==='window'?t('已在应用上标出位置，没有点击。','Highlighted in the app. No click was sent.'):
+       t('窗口被遮挡，已在示意图标出位置。','Window covered. Position shown in a diagram.'))
+@@ -270,11 +316,21 @@
+     settings.guiAutomationEnabled && receiver && reviewed && !voice && !busy && !follow && !polling && !submitted.current)
+   const start=():void=>{void run('start',async current=>{
+     if(!view || !receiver || !canStart) return
++    if(!previewRemaining(view.capturedAt)){setInvalid(view.revision);return}
+     if(single)setNotice('')
+-    const id=await api.startDesktopAssist({
+-      target:view.target.key, revision:view.revision, point:point || undefined, sharedRefs:pins, instruction:text.trim(),
+-      mode, model:receiver.name, providerId:receiver.p.id, expectedEndpoint:receiver.p.baseUrl
+-    })
++    let id:string
++    try {
++      id=await api.startDesktopAssist({
++        target:view.target.key, revision:view.revision, point:point || undefined, sharedRefs:pins, instruction:text.trim(),
++        mode, model:receiver.name, providerId:receiver.p.id, expectedEndpoint:receiver.p.baseUrl
++      })
++    } catch (error) {
++      if(current()) {
++        setInvalid(view.revision)
++        setReselect(view.revision)
++      }
++      throw error
++    }
+     submitted.current=true
+     if(!current()) {void api.takeOverDesktop(id).catch(()=>undefined);return}
+     const synced=await useStore.getState().syncSession(id)
+@@ -307,6 +363,8 @@
+     if(point && !voice)document.querySelector<HTMLElement>('[data-assist-ref="'+point+'"]')?.scrollIntoView({block:'nearest'})
+   },[point,voice])
+   const disabled=Boolean(busy || voice || follow || polling || consumed)
++  const stale=expired && busy!=='start' && !submitted.current
++  const chooseAgain=Boolean(single || (view && reselect===view.revision))
+   const refresh=t('刷新','Refresh')
+   const status=busy==='review'?t('正在重新核对这一步…','Checking this step…'):busy==='list'?t('正在查找窗口…','Finding windows…'):busy==='observe'?t('正在读取控件…','Reading controls…'):
+     busy==='start'?t('正在核对并创建独立任务…','Checking and creating a task…'):busy==='point'?t('正在核对位置…','Checking position…'):''
+@@ -314,9 +372,10 @@
+     <EGModal open title={<span className="da-title"><Monitor size={18}/>{t('桌面协作','Desktop assistance')}</span>}
+       onClose={close} lang={zh?'zh':'en'} onCloseOnOverlayClick={false} footer={<>
+         <div className="da-footer-status" role={warning?'alert':'status'}>{warning || notice || status ||
++          (stale && t('未重新授权，不会自动发送。','Sharing requires a new review.')) ||
+           (local?t('仅在本机练习，不创建任务。','Local practice only. No task is created.'):view?t('新任务独立运行，原草稿会保留。','A new task keeps your original draft intact.'):t('只在本地列出窗口','Window list stays on this device'))}</div>
+         <EGButton variant="secondary" type="button" data-assist-cancel onClick={close}>{local?t('关闭','Close'):t('取消','Cancel')}</EGButton>
+-        {view && !local && <EGButton variant="primary" type="button" data-assist-start disabled={!canStart} onClick={start}>
++        {view && !local && !stale && <EGButton variant="primary" type="button" data-assist-start disabled={!canStart} onClick={start}>
+           {mode==='guide'?t('开始指导','Start guidance'):t('开始协作','Start assistance')}
+         </EGButton>}
+       </>}>
+@@ -337,6 +396,20 @@
+             <Monitor size={17}/><span><strong>{w.title}</strong><small>{w.app}</small></span>
+           </EGButton>)}
+           {!busy && !windows.length && <p>{t('没有可用窗口。展开应用窗口后刷新。','No matching windows. Restore a window and refresh.')}</p>}
++        </div>
++      </div> : stale ? <div className="da-choose" data-assist-expired>
++        <h3 className="da-title" role="status"><ShieldCheck size={18}/>
++          {reselect===view.revision?t('请重新选择窗口','Choose the window again'):t('预览已过期','Preview expired')}
++        </h3>
++        <p>{single ? t('这一步的授权已失效。请重新选择窗口并核对练习步骤。',
++          'This step has expired. Choose a window and review the practice step again.') :
++          t('已取消本次同意。继续前请重新核对控件和接收模型。','Consent cleared. Review the controls and receiving model before sharing.')}
++          {!single && text.trim() && t(' 你的要求已保留。',' Your instructions are still here.')}</p>
++        <div className="da-line" ref={expiryAction}>
++          {!chooseAgain && <EGButton type="button" variant="primary" icon={<RefreshCw size={15}/>} data-assist-refresh
++            disabled={disabled} onClick={()=>observe(view.target.key)}>{t('刷新预览','Refresh preview')}</EGButton>}
++          <EGButton type="button" variant={chooseAgain?'primary':'secondary'} data-assist-back disabled={disabled}
++            onClick={list}>{t('重新选择窗口','Choose another window')}</EGButton>
+         </div>
+       </div> : <div className="da-work">
+         {single?<PracticeReviewCard review={single} zh={zh} disabled={disabled} back={list} showPoint={showPoint}/>:
+diff --git a/src/renderer/src/components/desktop-assist/LocalChecklist.tsx b/src/renderer/src/components/desktop-assist/LocalChecklist.tsx
+--- a/src/renderer/src/components/desktop-assist/LocalChecklist.tsx
++++ b/src/renderer/src/components/desktop-assist/LocalChecklist.tsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useRef, useState } from 'react'
+ import { Check, CircleDashed, RotateCcw, ShieldCheck, Square, Volume2, MicOff } from 'lucide-react'
+ import type { ChecklistGoal, ChecklistMark, ChecklistRequest, ChecklistSnapshot, DesktopObservation, PracticePosition } from '../../../../shared/desktop-assist-types'
+-import { CHECKLIST_DURATION, MAX_CHECKLIST_STEPS, checklistGoals } from '../../../../shared/desktop-assist-types'
++import { CHECKLIST_DURATION, MAX_CHECKLIST_STEPS, checklistGoals, previewRemaining } from '../../../../shared/desktop-assist-types'
+ import { EGButton, EGCheck, EGSelect } from '../../design-system'
+ import { VoicePractice,type PracticeAudioStatus } from './voice-practice'
+ import { practiceCue,practiceVoicePhrases } from '../../../../shared/desktop-practice-guide'
+@@ -138,7 +138,8 @@
+     },850)
+   }
+   const begin=():void=>{
+-    if(!picking||active.current||!steps.length||!enabled||blocked||disabled||speaking||draftPending||document.hidden)return
++    if(!picking||active.current||!steps.length||!enabled||blocked||disabled||speaking||draftPending||document.hidden ||
++       !previewRemaining(view.capturedAt))return
+     active.current=true
+     consume()
+     setPhase('starting')
+diff --git a/src/shared/desktop-assist-types.ts b/src/shared/desktop-assist-types.ts
+--- a/src/shared/desktop-assist-types.ts
++++ b/src/shared/desktop-assist-types.ts
+@@ -31,6 +31,14 @@
+   changes?: DesktopChanges
+   controls: DesktopControl[]
+   truncated: boolean
++}
++/** Only the preview has this lifetime. An admitted task or a local checklist
++ * has its own deadline. A future or malformed timestamp is never trusted. */
++export const DESKTOP_PREVIEW_MS = 120_000
++export function previewRemaining(capturedAt: number, now = Date.now()): number {
++  const age = now - capturedAt
++  return Number.isSafeInteger(capturedAt) && Number.isSafeInteger(now) && age >= 0 && age < DESKTOP_PREVIEW_MS
++    ? DESKTOP_PREVIEW_MS - age : 0
+ }
+ export interface DesktopAssistRequest {
+   target: string

@@ -1,0 +1,169 @@
+{
+  "candidate": "r403",
+  "preview": false,
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "tallies": {
+    "changes": {
+      "修改": 180,
+      "新增": 148
+    },
+    "replays": 5,
+    "required": 16,
+    "matched": 28,
+    "commands": 82,
+    "exitZero": 81,
+    "context": {
+      "variants": 3,
+      "receipts": 30,
+      "staleRejections": 9,
+      "restoredQueries": 6,
+      "literalChecks": 182
+    },
+    "planInputs": {
+      "presses": 31,
+      "keyboard": 14,
+      "heldEnter": [
+        [
+          "approve",
+          1
+        ]
+      ],
+      "overflow": 130
+    },
+    "graph": 118,
+    "controls": {
+      "旧按钮类名": 270,
+      "自定义交互": 6,
+      "无基础外观按钮": 70,
+      "原生控件": 7,
+      "旧字段类名": 131,
+      "旧样式": 86
+    },
+    "forms": {
+      "checks": 29,
+      "probes": 168,
+      "preview": 26
+    },
+    "reviewUI": [
+      "current-after-restart.png",
+      "history-after-restart.png",
+      "receipt.png",
+      "revert.png",
+      "tests-passed.png",
+      "tests-stale.png"
+    ],
+    "providerRechecks": 25,
+    "approvalModes": 13,
+    "singleEffects": 28,
+    "officeFixture": {
+      "checks": 44,
+      "revision": "62fc78ea5dcc68db188373f12b95a3f09f001fb3",
+      "trackedClean": true,
+      "untrackedAtTest": 36
+    },
+    "series": {
+      "reports": 73,
+      "groups": {
+        "core": 21,
+        "full": 67
+      }
+    },
+    "protocols": {
+      "scope": 18,
+      "compound": 12,
+      "transport": 18,
+      "decisions": 42,
+      "follow": 54,
+      "pending": 48,
+      "pending-r4": 18,
+      "challenged": 18,
+      "faults": 12
+    },
+    "team": {
+      "failure": {
+        "calls": 8,
+        "overlapMs": 383,
+        "afterRestart": "failed",
+        "replayed": 0
+      },
+      "success": {
+        "calls": 12,
+        "overlapMs": 160,
+        "afterRestart": "success",
+        "replayed": 0
+      }
+    },
+    "parallel": 28,
+    "meter": {
+      "usageChecks": 143,
+      "attempts": 26,
+      "events": 52,
+      "networkCalls": 0,
+      "canonicalBudget": 12,
+      "streamChecks": 70,
+      "settled": 43
+    },
+    "model": {
+      "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+      "jobs": 7,
+      "total": 41,
+      "passed": 41,
+      "requests": 165,
+      "nonzero": [],
+      "suites": {
+        "long-all": [
+          4,
+          4
+        ],
+        "craft": [
+          12,
+          12
+        ],
+        "transfer": [
+          8,
+          8
+        ],
+        "resume": [
+          2,
+          2
+        ],
+        "boundary": [
+          10,
+          10
+        ],
+        "decision-local": [
+          4,
+          4
+        ],
+        "project-local": [
+          1,
+          1
+        ]
+      },
+      "long": {
+        "total": 4,
+        "passed": 4,
+        "harnessPassed": 4,
+        "applicationFields": 28,
+        "expectedFields": 28,
+        "exactAcks": 12,
+        "expectedAcks": 12,
+        "posts": 25,
+        "summaryRequests": 9,
+        "localQuestions": 4,
+        "localIdFormatting": 1,
+        "localStatusCorrections": 0,
+        "statusVerified": true,
+        "rawCaptured": true,
+        "rawComplete": true,
+        "modelFields": 26,
+        "modelAcks": 12,
+        "contracts": 16
+      }
+    }
+  },
+  "pending": [],
+  "unexpected": []
+}

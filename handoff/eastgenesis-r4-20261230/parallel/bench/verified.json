@@ -1,0 +1,135 @@
+{
+  "status": "verified",
+  "summary": {
+    "observed-1.json": {
+      "r3": {
+        "rounds": 231,
+        "planned": 2604,
+        "success": 2520,
+        "faults": 42,
+        "missing": 42,
+        "repeated": 0,
+        "violations": 0,
+        "peak": 6,
+        "parentPeak": 3,
+        "ownerPeak": 2,
+        "workPeak": 5
+      },
+      "r402": {
+        "rounds": 231,
+        "planned": 2604,
+        "success": 2562,
+        "faults": 42,
+        "missing": 0,
+        "repeated": 0,
+        "violations": 0,
+        "peak": 6,
+        "parentPeak": 3,
+        "ownerPeak": 2,
+        "workPeak": 6
+      }
+    },
+    "turn2-observed.json": {
+      "r402": {
+        "rounds": 231,
+        "planned": 2604,
+        "success": 2562,
+        "faults": 42,
+        "missing": 0,
+        "repeated": 0,
+        "violations": 0,
+        "peak": 6,
+        "parentPeak": 3,
+        "ownerPeak": 2,
+        "workPeak": 6
+      },
+      "trial": {
+        "rounds": 231,
+        "planned": 2604,
+        "success": 2562,
+        "faults": 42,
+        "missing": 0,
+        "repeated": 0,
+        "violations": 0,
+        "peak": 6,
+        "parentPeak": 3,
+        "ownerPeak": 2,
+        "workPeak": 6
+      }
+    }
+  },
+  "chainAdmission": {
+    "r3": {
+      "depths": [
+        1,
+        4,
+        12,
+        33
+      ],
+      "completionsBeforeD": [
+        1,
+        10,
+        34,
+        97
+      ],
+      "firstDPosition": [
+        4,
+        13,
+        37,
+        100
+      ]
+    },
+    "r402": {
+      "depths": [
+        1,
+        4,
+        12,
+        33
+      ],
+      "completionsBeforeD": [
+        1,
+        10,
+        34,
+        97
+      ],
+      "firstDPosition": [
+        4,
+        13,
+        37,
+        100
+      ]
+    },
+    "trial": {
+      "depths": [
+        1,
+        4,
+        12,
+        33
+      ],
+      "completionsBeforeD": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "firstDPosition": [
+        4,
+        4,
+        4,
+        4
+      ]
+    }
+  },
+  "rows": 44,
+  "hashes": {
+    "observed-1.json": "c47e61d43fe532e435aea1bd032c113ec04acbba330ca328a85ddc571375fbb7",
+    "turn2-observed.json": "3a3ff9abe36aa4137898e883fe8e4e32e00450f7ef2c19660abcafb33907565a",
+    "fairness-1.json": "170958aeb095be970a06c28b1777d8ddd504c1eb2d37fb84d18d85b48a949f5a",
+    "turn2.json": "113773e1d562dc0a970dd3db02de50157b31486a4b512098381582e1da37f10e",
+    "turn2.patch": "7f16be2cb6c818d3517826be5a61c2d624de63e68f6c3d65c188a9723361eca5",
+    "turn2-files.json": "2c9fecd2ff1b1624bf5d389b9a6bcf25e4620e696c3346387941663b308d5eae",
+    "verifyturn2.json": "e2e44ce058e356d92df6862a8cffe11fc3794fa599a1207eb473c45a37b76cb4",
+    "verified.csv": "f4669b93d71f9c6409bdf5f59664bea8bc4b2730d77c58e6cc4f2b833f78fb64",
+    "summarize.py": "3d0eb9b9a7665117467d20d10c45517f2db3d95983044c53d573c82fecbd35b2"
+  }
+}

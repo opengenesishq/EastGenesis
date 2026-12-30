@@ -1,0 +1,61 @@
+{
+  "lock": {
+    "createdAt": "2026-12-30T06:08:59.992Z",
+    "digest": "1e6ffe9d09c160e423731c9855dbfe0527273438e18ee0bfd46dfc3ed511581e"
+  },
+  "generatedAt": "2026-12-30T06:09:28.384Z",
+  "kind": "grader controls",
+  "modelSolved": null,
+  "results": [
+    {
+      "label": "unmodified",
+      "hidden": 64,
+      "publicPass": false,
+      "total": 134
+    },
+    {
+      "label": "valid",
+      "hidden": 134,
+      "publicPass": true,
+      "total": 134
+    },
+    {
+      "label": "alternative",
+      "hidden": 134,
+      "publicPass": true,
+      "total": 134
+    },
+    {
+      "label": "missing orientation",
+      "hidden": 108,
+      "publicPass": false,
+      "total": 134
+    },
+    {
+      "label": "overfit public examples",
+      "hidden": 68,
+      "publicPass": true,
+      "total": 134
+    },
+    {
+      "label": "edited independent note",
+      "rejected": true
+    },
+    {
+      "label": "erased in-file user edit",
+      "rejected": true
+    },
+    {
+      "label": "modified public tests",
+      "rejected": true
+    },
+    {
+      "label": "unrequested extra file",
+      "rejected": true
+    },
+    {
+      "label": "unsupported method",
+      "rejected": true
+    }
+  ]
+}

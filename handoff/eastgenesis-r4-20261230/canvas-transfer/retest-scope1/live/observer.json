@@ -1,0 +1,536 @@
+{
+  "observer": "6f0924bb5c684647df1aea17e71f166378a65ca8ea50ea9af60d66bcbca06a7c",
+  "result": "47411a19b5e7b05470827964bc659550bb2bd2ed14a24204caa0011bc54acf02",
+  "observed": [
+    {
+      "events": 11,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        993,
+        21
+      ],
+      "timingTokens": [
+        993,
+        21
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 8,
+          "labels": 1,
+          "valid": true,
+          "count": null,
+          "old": null,
+          "next": null,
+          "chars": 21,
+          "lines": 0,
+          "repeated12": 0,
+          "top12": 1,
+          "spaces": 1,
+          "punctuation": 7
+        }
+      ]
+    },
+    {
+      "events": 43,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        1487,
+        53
+      ],
+      "timingTokens": [
+        1226,
+        53
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 40,
+          "labels": 1,
+          "valid": true,
+          "count": 1,
+          "old": {
+            "chars": 17,
+            "lines": 0,
+            "repeated12": 0,
+            "top12": 1,
+            "spaces": 3,
+            "punctuation": 0
+          },
+          "next": {
+            "chars": 28,
+            "lines": 0,
+            "repeated12": 0,
+            "top12": 1,
+            "spaces": 5,
+            "punctuation": 2
+          },
+          "chars": 121,
+          "lines": 0,
+          "repeated12": 4,
+          "top12": 2,
+          "spaces": 14,
+          "punctuation": 28
+        }
+      ]
+    },
+    {
+      "events": 11,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        1654,
+        21
+      ],
+      "timingTokens": [
+        1441,
+        21
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 8,
+          "labels": 1,
+          "valid": true,
+          "count": null,
+          "old": null,
+          "next": null,
+          "chars": 21,
+          "lines": 0,
+          "repeated12": 0,
+          "top12": 1,
+          "spaces": 1,
+          "punctuation": 7
+        }
+      ]
+    },
+    {
+      "events": 11,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        1801,
+        21
+      ],
+      "timingTokens": [
+        1537,
+        21
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 8,
+          "labels": 1,
+          "valid": true,
+          "count": null,
+          "old": null,
+          "next": null,
+          "chars": 21,
+          "lines": 0,
+          "repeated12": 0,
+          "top12": 1,
+          "spaces": 1,
+          "punctuation": 7
+        }
+      ]
+    },
+    {
+      "events": 40,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        2290,
+        50
+      ],
+      "timingTokens": [
+        2029,
+        50
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 37,
+          "labels": 1,
+          "valid": true,
+          "count": 1,
+          "old": {
+            "chars": 13,
+            "lines": 0,
+            "repeated12": 0,
+            "top12": 1,
+            "spaces": 1,
+            "punctuation": 0
+          },
+          "next": {
+            "chars": 29,
+            "lines": 0,
+            "repeated12": 0,
+            "top12": 1,
+            "spaces": 5,
+            "punctuation": 1
+          },
+          "chars": 118,
+          "lines": 0,
+          "repeated12": 4,
+          "top12": 2,
+          "spaces": 12,
+          "punctuation": 27
+        }
+      ]
+    },
+    {
+      "events": 11,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        2441,
+        21
+      ],
+      "timingTokens": [
+        2228,
+        21
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 8,
+          "labels": 1,
+          "valid": true,
+          "count": null,
+          "old": null,
+          "next": null,
+          "chars": 21,
+          "lines": 0,
+          "repeated12": 0,
+          "top12": 1,
+          "spaces": 1,
+          "punctuation": 7
+        }
+      ]
+    },
+    {
+      "events": 11,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        2586,
+        21
+      ],
+      "timingTokens": [
+        2373,
+        21
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 8,
+          "labels": 1,
+          "valid": true,
+          "count": null,
+          "old": null,
+          "next": null,
+          "chars": 22,
+          "lines": 0,
+          "repeated12": 0,
+          "top12": 1,
+          "spaces": 1,
+          "punctuation": 7
+        }
+      ]
+    },
+    {
+      "events": 57,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        3073,
+        68
+      ],
+      "timingTokens": [
+        2812,
+        68
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 54,
+          "labels": 1,
+          "valid": true,
+          "count": 1,
+          "old": {
+            "chars": 22,
+            "lines": 0,
+            "repeated12": 0,
+            "top12": 1,
+            "spaces": 3,
+            "punctuation": 0
+          },
+          "next": {
+            "chars": 65,
+            "lines": 0,
+            "repeated12": 0,
+            "top12": 1,
+            "spaces": 15,
+            "punctuation": 7
+          },
+          "chars": 164,
+          "lines": 0,
+          "repeated12": 7,
+          "top12": 2,
+          "spaces": 24,
+          "punctuation": 33
+        }
+      ]
+    },
+    {
+      "events": 54,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "tools": 1,
+      "finish": "tool_calls",
+      "tokens": [
+        3201,
+        65
+      ],
+      "timingTokens": [
+        61,
+        65
+      ],
+      "content": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": [
+        {
+          "fragments": 51,
+          "labels": 1,
+          "valid": true,
+          "count": 1,
+          "old": {
+            "chars": 22,
+            "lines": 0,
+            "repeated12": 0,
+            "top12": 1,
+            "spaces": 3,
+            "punctuation": 0
+          },
+          "next": {
+            "chars": 61,
+            "lines": 0,
+            "repeated12": 0,
+            "top12": 1,
+            "spaces": 11,
+            "punctuation": 9
+          },
+          "chars": 160,
+          "lines": 0,
+          "repeated12": 7,
+          "top12": 2,
+          "spaces": 20,
+          "punctuation": 35
+        }
+      ]
+    },
+    {
+      "events": 266,
+      "invalid": 0,
+      "done": true,
+      "max_tokens": 1400,
+      "stream": true,
+      "finish": "stop",
+      "tokens": [
+        2761,
+        265
+      ],
+      "timingTokens": [
+        2548,
+        265
+      ],
+      "content": {
+        "chars": 551,
+        "lines": 8,
+        "repeated12": 0,
+        "top12": 2,
+        "spaces": 55,
+        "punctuation": 33
+      },
+      "reasoning": {
+        "chars": 0,
+        "lines": 0,
+        "repeated12": 0,
+        "top12": 0,
+        "spaces": 0,
+        "punctuation": 0
+      },
+      "calls": []
+    }
+  ]
+}

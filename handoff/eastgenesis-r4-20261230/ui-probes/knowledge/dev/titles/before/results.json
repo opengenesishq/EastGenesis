@@ -1,0 +1,167 @@
+{
+  "checks": [
+    {
+      "label": "two references zh collision",
+      "ok": true
+    },
+    {
+      "label": "two references zh distinct",
+      "ok": true
+    },
+    {
+      "label": "two references zh repeated",
+      "ok": true
+    },
+    {
+      "label": "two references zh legacy",
+      "ok": true
+    },
+    {
+      "label": "two references en collision",
+      "ok": true
+    },
+    {
+      "label": "two references en distinct",
+      "ok": true
+    },
+    {
+      "label": "two references en repeated",
+      "ok": true
+    },
+    {
+      "label": "two references en legacy",
+      "ok": true
+    },
+    {
+      "label": "zh collision uniquely labeled as needed",
+      "ok": false
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": false,
+  "browser": "Chrome/159.0.8154.113",
+  "scope": "Simulated windows and dispatch, actual IPC storage and local offline rendering.",
+  "samples": [
+    {
+      "id": "collision",
+      "language": "zh",
+      "width": 360,
+      "ids": [
+        "doc-1798601000001",
+        "doc-1798601000002"
+      ],
+      "visible": [
+        "交付手册",
+        "交付手册"
+      ],
+      "distinct": false,
+      "overflows": false
+    },
+    {
+      "id": "distinct",
+      "language": "zh",
+      "width": 360,
+      "ids": [
+        "doc-1798601000001",
+        "doc-1798601000002"
+      ],
+      "visible": [
+        "交付手册· archive/north.md",
+        "交付手册· archive/south.md"
+      ],
+      "distinct": true,
+      "overflows": false
+    },
+    {
+      "id": "repeated",
+      "language": "zh",
+      "width": 360,
+      "ids": [
+        "doc-1798601000003",
+        "doc-1798601000003"
+      ],
+      "visible": [
+        "交付手册",
+        "交付手册"
+      ],
+      "distinct": true,
+      "overflows": false
+    },
+    {
+      "id": "legacy",
+      "language": "zh",
+      "width": 360,
+      "ids": [
+        "doc-1798601000001",
+        "doc-1798601000002"
+      ],
+      "visible": [
+        "交付手册",
+        "交付手册"
+      ],
+      "distinct": false,
+      "overflows": false
+    },
+    {
+      "id": "collision",
+      "language": "en",
+      "width": 1080,
+      "ids": [
+        "doc-1798601000001",
+        "doc-1798601000002"
+      ],
+      "visible": [
+        "交付手册",
+        "交付手册"
+      ],
+      "distinct": false,
+      "overflows": false
+    },
+    {
+      "id": "distinct",
+      "language": "en",
+      "width": 1080,
+      "ids": [
+        "doc-1798601000001",
+        "doc-1798601000002"
+      ],
+      "visible": [
+        "交付手册· archive/north.md",
+        "交付手册· archive/south.md"
+      ],
+      "distinct": true,
+      "overflows": false
+    },
+    {
+      "id": "repeated",
+      "language": "en",
+      "width": 1080,
+      "ids": [
+        "doc-1798601000003",
+        "doc-1798601000003"
+      ],
+      "visible": [
+        "交付手册",
+        "交付手册"
+      ],
+      "distinct": true,
+      "overflows": false
+    },
+    {
+      "id": "legacy",
+      "language": "en",
+      "width": 1080,
+      "ids": [
+        "doc-1798601000001",
+        "doc-1798601000002"
+      ],
+      "visible": [
+        "交付手册",
+        "交付手册"
+      ],
+      "distinct": false,
+      "overflows": false
+    }
+  ]
+}

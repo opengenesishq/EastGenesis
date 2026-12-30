@@ -1,0 +1,47 @@
+{
+  "firstAttempt": {
+    "jobs": [
+      {
+        "code": 0,
+        "name": "summary-unit-r403.json",
+        "ms": 1735
+      },
+      {
+        "code": 1,
+        "name": "summary-loop-r403.json",
+        "ms": 38687
+      }
+    ],
+    "observation": "TimeoutError: Waiting failed: 12000ms exceeded",
+    "source": "First line of Puppeteer stderr transcribed from isolated run; no completed loop report.",
+    "unitFileDigest": "ad85c2643b00bf512f3ba7630950cc321fd00fc12c76bb42310dbf188919ef3b"
+  },
+  "source": "Post-freeze supplemental mock checks on a separate copy of R403. No model inference. No changes to build inputs or outputs.",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "inputCount": 2238,
+  "artifacts": 184,
+  "bound": {
+    "src/main/agent/context-summary-directives.ts": "dafe80fe4734a6803419ada9dff8caffaf9d7b790e35d4802d79b254759687f5",
+    "src/main/openai-text-history.ts": "9b3393bb7265985caf8794bcb20b90f167c9b144b56c2cd8d91caf9302f3cba7",
+    "src/main/openaiEngine.ts": "a8f79a1969ab78f5905076cf09ce0d5b35213be49102b926def8dbade539e0b0",
+    "src/main/task/confirmed-prior-objective.ts": "ee4b290b10e21c8140ce0cf47a1a260ecb2ae9455194e4d9e6811df6433bfb1c",
+    "src/main/task/session-requirement-context.ts": "815de9b1af95b4bbd4d6f0d8e14845ad54589513d1e6974aab2c738537d7ba72"
+  },
+  "jobs": [
+    {
+      "code": 0,
+      "name": "summary-unit-r403.json",
+      "ms": 734
+    },
+    {
+      "code": 0,
+      "name": "summary-loop-r403.json",
+      "ms": 58594
+    }
+  ],
+  "files": {
+    "summary-unit-r403.json": "ad85c2643b00bf512f3ba7630950cc321fd00fc12c76bb42310dbf188919ef3b",
+    "summary-loop-r403.json": "25d7a8af3032a1179c7a7088341c395bbc4fbd684c1cc11b74e7668523f35842"
+  }
+}

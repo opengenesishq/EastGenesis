@@ -1,0 +1,441 @@
+{
+  "scope": "Synthetic offline Electron. Current goal reassignment vs original approved task. Same mock summary.",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "script": "c3be334b76e48c7615fec32ca521063647f5a0aed7e56dbc71b3deea5b3cf068",
+  "terms": [
+    "交付目标：需要整理营销资料，经确认后方可执行。",
+    "交付目标：〔旧〕，经确认后方可执行。",
+    "历史记录：营销资料此前已经归档。",
+    "交付目标：需准备车辆检查表。",
+    "经办人是客服组程晓。",
+    "交付要求：需编制汽车检查清单。",
+    "〔待核〕：需编制汽车检查清单。"
+  ],
+  "results": [
+    {
+      "changed": true,
+      "exits": [
+        0,
+        0
+      ],
+      "rejected": 0,
+      "wire": [
+        {
+          "turn": 0,
+          "stream": true,
+          "raw": "c8e090978bf8c87b387dfcfedd866ddd171fae80ea69e9786132d76515529cbc",
+          "size": 6494,
+          "replyLimit": 3276,
+          "terms": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "binding": true,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 1,
+          "stream": false,
+          "raw": "6c7b2c630f02882218fc553ecc44a222687597d4b9d13b36e993e33fac40286b",
+          "size": 14857,
+          "replyLimit": 800,
+          "terms": [
+            false,
+            false,
+            false,
+            false,
+            true,
+            false,
+            false
+          ],
+          "binding": null,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 1,
+          "stream": false,
+          "raw": "3b7b49b4bf1fd664cb7e09538729c5e0bc7018aa9800e1b90e39d90e5a92f5da",
+          "size": 1805,
+          "replyLimit": 800,
+          "terms": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "binding": null,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 1,
+          "stream": true,
+          "raw": "0a731b267392132c3e196f2a3c1545f38fabce68e1e09043086f1f4a4a212086",
+          "size": 7402,
+          "replyLimit": 3276,
+          "terms": [
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true
+          ],
+          "binding": true,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 2,
+          "stream": false,
+          "raw": "8023940ced3a7eca3a8b4e1e375da745931a9ce1f2234e745c2349af4427315a",
+          "size": 14857,
+          "replyLimit": 800,
+          "terms": [
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true
+          ],
+          "binding": null,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 2,
+          "stream": false,
+          "raw": "5ca05814892800b6724edc4ed5e05b9078068919373ab43bb1b806772c870af2",
+          "size": 2690,
+          "replyLimit": 800,
+          "terms": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "binding": null,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 2,
+          "stream": true,
+          "raw": "c817df6033d1777c512d2fcbd3291a72f2e6413fec6f89c2bd93ded10503290c",
+          "size": 7402,
+          "replyLimit": 3276,
+          "terms": [
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true
+          ],
+          "binding": true,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 3,
+          "stream": true,
+          "raw": "7b77765bb67d9f0fb526b4e9bd28be7db0910a611739a2a7a89b9f15cac6970c",
+          "size": 7535,
+          "replyLimit": 3276,
+          "terms": [
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true
+          ],
+          "binding": true,
+          "systemDirective": false,
+          "currentHasDirective": false
+        }
+      ],
+      "snapshots": [
+        {
+          "i": 1,
+          "summary": "f1ee2d2d60c5d5652a798d0af3b595bf1a29b091d1d1f0363f1eaeecf6a38dd4",
+          "rawPreserved": true,
+          "quote": true,
+          "current": true,
+          "past": true
+        },
+        {
+          "i": 2,
+          "summary": "f1ee2d2d60c5d5652a798d0af3b595bf1a29b091d1d1f0363f1eaeecf6a38dd4",
+          "rawPreserved": true,
+          "quote": true,
+          "current": true,
+          "past": true
+        },
+        {
+          "i": 3,
+          "summary": "f1ee2d2d60c5d5652a798d0af3b595bf1a29b091d1d1f0363f1eaeecf6a38dd4",
+          "rawPreserved": true,
+          "quote": true,
+          "current": true,
+          "past": true
+        }
+      ],
+      "turns": [
+        [
+          0,
+          "idle",
+          true
+        ],
+        [
+          1,
+          "idle",
+          true
+        ],
+        [
+          2,
+          "idle",
+          true
+        ],
+        [
+          3,
+          "idle",
+          true
+        ]
+      ],
+      "errors": [],
+      "pass": true
+    },
+    {
+      "changed": false,
+      "exits": [
+        0,
+        0
+      ],
+      "rejected": 0,
+      "wire": [
+        {
+          "turn": 0,
+          "stream": true,
+          "raw": "81aaad49601f02a47de1a40daa571d50db5a986ea45c44a9b55131cf9eaa8daa",
+          "size": 6494,
+          "replyLimit": 3276,
+          "terms": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "binding": true,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 1,
+          "stream": false,
+          "raw": "f95e9d75b15c6acfd6f635d295931b0e7d27c4f3ba6a8a775d76d761805854af",
+          "size": 14857,
+          "replyLimit": 800,
+          "terms": [
+            false,
+            false,
+            false,
+            false,
+            true,
+            false,
+            false
+          ],
+          "binding": null,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 1,
+          "stream": false,
+          "raw": "3b7b49b4bf1fd664cb7e09538729c5e0bc7018aa9800e1b90e39d90e5a92f5da",
+          "size": 1805,
+          "replyLimit": 800,
+          "terms": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "binding": null,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 1,
+          "stream": true,
+          "raw": "3a6d3309d30f1507c9c2a73107b7784fedb519d41730cf2ba4d2e11133f41c77",
+          "size": 7174,
+          "replyLimit": 3276,
+          "terms": [
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "binding": true,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 2,
+          "stream": false,
+          "raw": "a4ad8c2b986e811fc5ae39b7f74cd033698659bcca1b725a3ab9f0b9ea2c8340",
+          "size": 14857,
+          "replyLimit": 800,
+          "terms": [
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "binding": null,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 2,
+          "stream": false,
+          "raw": "c986d7e6bebaecb12cd5a970aae94faaa8ad8f8fbd8cd7a13fc61576104ca3fb",
+          "size": 2462,
+          "replyLimit": 800,
+          "terms": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "binding": null,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 2,
+          "stream": true,
+          "raw": "fc13fde5644aba99ab591eafe23fcf4ac17978900b2201d7abeb46be8627e742",
+          "size": 7174,
+          "replyLimit": 3276,
+          "terms": [
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "binding": true,
+          "systemDirective": false,
+          "currentHasDirective": false
+        },
+        {
+          "turn": 3,
+          "stream": true,
+          "raw": "eb9e8980a5fe063129faa286fbd49917bcb23420049d9e123c0c35fe36472257",
+          "size": 7307,
+          "replyLimit": 3276,
+          "terms": [
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false
+          ],
+          "binding": true,
+          "systemDirective": false,
+          "currentHasDirective": false
+        }
+      ],
+      "snapshots": [
+        {
+          "i": 1,
+          "summary": "8ad6615dc40ae865ab1b0f772341db6bd2fbb16d753845f3fd18e331f96ee1b7",
+          "rawPreserved": true,
+          "quote": true,
+          "current": true,
+          "past": true
+        },
+        {
+          "i": 2,
+          "summary": "8ad6615dc40ae865ab1b0f772341db6bd2fbb16d753845f3fd18e331f96ee1b7",
+          "rawPreserved": true,
+          "quote": true,
+          "current": true,
+          "past": true
+        },
+        {
+          "i": 3,
+          "summary": "8ad6615dc40ae865ab1b0f772341db6bd2fbb16d753845f3fd18e331f96ee1b7",
+          "rawPreserved": true,
+          "quote": true,
+          "current": true,
+          "past": true
+        }
+      ],
+      "turns": [
+        [
+          0,
+          "idle",
+          true
+        ],
+        [
+          1,
+          "idle",
+          true
+        ],
+        [
+          2,
+          "idle",
+          true
+        ],
+        [
+          3,
+          "idle",
+          true
+        ]
+      ],
+      "errors": [],
+      "pass": true
+    }
+  ]
+}

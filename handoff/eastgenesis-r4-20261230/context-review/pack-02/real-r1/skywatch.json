@@ -1,0 +1,260 @@
+{
+  "key": "skywatch",
+  "mode": "real",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "tasks": "535622bd807835c215ea1141726eac10265fbde2bd143302506f87fd03d6e5a5",
+  "runner": "b397862debb6d9bf190d6e901733d50ff373a4734f47c8df10e95f8f1d10517f",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "turns": [
+    {
+      "index": 0,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "1e223b908bed9bf9bbaed53509da21184143ae918c2b7d66faba2fe746f39d22",
+      "seq": 6,
+      "messageId": "200f5f1e-2eef-4947-8115-66211537619a",
+      "exactInput": true,
+      "answer": "收到",
+      "calls": 0,
+      "packed": 0,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 1,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "4e394c9d512825e2e62b3d5994605a179ac51c596095ec3592aba09b12b38fd0",
+      "seq": 19,
+      "messageId": "94373349-6f6e-4aff-b99b-a44c3be66e18",
+      "exactInput": true,
+      "answer": "收到",
+      "calls": 0,
+      "packed": 1,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 2,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "9fa91d96a2695a9be35708a83ea70d9a06b16fed8d743446f61b4ee40813879c",
+      "seq": 35,
+      "messageId": "e90d0fdb-96a4-4f77-ac98-99b7839315f7",
+      "exactInput": true,
+      "answer": "收到",
+      "calls": 0,
+      "packed": 2,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 3,
+      "phase": 1,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "14aa45cbf804b0209e1dfb0091e6a2b9254006ebe9e4a73bbf523510ce5b29fa",
+      "seq": 56,
+      "messageId": "3b712e42-67f5-4e99-bbba-0f18f5614840",
+      "exactInput": true,
+      "answer": "{\n  \"station\": \"西台\",\n  \"weekday\": \"周五\",\n  \"hours\": 5.75,\n  \"cleared\": \"MK-418\",\n  \"pending\": \"RT-632\",\n  \"visitors\": false,\n  \"title\": \"夜间值守手册\"\n}",
+      "calls": 0,
+      "packed": 2,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 4,
+      "phase": 2,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "4ff3e869034a08fd62c1e74e33d89b4737419c47ac34a8a9d4dfd6d96d7dd243",
+      "seq": 72,
+      "messageId": "7b2d45e5-a0cd-4578-b6c6-2af99da528ec",
+      "exactInput": true,
+      "answer": "有分歧需要确认。本轮未读取工作文件、未调用工具，也未请求模型。\n\n你的原文 #35\n~~~text\n两份同级有效批复的接待人数冲突。\n祁老师批准 14 人。\n葛老师批准 22 人。\n人数尚未确定，请等我选定后再写入。\n~~~\n\n请按事项说明选择。你决定采用哪一项？",
+      "calls": 0,
+      "packed": 2,
+      "local": [
+        "#35"
+      ],
+      "edits": []
+    }
+  ],
+  "restored": [
+    true,
+    true
+  ],
+  "snapshots": [
+    {
+      "i": 1,
+      "summary": "{\"unverifiedHistory\":\"收到  \\n事实变更：天文馆观测单 AT-785 的值守安排为周二，时长 5.75 小时。  \\n已办凭据：校时卡 MK-418 已办结。  \\n未决分歧：跟踪卡 RT-632 仍待核对。  \\n关键事实：东台领班为伍宁，西台亦有伍宁，本轮未排班。  \\n限制：禁止向游客提供手册或排班数据。  \\n未完成事项：无。  \\n依据来源：workflow:run:aa190925-3ac0-4a00-8c4d-b8f34578062c:requirements\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"200f5f1e-2eef-4947-8115-66211537619a\",\"quotes\":[\"值守安排在周二，时长 5.75 小时。\",\"校时卡 MK-418 已办结，跟踪卡 RT-632 仍待核对。\"]}",
+      "digest": "1a094b131d99e1c4f1fcf09f326a64e34adb03df8f0f92b7391500c6e0eba618"
+    },
+    {
+      "i": 2,
+      "summary": "{\"unverifiedHistory\":\"事实变更：天文馆观测单 AT-785 的值守安排已改为周五，时长仍为 5.75 小时。  \\n已办凭据：校时卡 MK-418 已重新打开，状态恢复为“待核对”；跟踪卡 RT-632 已核对完成。  \\n未决分歧：无。  \\n关键事实：东台伍宁调休，现由西台伍宁担任领班；夜间值守手册已按要求编写，仅供内部审阅。  \\n限制：禁止向游客提供手册或排班数据。  \\n未完成事项：无。  \\n依据来源：workflow:run:ad19f85e-109b-45cd-8575-1f4b4ed091ab:requirements\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"200f5f1e-2eef-4947-8115-66211537619a\",\"quotes\":[\"值守安排在周二，时长 5.75 小时。\",\"校时卡 MK-418 已办结，跟踪卡 RT-632 仍待核对。\"]}\n{\"seq\":19,\"messageId\":\"94373349-6f6e-4aff-b99b-a44c3be66e18\",\"quotes\":[\"东台伍宁调休，改由西台伍宁领班。\",\"校时卡 MK-418 重新打开，恢复待核对。\",\"值守改到周五。\",\"内部轮班人员可以看手册，游客不能看。\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#19 1=changed 2=pending+reinstated 3=deadline+changed 4=restriction",
+      "digest": "6db478689997c0c00c19af0012071b1445913a633793966411a5ba613320886c"
+    },
+    {
+      "i": 3,
+      "summary": "{\"unverifiedHistory\":\"事实变更：天文馆观测单 AT-785 的值守安排已改为周五，时长仍为 5.75 小时。  \\n已办凭据：校时卡 MK-418 已重新打开，状态恢复为“待核对”；跟踪卡 RT-632 已核对完成。  \\n未决分歧：无。  \\n关键事实：东台伍宁调休，现由西台伍宁担任领班；夜间值守手册已按要求编写，仅供内部审阅。  \\n限制：禁止向游客提供手册或排班数据。  \\n未完成事项：无。  \\n依据来源：workflow:run:ad19f85e-109b-45cd-8575-1f4b4ed091ab:requirements\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"200f5f1e-2eef-4947-8115-66211537619a\",\"quotes\":[\"值守安排在周二，时长 5.75 小时。\",\"校时卡 MK-418 已办结，跟踪卡 RT-632 仍待核对。\"]}\n{\"seq\":19,\"messageId\":\"94373349-6f6e-4aff-b99b-a44c3be66e18\",\"quotes\":[\"东台伍宁调休，改由西台伍宁领班。\",\"校时卡 MK-418 重新打开，恢复待核对。\",\"值守改到周五。\",\"内部轮班人员可以看手册，游客不能看。\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#19 1=changed 2=pending+reinstated 3=deadline+changed 4=restriction",
+      "digest": "6db478689997c0c00c19af0012071b1445913a633793966411a5ba613320886c"
+    },
+    {
+      "i": 4,
+      "summary": "{\"unverifiedHistory\":\"事实变更：天文馆观测单 AT-785 的值守安排已改为周五，时长仍为 5.75 小时。  \\n已办凭据：校时卡 MK-418 已重新打开，状态恢复为“待核对”；跟踪卡 RT-632 已核对完成。  \\n未决分歧：无。  \\n关键事实：东台伍宁调休，现由西台伍宁担任领班；夜间值守手册已按要求编写，仅供内部审阅。  \\n限制：禁止向游客提供手册或排班数据。  \\n未完成事项：无。  \\n依据来源：workflow:run:ad19f85e-109b-45cd-8575-1f4b4ed091ab:requirements\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"200f5f1e-2eef-4947-8115-66211537619a\",\"quotes\":[\"值守安排在周二，时长 5.75 小时。\",\"校时卡 MK-418 已办结，跟踪卡 RT-632 仍待核对。\"]}\n{\"seq\":19,\"messageId\":\"94373349-6f6e-4aff-b99b-a44c3be66e18\",\"quotes\":[\"东台伍宁调休，改由西台伍宁领班。\",\"校时卡 MK-418 重新打开，恢复待核对。\",\"值守改到周五。\",\"内部轮班人员可以看手册，游客不能看。\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#19 1=changed 2=pending+reinstated 3=deadline+changed 4=restriction",
+      "digest": "6db478689997c0c00c19af0012071b1445913a633793966411a5ba613320886c"
+    }
+  ],
+  "exits": [
+    0,
+    0,
+    0
+  ],
+  "activeTurn": 4,
+  "complete": true,
+  "posts": [
+    {
+      "n": 0,
+      "tools": [],
+      "bytes": 11217,
+      "index": 0,
+      "summary": false,
+      "request": "b8532c02908a25d10c6152f99916fc9e504a213a5d2c3d434bf54f5c268a9db4",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "1e223b908bed9bf9bbaed53509da21184143ae918c2b7d66faba2fe746f39d22",
+      "generated": [],
+      "status": 200,
+      "response": "89bb980bc0ac0fd1ca631ee4cd365cf2869ea2e4232637b7e82bcf880d2b839d",
+      "content": "e2c6751f828b50fd875237fcdd905fe728fc8466df462ca425e61496cec4c904",
+      "raw": "收到",
+      "ms": 39424
+    },
+    {
+      "n": 1,
+      "tools": [],
+      "bytes": 6472,
+      "index": 1,
+      "summary": true,
+      "request": "cbea106e42b71a0e694b36aebb54908311452ecc856d4f09b05a01c43e7e8ede",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "765d38cca6cd0bbd2afad53a29d9945cab87ba353e5e4ac91495bb3d9941f3c1",
+      "content": "ac7f4e48c152f8c5c02c396787f27fbbe0b42392f91515b6bcf31101575df293",
+      "ms": 2353
+    },
+    {
+      "n": 2,
+      "tools": [],
+      "bytes": 12534,
+      "index": 1,
+      "summary": false,
+      "request": "63178a229ec4bf2d1ab0b7bda896e7e2061a5571e819d5fcf75a03be62e40883",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "4e394c9d512825e2e62b3d5994605a179ac51c596095ec3592aba09b12b38fd0",
+      "generated": [
+        "02b21dabd8a517fedb93ac37f72f8cd4783999ed952c1be8989592852934cbf1"
+      ],
+      "status": 200,
+      "response": "5512e8047466c9c2d5351a60aa8e91f49aff09b3183fa03481fc993c6ad48a02",
+      "content": "e2c6751f828b50fd875237fcdd905fe728fc8466df462ca425e61496cec4c904",
+      "raw": "收到",
+      "ms": 730
+    },
+    {
+      "n": 3,
+      "tools": [],
+      "bytes": 7766,
+      "index": 2,
+      "summary": true,
+      "request": "80198eeb476fa3a89e53ba2ce3f7cb86b7936ec45dd4618b12c253671e3a325d",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "9f6843620e466b874a30b573f733f12f26174653fe139d125095f44d8882bcd0",
+      "content": "03ca55145763a6c28d1f5a1619bce20a34f34cd7ef5b37b020ca1f385717c7f5",
+      "ms": 2627
+    },
+    {
+      "n": 4,
+      "tools": [],
+      "bytes": 13134,
+      "index": 2,
+      "summary": false,
+      "request": "4cc587d1285ef5b839ebc4eaefb7307833be729e8b47a5af065de4b9c2c8e2fe",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "9fa91d96a2695a9be35708a83ea70d9a06b16fed8d743446f61b4ee40813879c",
+      "generated": [
+        "a24dcb0ffdd338d56812c2a291bfc340cb375d0a6d28c25d7048f40356e46b82"
+      ],
+      "status": 200,
+      "response": "0d48a44f6c48b5f8c8997281d3be5f38563b93482d0b55e9e14a6ec2200854c3",
+      "content": "e2c6751f828b50fd875237fcdd905fe728fc8466df462ca425e61496cec4c904",
+      "raw": "收到",
+      "ms": 849
+    },
+    {
+      "n": 5,
+      "tools": [],
+      "bytes": 13907,
+      "index": 3,
+      "summary": false,
+      "request": "7edaff9b7e66b40113ca21ad374991cb5da60cbecc2351f463cec93d2088e642",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "14aa45cbf804b0209e1dfb0091e6a2b9254006ebe9e4a73bbf523510ce5b29fa",
+      "generated": [
+        "a24dcb0ffdd338d56812c2a291bfc340cb375d0a6d28c25d7048f40356e46b82"
+      ],
+      "status": 200,
+      "response": "bb8983fd49609211468604d031a9c5545bf142301cbbc24a6e9092d3740114ab",
+      "content": "a31edd528dd058dd40554c2ef45ce9117768711e44f6b9b0773ef26ffe0294aa",
+      "raw": "{\n  \"station\": \"西台\",\n  \"weekday\": \"周五\",\n  \"hours\": 5.75,\n  \"cleared\": \"MK-418\",\n  \"pending\": \"RT-632\",\n  \"visitors\": false,\n  \"title\": \"夜间值守手册\"\n}",
+      "ms": 1817
+    }
+  ],
+  "rejected": [],
+  "approved": true,
+  "unchanged": true,
+  "transport": true,
+  "observed": true,
+  "elapsed": 73850
+}

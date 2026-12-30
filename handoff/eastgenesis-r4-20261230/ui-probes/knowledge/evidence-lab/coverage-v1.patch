@@ -1,0 +1,117 @@
+--- a/src/shared/knowledge-corpus.ts
++++ b/src/shared/knowledge-corpus.ts
+@@ -277,24 +277,41 @@
+   return scored.sort((a, b) => b.score - a.score).slice(0, limit)
+ }
+ 
++/**
++ * Compare bounded windows around matching terms. Looking only at the earliest
++ * character often selects an unrelated lead paragraph or misses upper-case words.
++ * Each distinct term counts once, even if a common term repeats.
++ */
++export function knowledgeSnippetStart(text: string, terms: readonly string[], length: number): number {
++  if (text.length <= length) return 0
++  const lower = text.toLowerCase()
++  const matches = [...new Set(terms)].filter(term => term && lower.includes(term))
++  let start = 0
++  let best = 0
++  // Cap candidate windows even on a long, densely matching query.
++  const anchors = [...new Set(matches.map(term => lower.indexOf(term)))].slice(0, 48).sort((a, b) => a - b)
++  for (const index of anchors) {
++    const left = Math.max(0, Math.min(text.length - length, index - Math.floor(length / 3)))
++    const window = lower.slice(left, left + length)
++    const hits = matches.reduce((count, term) => count + Number(window.includes(term)), 0)
++    if (hits > best) {
++      start = left
++      best = hits
++      if (hits === matches.length) break
++    }
++  }
++  // Move away from the middle of an astral character.
++  return start > 0 && /[\uDC00-\uDFFF]/.test(text[start]) ? start - 1 : start
++}
++
+ function makeSnippet(text: string, queryTokens: string[], length: number): string {
+   const clean = text.replace(/\s+/g, ' ').trim()
+   if (clean.length <= length) return clean
+-  // Anchor the snippet on the first query token that appears in the chunk.
+-  let anchor = clean.length
+-  for (const token of queryTokens) {
+-    if (token.startsWith('cjk-')) {
+-      const char = token.slice(4)
+-      const pos = clean.indexOf(char)
+-      if (pos >= 0 && pos < anchor) anchor = pos
+-    } else if (clean.includes(token)) {
+-      const pos = clean.indexOf(token)
+-      if (pos >= 0 && pos < anchor) anchor = pos
+-    }
+-  }
+-  const start = Math.max(0, anchor - Math.floor(length / 2))
+-  const snippet = clean.slice(start, start + length)
+-  return (start > 0 ? '…' : '') + snippet + (start + length < clean.length ? '…' : '')
++  const terms = queryTokens.map(token => token.startsWith('cjk-') ? token.slice(4) : token)
++  const start = knowledgeSnippetStart(clean, terms, length)
++  let end = start + length
++  if (/[\uD800-\uDBFF]/.test(clean[end - 1])) end -= 1
++  return (start > 0 ? '…' : '') + clean.slice(start, end) + (end < clean.length ? '…' : '')
+ }
+ 
+ /**
+--- a/src/main/project-workspace/project-knowledge-search.ts
++++ b/src/main/project-workspace/project-knowledge-search.ts
+@@ -1,4 +1,5 @@
+ import { createHash } from 'node:crypto'
++import { knowledgeSnippetStart } from '../../shared/knowledge-corpus'
+ import type {
+   ProjectKnowledgePreviewConnector,
+   ProjectKnowledgeSearchConnectorError,
+@@ -303,27 +304,35 @@
+ }
+ 
+ function searchTerms(query: string): string[] {
+-  return [...new Set((query.toLocaleLowerCase().match(/[\p{L}\p{N}_-]+/gu) ?? [])
+-    .filter((term) => term.length > 1 || /\p{Script=Han}/u.test(term)))]
++  const terms = new Set((query.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) ?? [])
++    .filter((term) => term.length > 1 || /\p{Script=Han}/u.test(term)))
++  // Preserve the original term and also allow either side of a paired Chinese question.
++  for (const term of [...terms]) {
++    const pair = /^(\p{Script=Han}{2,})[和与及](\p{Script=Han}{2,})$/u.exec(term)
++    if (pair) { terms.add(pair[1]); terms.add(pair[2]) }
++  }
++  return [...terms]
+ }
+ 
+ function scoreSource(path: string, content: string, terms: readonly string[]): number {
+-  const haystack = `${path}\n${content}`.toLocaleLowerCase()
+-  return terms.reduce((score, term) => {
++  const pathText = path.toLowerCase()
++  const haystack = pathText + '\n' + content.toLowerCase()
++  // Prefer coverage over repetition. A path match and a repeated term only break ties.
++  let coverage = 0
++  let bonus = 0
++  for (const term of terms) {
+     const occurrences = countOccurrences(haystack, term)
+-    const pathBonus = path.toLocaleLowerCase().includes(term) ? 4 : 0
+-    return score + Math.min(occurrences, 8) + pathBonus
+-  }, 0)
++    if (!occurrences) continue
++    coverage++
++    bonus += Math.min(occurrences, 8) + (pathText.includes(term) ? 4 : 0)
++  }
++  return coverage ? coverage + bonus / (13 * terms.length) : 0
+ }
+ 
+ function snippetFor(path: string, content: string, terms: readonly string[]): string {
+-  const lower = content.toLocaleLowerCase()
+-  const firstIndex = terms
+-    .map((term) => lower.indexOf(term))
+-    .filter((index) => index >= 0)
+-    .sort((left, right) => left - right)[0] ?? 0
+-  const start = Math.max(0, firstIndex - 96)
+-  const end = Math.min(content.length, start + MAX_SNIPPET_CHARS)
++  const start = knowledgeSnippetStart(content, terms, MAX_SNIPPET_CHARS)
++  let end = Math.min(content.length, start + MAX_SNIPPET_CHARS)
++  if (/[\uD800-\uDBFF]/.test(content[end - 1])) end -= 1
+   const prefix = start > 0 ? '...' : ''
+   const suffix = end < content.length ? '...' : ''
+   return `${prefix}${content.slice(start, end).replace(/\s+/g, ' ').trim()}${suffix}` || path

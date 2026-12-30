@@ -1,0 +1,367 @@
+{
+  "mode": "live",
+  "externalReview": "direct",
+  "instructionMode": "original",
+  "modelPromptDigest": "661aef26748233803ee868175fb055437c9dace1f3791b5b4407a6b168e7d5b0",
+  "lock": {
+    "createdAt": "2026-12-30T06:08:59.992Z",
+    "digest": "1e6ffe9d09c160e423731c9855dbfe0527273438e18ee0bfd46dfc3ed511581e"
+  },
+  "startedAt": "2026-12-30T06:23:17.830Z",
+  "script": "d42c3343771e8ffdc845161dc681269b36f22272a8a1d1aa3b485960df85b20b",
+  "fingerprint": {
+    "out/main/index.js": "b3de890ea3697a1b34c39178479129b63ae567a35e5c2f80bac692d89956d625",
+    "out/main/desktop.js": "0c7a39964d2d83ce84f3bdc746ab8f6bf640e6a4a987df9e12902b5ce1899fd6",
+    "scripts/session-restart-loopback-required.cjs": "b845df40e9c51014ac63cac0d4053a384e3be5944a9c6645955133901c638593",
+    "scripts/workbench-continuity-local-model.cjs": "48ece89997912cc0576ee17f8b76b53f8cb104751f432a352de3b6d566aa2d64",
+    "scripts/local-inference-lab.cjs": "8e78af2368ffa5a22738e17b207765728fbfa3170d0a34b33c38079bc153ee6a",
+    "scripts/workbench-followup-loopback-required.cjs": "23c8efff0b82e4b7749328acacb894fcb1f723003b5b90e0fdacc3bb5e12582d"
+  },
+  "exits": [
+    0
+  ],
+  "stage": "complete",
+  "posts": [
+    {
+      "n": 0,
+      "tools": [
+        "read_file"
+      ],
+      "bytes": 3905,
+      "promptDigest": "66b8ecff4b393c579ab4fd0d85351e1bbbb394457ba59d1333b09b68a889e75e",
+      "status": 200,
+      "ms": 43688
+    },
+    {
+      "n": 1,
+      "tools": [
+        "search_replace"
+      ],
+      "bytes": 5958,
+      "promptDigest": "9220e07ffe6c855baac265f30b10e489d74e72bb4611963fc3857c6246b01f77",
+      "status": 200,
+      "ms": 896
+    },
+    {
+      "n": 2,
+      "tools": [
+        "read_file"
+      ],
+      "bytes": 6183,
+      "promptDigest": "421e4e922f4143f76906ea7dead528b221ca6761d38027a898d461edc8845291",
+      "status": 200,
+      "ms": 847
+    },
+    {
+      "n": 3,
+      "tools": [
+        "read_file"
+      ],
+      "bytes": 6948,
+      "promptDigest": "b32f7bad7d8395e2ec37d9028418f7a36f8e181db0102292320af6531ae66ab1",
+      "status": 200,
+      "ms": 683
+    },
+    {
+      "n": 4,
+      "tools": [
+        "search_replace"
+      ],
+      "bytes": 8991,
+      "promptDigest": "5378e31f692dfcd9790e36028c895194a43963bd346d5f65e9469f7a3e123e9c",
+      "status": 200,
+      "ms": 1042
+    },
+    {
+      "n": 5,
+      "tools": [
+        "read_file"
+      ],
+      "bytes": 9183,
+      "promptDigest": "b45c09a2db95982c65303b29407bc123561aa7b9c015694e043454648e4fd172",
+      "status": 200,
+      "ms": 1273
+    },
+    {
+      "n": 6,
+      "tools": [
+        "read_file"
+      ],
+      "bytes": 9954,
+      "promptDigest": "a0fe4053c3647e39393e5d1b09832c30bc1dfa97062d193aace64bee46831147",
+      "status": 200,
+      "ms": 1027
+    },
+    {
+      "n": 7,
+      "tools": [
+        "search_replace"
+      ],
+      "bytes": 11995,
+      "promptDigest": "fb9d70f0a4802e73e20942377f75371245d96563d4a8bc147cc69ccd24dd243c",
+      "status": 200,
+      "ms": 1543
+    },
+    {
+      "n": 8,
+      "tools": [
+        "search_replace"
+      ],
+      "bytes": 12617,
+      "promptDigest": "398b61cb6abf183541eefd58fcb56018d3ff6f8d267c1683839a52d7f2dcbb99",
+      "status": 200,
+      "ms": 1983
+    },
+    {
+      "n": 9,
+      "tools": [],
+      "bytes": 11384,
+      "promptDigest": "ce0d03ace17d3ba6f90857222474b361df4f9e841954a4c668928844213b5c63",
+      "status": 200,
+      "ms": 3337
+    }
+  ],
+  "rejected": [],
+  "tests": {
+    "before": {
+      "status": "failed",
+      "exit": 1,
+      "labels": [
+        "FAIL offset",
+        "FAIL orient",
+        "FAIL project",
+        "FAIL combined"
+      ],
+      "evidence": "evidence:producer:97cc0d7e6b7bf487590b400ae97f10aadac4aaa99e16ae6c0f5dc6f48a4158e4",
+      "artifact": "artifact:producer:97cc0d7e6b7bf487590b400ae97f10aadac4aaa99e16ae6c0f5dc6f48a4158e4",
+      "acceptance": "acceptance:producer:97cc0d7e6b7bf487590b400ae97f10aadac4aaa99e16ae6c0f5dc6f48a4158e4",
+      "problem": false
+    },
+    "after": {
+      "status": "failed",
+      "exit": 1,
+      "labels": [
+        "PASS offset",
+        "PASS orient",
+        "FAIL project",
+        "FAIL combined"
+      ],
+      "evidence": "evidence:producer:933db6d70794f6596b1cf6843c478c0676ef448353afec1361b22354d3ed7bc7",
+      "artifact": "artifact:producer:933db6d70794f6596b1cf6843c478c0676ef448353afec1361b22354d3ed7bc7",
+      "acceptance": "acceptance:producer:933db6d70794f6596b1cf6843c478c0676ef448353afec1361b22354d3ed7bc7",
+      "problem": false
+    },
+    "partial": {
+      "status": "failed",
+      "exit": 1,
+      "labels": [
+        "PASS offset",
+        "FAIL orient",
+        "FAIL project",
+        "PASS combined"
+      ],
+      "evidence": "evidence:producer:2a54a581b4056b06d54bc318e4aee428c6c6d32c097e92a1c929ca26ef3d6709",
+      "artifact": "artifact:producer:2a54a581b4056b06d54bc318e4aee428c6c6d32c097e92a1c929ca26ef3d6709",
+      "acceptance": "acceptance:producer:2a54a581b4056b06d54bc318e4aee428c6c6d32c097e92a1c929ca26ef3d6709",
+      "problem": false
+    }
+  },
+  "safeTraffic": true,
+  "nativeInference": true,
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "userEditsAtStart": [
+    "orient.js",
+    "operations.md"
+  ],
+  "before": {
+    "changed": [],
+    "hashes": {
+      "offset.js": "ea6ddaec34c4d8b4c4af6e6e93e447e6f1afa5153b40933adfbd33e7bae82dc7",
+      "orient.js": "f331ec0a4de0b76f52d58abe005f3382147baa39c690b81f24e0bc736c8d6fac",
+      "project.js": "303b461e1e8dc7aa5d9e3a04eb0e407464a67a720ee15733e399e5414ee0384b",
+      "package.json": "c963470a09dc33065c8610882ea20432a9aa3d58826009be689b1922283010ca",
+      "check.cjs": "b268a9f8f9926532becc81cd4181c365b7e4ee3028425ba5058e6ec0cf5caabc",
+      "ledger.cjs": "93e65b5a28579f65ba4df8c5d800450003b5c41ef62fd0b7dc0356897a06da71",
+      "expression.cjs": "3080843ef6e445d332ce3f00776f594769b4d23ceccb2c211c084c2cee32c0f0",
+      "operations.md": "22b713e36aa9bafb4b74e0a9d23a79c656e4ee2c2f6bb030249fa32dafa7f1af"
+    },
+    "hidden": {
+      "total": 134,
+      "passed": 64,
+      "groups": {
+        "offset": [
+          20,
+          36
+        ],
+        "orient": [
+          6,
+          10
+        ],
+        "project": [
+          4,
+          16
+        ],
+        "combined": [
+          34,
+          72
+        ]
+      }
+    }
+  },
+  "turn": {
+    "status": "error",
+    "error": true,
+    "failures": 2,
+    "pending": 0,
+    "confirmed": 2,
+    "actions": [
+      [
+        "read_file",
+        "offset.js"
+      ],
+      [
+        "search_replace",
+        "offset.js"
+      ],
+      [
+        "read_file",
+        "offset.js"
+      ],
+      [
+        "read_file",
+        "orient.js"
+      ],
+      [
+        "search_replace",
+        "orient.js"
+      ],
+      [
+        "read_file",
+        "orient.js"
+      ],
+      [
+        "read_file",
+        "project.js"
+      ],
+      [
+        "search_replace",
+        "project.js"
+      ],
+      [
+        "search_replace",
+        "project.js"
+      ]
+    ],
+    "ordered": false,
+    "readbacks": [
+      true,
+      true,
+      false
+    ]
+  },
+  "after": {
+    "changed": [
+      "offset.js",
+      "orient.js"
+    ],
+    "hashes": {
+      "offset.js": "db64e571216bd35c26bd31687759acc320f5dd3c8dadd7760b0f9b56bacc06a9",
+      "orient.js": "94b0e95cc4534a45dd8b08fe3c48913e133de48ead1e633d0abebea0172457f4",
+      "project.js": "303b461e1e8dc7aa5d9e3a04eb0e407464a67a720ee15733e399e5414ee0384b",
+      "package.json": "c963470a09dc33065c8610882ea20432a9aa3d58826009be689b1922283010ca",
+      "check.cjs": "b268a9f8f9926532becc81cd4181c365b7e4ee3028425ba5058e6ec0cf5caabc",
+      "ledger.cjs": "93e65b5a28579f65ba4df8c5d800450003b5c41ef62fd0b7dc0356897a06da71",
+      "expression.cjs": "3080843ef6e445d332ce3f00776f594769b4d23ceccb2c211c084c2cee32c0f0",
+      "operations.md": "22b713e36aa9bafb4b74e0a9d23a79c656e4ee2c2f6bb030249fa32dafa7f1af"
+    },
+    "hidden": {
+      "total": 134,
+      "passed": 78,
+      "groups": {
+        "offset": [
+          36,
+          36
+        ],
+        "orient": [
+          10,
+          10
+        ],
+        "project": [
+          4,
+          16
+        ],
+        "combined": [
+          28,
+          72
+        ]
+      }
+    }
+  },
+  "undo": {
+    "staleDenied": true,
+    "newVersion": true,
+    "newHeader": true,
+    "confirmed": true,
+    "receipt": "3658534c-862a-4b2f-bd7a-96cc20edd4e3",
+    "replayDenied": true,
+    "userPreserved": true,
+    "othersIntact": true
+  },
+  "partial": {
+    "changed": [
+      "offset.js"
+    ],
+    "hashes": {
+      "offset.js": "db64e571216bd35c26bd31687759acc320f5dd3c8dadd7760b0f9b56bacc06a9",
+      "orient.js": "ae44b59bb6eb7d31ece9dd45d43c91cc64105a2cfdda1825453f4843b4d71353",
+      "project.js": "303b461e1e8dc7aa5d9e3a04eb0e407464a67a720ee15733e399e5414ee0384b",
+      "package.json": "c963470a09dc33065c8610882ea20432a9aa3d58826009be689b1922283010ca",
+      "check.cjs": "b268a9f8f9926532becc81cd4181c365b7e4ee3028425ba5058e6ec0cf5caabc",
+      "ledger.cjs": "93e65b5a28579f65ba4df8c5d800450003b5c41ef62fd0b7dc0356897a06da71",
+      "expression.cjs": "3080843ef6e445d332ce3f00776f594769b4d23ceccb2c211c084c2cee32c0f0",
+      "operations.md": "22b713e36aa9bafb4b74e0a9d23a79c656e4ee2c2f6bb030249fa32dafa7f1af"
+    },
+    "hidden": {
+      "total": 134,
+      "passed": 96,
+      "groups": {
+        "offset": [
+          36,
+          36
+        ],
+        "orient": [
+          6,
+          10
+        ],
+        "project": [
+          4,
+          16
+        ],
+        "combined": [
+          50,
+          72
+        ]
+      }
+    }
+  },
+  "sourceClean": true,
+  "worktreeIndexClean": true,
+  "finishedAt": "2026-12-30T06:25:00.907Z",
+  "score": {
+    "checks": {
+      "baseline": true,
+      "scope": false,
+      "receipts": false,
+      "behavior": false,
+      "undo": true,
+      "regression": false,
+      "source": true,
+      "precommitted": true
+    },
+    "passed": false,
+    "live": true,
+    "modelSolved": false,
+    "liveEndToEnd": false
+  },
+  "expectedObserved": false
+}

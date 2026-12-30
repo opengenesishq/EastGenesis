@@ -1,0 +1,68 @@
+{
+  "origin": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "patchSha256": "d6d8e796e6b95a2bb5aaf59f180f0f36cede207f0f3ecfc423e65ad36c1deea5",
+  "files": {
+    "src/main/model/native-request-budget.ts": {
+      "before": "139ba7b2f1968b1dc7b3024685518e8a49dfea6dda922fc6237768aa1b924ad6",
+      "after": "8d89cf6aa22cd1b32afa5d4bcef326184a326475384a3d9bde7fcd2d001da48a"
+    },
+    "src/main/ipc.ts": {
+      "before": "76ac10585baf8ea9751c2ca28259eb6f8bde917140e812bc27cea4e721416f71",
+      "after": "71cb4d0197691d202e6e9439cd43a5503fed499e0ca90f77e5d9a9c4e6d77417"
+    },
+    "src/shared/types.ts": {
+      "before": "951768f80aa12cb1b523f5354bb73354fe441138aef685916fbc5243bfc72b35",
+      "after": "6af222fcd303d4523ce224681f0f9e2142a4a48596cd3cf78befee1492e86e97"
+    },
+    "src/renderer/src/store/session-send.ts": {
+      "before": "e554ffd88ed6f1348b2b9253f0f896c620b6587ed59ff1417f1247409be03796",
+      "after": "b8e56c3b7c65f8b5f12a378dcc3007fd334531e23ec01dc5ef15ff71f26b04b3"
+    },
+    "src/main/sessionManager.ts": {
+      "before": "ca7d013ea52585ab4ba806f7721ec865eb29995b77e0199bf48fe6071b559ae0",
+      "after": "ed94d867d9e572e286adad801091ade52563c2c380f0dca36ac474d8eabe2ace"
+    },
+    "src/main/session-routing-control.ts": {
+      "before": "d9671e445c35c435cb99a858961d0732028eb34d427fd4a752ea6aa12f03d128",
+      "after": "aadbb326cee9db1f267ce6961a0f432be40271482d0211595ed5be935cdb2b78"
+    },
+    "src/shared/task-charge-types.ts": {
+      "before": "bfb80ccc04646e2dcbf4a680757f83228974761b3f4f8ce1f3eff6d93ee17b88",
+      "after": "d557ced2b99e435aef46cd0f562abdf59afaaa33be545d8a4e1eab6cc7cc91c0"
+    },
+    "src/preload/index.ts": {
+      "before": "05147afe2a937e6049772c522d1f12c0ca7141bef5ace8e28273acc5502903ca",
+      "after": "e12dd1a941668f37547d5cbf437842a950617802f150a54ea938ea09e53d75f1"
+    },
+    "src/main/budget/request-budget-store.ts": {
+      "before": "4ebdb48ef71854ad3749229864d1f7c57e4d829e57d981a42946c470000686ce",
+      "after": "d7f6ae479ae800272aec9c3b43885cd8b06837261dcf8fb77958dc3e0bbe186a"
+    },
+    "src/main/ipc/task-charge-handlers.ts": {
+      "before": "35eaef87b7cb9a5cde867f452459f2d8827ab5bdeb0e52cfba9db4787c7440e3",
+      "after": "3dbd544b2300ecc649534b1c97f8ce2190b5d1e4c31a677ba1a2dac5e1f5c6ad"
+    },
+    "src/renderer/src/TaskWindowApp.tsx": {
+      "before": "5cf0fcc2b04e9b93e01bc9a445c4a1dcfd6a8dc9aead5c1b3359cab9d0392926",
+      "after": "cfa5b4ea7773944d191cab92e27a87c9ff4bd87432c6ceff7f196afd05c59b1b"
+    },
+    "src/renderer/src/components/Composer.tsx": {
+      "before": "a3c5033662052a679f1f6367418602cf4c3fffce12036014fc645236fd9003f2",
+      "after": "bd969a82ee08d7a572c2de0c489be4e92f514b915570ca27f5d1cb50b2b7cc88"
+    },
+    "src/renderer/src/components/composer/SessionModelPicker.tsx": {
+      "before": "37e04ac30f4488b0310e9ef7a5306d26a24d430db58af0d0899a3d0ff825a39f",
+      "after": "c1509646da08b73f5880156c85d7dd8017f7e4006c7c0e88bfba90644f15d40e"
+    },
+    "src/renderer/src/components/workbench/PendingChargeTasks.tsx": {
+      "before": null,
+      "after": "a5f996c188c103a7c15ed930d29655e1c60c822c7252102a16afe97433d3b571"
+    },
+    "src/renderer/src/components/workbench/PendingChargeTasks.css": {
+      "before": null,
+      "after": "cd9ddbb928379af64b746222f3ed4e4efb4ee3481bfa58c67722ccf48876748d"
+    }
+  },
+  "buildVerified": false,
+  "electronVerified": false
+}

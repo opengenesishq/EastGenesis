@@ -1,0 +1,86 @@
+{
+  "status": "passed",
+  "generatedAt": "2026-12-30T05:35:10.053036+00:00",
+  "scope": "Headless checks in main checkout with three files matched against the isolated patch. No packaged or desktop flow.",
+  "sourceStable": true,
+  "sources": {
+    "src/main/agent/agent-capacity-coordinator.ts": "f47986eb7edee69d7b066654398158dce289b49774a35226ce51f1582ea2b95d",
+    "src/main/agent/dag-scheduler.ts": "a2149e6170fc56a6d4c423acdf32570b54d32ad29c149b2bf2ec377df3d3f794",
+    "scripts/team-capacity-required.cjs": "b328ad8e2699f7a6b10b8fa9fe637cc9f16a142d72d69d54aef4a7c698736753"
+  },
+  "checks": [
+    {
+      "name": "capacity",
+      "code": 0,
+      "command": [
+        "node.exe",
+        "--import",
+        "tsx",
+        "scripts/team-capacity-required.cjs"
+      ],
+      "elapsedSeconds": 0.552,
+      "passed": [
+        "independent parents can resume while the first is pending",
+        "capacity freed during a scan is not lost and notifications coalesce",
+        "one failed scheduler cannot strand siblings or other parents",
+        "clear cancels pending scans and late releases cannot spend a new reservation",
+        "three parent and six child limits remain atomic",
+        "real scheduler fills six different slots immediately, later wakes the fourth parent",
+        "global wake cannot resume a restored graph before recovery has reconciled",
+        "bad counts cannot allocate or release capacity",
+        "same child in session, DAG and pending table counts once",
+        "a removed sibling is never resumed from an old snapshot",
+        "isolated branches prioritize the longest dependency chain",
+        "shared workspace keeps the original ready order",
+        "isolated direct children start together and report rejection once",
+        "shared direct children keep ordered prompts and one summary",
+        "provision retries must reacquire capacity after a waiting-state notification",
+        "a snapshot read error stops admission and a later notification can recover",
+        "late direct handoff: close",
+        "late direct handoff: ready",
+        "late direct handoff: alias",
+        "late direct handoff: nested",
+        "a late accepted summary cannot cancel a replacement plan",
+        "a fourth ready parent gets the next primary vacancy before a 33-step chain refills",
+        "under rolling arrivals one parent yields and the other two may refill",
+        "older queued parents survive reordered scans and a new arrival",
+        "removed graphs and blocked recovery do not hold primary vacancies",
+        "failed direct attempts do not reserve a turn and clear resets queued admission"
+      ],
+      "failed": 0,
+      "success": true
+    },
+    {
+      "name": "dag",
+      "code": 0,
+      "command": [
+        "node.exe",
+        "--import",
+        "tsx",
+        "scripts/team-dag-required.cjs"
+      ],
+      "elapsedSeconds": 2.951,
+      "passed": [],
+      "failed": 0,
+      "success": true
+    },
+    {
+      "name": "node-types",
+      "code": 0,
+      "command": [
+        "node.exe",
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "tsconfig.node.json",
+        "--noEmit",
+        "--incremental",
+        "false"
+      ],
+      "elapsedSeconds": 15.436,
+      "passed": [],
+      "failed": 0,
+      "success": true
+    }
+  ],
+  "scriptSha256": "39ef840f75f9d9ced5a9f9b27ff1b2d429ce37a5f97c07fe6dea94e9093b9f4c"
+}

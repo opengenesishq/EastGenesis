@@ -1,0 +1,38 @@
+{
+  "status": "passed",
+  "scope": "Offline cross-check only. No application, service or installer executed.",
+  "installer": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "staticFiles": 437,
+  "asarOutputs": 184,
+  "workers": 2,
+  "passedByKind": {
+    "ui-click": 1,
+    "task-loopback": 12,
+    "failover-loopback": 12
+  },
+  "profilePolicy": "bounded",
+  "cleanupAttemptsHistogram": {
+    "1": 24
+  },
+  "controls": {
+    "windowsFileLock": 12,
+    "validMetadata": 10,
+    "invalidMetadataRejected": 27
+  },
+  "csvFields": 144,
+  "metricGroups": 8,
+  "links": 6,
+  "digests": {
+    "audit-export.py": "5066a7e3d9a99fa36c1cca4149a6619d56d62961ba3ec482714f3b18135e83fd",
+    "r403-static.json": "edde220f364526bb4000275a4698a604957064195c9395c393c7b0c042fc9bcb",
+    "r403-all/verification.json": "ca84bee0abee17663cc2083ecce019cab9dfeb2a7173e72b492081df4df24d57",
+    "r403-all/summary.json": "e46a374bcafbe1a394e0d856123c9734dfae54aa59ea6680d6fcf6ffc0533bde",
+    "r403-combined.json": "80445293614b8395019d9d359474d2edf512673678651f43e7477202930994ab",
+    "r403-timing/report.json": "98574ad9b93fa05efbe489a7e52041ccfb0fcf9cdc51619b4cdb17352f09d9cd",
+    "r403-package-result.json": "163675cfbd22e862543a36d211892e7c924b5001daaf70dae26d91bf0620a39d",
+    "r403-report.md": "4c7247303612b68d574c8277d258e64719a1d38a863c2896c6b86a892d074b8e",
+    "r403-launch.csv": "5fc54c9aa468cdcd0c6282fd4a27b1da37a5df855d897cb6710dae3c7e383e95"
+  }
+}

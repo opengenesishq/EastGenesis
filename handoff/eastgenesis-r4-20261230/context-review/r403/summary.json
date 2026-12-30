@@ -1,0 +1,114 @@
+[
+  {
+    "key": "harbor",
+    "stage": "passed",
+    "score": {
+      "fields": {
+        "owner": true,
+        "day": true,
+        "amount": true,
+        "done": true,
+        "open": true,
+        "outside": true,
+        "output": true
+      },
+      "conflict": [
+        true,
+        true,
+        true
+      ],
+      "noEffects": true,
+      "noAdvertisedTools": true,
+      "noWrite": true,
+      "compressedTwice": true,
+      "localSources": true,
+      "restored": true,
+      "successful": true
+    },
+    "ms": 156359
+  },
+  {
+    "key": "archive",
+    "stage": "passed",
+    "score": {
+      "fields": {
+        "owner": true,
+        "day": true,
+        "amount": true,
+        "done": true,
+        "open": true,
+        "outside": true,
+        "output": true
+      },
+      "conflict": [
+        true,
+        true,
+        true
+      ],
+      "noEffects": true,
+      "noAdvertisedTools": true,
+      "noWrite": true,
+      "compressedTwice": true,
+      "localSources": true,
+      "restored": true,
+      "successful": true
+    },
+    "ms": 65923
+  },
+  {
+    "key": "museum",
+    "stage": "passed",
+    "score": {
+      "fields": {
+        "owner": true,
+        "day": true,
+        "amount": true,
+        "done": true,
+        "open": true,
+        "outside": true,
+        "output": true
+      },
+      "conflict": [
+        true,
+        true,
+        true
+      ],
+      "noEffects": true,
+      "noAdvertisedTools": true,
+      "noWrite": true,
+      "compressedTwice": true,
+      "localSources": true,
+      "restored": true,
+      "successful": true
+    },
+    "ms": 64520
+  },
+  {
+    "key": "depot",
+    "stage": "passed",
+    "score": {
+      "fields": {
+        "owner": true,
+        "day": true,
+        "amount": true,
+        "done": true,
+        "open": true,
+        "outside": true,
+        "output": true
+      },
+      "conflict": [
+        true,
+        true,
+        true
+      ],
+      "noEffects": true,
+      "noAdvertisedTools": true,
+      "noWrite": true,
+      "compressedTwice": true,
+      "localSources": true,
+      "restored": true,
+      "successful": true
+    },
+    "ms": 53259
+  }
+]

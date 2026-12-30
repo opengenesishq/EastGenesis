@@ -1,0 +1,42 @@
+{
+  "candidate": "r403",
+  "preview": true,
+  "releaseClaim": false,
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "patch": "f859e091a9a335c06d29901ae01495df02e134cb969e964457db9df739cd2f51",
+  "source": "fe16d0d68da89936b0fc669abb2441e7edf16ccdf228737aa0f1c62e72e26c13",
+  "edited": "10e7cea59589a49b7f0929d2dbe50840cb3ccbc8c78c3149f1f5f51a23bcdc93",
+  "typecheck": 0,
+  "product": 0,
+  "probes": {
+    "same-title.mjs": "864e5229f3705258b07f85fbb08f2753f8776167d7374c91b0e5762921a457cd",
+    "title-limits.mjs": "4ff12469de05c7aee948146db0693895bd3d76cb8fb509433895b50cf709a3ba"
+  },
+  "outputs": {
+    "boundary1/failed.png": "acbcd2391e274833852cfab30300e7d19706d19ab945dba0aaac7cd41fc22c69",
+    "boundary1/grouped-en-1080.png": "0ac4507af19026d9fd5f87f0bf4c6e78f5bb66a2ef4bfedaff5f1cc279f2f046",
+    "boundary1/grouped-zh-320.png": "019a2d57ea74bbb5e675c0db6aa5bed74fb2b85c7180a718b231223a1956c241",
+    "boundary1/long-en-1080.png": "ba749f0c91cd6ae75d0c2a96bea2ba147ba06657a17d44b70a4657ce61603115",
+    "boundary1/long-zh-320.png": "a06db8173d075b9f44d363ccfb591f2e3bf6c3f2475feb90caf8d33ea9189e12",
+    "boundary1/results.json": "989d4cd130a88e9d53a0394540f083a5df654aac18289290c9062907f7859200",
+    "boundary1/same-path-en-1080.png": "c420100af656f698c5cf0f285ea080e14769b90e9d3231ec7bda7181288f625c",
+    "boundary1/same-path-zh-320.png": "2d8347e243771c01856bbc7af3195df165f030a11eb119d5ff67a77e1ec69fea",
+    "boundary2/grouped-en-1080.png": "0ac4507af19026d9fd5f87f0bf4c6e78f5bb66a2ef4bfedaff5f1cc279f2f046",
+    "boundary2/grouped-zh-320.png": "019a2d57ea74bbb5e675c0db6aa5bed74fb2b85c7180a718b231223a1956c241",
+    "boundary2/long-en-1080.png": "ba749f0c91cd6ae75d0c2a96bea2ba147ba06657a17d44b70a4657ce61603115",
+    "boundary2/long-zh-320.png": "a06db8173d075b9f44d363ccfb591f2e3bf6c3f2475feb90caf8d33ea9189e12",
+    "boundary2/results.json": "cfca654ca2d1af36de14c9f033a1bc1ba89ae038747bc706638ee0d33b14148b",
+    "boundary2/same-path-en-1080.png": "c420100af656f698c5cf0f285ea080e14769b90e9d3231ec7bda7181288f625c",
+    "boundary2/same-path-zh-320.png": "2d8347e243771c01856bbc7af3195df165f030a11eb119d5ff67a77e1ec69fea",
+    "ipc2/collision-en-1080.png": "f3e441645725806b3436066f886d45290305598b345af4b138d95455d2265e6e",
+    "ipc2/collision-zh-360.png": "9d1a34a7af486c8b6f4638fa4feb978f40bc288ffaa58e84af0880eb0691be79",
+    "ipc2/repeated-en-1080.png": "d0df079f51cde4a0e51502a2b8a691e368522513c7146db599e5c272a1f5d480",
+    "ipc2/repeated-zh-360.png": "9f4fad85df60fa48d2cb7b00720afc3db94ac6468186827dcea25d3dcd7edcca",
+    "ipc2/results.json": "9f0dc195f6f0fbad46a85e4fc9ba283ff95de7451b9a8872a9d4ededf631e06b",
+    "regression2/legacy.png": "b56e669fea5f05c42691ac9786b469b19a772a418fcddcd772131a3e0a1b9624",
+    "regression2/multi.png": "cbeea714a69c55c0de21de5e9bed5e86e43e6718e8101982e68149de415a7613",
+    "regression2/north.png": "027428348e7d7c0dbff90f1b05ed5828593a2f7c3a8d2340cb51c4394781a241",
+    "regression2/results.json": "d499e017ce8fbd769e0f9bbff1a78e8dc9ea611690264a1f2134dc08cebe4d6d",
+    "regression2/south.png": "b56e669fea5f05c42691ac9786b469b19a772a418fcddcd772131a3e0a1b9624"
+  }
+}

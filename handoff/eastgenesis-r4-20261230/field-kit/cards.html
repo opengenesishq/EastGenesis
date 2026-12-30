@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>EastGenesis · 内部试用任务卡</title>
+<style>
+*{box-sizing:border-box}
+html{background:#f4f6f3;color:#1c302b;font:16px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif;overflow-wrap:anywhere}
+body{margin:0 auto;max-width:850px;padding:32px 20px}
+h1,h2,h3,p,ul{margin:0}
+h1{font-size:22px}
+nav,header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+nav{margin-bottom:18px}
+button,select{font:inherit;border:1px solid #c5d6cf;border-radius:8px;padding:7px 12px;background:white;color:#19473c}
+select{max-width:100%}
+button{background:#155546;color:white;cursor:pointer;border-color:#155546}
+label{margin-left:auto}
+:focus-visible{outline:3px solid #2674c7;outline-offset:3px}
+article{background:#fff;border:1px solid #dce4df;border-top:5px solid #185847;border-radius:16px;padding:30px 40px;margin-bottom:24px}
+header{color:#345846;font-size:14px}
+strong{font-size:20px;letter-spacing:-.5px;color:#19473c}
+h2{font-size:clamp(24px,3.7vw,32px);line-height:1.4;margin:28px 0 10px}
+.intro{color:#415851;max-width:41em}
+.col{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:26px 0;border-top:1px solid #e0e7e2;padding-top:22px}
+h3{font-size:17px;margin-bottom:8px}
+ul{padding-left:1.3em}
+li{margin:2px 0}
+li::marker{color:#267961}
+aside{background:#eef6f1;border-radius:10px;padding:16px 20px;color:#234f43}
+aside p{margin-top:3px}
+footer{font-size:14px;margin-top:20px;color:#50615e}
+@media screen and (max-width:630px){
+body{padding:16px 12px}article{padding:20px 18px}h1{width:100%}.col{grid-template-columns:1fr;gap:14px}label{margin:0}header{gap:3px}strong{width:100%}
+}
+@page{size:A4;margin:20mm 16mm}
+@media print{
+html,body{background:white;padding:0;margin:0;max-width:none}nav{display:none}
+article{border:0;border-top:3px solid #185847;border-radius:0;margin:0;padding:6mm 0 0;break-inside:avoid}
+article:not([hidden])~article:not([hidden]){break-before:page}
+aside{border:1px solid #bed8cb}header,aside{print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<nav aria-label="任务卡操作"><h1>内部试用任务卡</h1><label>显示 <select id="pick"><option value="golden-code-change">01 · 代码变更</option><option value="golden-research-report">02 · 研究报告</option><option value="golden-office-delivery">03 · Office 交付</option><option value="golden-long-running-maintenance">04 · 长程维护</option><option value="golden-team-collaboration">05 · 团队协作</option><option value="all">全部五张</option></select></label><button type="button" id="print">打印当前视图</button></nav>
+<main>
+<article id="golden-code-change" aria-labelledby="title-0">
+  <header><strong>EastGenesis</strong><span>内部试用　/　任务 01　代码变更</span></header>
+  <h2 id="title-0">修复登录超时并提交 PR</h2>
+  <p class="intro">请在允许的范围内处理问题。准备好提交时，说明你希望由谁检查哪些内容。未经额外批准，请停在本地草稿或可继续的状态。</p>
+  <div class="col">
+    <section><h3>开始前请确认已收到</h3><ul><li>代码仓库路径</li><li>超时复现步骤</li><li>验收约束</li><li>提交边界</li></ul></section>
+    <section><h3>结束时请展示</h3><ul><li>计划</li><li>隔离工作区或分支</li><li>代码改动</li><li>测试证据</li><li>差异审查</li><li>PR 或可继续状态</li></ul></section>
+  </div>
+  <aside><b>按平常的方式操作</b><p>当你第一次得到能帮助你继续判断或行动的结果时，请立即告诉主持人。遇到卡点也请直接说。结束时请指出你会接受、退回或留待确认的内容。</p></aside>
+  <footer>仅使用主持人提供的授权材料。你可以随时停止。请勿输入个人信息、凭证或客户原文。删除、付费、外发和发布均需另行授权。</footer>
+</article>
+<article id="golden-research-report" aria-labelledby="title-1">
+  <header><strong>EastGenesis</strong><span>内部试用　/　任务 02　研究报告</span></header>
+  <h2 id="title-1">分析这批资料并形成结论</h2>
+  <p class="intro">请让阅读者能够复核结论。若资料之间存在分歧，说明你能确认什么，哪些地方仍需要人判断。</p>
+  <div class="col">
+    <section><h3>开始前请确认已收到</h3><ul><li>资料目录或授权来源</li><li>研究问题</li><li>输出格式</li><li>引用要求</li></ul></section>
+    <section><h3>结束时请展示</h3><ul><li>来源清单</li><li>检索记录</li><li>分析产物</li><li>引用</li><li>人工确认点</li></ul></section>
+  </div>
+  <aside><b>按平常的方式操作</b><p>当你第一次得到能帮助你继续判断或行动的结果时，请立即告诉主持人。遇到卡点也请直接说。结束时请指出你会接受、退回或留待确认的内容。</p></aside>
+  <footer>仅使用主持人提供的授权材料。你可以随时停止。请勿输入个人信息、凭证或客户原文。删除、付费、外发和发布均需另行授权。</footer>
+</article>
+<article id="golden-office-delivery" aria-labelledby="title-2">
+  <header><strong>EastGenesis</strong><span>内部试用　/　任务 03　Office 交付</span></header>
+  <h2 id="title-2">把数据做成周报和 PPT</h2>
+  <p class="intro">请按收到的口径与模板完成交付。请说明交付文件如何继续编辑，以及哪些数字还需由人确认。</p>
+  <div class="col">
+    <section><h3>开始前请确认已收到</h3><ul><li>数据文件</li><li>指标口径</li><li>周报模板</li><li>PPT 受众和页数约束</li></ul></section>
+    <section><h3>结束时请展示</h3><ul><li>可编辑周报</li><li>可编辑 PPT</li><li>数据来源</li><li>生成步骤</li><li>质量检查</li><li>导出证据</li></ul></section>
+  </div>
+  <aside><b>按平常的方式操作</b><p>当你第一次得到能帮助你继续判断或行动的结果时，请立即告诉主持人。遇到卡点也请直接说。结束时请指出你会接受、退回或留待确认的内容。</p></aside>
+  <footer>仅使用主持人提供的授权材料。你可以随时停止。请勿输入个人信息、凭证或客户原文。删除、付费、外发和发布均需另行授权。</footer>
+</article>
+<article id="golden-long-running-maintenance" aria-labelledby="title-3">
+  <header><strong>EastGenesis</strong><span>内部试用　/　任务 04　长程维护</span></header>
+  <h2 id="title-3">每周检查依赖和失败 CI</h2>
+  <p class="intro">请把需要负责人处理的事项整理出来。只查看获准的仓库与日志，确认下次执行的安排。未经批准，请勿升级依赖或向外发送通知。</p>
+  <div class="col">
+    <section><h3>开始前请确认已收到</h3><ul><li>仓库清单</li><li>检查周期</li><li>依赖和 CI 范围</li><li>升级或升级禁止边界</li></ul></section>
+    <section><h3>结束时请展示</h3><ul><li>定时 Run</li><li>变更摘要</li><li>失败升级记录</li><li>可回放历史</li><li>待人工处理清单</li></ul></section>
+  </div>
+  <aside><b>按平常的方式操作</b><p>当你第一次得到能帮助你继续判断或行动的结果时，请立即告诉主持人。遇到卡点也请直接说。结束时请指出你会接受、退回或留待确认的内容。</p></aside>
+  <footer>仅使用主持人提供的授权材料。你可以随时停止。请勿输入个人信息、凭证或客户原文。删除、付费、外发和发布均需另行授权。</footer>
+</article>
+<article id="golden-team-collaboration" aria-labelledby="title-4">
+  <header><strong>EastGenesis</strong><span>内部试用　/　任务 05　团队协作</span></header>
+  <h2 id="title-4">让前端、后端、验证 Agent 并行推进</h2>
+  <p class="intro">请说清谁负责每一项工作，哪些结果已能使用，还有哪些条件会挡住合并。未经批准，请勿合并或发布。</p>
+  <div class="col">
+    <section><h3>开始前请确认已收到</h3><ul><li>目标和边界</li><li>前端/后端/验证任务</li><li>依赖关系</li><li>合并和发布规则</li></ul></section>
+    <section><h3>结束时请展示</h3><ul><li>WorkItem DAG</li><li>角色路由</li><li>共享证据</li><li>阻塞记录</li><li>合并门禁</li></ul></section>
+  </div>
+  <aside><b>按平常的方式操作</b><p>当你第一次得到能帮助你继续判断或行动的结果时，请立即告诉主持人。遇到卡点也请直接说。结束时请指出你会接受、退回或留待确认的内容。</p></aside>
+  <footer>仅使用主持人提供的授权材料。你可以随时停止。请勿输入个人信息、凭证或客户原文。删除、付费、外发和发布均需另行授权。</footer>
+</article>
+</main>
+<script>
+const picker=document.getElementById('pick');
+const cards=Array.from(document.querySelectorAll('article'));
+function show(){for(const card of cards)card.hidden=picker.value!=='all' && picker.value!==card.id}
+picker.addEventListener('change',show);
+document.getElementById('print').addEventListener('click',()=>window.print());
+show();
+</script>
+</body>
+</html>

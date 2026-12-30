@@ -1,0 +1,37 @@
+--- a/src/renderer/src/components/knowledge/KnowledgePanel.tsx
++++ b/src/renderer/src/components/knowledge/KnowledgePanel.tsx
+@@ -65,6 +65,17 @@
+ }
+ 
+ function Citations({ result, zh }: { result: KnowledgeAskResult; zh: boolean }): React.JSX.Element {
++  const entries = result.citationSources ?? result.sources
++  const title = (source: KnowledgeSource) => source.title?.trim() || source.docId
++  const normalize = (value: string) => value.normalize('NFC').trim().replace(/\s+/g, ' ')
++  const label = (source: KnowledgeSource) => JSON.stringify([normalize(title(source)), normalize(source.source ?? '')])
++  const first = new Map<string, string>()
++  const ambiguous = new Set<string>()
++  for (const entry of entries) {
++    const key = label(entry)
++    if (first.has(key) && first.get(key) !== entry.docId) ambiguous.add(key)
++    else first.set(key, entry.docId)
++  }
+   return (
+     <div className="knowledge-result">
+       <div className="knowledge-result-head">
+@@ -72,11 +83,14 @@
+       </div>
+       {!result.accepted ? <div className="knowledge-note">{zh ? '会话未接受该增强提问，请重试。' : 'The session did not accept the augmented question.'}</div> : null}
+       <ol className="knowledge-citations">
+-        {(result.citationSources ?? result.sources).map((source: KnowledgeSource, index: number) => (
++        {entries.map((source: KnowledgeSource, index: number) => (
+           <li key={`${source.docId}-${index}`}>
+             <span className="knowledge-citation-tag">[{index + 1}]</span>{' '}
+-            <span className="knowledge-citation-title">{source.title ?? source.docId}</span>
++            <span className="knowledge-citation-title">{title(source)}</span>
+             {source.source ? <span className="knowledge-citation-source">· {source.source}</span> : null}
++            {ambiguous.has(label(source)) ? (
++              <span className="knowledge-citation-source"> · {zh ? '文档标识' : 'Document ID'} <bdi>{source.docId}</bdi></span>
++            ) : null}
+           </li>
+         ))}
+       </ol>

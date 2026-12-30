@@ -1,0 +1,4157 @@
+{
+  "checks": [
+    {
+      "key": "concurrent-exact",
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "done",
+          "name": "c",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.4
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.4
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.2
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.4,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.2,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "4c4652243f148e1cc90e47033cb384f0296fb0de3219b8430849370dbe86bcfa"
+      }
+    },
+    {
+      "key": "interleave-overrun",
+      "overlap": {
+        "a": "reserved",
+        "b": "reserved",
+        "remaining": 0,
+        "blocked": false
+      },
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "recorded": 1.35,
+      "monthly": 1.35,
+      "passed": false,
+      "error": "peer posts while earlier completion awaits storage\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "release-wire",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.85,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.5,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "1f700a589dd32946894fb299ae7ffb794b0c19edb040fb9fb6a726f00489fd87"
+      }
+    },
+    {
+      "key": "interleave-partial",
+      "overlap": {
+        "a": "reserved",
+        "b": "reserved",
+        "remaining": 0,
+        "blocked": false
+      },
+      "results": [
+        {
+          "ok": false,
+          "reason": "ModelAttemptOperationError",
+          "message": "synthetic interrupted response"
+        },
+        {
+          "ok": true
+        }
+      ],
+      "recorded": 0.5,
+      "monthly": 1,
+      "passed": false,
+      "error": "peer posts while earlier completion awaits storage\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "failed",
+            0.2
+          ]
+        },
+        {
+          "type": "release-wire",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "failed",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptOperationError"
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          0.2
+        ],
+        [
+          "model:b",
+          "settled",
+          0.5,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "86889a4a898333f04fc6b470acc407bd511b29ce3cc64c14604813147a7f9aef"
+      }
+    },
+    {
+      "key": "interleave-unpriced",
+      "overlap": {
+        "a": "reserved",
+        "b": "reserved",
+        "remaining": 0,
+        "blocked": false
+      },
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "recorded": 0.5,
+      "monthly": 1,
+      "passed": false,
+      "error": "peer posts while earlier completion awaits storage\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "release-wire",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.5,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "3283d82194673044377d9ee65c0c7616dfd16ef1fe1b122c3fe8188a244737a3"
+      }
+    },
+    {
+      "key": "interleave-normal",
+      "overlap": {
+        "a": "reserved",
+        "b": "reserved",
+        "remaining": 0,
+        "blocked": false
+      },
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "recorded": 0.85,
+      "monthly": 0.85,
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.35
+          ]
+        },
+        {
+          "type": "release-wire",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.35
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.35,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.5,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "aa45e351f7f3cfc5d25496f38022fd3c5078d304a921948fe2ba66bbd0fcc5d8"
+      }
+    },
+    {
+      "key": "interleave-no-extra",
+      "overlap": {
+        "a": "reserved",
+        "b": "reserved",
+        "remaining": 0,
+        "blocked": false
+      },
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "recorded": 1,
+      "monthly": 1,
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "release-wire",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.5,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.5,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "7c2a352131950ce90a5a0d3413bc8e0211722f592f83bb0001b781f3f70f20f2"
+      }
+    },
+    {
+      "key": "interleave-peer-goal",
+      "overlap": {
+        "a": "reserved",
+        "b": "reserved",
+        "remaining": 0.5,
+        "blocked": false
+      },
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "recorded": 0.85,
+      "monthly": 1.35,
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "release-wire",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.85,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.5,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "fb6673ba3cbd1b47fb71b438efe13bb180572da165209ea9792e79a3dcb23507"
+      }
+    },
+    {
+      "key": "interleave-month",
+      "overlap": {
+        "a": "reserved",
+        "b": "reserved",
+        "remaining": 0.5,
+        "blocked": false,
+        "monthly": 0
+      },
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "recorded": 0.85,
+      "monthly": 1.35,
+      "passed": false,
+      "error": "peer posts while earlier completion awaits storage\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "release-wire",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.85,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.5,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "0c4325b150d980fad53718fcb72c0037812c51c72d0c9c220445b588d5e3dddc"
+      }
+    },
+    {
+      "key": "interleave-failed-save",
+      "overlap": {
+        "a": "reserved",
+        "b": "reserved",
+        "remaining": 0,
+        "blocked": false
+      },
+      "results": [
+        {
+          "ok": false,
+          "reason": "ModelAttemptPersistenceError",
+          "message": "ModelAttempt complete persistence failed: synthetic persistence failure"
+        },
+        {
+          "ok": true
+        }
+      ],
+      "recorded": 0.5,
+      "monthly": 1.35,
+      "passed": false,
+      "error": "peer posts while earlier completion awaits storage\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "release-wire",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          0.85
+        ],
+        [
+          "model:b",
+          "settled",
+          0.5,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 3,
+        "runs": 2,
+        "lastSeq": 3,
+        "lastDigest": "3091cf422733791fbf1cf220c913f7e00e9b68790d3ad9964ec9760f23b8407b"
+      }
+    },
+    {
+      "key": "after-overrun",
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.9
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.9
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "cancelled",
+            0
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "cancelled",
+            0
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_UNAFFORDABLE"
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.9,
+          null
+        ],
+        [
+          "model:b",
+          "released",
+          0,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "f1b2c0d3041938d22b7e5e99e8400bd90402c9c572fed2075ddf2adb896fe6d5"
+      }
+    },
+    {
+      "key": "unknown-receipt",
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        },
+        {
+          "type": "start",
+          "name": "c"
+        },
+        {
+          "type": "ready",
+          "name": "c"
+        },
+        {
+          "type": "send",
+          "name": "c"
+        },
+        {
+          "type": "received",
+          "name": "c"
+        },
+        {
+          "type": "begin-complete",
+          "name": "c",
+          "data": [
+            "succeeded",
+            0.75
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "c",
+          "data": [
+            "succeeded",
+            0.75
+          ]
+        },
+        {
+          "type": "done",
+          "name": "c",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.25,
+          null
+        ],
+        [
+          "model:c",
+          "settled",
+          0.75,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "71f5f28a96c6d961f98f8ebb105c6ddd6548d3980844e7ded2bb3c0067d3bb62"
+      }
+    },
+    {
+      "key": "cancel-start",
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_UNAFFORDABLE"
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "start",
+          "name": "c"
+        },
+        {
+          "type": "ready",
+          "name": "c"
+        },
+        {
+          "type": "send",
+          "name": "c"
+        },
+        {
+          "type": "received",
+          "name": "c"
+        },
+        {
+          "type": "begin-complete",
+          "name": "c",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "c",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "done",
+          "name": "c",
+          "data": true
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "released",
+          0,
+          null
+        ],
+        [
+          "model:c",
+          "settled",
+          0.1,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 2,
+        "runs": 1,
+        "lastSeq": 2,
+        "lastDigest": "95c1ad84d1ee622d79c33f426b4e5ac41bc43a870f8df5385ddc4ed71a005fa9"
+      }
+    },
+    {
+      "key": "identity-replay",
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.1,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 2,
+        "runs": 1,
+        "lastSeq": 2,
+        "lastDigest": "6aa63419ea590735e8ef8ebdcc27ddd23108727e3ec92e04935d22945d723b1a"
+      }
+    },
+    {
+      "key": "wire-mismatch",
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "cancelled",
+            0
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "cancelled",
+            0
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ROUTING_INVALID_BUDGET"
+        }
+      ],
+      "sends": 0,
+      "states": [
+        [
+          "model:a",
+          "released",
+          0,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 2,
+        "runs": 1,
+        "lastSeq": 2,
+        "lastDigest": "2ffb00f4c4aa23194cf8f178623c8e5f817498b8f11910646d2f880ce2d8cd7c"
+      }
+    },
+    {
+      "key": "overlap-eight",
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "w0"
+        },
+        {
+          "type": "start",
+          "name": "w1"
+        },
+        {
+          "type": "start",
+          "name": "w2"
+        },
+        {
+          "type": "start",
+          "name": "w3"
+        },
+        {
+          "type": "start",
+          "name": "w4"
+        },
+        {
+          "type": "ready",
+          "name": "w0"
+        },
+        {
+          "type": "send",
+          "name": "w0"
+        },
+        {
+          "type": "ready",
+          "name": "w1"
+        },
+        {
+          "type": "send",
+          "name": "w1"
+        },
+        {
+          "type": "ready",
+          "name": "w2"
+        },
+        {
+          "type": "send",
+          "name": "w2"
+        },
+        {
+          "type": "ready",
+          "name": "w3"
+        },
+        {
+          "type": "send",
+          "name": "w3"
+        },
+        {
+          "type": "ready",
+          "name": "w4"
+        },
+        {
+          "type": "send",
+          "name": "w4"
+        },
+        {
+          "type": "done",
+          "name": "w5",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        },
+        {
+          "type": "done",
+          "name": "w6",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        },
+        {
+          "type": "done",
+          "name": "w7",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        },
+        {
+          "type": "received",
+          "name": "w0"
+        },
+        {
+          "type": "received",
+          "name": "w1"
+        },
+        {
+          "type": "received",
+          "name": "w2"
+        },
+        {
+          "type": "received",
+          "name": "w3"
+        },
+        {
+          "type": "received",
+          "name": "w4"
+        },
+        {
+          "type": "begin-complete",
+          "name": "w0",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "w0",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "done",
+          "name": "w0",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "w1",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "w1",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "done",
+          "name": "w1",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "w2",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "w2",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "done",
+          "name": "w2",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "w3",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "w3",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "done",
+          "name": "w3",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "w4",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "w4",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "done",
+          "name": "w4",
+          "data": true
+        }
+      ],
+      "sends": 5,
+      "states": [
+        [
+          "model:w0",
+          "settled",
+          0.15,
+          null
+        ],
+        [
+          "model:w1",
+          "settled",
+          0.15,
+          null
+        ],
+        [
+          "model:w2",
+          "settled",
+          0.15,
+          null
+        ],
+        [
+          "model:w3",
+          "settled",
+          0.15,
+          null
+        ],
+        [
+          "model:w4",
+          "settled",
+          0.15,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 5,
+        "events": 10,
+        "runs": 5,
+        "lastSeq": 10,
+        "lastDigest": "9c37a83afcfa58367fd424771d1ae915ef4a31f92429931298a011af43b234d5"
+      }
+    },
+    {
+      "key": "decimal-exact",
+      "reserved": 1,
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "d0"
+        },
+        {
+          "type": "start",
+          "name": "d1"
+        },
+        {
+          "type": "start",
+          "name": "d2"
+        },
+        {
+          "type": "start",
+          "name": "d3"
+        },
+        {
+          "type": "ready",
+          "name": "d0"
+        },
+        {
+          "type": "send",
+          "name": "d0"
+        },
+        {
+          "type": "ready",
+          "name": "d1"
+        },
+        {
+          "type": "send",
+          "name": "d1"
+        },
+        {
+          "type": "ready",
+          "name": "d2"
+        },
+        {
+          "type": "send",
+          "name": "d2"
+        },
+        {
+          "type": "ready",
+          "name": "d3"
+        },
+        {
+          "type": "send",
+          "name": "d3"
+        },
+        {
+          "type": "received",
+          "name": "d2"
+        },
+        {
+          "type": "received",
+          "name": "d3"
+        },
+        {
+          "type": "received",
+          "name": "d0"
+        },
+        {
+          "type": "received",
+          "name": "d1"
+        },
+        {
+          "type": "begin-complete",
+          "name": "d2",
+          "data": [
+            "succeeded",
+            0.09
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "d2",
+          "data": [
+            "succeeded",
+            0.09
+          ]
+        },
+        {
+          "type": "done",
+          "name": "d2",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "d3",
+          "data": [
+            "succeeded",
+            0.01
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "d3",
+          "data": [
+            "succeeded",
+            0.01
+          ]
+        },
+        {
+          "type": "done",
+          "name": "d3",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "d0",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "d0",
+          "data": [
+            "succeeded",
+            0.5
+          ]
+        },
+        {
+          "type": "done",
+          "name": "d0",
+          "data": true
+        },
+        {
+          "type": "begin-complete",
+          "name": "d1",
+          "data": [
+            "succeeded",
+            0.4
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "d1",
+          "data": [
+            "succeeded",
+            0.4
+          ]
+        },
+        {
+          "type": "done",
+          "name": "d1",
+          "data": true
+        }
+      ],
+      "sends": 4,
+      "states": [
+        [
+          "model:d0",
+          "settled",
+          0.5,
+          null
+        ],
+        [
+          "model:d1",
+          "settled",
+          0.4,
+          null
+        ],
+        [
+          "model:d2",
+          "settled",
+          0.09,
+          null
+        ],
+        [
+          "model:d3",
+          "settled",
+          0.01,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 4,
+        "events": 8,
+        "runs": 4,
+        "lastSeq": 8,
+        "lastDigest": "dd6d77c9642e98bc57bf288a5440b38e8a0f2d73fce18d33f2851015311a151c"
+      }
+    },
+    {
+      "key": "new-admission-overrun",
+      "inFlight": {
+        "id": "goal:project:one",
+        "recordedSpentUsd": 0,
+        "accountedUsd": 0.5,
+        "reservedUsd": 0.5,
+        "reservedCount": 1,
+        "unpricedReservedCount": 0,
+        "uncertainHeldUsd": 0,
+        "uncertainCount": 0,
+        "remainingUsd": 0.5,
+        "admissionBlocked": false
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.85,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.3,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "2dafb71f83da294a7265e12a88f1dbaefa1d35bc93920dc4759fcb0d19e4deb2"
+      }
+    },
+    {
+      "key": "new-admission-fits",
+      "inFlight": {
+        "id": "goal:project:one",
+        "recordedSpentUsd": 0,
+        "accountedUsd": 0.5,
+        "reservedUsd": 0.5,
+        "reservedCount": 1,
+        "unpricedReservedCount": 0,
+        "uncertainHeldUsd": 0,
+        "uncertainCount": 0,
+        "remainingUsd": 0.5,
+        "admissionBlocked": false
+      },
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.85,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.15,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "8415b53288bf20afe33480ed093b7d7379ebdded088bff10abe1cdb36d6cb8fb"
+      }
+    },
+    {
+      "key": "new-admission-partial",
+      "inFlight": {
+        "id": "goal:project:one",
+        "recordedSpentUsd": 0,
+        "accountedUsd": 0.5,
+        "reservedUsd": 0.5,
+        "reservedCount": 1,
+        "unpricedReservedCount": 0,
+        "uncertainHeldUsd": 0,
+        "uncertainCount": 0,
+        "remainingUsd": 0.5,
+        "admissionBlocked": false
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "failed",
+            0.2
+          ]
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "failed",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptOperationError"
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          0.2
+        ],
+        [
+          "model:b",
+          "settled",
+          0.3,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "495e0ede40587fec14d15b464754fa9f791afc6f5818d7d84156976427e855ad"
+      }
+    },
+    {
+      "key": "new-admission-missing",
+      "inFlight": {
+        "id": "goal:project:one",
+        "recordedSpentUsd": 0,
+        "accountedUsd": 0.5,
+        "reservedUsd": 0.5,
+        "reservedCount": 1,
+        "unpricedReservedCount": 0,
+        "uncertainHeldUsd": 0,
+        "uncertainCount": 0,
+        "remainingUsd": 0.5,
+        "admissionBlocked": false
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.3,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "08bb317a533d89c5ace08cf2a186646a3631bd4470fd0b8bbd0927324c711c57"
+      }
+    },
+    {
+      "key": "new-admission-cancelled",
+      "inFlight": {
+        "id": "goal:project:one",
+        "recordedSpentUsd": 0,
+        "accountedUsd": 0.5,
+        "reservedUsd": 0.5,
+        "reservedCount": 1,
+        "unpricedReservedCount": 0,
+        "uncertainHeldUsd": 0,
+        "uncertainCount": 0,
+        "remainingUsd": 0.5,
+        "admissionBlocked": false
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "cancelled",
+            0.2
+          ]
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "cancelled",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptOperationError"
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          0.2
+        ],
+        [
+          "model:b",
+          "settled",
+          0.3,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "64e85d72d5eb0f1e9090874c115252a360decee94973910bbcf40d42f1ae700f"
+      }
+    },
+    {
+      "key": "new-admission-cheap",
+      "inFlight": {
+        "id": "goal:project:one",
+        "recordedSpentUsd": 0,
+        "accountedUsd": 0.5,
+        "reservedUsd": 0.5,
+        "reservedCount": 1,
+        "unpricedReservedCount": 0,
+        "uncertainHeldUsd": 0,
+        "uncertainCount": 0,
+        "remainingUsd": 0.5,
+        "admissionBlocked": false
+      },
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_UNAFFORDABLE"
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        },
+        {
+          "type": "start",
+          "name": "c"
+        },
+        {
+          "type": "ready",
+          "name": "c"
+        },
+        {
+          "type": "send",
+          "name": "c"
+        },
+        {
+          "type": "received",
+          "name": "c"
+        },
+        {
+          "type": "begin-complete",
+          "name": "c",
+          "data": [
+            "succeeded",
+            0.8
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "c",
+          "data": [
+            "succeeded",
+            0.8
+          ]
+        },
+        {
+          "type": "done",
+          "name": "c",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ],
+        [
+          "model:c",
+          "settled",
+          0.8,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "7bbdd78a764a67690cec7199e9c349d33abcc0f0613c44fd3fe8ea6546eb33f0"
+      }
+    },
+    {
+      "key": "new-admission-failed-write",
+      "inFlight": {
+        "id": "goal:project:one",
+        "recordedSpentUsd": 0,
+        "accountedUsd": 0.5,
+        "reservedUsd": 0.5,
+        "reservedCount": 1,
+        "unpricedReservedCount": 0,
+        "uncertainHeldUsd": 0,
+        "uncertainCount": 0,
+        "remainingUsd": 0.5,
+        "admissionBlocked": false
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.3
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          0.85
+        ],
+        [
+          "model:b",
+          "settled",
+          0.3,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 3,
+        "runs": 2,
+        "lastSeq": 3,
+        "lastDigest": "200704276ba30a2efe56145bc6b04244b084fbc3ab04026a95de09c513877b09"
+      }
+    },
+    {
+      "key": "cancel-while-queued",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "cancelled",
+            0.1
+          ]
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.35
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.35
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "cancelled",
+            0.1
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptOperationError"
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          0.1
+        ],
+        [
+          "model:b",
+          "settled",
+          0.35,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "b08484b35acbc89e206cc680bcaf2f8a9fecfbeeeed4ab2132d96d315d648507"
+      }
+    },
+    {
+      "key": "queued-start",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\n1 !== 0\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.45
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.45
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.85,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.45,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "23da6b3744eecc983cf8752322e2ab2f5f9752fdde4e0c9e5cedf3e9e9e48419"
+      }
+    },
+    {
+      "key": "double-cancel",
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\ntrue !== false\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "cancelled",
+            0.1
+          ]
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "cancelled",
+            0.2
+          ]
+        },
+        {
+          "type": "start",
+          "name": "c"
+        },
+        {
+          "type": "ready",
+          "name": "c"
+        },
+        {
+          "type": "send",
+          "name": "c"
+        },
+        {
+          "type": "received",
+          "name": "c"
+        },
+        {
+          "type": "begin-complete",
+          "name": "c",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "c",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "done",
+          "name": "c",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "cancelled",
+            0.1
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "cancelled",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptOperationError"
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ModelAttemptOperationError"
+        }
+      ],
+      "sends": 3,
+      "states": [
+        [
+          "model:a",
+          "unknown",
+          null,
+          0.1
+        ],
+        [
+          "model:b",
+          "unknown",
+          null,
+          0.2
+        ],
+        [
+          "model:c",
+          "settled",
+          0.1,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 3,
+        "events": 6,
+        "runs": 3,
+        "lastSeq": 6,
+        "lastDigest": "869c1042a4498149f7bcea3ade2cb5c9b7e887736fa21a7598bd3dd8fa5c608f"
+      }
+    },
+    {
+      "key": "overrun-with-room",
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.15
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.85
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.85,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.15,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "a93d7fc46802f3c5e9850750d7aec4a9cf7d3559c2065f6a1e1d19dc3d31797a"
+      }
+    },
+    {
+      "key": "durable-hold",
+      "passed": false,
+      "error": "Missing expected exception.",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.9
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.9
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "released",
+          0,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 2,
+        "runs": 1,
+        "lastSeq": 2,
+        "lastDigest": "c323d646d0d2ab04547995e5afc0d2ff098a6b9d11b552c51367866136096505"
+      }
+    },
+    {
+      "key": "throw",
+      "before": {
+        "status": "reserved",
+        "blocked": false,
+        "recorded": 0,
+        "holds": 1,
+        "unknown": 0
+      },
+      "peer": {
+        "hits": 1,
+        "accepted": true
+      },
+      "failure": "Error",
+      "afterRecovery": {
+        "recovered": 1,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.30000000000000004
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\nfalse !== true\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "Error"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.1,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 3,
+        "runs": 2,
+        "lastSeq": 3,
+        "lastDigest": "7d7477473df8aaa882e42ab0d8e6d73050e78b7f449e4bfb12e7c148cdb6fa11"
+      }
+    },
+    {
+      "key": "nan",
+      "before": {
+        "status": "unknown",
+        "blocked": true,
+        "recorded": 0,
+        "holds": 0,
+        "unknown": 1
+      },
+      "peer": {
+        "hits": 0,
+        "accepted": false
+      },
+      "failure": "ModelAttemptPersistenceError",
+      "afterRecovery": {
+        "recovered": 0,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.2
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'started'\n- 'succeeded'\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 1,
+        "runs": 1,
+        "lastSeq": 1,
+        "lastDigest": "fc7534b9600b22fd3796fe1a7266ef1f15777f4c76167b76650f01db7723c010"
+      }
+    },
+    {
+      "key": "infinite",
+      "before": {
+        "status": "unknown",
+        "blocked": true,
+        "recorded": 0,
+        "holds": 0,
+        "unknown": 1
+      },
+      "peer": {
+        "hits": 0,
+        "accepted": false
+      },
+      "failure": "ModelAttemptPersistenceError",
+      "afterRecovery": {
+        "recovered": 0,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.2
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'started'\n- 'succeeded'\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 1,
+        "runs": 1,
+        "lastSeq": 1,
+        "lastDigest": "ad8f1adaa5569dee5ca36687bd26da10ad06f58ffe6da314482ab17648ab414d"
+      }
+    },
+    {
+      "key": "negative",
+      "before": {
+        "status": "unknown",
+        "blocked": true,
+        "recorded": 0,
+        "holds": 0,
+        "unknown": 1
+      },
+      "peer": {
+        "hits": 0,
+        "accepted": false
+      },
+      "failure": "ModelAttemptPersistenceError",
+      "afterRecovery": {
+        "recovered": 0,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.2
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'started'\n- 'succeeded'\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            -0.99
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 1,
+        "runs": 1,
+        "lastSeq": 1,
+        "lastDigest": "5453152810ed432a6c3cd1564e3797130a8f1482f728179775814691232a5e51"
+      }
+    },
+    {
+      "key": "undefined",
+      "before": {
+        "status": "unknown",
+        "blocked": true,
+        "recorded": 0,
+        "holds": 0,
+        "unknown": 1
+      },
+      "peer": {
+        "hits": 0,
+        "accepted": false
+      },
+      "failure": "none",
+      "afterRecovery": {
+        "recovered": 0,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.2
+      },
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            null
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": true
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 2,
+        "runs": 1,
+        "lastSeq": 2,
+        "lastDigest": "77009741cc089c4d9096a738c03be2b4527d6543acc915705ec0f12c230de434"
+      }
+    },
+    {
+      "key": "sql-write",
+      "before": {
+        "status": "unknown",
+        "blocked": true,
+        "recorded": 0,
+        "holds": 0,
+        "unknown": 1
+      },
+      "peer": {
+        "hits": 0,
+        "accepted": false
+      },
+      "failure": "ModelAttemptPersistenceError",
+      "afterRecovery": {
+        "recovered": 0,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.2
+      },
+      "passed": true,
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": "ROUTING_BUDGET_EXHAUSTED"
+        }
+      ],
+      "sends": 1,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 1,
+        "events": 1,
+        "runs": 1,
+        "lastSeq": 1,
+        "lastDigest": "d10dad791d34446ba3ff9de693e6df1561df5e6701410b831cffc5e82ed229e0"
+      }
+    },
+    {
+      "key": "budget-write",
+      "before": {
+        "status": "reserved",
+        "blocked": false,
+        "recorded": 0,
+        "holds": 1,
+        "unknown": 0
+      },
+      "peer": {
+        "hits": 1,
+        "accepted": true
+      },
+      "failure": "ModelAttemptPersistenceError",
+      "newProcess": {
+        "seen": [
+          1,
+          0
+        ],
+        "status": "unknown"
+      },
+      "afterRecovery": {
+        "recovered": 1,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.30000000000000004
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\nfalse !== true\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.2
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.1,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "0d99242df47779869725f6056559f7dd9772af4ac01bc7e564d9d459c840b17b"
+      }
+    },
+    {
+      "key": "partial-budget",
+      "before": {
+        "status": "reserved",
+        "blocked": false,
+        "recorded": 0,
+        "holds": 1,
+        "unknown": 0
+      },
+      "peer": {
+        "hits": 1,
+        "accepted": true
+      },
+      "failure": "ModelAttemptPersistenceError",
+      "newProcess": {
+        "seen": [
+          1,
+          0
+        ],
+        "status": "unknown"
+      },
+      "afterRecovery": {
+        "recovered": 1,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.30000000000000004
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\nfalse !== true\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "failed",
+            0.2
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "a",
+          "data": [
+            "failed",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.1,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 4,
+        "runs": 2,
+        "lastSeq": 4,
+        "lastDigest": "38a5c40fd42f2036d69852172bfc6670ac66a4973d6f71b883eeea46dc32f3a6"
+      }
+    },
+    {
+      "key": "both-fail",
+      "before": {
+        "status": "reserved",
+        "blocked": false,
+        "recorded": 0,
+        "holds": 1,
+        "unknown": 0
+      },
+      "peer": {
+        "hits": 1,
+        "accepted": true
+      },
+      "failure": "ModelAttemptPersistenceError",
+      "newProcess": {
+        "seen": [
+          1,
+          0
+        ],
+        "status": "unknown"
+      },
+      "afterRecovery": {
+        "recovered": 1,
+        "a": "unknown",
+        "blocked": true,
+        "known": 0.30000000000000004
+      },
+      "passed": false,
+      "error": "Expected values to be strictly equal:\n\nfalse !== true\n",
+      "events": [
+        {
+          "type": "start",
+          "name": "a"
+        },
+        {
+          "type": "ready",
+          "name": "a"
+        },
+        {
+          "type": "send",
+          "name": "a"
+        },
+        {
+          "type": "received",
+          "name": "a"
+        },
+        {
+          "type": "begin-complete",
+          "name": "a",
+          "data": [
+            "succeeded",
+            0.2
+          ]
+        },
+        {
+          "type": "done",
+          "name": "a",
+          "data": "ModelAttemptPersistenceError"
+        },
+        {
+          "type": "start",
+          "name": "b"
+        },
+        {
+          "type": "ready",
+          "name": "b"
+        },
+        {
+          "type": "send",
+          "name": "b"
+        },
+        {
+          "type": "received",
+          "name": "b"
+        },
+        {
+          "type": "begin-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "durable-complete",
+          "name": "b",
+          "data": [
+            "succeeded",
+            0.1
+          ]
+        },
+        {
+          "type": "done",
+          "name": "b",
+          "data": true
+        }
+      ],
+      "sends": 2,
+      "states": [
+        [
+          "model:a",
+          "settled",
+          0.2,
+          null
+        ],
+        [
+          "model:b",
+          "settled",
+          0.1,
+          null
+        ]
+      ],
+      "attempts": {
+        "valid": true,
+        "attempts": 2,
+        "events": 3,
+        "runs": 2,
+        "lastSeq": 3,
+        "lastDigest": "413c930ab837249109759e6b98d2aaa8bfc5bdbd24449bea41362ee5a1a022a9"
+      }
+    }
+  ],
+  "failed": [
+    "interleave-overrun",
+    "interleave-partial",
+    "interleave-unpriced",
+    "interleave-month",
+    "interleave-failed-save",
+    "new-admission-overrun",
+    "new-admission-partial",
+    "new-admission-missing",
+    "new-admission-cancelled",
+    "new-admission-failed-write",
+    "cancel-while-queued",
+    "queued-start",
+    "double-cancel",
+    "durable-hold",
+    "throw",
+    "nan",
+    "infinite",
+    "negative",
+    "budget-write",
+    "partial-budget",
+    "both-fail"
+  ],
+  "accepted": 69,
+  "external": 0
+}

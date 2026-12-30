@@ -1,0 +1,282 @@
+{
+  "checks": [
+    {
+      "label": "en-dark current preview ready",
+      "ok": true
+    },
+    {
+      "label": "en-dark just before deadline",
+      "ok": true
+    },
+    {
+      "label": "en-dark old consent and controls gone",
+      "ok": true
+    },
+    {
+      "label": "en-dark no automatic refresh or submission and fits width",
+      "ok": true
+    },
+    {
+      "label": "en-dark backwards correction does not revive",
+      "ok": true
+    },
+    {
+      "label": "en-dark one explicit refresh even on double click",
+      "ok": true
+    },
+    {
+      "label": "en-dark keeps draft and clears consent",
+      "ok": true
+    },
+    {
+      "label": "en-dark no broader sharing on refresh",
+      "ok": true
+    },
+    {
+      "label": "en-dark no empty checked-controls grant",
+      "ok": true
+    },
+    {
+      "label": "en-dark picking requires new approval",
+      "ok": true
+    },
+    {
+      "label": "en-dark double activation sends one fresh scoped request to stub",
+      "ok": true
+    },
+    {
+      "label": "en-dark no unverified retry during a pending send",
+      "ok": true
+    },
+    {
+      "label": "en-dark failed handoff requires fresh selection",
+      "ok": true
+    },
+    {
+      "label": "en-dark no draft loss or old consent after reselect",
+      "ok": true
+    },
+    {
+      "label": "zh-light current preview ready",
+      "ok": true
+    },
+    {
+      "label": "zh-light just before deadline",
+      "ok": true
+    },
+    {
+      "label": "zh-light old consent and controls gone",
+      "ok": true
+    },
+    {
+      "label": "zh-light no automatic refresh or submission and fits width",
+      "ok": true
+    },
+    {
+      "label": "zh-light backwards correction does not revive",
+      "ok": true
+    },
+    {
+      "label": "zh-light one explicit refresh even on double click",
+      "ok": true
+    },
+    {
+      "label": "zh-light keeps draft and clears consent",
+      "ok": true
+    },
+    {
+      "label": "zh-light no broader sharing on refresh",
+      "ok": true
+    },
+    {
+      "label": "zh-light no empty checked-controls grant",
+      "ok": true
+    },
+    {
+      "label": "zh-light picking requires new approval",
+      "ok": true
+    },
+    {
+      "label": "zh-light double activation sends one fresh scoped request to stub",
+      "ok": true
+    },
+    {
+      "label": "zh-light no unverified retry during a pending send",
+      "ok": true
+    },
+    {
+      "label": "zh-light failed handoff requires fresh selection",
+      "ok": true
+    },
+    {
+      "label": "zh-light no draft loss or old consent after reselect",
+      "ok": true
+    },
+    {
+      "label": "zh-dark current preview ready",
+      "ok": true
+    },
+    {
+      "label": "zh-dark just before deadline",
+      "ok": true
+    },
+    {
+      "label": "zh-dark old consent and controls gone",
+      "ok": true
+    },
+    {
+      "label": "zh-dark no automatic refresh or submission and fits width",
+      "ok": true
+    },
+    {
+      "label": "zh-dark backwards correction does not revive",
+      "ok": true
+    },
+    {
+      "label": "zh-dark one explicit refresh even on double click",
+      "ok": true
+    },
+    {
+      "label": "zh-dark keeps draft and clears consent",
+      "ok": true
+    },
+    {
+      "label": "zh-dark no broader sharing on refresh",
+      "ok": true
+    },
+    {
+      "label": "zh-dark no empty checked-controls grant",
+      "ok": true
+    },
+    {
+      "label": "zh-dark picking requires new approval",
+      "ok": true
+    },
+    {
+      "label": "zh-dark double activation sends one fresh scoped request to stub",
+      "ok": true
+    },
+    {
+      "label": "zh-dark no unverified retry during a pending send",
+      "ok": true
+    },
+    {
+      "label": "zh-dark failed handoff requires fresh selection",
+      "ok": true
+    },
+    {
+      "label": "zh-dark no draft loss or old consent after reselect",
+      "ok": true
+    },
+    {
+      "label": "en-light current preview ready",
+      "ok": true
+    },
+    {
+      "label": "en-light just before deadline",
+      "ok": true
+    },
+    {
+      "label": "en-light old consent and controls gone",
+      "ok": true
+    },
+    {
+      "label": "en-light no automatic refresh or submission and fits width",
+      "ok": true
+    },
+    {
+      "label": "en-light backwards correction does not revive",
+      "ok": true
+    },
+    {
+      "label": "en-light one explicit refresh even on double click",
+      "ok": true
+    },
+    {
+      "label": "en-light keeps draft and clears consent",
+      "ok": true
+    },
+    {
+      "label": "en-light no broader sharing on refresh",
+      "ok": true
+    },
+    {
+      "label": "en-light no empty checked-controls grant",
+      "ok": true
+    },
+    {
+      "label": "en-light picking requires new approval",
+      "ok": true
+    },
+    {
+      "label": "en-light double activation sends one fresh scoped request to stub",
+      "ok": true
+    },
+    {
+      "label": "en-light no unverified retry during a pending send",
+      "ok": true
+    },
+    {
+      "label": "en-light failed handoff requires fresh selection",
+      "ok": true
+    },
+    {
+      "label": "en-light no draft loss or old consent after reselect",
+      "ok": true
+    },
+    {
+      "label": "zh active local practice uses its own deadline",
+      "ok": true
+    },
+    {
+      "label": "zh one-control grant starts fresh",
+      "ok": true
+    },
+    {
+      "label": "zh expired step cannot turn into a multi-control refresh",
+      "ok": true
+    },
+    {
+      "label": "zh selecting again clears one-step command",
+      "ok": true
+    },
+    {
+      "label": "en active local practice uses its own deadline",
+      "ok": true
+    },
+    {
+      "label": "en one-control grant starts fresh",
+      "ok": true
+    },
+    {
+      "label": "en expired step cannot turn into a multi-control refresh",
+      "ok": true
+    },
+    {
+      "label": "en selecting again clears one-step command",
+      "ok": true
+    },
+    {
+      "label": "late click before timer runs has no IPC side effect",
+      "ok": true
+    },
+    {
+      "label": "failed refresh removes stale controls",
+      "ok": true
+    },
+    {
+      "label": "future capture rejected",
+      "ok": true
+    },
+    {
+      "label": "normal expiration without focus or input",
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": true,
+  "browser": "Chrome/159.0.8154.113",
+  "scope": "Offline real renderer. All windows, timestamps and submission IPC are local fixtures.",
+  "forbidden": []
+}

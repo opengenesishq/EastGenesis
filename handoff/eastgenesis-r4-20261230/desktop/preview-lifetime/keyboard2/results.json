@@ -1,0 +1,462 @@
+{
+  "checks": [
+    {
+      "label": "zh light 360 window semantics, accessible name and no nested actions",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 window reachable using Tab",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 window focus visible",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 named window action",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 open once",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 named control action",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 control semantics, accessible name and no nested actions",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 preview describes list alternative",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 no preselection or start",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 inner control reachable using Tab",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 control focus visible",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 keyboard selects once, remains focused",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 other key deselects once",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 nested image hit picks smallest, same as keyboard",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 independent sharing checkbox",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 unsharing clears pointer without action",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 filter match",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 filtered control reachable",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 keyboard reselects and checks the matching control",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 disabled during local monitoring",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 disabled preview cannot switch selection",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 return with Tab",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 no dispatch or desktop action",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 window semantics, accessible name and no nested actions",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 window reachable using Tab",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 window focus visible",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 named window action",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 open once",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 named control action",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 control semantics, accessible name and no nested actions",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 preview describes list alternative",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 no preselection or start",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 inner control reachable using Tab",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 control focus visible",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 keyboard selects once, remains focused",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 other key deselects once",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 nested image hit picks smallest, same as keyboard",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 independent sharing checkbox",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 unsharing clears pointer without action",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 filter match",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 filtered control reachable",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 keyboard reselects and checks the matching control",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 disabled during local monitoring",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 disabled preview cannot switch selection",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 return with Tab",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 no dispatch or desktop action",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 window semantics, accessible name and no nested actions",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 window reachable using Tab",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 window focus visible",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 named window action",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 open once",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 named control action",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 control semantics, accessible name and no nested actions",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 preview describes list alternative",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 no preselection or start",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 inner control reachable using Tab",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 control focus visible",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 keyboard selects once, remains focused",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 other key deselects once",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 nested image hit picks smallest, same as keyboard",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 independent sharing checkbox",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 unsharing clears pointer without action",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 filter match",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 filtered control reachable",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 keyboard reselects and checks the matching control",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 disabled during local monitoring",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 disabled preview cannot switch selection",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 return with Tab",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 no dispatch or desktop action",
+      "ok": true
+    },
+    {
+      "label": "en light 360 window semantics, accessible name and no nested actions",
+      "ok": true
+    },
+    {
+      "label": "en light 360 window reachable using Tab",
+      "ok": true
+    },
+    {
+      "label": "en light 360 window focus visible",
+      "ok": true
+    },
+    {
+      "label": "en light 360 named window action",
+      "ok": true
+    },
+    {
+      "label": "en light 360 open once",
+      "ok": true
+    },
+    {
+      "label": "en light 360 named control action",
+      "ok": true
+    },
+    {
+      "label": "en light 360 control semantics, accessible name and no nested actions",
+      "ok": true
+    },
+    {
+      "label": "en light 360 preview describes list alternative",
+      "ok": true
+    },
+    {
+      "label": "en light 360 no preselection or start",
+      "ok": true
+    },
+    {
+      "label": "en light 360 inner control reachable using Tab",
+      "ok": true
+    },
+    {
+      "label": "en light 360 control focus visible",
+      "ok": true
+    },
+    {
+      "label": "en light 360 keyboard selects once, remains focused",
+      "ok": true
+    },
+    {
+      "label": "en light 360 other key deselects once",
+      "ok": true
+    },
+    {
+      "label": "en light 360 nested image hit picks smallest, same as keyboard",
+      "ok": true
+    },
+    {
+      "label": "en light 360 independent sharing checkbox",
+      "ok": true
+    },
+    {
+      "label": "en light 360 unsharing clears pointer without action",
+      "ok": true
+    },
+    {
+      "label": "en light 360 filter match",
+      "ok": true
+    },
+    {
+      "label": "en light 360 filtered control reachable",
+      "ok": true
+    },
+    {
+      "label": "en light 360 keyboard reselects and checks the matching control",
+      "ok": true
+    },
+    {
+      "label": "en light 360 disabled during local monitoring",
+      "ok": true
+    },
+    {
+      "label": "en light 360 disabled preview cannot switch selection",
+      "ok": true
+    },
+    {
+      "label": "en light 360 return with Tab",
+      "ok": true
+    },
+    {
+      "label": "en light 360 no dispatch or desktop action",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 filter after entering preview",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 restore original window on back",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 filter after entering preview",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 restore original window on back",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 filter after entering preview",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 restore original window on back",
+      "ok": true
+    },
+    {
+      "label": "en light 360 filter after entering preview",
+      "ok": true
+    },
+    {
+      "label": "en light 360 restore original window on back",
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": true,
+  "browser": "Chrome/159.0.8154.113",
+  "scope": "Real keyboard input in offline Chromium, simulated application windows. No access to desktop, audio or providers.",
+  "inputs": {
+    "scripts/desktop-assist-keyboard-required.mjs": "7f198f672c5c96e7872fec92e4707d78781e3d1325da5b601e1553ad3e6ca3b3",
+    "scripts/fixtures/desktop-renderer.mjs": "3bb4051184b148ae138f204652fe768eec548a15ff2c7839b51193c93f2024f0",
+    "src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx": "7094cecfb585538d8d9a0274dc07fc96492ae5bd33f4dd1f063376750735e2ae",
+    "src/renderer/src/components/desktop-assist/desktop-assist.css": "be0e38544a5bf7715199da7a99a693f4d00d12c3278c62421262d97382cffbb9",
+    "src/renderer/src/design-system/components/Button.tsx": "5adee27e2d7e1095e4109c83453e1753108dcfd5bc2c7bf783b091d8d77409a6",
+    "src/renderer/src/design-system/components.css": "dcb46c479f95d4779709f7ec1dcef16a11e5be42013519c0dbd838a6e5f74c25",
+    "src/renderer/src/styles.css": "6a801490fff49cad2c60c99fdc4a17e4b34da0ceb1e03fba7900f0a73d1a2a74",
+    "src/renderer/src/design-system/design-tokens.css": "635f280bf1676f74d73b1e558ccdee16bbee24cd2bee2af80451b144efbb71bd"
+  },
+  "transitions": [
+    {
+      "label": "zh light 360 filter after entering preview",
+      "actual": "INPUT",
+      "ok": true
+    },
+    {
+      "label": "zh light 360 restore original window on back",
+      "actual": "BUTTON",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 filter after entering preview",
+      "actual": "INPUT",
+      "ok": true
+    },
+    {
+      "label": "en dark 1080 restore original window on back",
+      "actual": "BUTTON",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 filter after entering preview",
+      "actual": "INPUT",
+      "ok": true
+    },
+    {
+      "label": "zh dark 1080 restore original window on back",
+      "actual": "BUTTON",
+      "ok": true
+    },
+    {
+      "label": "en light 360 filter after entering preview",
+      "actual": "INPUT",
+      "ok": true
+    },
+    {
+      "label": "en light 360 restore original window on back",
+      "actual": "BUTTON",
+      "ok": true
+    }
+  ],
+  "forbidden": []
+}

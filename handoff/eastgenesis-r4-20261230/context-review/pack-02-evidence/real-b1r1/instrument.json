@@ -1,0 +1,22 @@
+{
+  "mode": "real",
+  "tag": "pack02b1r1",
+  "collectorExit": 0,
+  "ms": 205125,
+  "inputs": 2238,
+  "outputs": 184,
+  "input": "695b9f268c7670dcb064a72cad6cb1c5d89ef906b6af54b4c72f176327e53937",
+  "output": "0f3ea5b203486b52bbec5239b0e2f1a01d130a36f388797029bb2d646bc08e92",
+  "collector": "4b2b9e5e85474a0aaadfbcd49641d31dd695fda0fb103050c54a118bd3017d37",
+  "sources": {
+    "scripts/context-fidelity-loopback-required.cjs": "a5f4cf8d0097b674081f4d92bdcc082b75573c97c64591d68c1d84a743534078",
+    "scripts/local-inference-lab.cjs": "8e78af2368ffa5a22738e17b207765728fbfa3170d0a34b33c38079bc153ee6a",
+    "scripts/session-restart-loopback-required.cjs": "b845df40e9c51014ac63cac0d4053a384e3be5944a9c6645955133901c638593",
+    "scripts/workbench-continuity-local-model.cjs": "48ece89997912cc0576ee17f8b76b53f8cb104751f432a352de3b6d566aa2d64"
+  },
+  "incremental": [
+    "collect.cjs",
+    "tasks.json"
+  ],
+  "registration": "a907a4eb825eaafaa72582a89bdd95aa131093ea1aa6e5354c5b4c3d063d75c1"
+}

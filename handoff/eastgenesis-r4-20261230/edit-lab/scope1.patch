@@ -1,0 +1,49 @@
+--- a/src/main/agent/code-edit-review.ts
++++ b/src/main/agent/code-edit-review.ts
+@@ -53,7 +53,7 @@
+     /\b(?:only\s+(?:change|edit|replace|modify)|(?:change|edit|replace|modify)\s+only)\s+(?:the\s+)?(?:single[- ]line|one[- ]line)\s+return\s+expression\s+(?:in|of|for)\s+each\s+file\b/i.test(instruction)
+ }
+ 
+-export type EditStep = { path: string; action: 'inspect' | 'change' | 'verify'; page: number; singleReturn?: boolean; uniqueLine?: boolean }
++export type EditStep = { path: string; action: 'inspect' | 'change' | 'verify'; page: number; singleReturn?: boolean; uniqueLine?: boolean; parametersOnly?: boolean }
+ 
+ /** Select from the already permitted catalogue. No forced tool_choice, no
+  * provider-specific fields and no path taken from a previous model call. */
+@@ -68,10 +68,16 @@
+       .filter(([key]) => key !== 'dry_run'))
+     const required = read ? ['path'] : (input.required as string[] ?? [])
+     const file = JSON.stringify(step.path)
++    // Keep the prompt independent of all source text, even on a correction.
++    const local = step.singleReturn && step.uniqueLine && step.parametersOnly
+     const description = read
+       ? (step.action === 'verify' ? 'The change succeeded. Read the saved file now to verify it: ' :
+         'Read this source file now before changing it: ') + file +
+         (step.page > 1 ? ' Continue with page ' + step.page + '.' : '') + ' Call read_file once. Do not give a final answer yet.'
++      : local
++      ? 'Edit one return line in ' + file + '. Only implement the step described by THIS function. ' +
++        'Use only its own parameters as inputs. For a pipeline, consume the previous result as given. ' +
++        'Do not repeat earlier steps or use variables from other files. Preserve the original indentation and line ending. Then read back.'
+       : step.singleReturn && step.uniqueLine
+       ? 'Edit ' + file + ' now. Copy one return line exactly, without a newline or surrounding code. ' +
+         'Check which requirements the original expression already meets. Keep those operations. ' +
+@@ -87,7 +93,9 @@
+       properties.replacements = { type: 'array', minItems: 1, maxItems: 1, items: {
+         type: 'object', additionalProperties: false, required: ['old_str', 'new_str'], properties: {
+           old_str: { type: 'string', ...line, description: '完整原行' },
+-          new_str: { type: 'string', ...line, description: step.uniqueLine
++          new_str: { type: 'string', ...line, description: local
++            ? '保留缩进的完整新行。只用当前函数签名里的输入。分步处理时，上一步的结果已作为值传入，直接用它完成这一步。'
++            : step.uniqueLine
+             ? '保留缩进的完整新行。复用原式中正确的部分，只补缺失的操作。要求原样保留的字符无需处理，数量和顺序不变。'
+             : '保留缩进的新行' }
+         }
+--- a/src/main/native-tool-runtime.ts
++++ b/src/main/native-tool-runtime.ts
+@@ -271,6 +271,7 @@
+     const read = this.fileReads.get(run,this.meta.cwd,path)
+     return { path, action: review ? 'verify' : read ? 'change' : 'inspect',
+       singleReturn: this.singleReturn && /\.[cm]?[jt]sx?$/i.test(path),
++      parametersOnly: this.parametersOnly,
+       uniqueLine: this.returnAnchor?.path === path && this.returnAnchor.run === run && this.returnAnchor.digest === read,
+       page: run ? this.fileReads.nextPage(run,this.meta.cwd,path) ?? 1 : 1 }
+   }

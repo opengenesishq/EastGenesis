@@ -1,0 +1,768 @@
+{
+  "status": "passed",
+  "stage": "complete",
+  "mode": "local unsigned, no install, no publishing",
+  "scope": "Extracted payload, local synthetic UI gates. No install or release acceptance.",
+  "workers": 2,
+  "start": 1,
+  "rounds": 12,
+  "runs": [
+    {
+      "kind": "ui-click",
+      "round": 1,
+      "status": "passed",
+      "testSha256": "adeb5ecf2417a25fd72f5de8cf73515a36dd5e1f32234b7bc0b4cbf904458939",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 3346,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 14,
+      "ms": 8766
+    },
+    {
+      "kind": "task-loopback",
+      "round": 1,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14984
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 1,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14859
+    },
+    {
+      "kind": "task-loopback",
+      "round": 2,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14766
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 2,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 12735
+    },
+    {
+      "kind": "task-loopback",
+      "round": 3,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14437
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 3,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14094
+    },
+    {
+      "kind": "task-loopback",
+      "round": 4,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14781
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 4,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 13579
+    },
+    {
+      "kind": "task-loopback",
+      "round": 5,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14125
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 5,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 13156
+    },
+    {
+      "kind": "task-loopback",
+      "round": 6,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14250
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 6,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 13422
+    },
+    {
+      "kind": "task-loopback",
+      "round": 7,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 15016
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 7,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14110
+    },
+    {
+      "kind": "task-loopback",
+      "round": 8,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14891
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 8,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 13719
+    },
+    {
+      "kind": "task-loopback",
+      "round": 9,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 12360
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 9,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 12375
+    },
+    {
+      "kind": "task-loopback",
+      "round": 10,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 12453
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 10,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 12265
+    },
+    {
+      "kind": "task-loopback",
+      "round": 11,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 13828
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 11,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 12907
+    },
+    {
+      "kind": "task-loopback",
+      "round": 12,
+      "status": "passed",
+      "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2988,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 5,
+      "officeArtifact": {
+        "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+        "bytes": 9012,
+        "zipVerified": true
+      },
+      "requestPaths": [
+        "GET /v1/models",
+        "POST /v1/chat/completions",
+        "POST /v1/chat/completions"
+      ],
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 14250
+    },
+    {
+      "kind": "failover-loopback",
+      "round": 12,
+      "status": "passed",
+      "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+      "exit": 0,
+      "logAudit": {
+        "bytesScanned": 2364,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 1,
+        "localeWarnings": 0
+      },
+      "loopbackGuard": true,
+      "checksPassed": 6,
+      "requestPaths": {
+        "primary": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ],
+        "fallback": [
+          "GET /v1/models",
+          "POST /v1/chat/completions"
+        ]
+      },
+      "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+      "cleanupAttempts": 1,
+      "profileRemoved": true,
+      "ms": 13203
+    }
+  ],
+  "scriptSHA256": {
+    "verify.py": "f578f7bda7b8d585a123ae77dae37318c855528b90ed04b0ee71927ad3bd92a8",
+    "verify-asar.cjs": "c8460595ff238afbf16a4c53da4e76a10abceba05b537dedd7c7417a4a8879f1",
+    "journeys.py": "d98f463960440e6363f7777182a6e609d2ee34df08e7129f4991995644a594c6",
+    "local-launch.cjs": "2eccb1d0071458367c0a2d756c58e2087fdb064b1ddee17f7644fbf5a1c6e4cf"
+  },
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "manifestSHA256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "inputs": 2238,
+  "outputs": 184,
+  "support": 75,
+  "version": "0.1.9",
+  "artifacts": {
+    "dist/EastGenesis Setup 0.1.9.exe": {
+      "size": 146723950,
+      "sha256": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd"
+    },
+    "dist/win-unpacked/EastGenesis.exe": {
+      "size": 246045184,
+      "sha256": "5b776673945009069534132729909493db84ccc20242d8248c06452370b48a44"
+    },
+    "dist/win-unpacked/resources/app.asar": {
+      "size": 165706995,
+      "sha256": "3caa1184c841e02dbb2b8a3104e8ebde375c402cf3941db3ffe3753c950dcfb5"
+    }
+  },
+  "installer": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+  "packageResultSHA256": "163675cfbd22e862543a36d211892e7c924b5001daaf70dae26d91bf0620a39d",
+  "fileCount": 437,
+  "payloadGroupDigest": "9294cecc1e9a9dd2368476808eaebf9e8f86f21e9548492542783626811546ff",
+  "locales": [
+    "locales/en-GB.pak",
+    "locales/en-US.pak",
+    "locales/zh-CN.pak",
+    "locales/zh-TW.pak"
+  ],
+  "inPackage": {
+    "matchedOutputs": 184,
+    "main": "out/main/index.js",
+    "version": "0.1.9"
+  },
+  "unchanged": true,
+  "ms": 198016,
+  "passed": 25
+}

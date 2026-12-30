@@ -1,0 +1,90 @@
+{
+  "preview": true,
+  "synthetic": true,
+  "releaseClaim": false,
+  "candidate": "r403",
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "origin": {
+    "src/shared/knowledge-corpus.ts": "0272cf9596a6b4e93ed10223f26d49ce14b0e87e18973a15509fa5a5fd383041",
+    "src/main/project-workspace/project-knowledge-search.ts": "008cb1ac8db877146086a0d2f406846b0edc6094d75e5d8db7b01506f3f7dd5e"
+  },
+  "edits": {
+    "src/shared/knowledge-corpus.ts": "f906f8388e36b461120873a1edcd9bf179ed9636dece0cd378c6394c2a47e262",
+    "src/main/project-workspace/project-knowledge-search.ts": "a4a276557557fd5527e0340d2d115fba4c9deec6be7520e6488c61483dd9db2d"
+  },
+  "patch": "b54454906015faa0bd046fc4b8ffcb99014741923610c49f7ac6e20ed995e553",
+  "inputs": {
+    "cases.json": "e100b21250284fe1c118f7aabe2e7e2c92bdd37b0fa3fbe3505aec7a02e5d8c0",
+    "run.cjs": "d12aa230ef5421dc90087200eb6804782bc8b20db8c99d564458e47c458c4b3a",
+    "score.py": "9a0d4b67668d6b18b8a4f6b0ce497883c0b4dc664d8292d10de7e2c5161856e4"
+  },
+  "result": {
+    "fixture": "e100b21250284fe1c118f7aabe2e7e2c92bdd37b0fa3fbe3505aec7a02e5d8c0",
+    "questions": 24,
+    "stableAcrossNodeRestart": true,
+    "phases": [
+      "seed",
+      "reopen"
+    ],
+    "requestsPerProcess": 40,
+    "deniedCrossSessionPerProcess": 2,
+    "scores": {
+      "session": {
+        "expectedCount": 20,
+        "hitCount": 20,
+        "answerable": 18,
+        "top1": 18,
+        "complete": 18,
+        "relevant": 20,
+        "citations": 28,
+        "emptyForNoAnswer": 4,
+        "staleFirst": 0,
+        "staleAny": 1,
+        "replacedAny": 0,
+        "foreignAny": 0,
+        "unanswerable": 6,
+        "requests": 20,
+        "incomplete": [],
+        "extraForNoAnswer": [
+          "Q19",
+          "Q23"
+        ],
+        "staleCases": [
+          "Q10"
+        ]
+      },
+      "project": {
+        "expectedCount": 20,
+        "hitCount": 19,
+        "answerable": 18,
+        "top1": 18,
+        "complete": 17,
+        "relevant": 19,
+        "citations": 25,
+        "emptyForNoAnswer": 4,
+        "staleFirst": 0,
+        "staleAny": 1,
+        "replacedAny": 0,
+        "foreignAny": 0,
+        "unanswerable": 6,
+        "requests": 20,
+        "incomplete": [
+          "Q06"
+        ],
+        "extraForNoAnswer": [
+          "Q19",
+          "Q23"
+        ],
+        "staleCases": [
+          "Q10"
+        ]
+      }
+    }
+  },
+  "outputs": {
+    "questions.csv": "de6de36c3d614a1e6cec4b490423aed413a7ad97a429044e75135d4e0ce7d038",
+    "reopen.json": "59b6cb231f0fd478217562db9935bf07dd25d3c098561cc6fee49fc6fe3eb34d",
+    "seed.json": "2bc668f2f07418520c09282a488dbe7b854427a8092bcbf713d3889995bba979",
+    "tests.json": "23b14b891c3679b566917f23627d25fdd9c8770c8b402a6e30a37da9a245e0de"
+  }
+}

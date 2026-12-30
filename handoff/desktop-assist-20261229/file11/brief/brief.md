@@ -1,0 +1,9 @@
+- 初测通过数: 42/48 样机 [pilot.txt].
+- 复验通过数: 46/48 样机 [verified.txt].
+- 样本总数: 48 台样机 (初测与复验一致).
+- 上线门槛: 通过率至少 98% [decision.txt].
+- 当前是否可上线: 否，复验通过率 95.8% 未达 98% 阈值 [decision.txt].
+- 遗留问题: 两台样机因供电问题未通过 [verified.txt].
+- 负责人: 林怡 [decision.txt].
+- 时间: 12 月 28 日复验完成 [verified.txt].
+- 客户签收状态: 尚未签收 [decision.txt].

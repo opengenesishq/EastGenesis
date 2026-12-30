@@ -1,0 +1,224 @@
+{
+  "base": "r402",
+  "baseManifestSha256": "106071455d4749fbae6401988adf11978f3821e72e83a686a941a357868f2658",
+  "before": {
+    "src/main/budget/request-budget-store.ts": "c61aa368705c9c9b542c1388f240304dc2dd96f04a8d6c6021892021a078ceea",
+    "src/main/task/model-attempt-budget.ts": "25332424ecd9d32914ef79296028abaf886e3a1c536cb6d5077868f972ee221c",
+    "src/main/task/model-attempt-runtime.ts": "7b26e8b1147608b99999262acd34a12ef6b3809d7935c1b4ff906838b9709710",
+    "scripts/concurrent-agent-budget-required.mjs": "85f82255f69e6e56a9222a1f5d349574a08601d79fc25287e28a18023e029b81"
+  },
+  "after": {
+    "src/main/budget/request-budget-store.ts": "4ebdb48ef71854ad3749229864d1f7c57e4d829e57d981a42946c470000686ce",
+    "src/main/task/model-attempt-budget.ts": "25332424ecd9d32914ef79296028abaf886e3a1c536cb6d5077868f972ee221c",
+    "src/main/task/model-attempt-runtime.ts": "570a355043b33ec417bb5c9e6140e56d51eea1aef1c9c9ffa8fd52b6b0fca299",
+    "scripts/concurrent-agent-budget-required.mjs": "1e7f667adb6b4495a59e44f63dd0dbbbc8063fc5ed9cf35b97875bc5153687bf"
+  },
+  "realUser": false,
+  "gpuRequested": false,
+  "providerInvoice": false,
+  "integrated": true,
+  "regressions": {
+    "types": {
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json",
+      "code": 0,
+      "checks": null,
+      "rawSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "reconcile": {
+      "command": "node scripts/request-budget-reconciliation-required.mjs",
+      "code": 0,
+      "checks": 43,
+      "rawSha256": "4294351288c5db8044ee2bc5b1821d92142c562f9950695dd5cfdcc00e851e90"
+    },
+    "usage": {
+      "command": "node scripts/model-attempt-usage-required.mjs",
+      "code": 0,
+      "checks": 143,
+      "rawSha256": "b09398cf122a29f035a3b2b7018280299466c4906ab0b44a37f24ac673fa405a"
+    },
+    "canonical": {
+      "command": "node scripts/canonical-request-budget-required.mjs",
+      "code": 0,
+      "checks": 12,
+      "rawSha256": "371915ed7ca8be3b1421321537dcda3e2a113c3a7eaf68b10be7cafdda3fdf11"
+    },
+    "monthly": {
+      "command": "node --import tsx scripts/monthly-request-usage-required.cjs",
+      "code": 0,
+      "checks": 14,
+      "rawSha256": "07a64de2c05b5fa01e8af2ff3aeccff2fa42ce5e95802343bfc042480400b927"
+    },
+    "review": {
+      "command": "node --import tsx scripts/task-charge-review-required.cjs",
+      "code": 0,
+      "checks": 22,
+      "rawSha256": "af9f2cc9d5adbeea5a8b63aae5e3d323c118a197235631204c72428f59ece6cb"
+    },
+    "deadline": {
+      "command": "node --import tsx scripts/goal-billing-deadline-required.cjs",
+      "code": 0,
+      "checks": 19,
+      "rawSha256": "a42948cefc2406d7e54094618ca7d472d1cb7b02eee203a3b7d4c280e7674c9c"
+    },
+    "projection": {
+      "command": "node --import tsx scripts/task-budget-projection-required.ts",
+      "code": 0,
+      "checks": 7,
+      "rawSha256": "cf500001c973cad3455938fdb723c08f4aab62fbbd8d6d7d41e5a4fa53c2fb85"
+    },
+    "ipc": {
+      "command": "node scripts/task-budget-ipc-required.mjs",
+      "code": 0,
+      "checks": 3,
+      "rawSha256": "c572d6c41e127c09ebedb9d3094baabb0e0fec6872df267a9e7818ee3414b10a"
+    }
+  },
+  "scope": "local source-level HTTP loopback and SQL.js, no rebuilt product or user acceptance",
+  "priorIndexSha256": "3897634392ae787cc2b68ea4eae02cbb83427bd1747f3810990b499432e7963d",
+  "r402": {
+    "src/main/budget/request-budget-store.ts": "b93fb692d765307592dfb55616380434e64363928cbeb298eac337f086ab36c6",
+    "src/main/task/model-attempt-budget.ts": "13f2f7043ba0d87393ccbbe7bc312a9c03241931c2075b863afc9be62f1643ac",
+    "src/main/task/model-attempt-runtime.ts": "826bd63dbf9ed7fc2642a6bb13d6a25cfe6dc797de78c6f0bc399514290fc185"
+  },
+  "batches": {
+    "r402": [
+      "r402-37-1.json",
+      "r402-37-2.json"
+    ],
+    "race": [
+      "race-37-1.json",
+      "race-37-2.json"
+    ],
+    "corrected": [
+      "corrected-37-1.json",
+      "corrected-37-2.json"
+    ],
+    "worktree": [
+      "worktree-37-1.json"
+    ]
+  },
+  "results": {
+    "r402-37-1.json": {
+      "sha256": "5d4e42e0d87fbdc25279428e0659cefcced919b25018b1639c7325a1b23f7af9",
+      "passed": 16,
+      "failed": [
+        "interleave-overrun",
+        "interleave-partial",
+        "interleave-unpriced",
+        "interleave-month",
+        "interleave-failed-save",
+        "new-admission-overrun",
+        "new-admission-partial",
+        "new-admission-missing",
+        "new-admission-cancelled",
+        "new-admission-failed-write",
+        "cancel-while-queued",
+        "queued-start",
+        "double-cancel",
+        "durable-hold",
+        "throw",
+        "nan",
+        "infinite",
+        "negative",
+        "budget-write",
+        "partial-budget",
+        "both-fail"
+      ],
+      "loopbackPosts": 69,
+      "external": 0,
+      "attempts": 71,
+      "events": 134
+    },
+    "r402-37-2.json": {
+      "sha256": "45ee01d501128e3e3b3f6041729cff79c111a973c35246068d13d9e401f19400",
+      "passed": 16,
+      "failed": [
+        "interleave-overrun",
+        "interleave-partial",
+        "interleave-unpriced",
+        "interleave-month",
+        "interleave-failed-save",
+        "new-admission-overrun",
+        "new-admission-partial",
+        "new-admission-missing",
+        "new-admission-cancelled",
+        "new-admission-failed-write",
+        "cancel-while-queued",
+        "queued-start",
+        "double-cancel",
+        "durable-hold",
+        "throw",
+        "nan",
+        "infinite",
+        "negative",
+        "budget-write",
+        "partial-budget",
+        "both-fail"
+      ],
+      "loopbackPosts": 69,
+      "external": 0,
+      "attempts": 71,
+      "events": 134
+    },
+    "race-37-1.json": {
+      "sha256": "49494243a84d9728c15de5ca51924ef9af04582545ae2fd2b4305f41dd28da48",
+      "passed": 31,
+      "failed": [
+        "throw",
+        "nan",
+        "infinite",
+        "negative",
+        "budget-write",
+        "both-fail"
+      ],
+      "loopbackPosts": 60,
+      "external": 0,
+      "attempts": 69,
+      "events": 130
+    },
+    "race-37-2.json": {
+      "sha256": "9e40b6a0dc992ce9a756262647ad120282d336ad257546b1887c62af728e9aff",
+      "passed": 31,
+      "failed": [
+        "throw",
+        "nan",
+        "infinite",
+        "negative",
+        "budget-write",
+        "both-fail"
+      ],
+      "loopbackPosts": 60,
+      "external": 0,
+      "attempts": 69,
+      "events": 130
+    },
+    "corrected-37-1.json": {
+      "sha256": "1965a9f0dc443ff02410aef94f0cb1e57732a3eefd0b633438647407e8e85f67",
+      "passed": 37,
+      "failed": [],
+      "loopbackPosts": 57,
+      "external": 0,
+      "attempts": 66,
+      "events": 128
+    },
+    "corrected-37-2.json": {
+      "sha256": "970f22d4465d281965c9c9b5a5d57d0d69c6e7266abd6068a4b431fb6f1cace6",
+      "passed": 37,
+      "failed": [],
+      "loopbackPosts": 57,
+      "external": 0,
+      "attempts": 66,
+      "events": 128
+    },
+    "worktree-37-1.json": {
+      "sha256": "a77a2eaf46b6bc5bfd093327e8ba82aad9b3eccce28c0db2ed2312046a3724fb",
+      "passed": 37,
+      "failed": [],
+      "loopbackPosts": 57,
+      "external": 0,
+      "attempts": 66,
+      "events": 128
+    }
+  },
+  "regressionCount": 263
+}

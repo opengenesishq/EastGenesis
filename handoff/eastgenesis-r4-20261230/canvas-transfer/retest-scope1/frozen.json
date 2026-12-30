@@ -1,0 +1,16 @@
+{
+  "createdAt": "2026-12-30T06:08:59.992Z",
+  "files": {
+    "task.json": "588b9d73ed95f1369858a4768e6a6383bc027e91cdca2b8b133e7416e8e048df",
+    "fixture.cjs": "aaa1e8558f35021420edee8343f4622453b8551a15096edbfa8aab0509855692",
+    "public/check.cjs": "b268a9f8f9926532becc81cd4181c365b7e4ee3028425ba5058e6ec0cf5caabc",
+    "public/ledger.cjs": "93e65b5a28579f65ba4df8c5d800450003b5c41ef62fd0b7dc0356897a06da71",
+    "public/expression.cjs": "3080843ef6e445d332ce3f00776f594769b4d23ceccb2c211c084c2cee32c0f0",
+    "score.cjs": "a54cc624d8fd219a804595bb53da6498a75643b834192115079893a16d3cd9a5",
+    "freeze.cjs": "c693a42e5c37374b2bb7a65c9aa72f5f16611e49887e920f0ffc7571e6a17816",
+    "controls.cjs": "fa903f75b63dffa5a58976f64e28fccea013c5bc6bddfa62e7882e94ce54c73c",
+    "run.cjs": "d42c3343771e8ffdc845161dc681269b36f22272a8a1d1aa3b485960df85b20b",
+    "observe.cjs": "6f0924bb5c684647df1aea17e71f166378a65ca8ea50ea9af60d66bcbca06a7c",
+    "eligibility.json": "d0ab644962640358a1ba177eb3e03d688b55e3756e2e9fbbd7c1f1e65caf37c1"
+  }
+}

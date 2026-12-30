@@ -1,0 +1,30 @@
+{
+  "candidate": "r403",
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "initial": {
+    "tag": "r403",
+    "checkedSha256": "990ad9b40ff7b6172f901fe8d03161efb15749df09c7d19c16b84c60e16c2770",
+    "traceSha256": "4828cd348c5fd8b9f6d1728c9b76edcb15d49416d650717a786b8bb4dcb97061",
+    "launcherSha256": "e32047da8a1547d5713394586495fc51b96b903a4c5242e159ccf1cf39b33cd9",
+    "rawLogSha256": "950a1d1b41cfda665ddba7912682549a7945bfd60c454c1617bc28e5a6618b2d",
+    "id": "npm_test_agent-core_required",
+    "command": "npm run test:agent-core:required",
+    "code": null,
+    "signal": "SIGTERM",
+    "ms": 1100019
+  },
+  "retry": {
+    "tag": "r403b",
+    "checkedSha256": "2257963923faaba1c17ffba8cd64fc27a8d889ba8b46b0a6c98ece93a2fba394",
+    "traceSha256": "48aa88961af3edc79fb95fb8bb17e2919fc0e3c0d36917c9940ef0aed0fb838b",
+    "launcherSha256": "e32047da8a1547d5713394586495fc51b96b903a4c5242e159ccf1cf39b33cd9",
+    "rawLogSha256": "1548f20d7cbc6cafbc19f8d028e4b3af42767b93b38725236dfc08d44ad6cbc7",
+    "id": "npm_test_agent-core_required",
+    "command": "npm run test:agent-core:required",
+    "code": 0,
+    "signal": null,
+    "ms": 794916
+  },
+  "runnerSha256": "5a282a4dfa54aee0e7ed76ab183b8a110fd3f566b97c3478914b1fb6d20b0967",
+  "scope": "原始核心入口超时，未计通过。复跑从头执行，全部核心断言和侧栏记录来自同一份复跑日志。"
+}

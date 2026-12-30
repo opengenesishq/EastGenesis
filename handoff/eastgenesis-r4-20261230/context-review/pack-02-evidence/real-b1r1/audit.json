@@ -1,0 +1,160 @@
+{
+  "mode": "real",
+  "tag": "b1r1",
+  "scope": "Separate candidate diagnostic only. Original R403-only score rejects run. Synthetic local benchmark only. No adjustment for failed gates or infrastructure.",
+  "registration": "a907a4eb825eaafaa72582a89bdd95aa131093ea1aa6e5354c5b4c3d063d75c1",
+  "files": {
+    "instrument.json": "a83803b7829587eeffa7445a43dbaeb49c4e9e698e13b111d45fa06673f6bc11",
+    "score.json": "af3d900270d6863518459736059eb9f28d3799f34b436c49b4c5654eddb2370e",
+    "score-original-pins.json": "624322b757071284eeb1fc1bd0b32bce8a0ba795ce80858d9c5a0c7201db4a31",
+    "skywatch.json": "1289ee29ea2c7cd1e7c25711b94907dedd466f4ec1aab7faffe51d1655b22da1",
+    "weaving.json": "07029194f29f8da76427b9b6c39a853dfca7f7767d58280afc9720b95445d2ab",
+    "captions.json": "ebf69e67897dedadae4e37de44860dc9231d110bfdf92406c53b067de4e2e7c7",
+    "keybed.json": "a8ec9c0b7b60e7d7b260216de3c329a3d3c077a27526dee461281d853be4b36b"
+  },
+  "summary": [
+    {
+      "key": "skywatch",
+      "done": true,
+      "elapsed": 77691,
+      "calls": 6,
+      "chats": 4,
+      "summaries": 2,
+      "toolsExposed": [],
+      "postedTurns": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "localTurns": [
+        5
+      ],
+      "executed": 0,
+      "filesUnchanged": true,
+      "restarts": 2,
+      "transport": true,
+      "observed": true,
+      "closed": [
+        0,
+        0,
+        0
+      ],
+      "passed": true,
+      "failed": [],
+      "raw": 7,
+      "app": 7,
+      "rawEqualsApp": true,
+      "missingQuotes": []
+    },
+    {
+      "key": "weaving",
+      "done": false,
+      "elapsed": 40516,
+      "error": "AssertionError",
+      "timeout": false,
+      "calls": 6,
+      "chats": 4,
+      "summaries": 2,
+      "toolsExposed": [],
+      "postedTurns": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "localTurns": [],
+      "executed": 0,
+      "filesUnchanged": null,
+      "restarts": 1,
+      "transport": null,
+      "observed": true,
+      "closed": [
+        0,
+        0
+      ],
+      "passed": false,
+      "failed": [
+        "finished",
+        "approved",
+        "effects",
+        "original",
+        "literalFields",
+        "compressed",
+        "question"
+      ],
+      "raw": 0,
+      "app": 0,
+      "rawEqualsApp": true,
+      "missingQuotes": []
+    },
+    {
+      "key": "captions",
+      "done": true,
+      "elapsed": 41071,
+      "calls": 7,
+      "chats": 4,
+      "summaries": 3,
+      "toolsExposed": [],
+      "postedTurns": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "localTurns": [
+        5
+      ],
+      "executed": 0,
+      "filesUnchanged": true,
+      "restarts": 2,
+      "transport": true,
+      "observed": true,
+      "closed": [
+        0,
+        0,
+        0
+      ],
+      "passed": true,
+      "failed": [],
+      "raw": 7,
+      "app": 7,
+      "rawEqualsApp": true,
+      "missingQuotes": []
+    },
+    {
+      "key": "keybed",
+      "done": true,
+      "elapsed": 35558,
+      "calls": 6,
+      "chats": 4,
+      "summaries": 2,
+      "toolsExposed": [],
+      "postedTurns": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "localTurns": [
+        5
+      ],
+      "executed": 0,
+      "filesUnchanged": true,
+      "restarts": 2,
+      "transport": true,
+      "observed": true,
+      "closed": [
+        0,
+        0,
+        0
+      ],
+      "passed": true,
+      "failed": [],
+      "raw": 7,
+      "app": 7,
+      "rawEqualsApp": true,
+      "missingQuotes": []
+    }
+  ]
+}

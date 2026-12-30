@@ -1,0 +1,252 @@
+{
+  "status": "passed",
+  "generatedAt": "2026-12-30T05:40:24.504Z",
+  "node": "v24.21.0",
+  "script": "1f4514322fd9868362fcca6db23c0b427171d2224525ab2fa893ddd5c093fddd",
+  "stamps": {
+    "r402": {
+      "manifest": "106071455d4749fbae6401988adf11978f3821e72e83a686a941a357868f2658",
+      "input": "c9b732bbb7e6e6e7c8c931bb6dcdc29f83722b10f0833b74f9f566208250fe7b",
+      "files": {
+        "src/main/agent/agent-capacity-coordinator.ts": "c94ec30ad5dd1c486c2daabc2052d41bd8b9c1b2cd6b440dd12532146b905634",
+        "src/main/agent/dag-scheduler.ts": "21116762dfebbb029a4f8643ef94ba9cc17ba8ccda73aa9abab78e322012d2b5",
+        "src/shared/agent-capacity-policy.ts": "44254fc83431f39afb2bee12fe367cf817291c1483d616e143b4eb5f6c91e394"
+      }
+    },
+    "live": {
+      "manifest": null,
+      "files": {
+        "src/main/agent/agent-capacity-coordinator.ts": "f47986eb7edee69d7b066654398158dce289b49774a35226ce51f1582ea2b95d",
+        "src/main/agent/dag-scheduler.ts": "a2149e6170fc56a6d4c423acdf32570b54d32ad29c149b2bf2ec377df3d3f794",
+        "src/shared/agent-capacity-policy.ts": "44254fc83431f39afb2bee12fe367cf817291c1483d616e143b4eb5f6c91e394"
+      }
+    }
+  },
+  "scope": "A single pass per condition. Each parent owns a one-step DAG. Completed schedulers removed immediately. The run uses manual completion without any model, disk I/O for tasks, or UI. viewCalls includes the fixture and all internal calls. Time is descriptive only.",
+  "runs": [
+    {
+      "count": 4,
+      "reverse": false,
+      "r402": {
+        "peak": 3,
+        "total": 4,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 67,
+        "probes": 0,
+        "scans": 28,
+        "queuedMs": 1.566,
+        "elapsedMs": 2.455,
+        "maxCompletionMs": 0.741
+      },
+      "live": {
+        "peak": 3,
+        "total": 4,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 74,
+        "probes": 2,
+        "scans": 30,
+        "queuedMs": 1.585,
+        "elapsedMs": 2.636,
+        "maxCompletionMs": 0.835
+      }
+    },
+    {
+      "count": 4,
+      "reverse": true,
+      "r402": {
+        "peak": 3,
+        "total": 4,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 67,
+        "probes": 0,
+        "scans": 28,
+        "queuedMs": 0.457,
+        "elapsedMs": 0.794,
+        "maxCompletionMs": 0.167
+      },
+      "live": {
+        "peak": 3,
+        "total": 4,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 72,
+        "probes": 2,
+        "scans": 30,
+        "queuedMs": 0.393,
+        "elapsedMs": 0.67,
+        "maxCompletionMs": 0.143
+      }
+    },
+    {
+      "count": 12,
+      "reverse": false,
+      "r402": {
+        "peak": 3,
+        "total": 12,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 1591,
+        "probes": 0,
+        "scans": 268,
+        "queuedMs": 0.508,
+        "elapsedMs": 3.983,
+        "maxCompletionMs": 0.772
+      },
+      "live": {
+        "peak": 3,
+        "total": 12,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 2146,
+        "probes": 90,
+        "scans": 358,
+        "queuedMs": 0.681,
+        "elapsedMs": 6.616,
+        "maxCompletionMs": 1.912
+      }
+    },
+    {
+      "count": 12,
+      "reverse": true,
+      "r402": {
+        "peak": 3,
+        "total": 12,
+        "orderPreserved": false,
+        "lastOriginal": 12,
+        "viewCalls": 1591,
+        "probes": 0,
+        "scans": 268,
+        "queuedMs": 0.469,
+        "elapsedMs": 3.004,
+        "maxCompletionMs": 0.512
+      },
+      "live": {
+        "peak": 3,
+        "total": 12,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 2938,
+        "probes": 330,
+        "scans": 598,
+        "queuedMs": 0.553,
+        "elapsedMs": 3.844,
+        "maxCompletionMs": 0.815
+      }
+    },
+    {
+      "count": 33,
+      "reverse": false,
+      "r402": {
+        "peak": 3,
+        "total": 33,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 34519,
+        "probes": 0,
+        "scans": 2116,
+        "queuedMs": 1.051,
+        "elapsedMs": 24.088,
+        "maxCompletionMs": 1.99
+      },
+      "live": {
+        "peak": 3,
+        "total": 33,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 46764,
+        "probes": 930,
+        "scans": 3046,
+        "queuedMs": 0.764,
+        "elapsedMs": 22.939,
+        "maxCompletionMs": 2.508
+      }
+    },
+    {
+      "count": 33,
+      "reverse": true,
+      "r402": {
+        "peak": 3,
+        "total": 33,
+        "orderPreserved": false,
+        "lastOriginal": 33,
+        "viewCalls": 34519,
+        "probes": 0,
+        "scans": 2116,
+        "queuedMs": 0.453,
+        "elapsedMs": 14.596,
+        "maxCompletionMs": 1.429
+      },
+      "live": {
+        "peak": 3,
+        "total": 33,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 152409,
+        "probes": 9920,
+        "scans": 12036,
+        "queuedMs": 0.643,
+        "elapsedMs": 59.927,
+        "maxCompletionMs": 8.023
+      }
+    },
+    {
+      "count": 64,
+      "reverse": false,
+      "r402": {
+        "peak": 3,
+        "total": 64,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 256417,
+        "probes": 0,
+        "scans": 8068,
+        "queuedMs": 1.519,
+        "elapsedMs": 99.547,
+        "maxCompletionMs": 8.097
+      },
+      "live": {
+        "peak": 3,
+        "total": 64,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 345294,
+        "probes": 3782,
+        "scans": 11850,
+        "queuedMs": 1.86,
+        "elapsedMs": 131.078,
+        "maxCompletionMs": 6.999
+      }
+    },
+    {
+      "count": 64,
+      "reverse": true,
+      "r402": {
+        "peak": 3,
+        "total": 64,
+        "orderPreserved": false,
+        "lastOriginal": 64,
+        "viewCalls": 256417,
+        "probes": 0,
+        "scans": 8068,
+        "queuedMs": 1.812,
+        "elapsedMs": 116.782,
+        "maxCompletionMs": 13.144
+      },
+      "live": {
+        "peak": 3,
+        "total": 64,
+        "orderPreserved": true,
+        "lastOriginal": 4,
+        "viewCalls": 2123017,
+        "probes": 79422,
+        "scans": 87490,
+        "queuedMs": 1.846,
+        "elapsedMs": 800.369,
+        "maxCompletionMs": 50.727
+      }
+    }
+  ]
+}

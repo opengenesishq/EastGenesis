@@ -1,0 +1,51 @@
+--- a/src/main/agent/context-source-quotes.ts
++++ b/src/main/agent/context-source-quotes.ts
+@@ -10,15 +10,29 @@
+ const RULE = /禁止|严禁|不得|不可|不许|不要|不允许|不能|只允许|仅限|必须|上限|预算|待办|未办|未决|待确认|待核|待处理|尚未|尚需|还需|仍需|待补|取消|作废|改为|更正|撤回|已完成|已解决|\b(?:do not|must(?:n't)?|never|forbidden|prohibited|pending|outstanding|todo|unresolved|cancelled|superseded|resolved|budget|limit)\b/i
+ const FACT = /金额|单价|总价|总额|款项|费用|经办人|负责人|联系人|收件人|姓名|交付日|日期|截至|截止|到期|[¥￥$€£]\s*\d|\d\s*(?:元|美元|美金|万元|年|月|日|号|小时|分钟|%|％)|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\b(?:USD|EUR|CNY|RMB|amount|owner|assignee|recipient|deadline|due date|contact|assigned to)\b/i
+ 
+-function excerpts(text: string): string[] {
++// Keep terse corrections in the same evidence stream as formal field labels.
++// A split name is eligible only directly after an explicit change of owner
++// in the same message. Never pull in arbitrary neighbouring text.
++const CHANGE = /(?:改成|换成|改由|换由|改让|改到|改至|推迟到|提前到|延期至|顺延至|交期|交稿时间|交付时间|经手人|对接人|接手|负责了|已办结|办完了|做完了|核完了|核对完了|核好了|已核完|搞定了|已处理完|已结清|已签收|不用再|不再需要|无需再|先别|别再|别把|别给|别往|别向|别发|别传|别动|别改|别删|别抄送|别公开|不准|不外发|勿发|勿传|勿删|请勿)|\b(?:don['’]t|do\s+not|no longer|now assigned to|changed to|moved to|instead of|finished|completed|already done|signed off|on hold)\b/i
++const RELATIVE_DATE = /(?:今[天晚]|明[天晚早]|后天|(?:本|这|下下?)?(?:周|星期|礼拜)[一二三四五六日天末])(?:[上下]午|晚上|早上|中午|之前|以后|前|后|交|发|到|开|见|[，。；、\s]|$)|\b(?:today|tomorrow|next (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i
++const OWNER_CHANGE = /(?:经办人|联系人|负责人|对接人|经手人)(?:已经|有)?(?:改了|换了|变更|有变|调整为|改为|更正为|更正如下|换成|改成)[。！:：\s]*$/
++const SHORT_NAME = /^[\p{Script=Han}]{2,4}[。！]?$|^[A-Z][a-z]{1,24}(?: [A-Z][a-z]{1,24}){0,2}[.!]?$/u
++
++function excerpts(text: string, includeChanges = true): string[] {
+   const quotes: string[] = []
+   // Split only at sentence boundaries. Keep decimals and thousands separators.
+   const safe = redactSensitiveText(text).replace(/data:[^\s,]*;base64,[^\s]*/gi, '[REDACTED MEDIA]')
++  let expectingName = false
+   for (const line of safe.split(/(?<=[。！？；;\n])|(?<=[.!?])(?=\s)/u)) {
+     const sentence = line.trim()
+-    if (!sentence || (!RULE.test(sentence) && !FACT.test(sentence))) continue
++    if (!sentence) continue
++    const name = expectingName && SHORT_NAME.test(sentence)
++    expectingName = false
+     // Never quote credential lines, even partially, or inline media.
+     if (/\[REDACTED|密码|密钥|令牌|凭证值|\b(?:password|api[_ -]?key|authorization|secret|token)\b/i.test(sentence)) continue
++    const direct = RULE.test(sentence) || FACT.test(sentence)
++    if (includeChanges) expectingName = OWNER_CHANGE.test(sentence)
++    if (!direct && !(includeChanges && (name || CHANGE.test(sentence) || RELATIVE_DATE.test(sentence)))) continue
+     quotes.push(sentence)
+   }
+   return quotes
+@@ -57,7 +71,15 @@
+     const quotes = excerpts(event.text)
+     if (!quotes.length) continue
+     const line = JSON.stringify({ ...source, quotes })
+-    if (visible !== undefined ? quotes.every(quote => visible.includes(quote)) : prior.get(seq) === line) lines.push(line)
++    if (visible !== undefined ? quotes.every(quote => visible.includes(quote)) : prior.get(seq) === line) {
++      lines.push(line)
++    } else if (visible === undefined) {
++      // Re-validate old packs against the original selector. Changing the
++      // selector must neither discard the old quotes nor expand their scope.
++      const legacy = excerpts(event.text, false)
++      const oldLine = JSON.stringify({ ...source, quotes: legacy })
++      if (legacy.length && prior.get(seq) === oldLine) lines.push(oldLine)
++    }
+     prior.delete(seq)
+   }
+   return lines.length ? QUOTES + lines.reverse().join('\n') : ''

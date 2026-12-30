@@ -1,0 +1,24 @@
+{
+  "inputGroupDigest": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "outputGroupDigest": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "files": {
+    "src/main/agent/context-decision.ts": "b81fd808a4ad5c8ac4653d06ad5ede85771707f1389e4e706b5493e49c2f51b2",
+    "src/main/agent/context-field-format.ts": "fbb13e6784176d1a84d59bac0b835bd46c8e742dff7c0d1b0e24d4bc440b0b59",
+    "src/main/openai-text-history.ts": "9b3393bb7265985caf8794bcb20b90f167c9b144b56c2cd8d91caf9302f3cba7",
+    "src/main/agent/context-summary-figures.ts": "4d83cdf56884ed27d2da816e1f4021dcaa4c48a14f61fdc548f9884d00cfb977",
+    "src/main/task/session-requirement-context.ts": "815de9b1af95b4bbd4d6f0d8e14845ad54589513d1e6974aab2c738537d7ba72",
+    "src/main/openaiEngine.ts": "a8f79a1969ab78f5905076cf09ce0d5b35213be49102b926def8dbade539e0b0",
+    "scripts/context-fidelity-loopback-required.cjs": "a5f4cf8d0097b674081f4d92bdcc082b75573c97c64591d68c1d84a743534078",
+    "scripts/fixtures/context-choice-r4.json": "a5771b3b681aceb6e3c7777003410128b5e302cdc52b25f6bc27571b5a3c4366",
+    "scripts/context-meaning-local-model.cjs": "8a2d91a977ca6b3000d7664c26f1e1e7a71367cc7c335348937002a1240fafad",
+    "src/main/agent/context-source-quotes.ts": "d90273c3893aafb4688cb742d32dc73076208fea8ae13540ed11066abcf49bac",
+    "src/main/agent/context-source-review.ts": "e6e60fa3cf38f2310d1fb1186897d141ae2244f858499a5adf33ccc9cd1cea81",
+    "src/main/agent/context-objective-name.ts": "59cfb1d7912a8e2dd1dc7182a0bfa0040d1eed455eb4ad8774cf33d77a7a2adf",
+    "src/main/agent/context-summary-directives.ts": "dafe80fe4734a6803419ada9dff8caffaf9d7b790e35d4802d79b254759687f5",
+    "src/main/task/confirmed-prior-objective.ts": "ee4b290b10e21c8140ce0cf47a1a260ecb2ae9455194e4d9e6811df6433bfb1c",
+    "scripts/local-inference-lab.cjs": "8e78af2368ffa5a22738e17b207765728fbfa3170d0a34b33c38079bc153ee6a",
+    "src/main/agent/context-id-status.ts": "d6d10ea87b0f2f85932063525026721373054d561f1c4a9c2a9dae5c57429c30",
+    "src/renderer/src/store.ts": "1270d0d73a65cd7ec336754f590ae5f9b3ad0076b3fd2bb6a446dba83d9995d6",
+    "scripts/context-decision-sources-required.cjs": "1e970bff5f79a5c778e3bc853226d575cff01dc34fba8ab74f38f232f265d51b"
+  }
+}

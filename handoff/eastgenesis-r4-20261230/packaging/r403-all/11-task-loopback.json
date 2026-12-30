@@ -1,0 +1,29 @@
+{
+  "kind": "task-loopback",
+  "round": 11,
+  "status": "passed",
+  "testSha256": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+  "exit": 0,
+  "logAudit": {
+    "bytesScanned": 2988,
+    "sensitiveMatches": 0,
+    "networkBlockMessages": 1,
+    "localeWarnings": 0
+  },
+  "loopbackGuard": true,
+  "checksPassed": 5,
+  "officeArtifact": {
+    "sha256": "010ad043d43503adcc4f4d328e15b1ac02ea67a6636173b93e5a74a7f91e6504",
+    "bytes": 9012,
+    "zipVerified": true
+  },
+  "requestPaths": [
+    "GET /v1/models",
+    "POST /v1/chat/completions",
+    "POST /v1/chat/completions"
+  ],
+  "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+  "cleanupAttempts": 1,
+  "profileRemoved": true,
+  "ms": 13828
+}

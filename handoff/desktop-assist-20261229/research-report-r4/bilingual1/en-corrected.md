@@ -1,0 +1,3 @@
+- 9 technicians attended. Only 3 are certified. [register.txt]
+- At least 5 certified technicians are required. [rule.txt]
+- Requirements not met. The recorded result is outside the required limit. Observed certified technicians = 3. Minimum required = 5. [register.txt] [rule.txt]

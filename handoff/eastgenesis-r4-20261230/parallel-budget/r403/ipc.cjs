@@ -1,0 +1,167 @@
+'use strict'
+// Run in an isolated build with a fresh profile. No installed app, invoice or external endpoint.
+const fs=require('node:fs'), path=require('node:path'), os=require('node:os'), assert=require('node:assert/strict')
+const {createHash}=require('node:crypto'),{createServer}=require('node:http'),{setTimeout:pause}=require('node:timers/promises')
+const {profileEnvironment,withDesktop,listen}=require('./scripts/session-restart-loopback-required.cjs')
+const sha=name=>createHash('sha256').update(fs.readFileSync(name)).digest('hex')
+const models=['audit-red','audit-blue'],cap=2.25,objective='独立核对甲和乙，两项都成功后才总结。只回复文字，不调用工具。'
+const draft={objective,steps:['front','back','check'].map((id,i)=>({
+  id,title:['核对甲','核对乙','复核两份'][i],description:['NOTE-711','NOTE-712','NOTE-713'][i]+' 只回复文字，不使用工具。',
+  executionRole:['frontend','backend','qa'][i],dependsOn:i===2?['front','back']:[],expectedArtifacts:['核对记录'+i]
+ })),expectedArtifacts:['两份记录及复核结果'],acceptanceCriteria:['两份记录必须都已核对'],dataEgress:['隔离本机回环'],riskLevel:'low'}
+const row={manifest:sha('manifest.json'),main:sha('out/main/index.js'),probe:sha(__filename),cap,models,
+  exits:[],calls:[],bad:0,samples:{},checks:[],stage:'init'}
+const check=(ok,msg)=>{assert(ok,msg);row.checks.push(msg)}
+const server=createServer(async(req,res)=>{
+ try{
+  assert(req.socket.remoteAddress==='127.0.0.1'&&!req.headers.authorization&&!req.headers['x-api-key'])
+  if(req.method==='GET'&&req.url==='/v1/models')return res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify({data:models.map(id=>({id}))}))
+  assert(req.method==='POST'&&req.url==='/v1/chat/completions'&&row.calls.length<15)
+  const parts=[];for await(const part of req)parts.push(part)
+  const {messages,model}=JSON.parse(Buffer.concat(parts).toString('utf8'))
+  assert(models.includes(model))
+  const prompt=JSON.stringify(messages.findLast(m=>m.role==='user'))
+  const tag=['PEER-705','PEER-701','PEER-702','PEER-703','PEER-704','DAG 编排完成','NOTE-711','NOTE-712','NOTE-713'].find(t=>prompt.includes(t))??'other'
+  const n=row.calls.length+1,call={n,tag,model,stage:row.stage,at:Date.now()}
+  row.calls.push(call)
+  res.on('close',()=>{call.end=Date.now();call.closedEarly=!res.writableFinished})
+  res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-store'})
+  const send=(delta,finish_reason,usage)=>res.write('data: '+JSON.stringify({id:'event-'+n,object:'chat.completion.chunk',model,choices:[{index:0,delta,finish_reason}],usage})+'\n\n')
+  if(tag==='NOTE-711'||tag==='NOTE-712'){
+    send({role:'assistant',content:'正在核对。'},null)
+    if(tag==='NOTE-711')send({},null,{prompt_tokens:200,completion_tokens:50,total_tokens:250})
+    return
+  }
+  send({role:'assistant',content:'本机核对完成。'},null)
+  send({},'stop',{prompt_tokens:500,completion_tokens:250,total_tokens:750})
+  res.end('data: [DONE]\n\n')
+ }catch(e){row.bad++;res.writeHead(400).end()}
+})
+async function create(page,port,cwd){
+ const task=await page.evaluate(async({models,cap,objective,port,cwd})=>{
+  const api=window.agentDesk
+  if((await api.listSessions()).length||(await api.listProviders()).length)throw Error('fresh profile required')
+  const p=await api.createProvider({name:'Loopback',authMode:'none',engine:'openai',openaiProtocol:'chat',
+    baseUrl:'http://127.0.0.1:'+port+'/v1',models,advancedConfig:{schemaVersion:1,runtime:{maxOutputTokens:900},modelProfiles:models.map((model,i)=>({
+      model,contextWindow:65536,capabilities:['text','tools'],pricing:{currency:'USD',source:'user',inputPerMillion:2+2*i,outputPerMillion:4+4*i}
+    }))}})
+  if(!p.ready||p.hasToken)throw Error('No credentials expected')
+  await api.updateSettings({language:'zh',defaultProviderId:p.id,defaultModel:models[0],failoverEnabled:false,guiAutomationEnabled:false,
+    notificationsEnabled:false,permissionDenylist:'bash\nweb_search\nweb_fetch\nbrowser_*\nmcp_*\ntask_dispatch_dag\ngenesis_orchestrate'})
+  const proj=await api.createProjectWorkspace({id:'team-budget',name:'本机预算核对'})
+  const {goal,workItem}=await api.createProjectGoalTask({projectId:proj.id,requestId:'initial',objective})
+  const cutoff=Date.now()+1800000
+  await api.updateProjectGoal(goal.id,{budget:{currency:'USD',amount:cap,billingDeadlineAt:cutoff}},{expectedRevision:goal.revision})
+  const other=await api.createProjectWorkItem({projectId:proj.id,goalId:goal.id,title:'核对照组',businessLineId:'studio',type:'custom',status:'ready',
+    description:'独立核对预算，不调用工具。',acceptanceSpec:goal.acceptance})
+  const make=(id,title,taskStrategy)=>api.createSession({cwd,model:models[0],providerId:p.id,routingScope:'fixed',engine:'openai',taskStrategy,
+   title,workspaceId:proj.id,goalId:goal.id,workItemId:id,businessLineId:'studio'})
+  const parent=await make(workItem.id,'并行甲乙','plan'),peer=await make(other.id,'对照核对','view')
+  return {parent:parent.id,peer:peer.id,goal:goal.id,cutoff}
+ },{models,cap,objective,port,cwd})
+ await page.waitForFunction(async ids=>{const list=await window.agentDesk.listSessions();return ids.every(id=>list.some(s=>s.id===id&&s.status==='idle'))},
+  {timeout:20000,polling:160},[task.parent,task.peer])
+ return task
+}
+async function snapshot(page,task){
+ const result=await page.evaluate(async({parent,peer,goal,cutoff})=>{
+  const api=window.agentDesk,all=await api.listSessions()
+  const budget=async id=>{
+   const b=await api.getTaskBudget(id)
+   return {bound:b.goal?.id===goal,cutoff:b.billingDeadlineAt===cutoff,cap:b.limitUsd,spent:b.recordedSpentUsd,reserved:b.reservedCount,
+    held:b.reservedUsd,unknown:b.uncertainCount,uncertain:b.uncertainHeldUsd,state:b.remainingState,remaining:b.remainingUsd}
+  }
+  const one=async id=>{
+   const meta=all.find(m=>m.id===id)
+   if(!meta)return {missing:true}
+   const events=(await api.getTranscript(id)).map(r=>r.event)
+   const turns=events.filter(e=>e.kind==='turn-result')
+   const latest=turns.at(-1),dag=events.findLast(e=>e.kind==='task-dag-update')?.execution
+   return {model:meta.model,status:meta.status,goal:meta.goalId===goal,turns:turns.length,tools:events.filter(e=>e.kind==='tool-start').length,
+    error:(meta.lastError||(latest?.isError&&latest?.resultText)||'').slice(0,160),plan:dag?.tasks.map(t=>t.status),dag:dag?.status,b:await budget(id)}
+  }
+  const children=[]
+  for(const child of all.filter(s=>s.parentSessionId===parent))children.push({step:child.childTaskId,...await one(child.id)})
+  return {parent:await one(parent),peer:await one(peer),children}
+ },task)
+ const file=path.join(task.root,'request-budget-reservations.json')
+ const ledger=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{reservations:[],sessions:[]}
+ result.charges=ledger.reservations.map(r=>({model:r.model,status:r.status,estimated:r.estimatedUsd,actual:r.actualUsd,observed:r.observedUsd,
+   scoped:!!r.taskOwnerDigest,groups:ledger.sessions.find(s=>s.key===r.sessionKey)?.aggregateBudgetIds?.map(s=>createHash('sha256').update(s).digest('hex').slice(0,12))}))
+ result.posts=row.calls.length
+ return result
+}
+async function watch(page,task,label,ready,timeout=22000){
+ const stop=Date.now()+timeout
+ do{
+  const s=row.samples[label]=await snapshot(page,task)
+  if(ready(s))return s
+  await pause(280)
+ }while(Date.now()<stop)
+ throw Error('Timeout at '+label)
+}
+const send=(page,id,text)=>page.evaluate(async({id,text})=>{
+ try{const accepted=await window.agentDesk.sendMessage(id,'只回复核对完成，不调用工具。'+text);return {accepted}}
+ catch(e){return {accepted:false,error:e.message.slice(0,180)}}
+},{id,text})
+const change=(page,id,model)=>page.evaluate(async({id,model})=>{await window.agentDesk.setModel(id,model)},{id,model})
+const tryChange=async(page,id,model)=>{try{await change(page,id,model);return {changed:true}}catch(e){return {changed:false,error:e.message.slice(0,220)}}}
+async function main(){
+ const port=await listen(server),env=profileEnvironment(fs.mkdtempSync(path.join(os.tmpdir(),'eg-sibling-')),port)
+ env.EG_SILENT_TEST='1'
+ let task
+ try{
+  await withDesktop(env,row,async(_,page)=>{
+   row.stage='create'
+   task=await create(page,port,path.join(env.USERPROFILE,'Documents'));task.root=env.CAOGEN_USER_DATA_DIR
+   row.stage='baseline'
+   row.first=await send(page,task.peer,'PEER-701')
+   await watch(page,task,'first',s=>s.peer.status==='idle'&&s.peer.turns===1)
+   row.stage='switch'
+   await change(page,task.peer,models[1])
+   row.second=await send(page,task.peer,'PEER-702')
+   await watch(page,task,'second',s=>s.peer.status==='idle'&&s.peer.turns===2)
+   row.stage='dispatch'
+   await page.evaluate(async({parent,draft})=>{
+    const api=window.agentDesk
+    const {currentVersion:{digest,version}}=await api.createTaskPlanVersion(parent,draft)
+    await api.approveTaskPlan(parent,{digest,version})
+    await api.dispatchApprovedTaskPlan(parent,{digest,version})
+   },{parent:task.parent,draft})
+   await watch(page,task,'parallel',s=>s.children.length===2&&row.calls.filter(c=>c.tag.startsWith('NOTE')).length===2)
+   row.stage='active-switch'
+   await change(page,task.peer,models[0])
+   row.during=await send(page,task.peer,'PEER-705')
+   await watch(page,task,'bothHeld',s=>s.peer.status==='idle'&&s.peer.turns===3)
+   await pause(450)
+   row.stage='interrupt'
+   row.interrupt=await page.evaluate(async parent=>{
+    const api=window.agentDesk,children=(await api.listSessions()).filter(m=>m.parentSessionId===parent)
+    return Promise.all(children.map(async c=>{
+     try{await api.interrupt(c.id);return {step:c.childTaskId,returned:true}}catch(e){return {step:c.childTaskId,returned:false,error:e.message.slice(0,160)}}
+    }))
+   },task.parent)
+   await watch(page,task,'interrupted',s=>s.charges.filter(r=>r.status==='unknown').length===2,12000)
+   row.stage='switch-back'
+   row.attempt=await tryChange(page,task.peer,models[1])
+   row.third=await send(page,task.peer,'PEER-703')
+   await watch(page,task,'after',s=>s.parent.dag==='failed'&&s.peer.status==='error'&&s.parent.status!=='running',44000)
+  })
+  row.stage='restart'
+  await withDesktop(env,row,async(_,page)=>{
+   await watch(page,task,'restored',s=>s.parent.b?.unknown===2)
+   row.retry=await tryChange(page,task.parent,models[1])
+   row.fourth=await send(page,task.parent,'PEER-704')
+   await pause(2300)
+   row.samples.final=await snapshot(page,task)
+  })
+  row.stage='recorded'
+ }catch(e){row.error=e.message.slice(0,240);process.exitCode=1}
+ finally{
+  server.closeAllConnections();server.close()
+  fs.writeFileSync(process.argv[2],JSON.stringify(row,null,2)+'\n',{flag:'wx'})
+  console.log(row.stage,row.error??'',row.exits,row.calls.map(c=>c.tag),Object.keys(row.samples))
+ }
+}
+main().catch(e=>{console.error(e);process.exitCode=1})
+

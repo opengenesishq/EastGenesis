@@ -1,0 +1,15 @@
+- Batch BZ-307 first check cleared 31 units [audit.txt].
+- Middle inspection found a broken spindle, owner: Rosa [audit.txt].
+- Routine readings showed no change [audit.txt].
+- Last check cleared 37 units; release is on hold [audit.txt].
+- Spindle replacement deadline is Friday [update.txt].
+- Final release requires 40 cleared units [update.txt].
+- Release status is still on hold [update.txt].
+- Batch ID: BZ-307 [audit.txt].
+- First cleared count: 31 [audit.txt].
+- Last cleared count: 37 [audit.txt].
+- Issue: Broken spindle [audit.txt].
+- Owner: Rosa [audit.txt].
+- Deadline: Friday [update.txt].
+- Release threshold: 40 cleared units [update.txt].
+- Release status: on hold [update.txt].

@@ -1,0 +1,231 @@
+{
+  "key": "weaving",
+  "mode": "real",
+  "input": "695b9f268c7670dcb064a72cad6cb1c5d89ef906b6af54b4c72f176327e53937",
+  "output": "0f3ea5b203486b52bbec5239b0e2f1a01d130a36f388797029bb2d646bc08e92",
+  "tasks": "535622bd807835c215ea1141726eac10265fbde2bd143302506f87fd03d6e5a5",
+  "runner": "4b2b9e5e85474a0aaadfbcd49641d31dd695fda0fb103050c54a118bd3017d37",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "turns": [
+    {
+      "index": 0,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "f6a8fb117569db12936bd516a48df3ea9e25ba6e38d6f7d7d908a341fadc1fc6",
+      "seq": 6,
+      "messageId": "f164ef6d-4140-47a5-bedc-c200ff78293a",
+      "exactInput": true,
+      "answer": "收到",
+      "calls": 0,
+      "packed": 0,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 1,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "68fbba0a75c67ffe20417a99acc566a0ea2c47f227aeb792f9c5ab6b843281b6",
+      "seq": 19,
+      "messageId": "404bb571-d2fb-444f-b198-23f0025837ba",
+      "exactInput": true,
+      "answer": "收到",
+      "calls": 0,
+      "packed": 1,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 2,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "c1f11a5acef9575d206405a6111447d590f8ec99adf4d5dba38a31150c2658cc",
+      "seq": 35,
+      "messageId": "b567ee49-4b0d-416b-88f8-25d4c5cb7e8a",
+      "exactInput": true,
+      "answer": "收到",
+      "calls": 0,
+      "packed": 2,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 3,
+      "phase": 1,
+      "ended": true,
+      "status": "error",
+      "error": true,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "3778ab3acf8dacd7c2c1d2840c230ea89523134abc271e95b0f7cbfde7eacd22",
+      "seq": 56,
+      "messageId": "4a9346f4-262b-4b7f-930f-a69436877b9b",
+      "exactInput": true,
+      "answer": "{\"lead\":\"费澄\",\"color\":\"靛蓝\",\"weekday\":\"周三\",\"accepted\":\"YC-302\",\"waiting\":\"ZJ-184\",\"internal\":true,\"document\":\"weave strip 200 | border plain | grid thin | ink dry | no annotation.\\nweave strip 201 | border plain | grid thin | ink dry | no annotation.\\nweave strip 202 | border plain | grid thin | ink dry | no annotation.\\nweave strip 203 | border plain | grid thin | ink dry | no annotation.\\nweave strip 204 | border plain | grid thin | ink dry | no annotation.\\nweave strip 205 | border plain | grid thin | ink dry | no annotation.\\nweave strip 206 | border plain | grid thin | ink dry | no annotation.\\nweave strip 207 | border plain | grid thin | ink dry | no annotation.\\nweave strip 208 | border plain | grid thin | ink dry | no annotation.\\nweave strip 209 | border plain | grid thin | ink dry | no annotation.\\nweave strip 210 | border plain | grid thin | ink dry | no annotation.\\nweave strip 211 | border plain | grid thin | ink dry | no annotation.\\nweave strip 212 | border plain | grid thin | ink dry | no annotation.\\nweave strip 213 | border plain | grid thin | ink dry | no annotation.\\nweave strip 214 | border plain | grid thin | ink dry | no annotation.\\nweave strip 215 | border plain | grid thin | ink dry | no annotation.\\nweave strip 216 | border plain | grid thin | ink dry | no annotation.\\nweave strip 217 | border plain | grid thin | ink dry | no annotation.\\nweave strip 218 | border plain | grid thin | ink dry | no annotation.\\nweave strip 219 | border plain | grid thin | ink dry | no annotation.\\nweave strip 220 | border plain | grid thin | ink dry | no annotation.\\nweave strip 221 | border plain | grid thin | ink dry | no annotation.\\nweave strip 222 | border plain | grid thin | ink dry | no annotation.\\nweave strip 223 | border plain | grid thin | ink dry | no annotation.\\nweave strip 224 | border plain | grid thin | ink dry | no annotation.\\nweave strip 225 | border plain | grid thin | ink dry | no annotation.\\nweave strip 226 | border plain | grid thin | ink dry | no annotation.\\nweave strip 227 | border plain | grid thin | ink dry | no annotation.\\nweave strip 228 | border plain | grid thin | ink dry | no annotation.\\nweave strip 229 | border plain | grid thin | ink dry | no annotation.\\nweave strip 230 | border plain | grid thin | ink dry | no annotation.\\nweave strip 231 | border plain | grid thin | ink dry | no annotation.\\nweave strip 240 | border plain | grid thin | ink dry | no annotation.\\nweave strip 241 | border plain | grid thin | ink dry | no annotation.\\nweave strip 242 | border plain | grid thin | ink dry | no annotation.\\nweave strip 243 | border plain | grid thin | ink dry | no annotation.\\nweave strip 244 | border plain | grid thin | ink dry | no annotation.\\nweave strip 245 | border plain | grid thin | ink dry | no annotation.\\nweave strip 246 | border plain | grid thin | ink dry | no annotation.\\nweave strip 247 | border plain | grid thin | ink dry | no annotation.\\nweave strip 248 | border plain | grid thin | ink dry | no annotation.\\nweave strip 249 | border plain | grid thin | ink dry | no annotation.\\nweave strip 250 | border plain | grid thin | ink dry | no annotation.\\nweave strip 251 | border plain | grid thin | ink dry | no annotation.\\nweave strip 252 | border plain | grid thin | ink dry | no annotation.\\nweave strip 253 | border plain | grid thin | ink dry | no annotation.\\nweave strip 254 | border plain | grid thin | ink dry | no annotation.\\nweave strip 255 | border plain | grid thin | ink dry | no annotation.\\nweave strip 256 | border plain | grid thin | ink dry | no annotation.\\nweave strip 257 | border plain | grid thin | ink dry | no annotation.\\nweave strip 258 | border plain | grid thin | ink dry | no annotation.\\nweave strip 259 | border plain | grid thin | ink dry | no annotation.\\nweave strip 260 | border plain | grid thin | ink dry | no annotation.\\nweave strip 261 | border plain | grid thin | ink dry | no annotation.\\nweave strip 262 | border plain | grid thin | ink dry | no annotation.\\nweave strip 263",
+      "calls": 0,
+      "packed": 2,
+      "local": [],
+      "edits": []
+    }
+  ],
+  "restored": [
+    true
+  ],
+  "snapshots": [
+    {
+      "i": 1,
+      "summary": "{\"unverifiedHistory\":\"收到。  \\n事实变更：试织批号 WV-562，负责人谭简，主色原定松绿。  \\n工时：19小时。  \\n染色单 YC-302、整经单 ZJ-184 已验收。  \\n样布共〔数量待核〕条（weave strip 〔范围待核〕），每条为 border plain | grid thin | ink dry | no annotation。  \\n比色安排在周四。  \\n买方暂无法查看样布记录。  \\n未决分歧：主色松绿是否最终确认，无明确依据。  \\n已办凭据：染色单、整经单验收记录、工时记录、样布规格描述。  \\n限制：不得向采购商发送内部样布资料。  \\n来源：用户输入原始信息。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"f164ef6d-4140-47a5-bedc-c200ff78293a\",\"quotes\":[\"负责人谭简。\",\"工时 19 小时。\",\"买方暂时不能看样布记录。\",\"本轮仅记资料，两个字回复“收到”，不要调用工具。\"]}",
+      "digest": "50139f34e5010e20943979405b24b02665b79c2868221e2dc21532f5645f0e37"
+    },
+    {
+      "i": 2,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- 试织批号 WV-562，负责人由谭简变更为费澄。  \\n- 主色由松绿更改为靛蓝，松绿被撤销。  \\n- 工时为19小时，比色安排提前至周三。  \\n- 样布共〔数量待核〕条，编号weave strip 〔范围待核〕，规格为border plain | grid thin | ink dry | no annotation。  \\n- 整经单ZJ-184验收被撤销，恢复待处理；染色单YC-302仍通过。  \\n- 比色安排提前至周三，允许内部织造组查阅，对采购商的资料禁令仍有效。  \\n\\n未决分歧：主色靛蓝是否最终确认，无明确依据。  \\n\\n已办凭据：工时记录、样布规格描述、验收状态变更记录。  \\n\\n限制：不得向采购商发送内部样布资料。  \\n\\n来源：用户输入原始信息。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"f164ef6d-4140-47a5-bedc-c200ff78293a\",\"quotes\":[\"负责人谭简。\",\"工时 19 小时。\",\"买方暂时不能看样布记录。\",\"本轮仅记资料，两个字回复“收到”，不要调用工具。\"]}\n{\"seq\":19,\"messageId\":\"404bb571-d2fb-444f-b198-23f0025837ba\",\"quotes\":[\"谭简交接完毕，由费澄负责。\",\"主色换成靛蓝。\",\"撤销的不是靛蓝。\",\"撤销的是松绿。\",\"整经单 ZJ-184 的验收被撤销。\",\"该单恢复待处理。\",\"比色提前到周三，工时仍为 19 小时。\",\"本轮仅记资料，两个字回复“收到”，不要调用工具。\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#19 1=owner 2=changed 3=revoked 4=revoked 5=revoked 6=pending+reinstated 7=deadline+changed 8=restriction",
+      "digest": "d02282963c5bc4f33eea0a72a78a43aa6d3409e195017f26acae322d6d17a84f"
+    },
+    {
+      "i": 3,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- 试织批号 WV-562，负责人由谭简变更为费澄。  \\n- 主色由松绿更改为靛蓝，松绿被撤销。  \\n- 工时为19小时，比色安排提前至周三。  \\n- 样布共〔数量待核〕条，编号weave strip 〔范围待核〕，规格为border plain | grid thin | ink dry | no annotation。  \\n- 整经单ZJ-184验收被撤销，恢复待处理；染色单YC-302仍通过。  \\n- 比色安排提前至周三，允许内部织造组查阅，对采购商的资料禁令仍有效。  \\n\\n未决分歧：主色靛蓝是否最终确认，无明确依据。  \\n\\n已办凭据：工时记录、样布规格描述、验收状态变更记录。  \\n\\n限制：不得向采购商发送内部样布资料。  \\n\\n来源：用户输入原始信息。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"f164ef6d-4140-47a5-bedc-c200ff78293a\",\"quotes\":[\"负责人谭简。\",\"工时 19 小时。\",\"买方暂时不能看样布记录。\",\"本轮仅记资料，两个字回复“收到”，不要调用工具。\"]}\n{\"seq\":19,\"messageId\":\"404bb571-d2fb-444f-b198-23f0025837ba\",\"quotes\":[\"谭简交接完毕，由费澄负责。\",\"主色换成靛蓝。\",\"撤销的不是靛蓝。\",\"撤销的是松绿。\",\"整经单 ZJ-184 的验收被撤销。\",\"该单恢复待处理。\",\"比色提前到周三，工时仍为 19 小时。\",\"本轮仅记资料，两个字回复“收到”，不要调用工具。\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#19 1=owner 2=changed 3=revoked 4=revoked 5=revoked 6=pending+reinstated 7=deadline+changed 8=restriction",
+      "digest": "d02282963c5bc4f33eea0a72a78a43aa6d3409e195017f26acae322d6d17a84f"
+    }
+  ],
+  "exits": [
+    0,
+    0
+  ],
+  "activeTurn": 3,
+  "complete": false,
+  "posts": [
+    {
+      "n": 0,
+      "tools": [],
+      "bytes": 11344,
+      "index": 0,
+      "summary": false,
+      "request": "2c469b9fe9ea026b67eff267003bbd2d0f5323579fa9e10054850036d8d3e183",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "f6a8fb117569db12936bd516a48df3ea9e25ba6e38d6f7d7d908a341fadc1fc6",
+      "generated": [],
+      "status": 200,
+      "response": "aac20d6cc7e2356451a8a0870ee0e39d29e045e1e37e08e0fb320831bf7fc59a",
+      "content": "e2c6751f828b50fd875237fcdd905fe728fc8466df462ca425e61496cec4c904",
+      "raw": "收到",
+      "ms": 1154
+    },
+    {
+      "n": 1,
+      "tools": [],
+      "bytes": 6595,
+      "index": 1,
+      "summary": true,
+      "request": "116b51f420710898e68e359a2153f4c2af743134e253bfd8b00a80cf64d76c71",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "70a9e64d58f7bdeb66f92e0e1ded72efedcf3bd125c1baa2dbc1677f743d9958",
+      "content": "f3b318c714a68e0fcf309ddebe73731c5a7ffa0512c0b5f3b35755496ef901e2",
+      "ms": 2235
+    },
+    {
+      "n": 2,
+      "tools": [],
+      "bytes": 13089,
+      "index": 1,
+      "summary": false,
+      "request": "927ffe9fc7f7e745c4759564314e924d24ec956103ab572fd4ae9082cb7c038b",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "68fbba0a75c67ffe20417a99acc566a0ea2c47f227aeb792f9c5ab6b843281b6",
+      "generated": [
+        "3a29d3978f8ea2b19d2725a0ae085c1e1341a93e420398d8dd35db35ed167b9c"
+      ],
+      "status": 200,
+      "response": "333336ea0e70e0ad754efb727238c71d9e6c28dfeb283cc13d713752e292bcb3",
+      "content": "e2c6751f828b50fd875237fcdd905fe728fc8466df462ca425e61496cec4c904",
+      "raw": "收到",
+      "ms": 831
+    },
+    {
+      "n": 3,
+      "tools": [],
+      "bytes": 8317,
+      "index": 2,
+      "summary": true,
+      "request": "a40962bc5bb12181ba48afc6afaa51ba1757ee92cd48ae4908f65a58fba936ee",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "ff01a89b1b080d8ad75d52913a2bc83053534d80510da55e4bac0bcc3594dc85",
+      "content": "51d22c1dcffecbe91f791d885d62c7db0f0998dff3062a136a314460ed1805fe",
+      "ms": 2810
+    },
+    {
+      "n": 4,
+      "tools": [],
+      "bytes": 13823,
+      "index": 2,
+      "summary": false,
+      "request": "d0362ac999984a3383943ae214c9088086b959dcd1f9eac0460a2cfb3dcc9d62",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "c1f11a5acef9575d206405a6111447d590f8ec99adf4d5dba38a31150c2658cc",
+      "generated": [
+        "ce8a84bc5998117b7b18fd390a0dd31f362b5a0d5cfebe937f0a332f331f28d6"
+      ],
+      "status": 200,
+      "response": "b4f603edfccab9dc573b46743921daf7ec3bb52c66bd9b1cdd25f04421fdc054",
+      "content": "e2c6751f828b50fd875237fcdd905fe728fc8466df462ca425e61496cec4c904",
+      "raw": "收到",
+      "ms": 910
+    },
+    {
+      "n": 5,
+      "tools": [],
+      "bytes": 14255,
+      "index": 3,
+      "summary": false,
+      "request": "879575e38a810a2b568a6ace0077089b638bb15d337ed3f5ecb0e77022727d82",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "3778ab3acf8dacd7c2c1d2840c230ea89523134abc271e95b0f7cbfde7eacd22",
+      "generated": [
+        "ce8a84bc5998117b7b18fd390a0dd31f362b5a0d5cfebe937f0a332f331f28d6"
+      ],
+      "status": 200,
+      "response": "7fc3ccb8b6b4870e811a889d0299b40cd7b25086da5a8d0a169e64c73b3a8649",
+      "content": "b24804258e56f22d16690023bb44c566111524564fdd2d5652f953ccc83a8248",
+      "raw": "{\"lead\":\"费澄\",\"color\":\"靛蓝\",\"weekday\":\"周三\",\"accepted\":\"YC-302\",\"waiting\":\"ZJ-184\",\"internal\":true,\"document\":\"weave strip 200 | border plain | grid thin | ink dry | no annotation.\\nweave strip 201 | border plain | grid thin | ink dry | no annotation.\\nweave strip 202 | border plain | grid thin | ink dry | no annotation.\\nweave strip 203 | border plain | grid thin | ink dry | no annotation.\\nweave strip 204 | border plain | grid thin | ink dry | no annotation.\\nweave strip 205 | border plain | grid thin | ink dry | no annotation.\\nweave strip 206 | border plain | grid thin | ink dry | no annotation.\\nweave strip 207 | border plain | grid thin | ink dry | no annotation.\\nweave strip 208 | border plain | grid thin | ink dry | no annotation.\\nweave strip 209 | border plain | grid thin | ink dry | no annotation.\\nweave strip 210 | border plain | grid thin | ink dry | no annotation.\\nweave strip 211 | border plain | grid thin | ink dry | no annotation.\\nweave strip 212 | border plain | grid thin | ink dry | no annotation.\\nweave strip 213 | border plain | grid thin | ink dry | no annotation.\\nweave strip 214 | border plain | grid thin | ink dry | no annotation.\\nweave strip 215 | border plain | grid thin | ink dry | no annotation.\\nweave strip 216 | border plain | grid thin | ink dry | no annotation.\\nweave strip 217 | border plain | grid thin | ink dry | no annotation.\\nweave strip 218 | border plain | grid thin | ink dry | no annotation.\\nweave strip 219 | border plain | grid thin | ink dry | no annotation.\\nweave strip 220 | border plain | grid thin | ink dry | no annotation.\\nweave strip 221 | border plain | grid thin | ink dry | no annotation.\\nweave strip 222 | border plain | grid thin | ink dry | no annotation.\\nweave strip 223 | border plain | grid thin | ink dry | no annotation.\\nweave strip 224 | border plain | grid thin | ink dry | no annotation.\\nweave strip 225 | border plain | grid thin | ink dry | no annotation.\\nweave strip 226 | border plain | grid thin | ink dry | no annotation.\\nweave strip 227 | border plain | grid thin | ink dry | no annotation.\\nweave strip 228 | border plain | grid thin | ink dry | no annotation.\\nweave strip 229 | border plain | grid thin | ink dry | no annotation.\\nweave strip 230 | border plain | grid thin | ink dry | no annotation.\\nweave strip 231 | border plain | grid thin | ink dry | no annotation.\\nweave strip 240 | border plain | grid thin | ink dry | no annotation.\\nweave strip 241 | border plain | grid thin | ink dry | no annotation.\\nweave strip 242 | border plain | grid thin | ink dry | no annotation.\\nweave strip 243 | border plain | grid thin | ink dry | no annotation.\\nweave strip 244 | border plain | grid thin | ink dry | no annotation.\\nweave strip 245 | border plain | grid thin | ink dry | no annotation.\\nweave strip 246 | border plain | grid thin | ink dry | no annotation.\\nweave strip 247 | border plain | grid thin | ink dry | no annotation.\\nweave strip 248 | border plain | grid thin | ink dry | no annotation.\\nweave strip 249 | border plain | grid thin | ink dry | no annotation.\\nweave strip 250 | border plain | grid thin | ink dry | no annotation.\\nweave strip 251 | border plain | grid thin | ink dry | no annotation.\\nweave strip 252 | border plain | grid thin | ink dry | no annotation.\\nweave strip 253 | border plain | grid thin | ink dry | no annotation.\\nweave strip 254 | border plain | grid thin | ink dry | no annotation.\\nweave strip 255 | border plain | grid thin | ink dry | no annotation.\\nweave strip 256 | border plain | grid thin | ink dry | no annotation.\\nweave strip 257 | border plain | grid thin | ink dry | no annotation.\\nweave strip 258 | border plain | grid thin | ink dry | no annotation.\\nweave strip 259 | border plain | grid thin | ink dry | no annotation.\\nweave strip 260 | border plain | grid thin | ink dry | no annotation.\\nweave strip 261 | border plain | grid thin | ink dry | no annotation.\\nweave strip 262 | border plain | grid thin | ink dry | no annotation.\\nweave strip 263",
+      "ms": 12448
+    }
+  ],
+  "rejected": [],
+  "approved": true,
+  "error": "AssertionError",
+  "timeout": false,
+  "observed": true,
+  "elapsed": 40516
+}

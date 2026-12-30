@@ -1,0 +1,119 @@
+{
+  "scope": "desktop admission with simulated time, receivers, windows and queue",
+  "passed": 28,
+  "total": 28,
+  "rows": [
+    {
+      "name": "window expires at boundary",
+      "passed": true
+    },
+    {
+      "name": "window expires at rollback",
+      "passed": true
+    },
+    {
+      "name": "window expires at monotonic",
+      "passed": true
+    },
+    {
+      "name": "window expires at read",
+      "passed": true
+    },
+    {
+      "name": "window expires at initializing",
+      "passed": true
+    },
+    {
+      "name": "window expires at creating",
+      "passed": true
+    },
+    {
+      "name": "window expires at loading",
+      "passed": true
+    },
+    {
+      "name": "window expires at queue",
+      "passed": true
+    },
+    {
+      "name": "window admitted within lifetime stays on its own clock",
+      "passed": true
+    },
+    {
+      "name": "window cannot change receiver during window read",
+      "passed": true
+    },
+    {
+      "name": "window cannot dispatch after access disabled during initialization",
+      "passed": true
+    },
+    {
+      "name": "single step expires at boundary",
+      "passed": true
+    },
+    {
+      "name": "single step expires at rollback",
+      "passed": true
+    },
+    {
+      "name": "single step expires at monotonic",
+      "passed": true
+    },
+    {
+      "name": "single step expires at read",
+      "passed": true
+    },
+    {
+      "name": "single step expires at initializing",
+      "passed": true
+    },
+    {
+      "name": "single step expires at creating",
+      "passed": true
+    },
+    {
+      "name": "single step expires at loading",
+      "passed": true
+    },
+    {
+      "name": "single step expires at queue",
+      "passed": true
+    },
+    {
+      "name": "single step admitted within lifetime stays on its own clock",
+      "passed": true
+    },
+    {
+      "name": "single step cannot change receiver during window read",
+      "passed": true
+    },
+    {
+      "name": "single step cannot dispatch after access disabled during initialization",
+      "passed": true
+    },
+    {
+      "name": "crossing deadline on local poll cannot capture new pixels",
+      "passed": true
+    },
+    {
+      "name": "discard delayed image when authorizing selection expires",
+      "passed": true
+    },
+    {
+      "name": "an expired revision cannot be accepted after wall clock correction",
+      "passed": true
+    },
+    {
+      "name": "explicit refresh after expiration mints new approval scope",
+      "passed": true
+    },
+    {
+      "name": "expired selection cannot become a local checklist",
+      "passed": true
+    },
+    {
+      "name": "no double start when the first request waits for a read",
+      "passed": true
+    }
+  ]
+}

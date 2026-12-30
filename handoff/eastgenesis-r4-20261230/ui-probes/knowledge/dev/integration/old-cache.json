@@ -1,0 +1,19 @@
+{
+  "case": "old-cache",
+  "command": [
+    "node",
+    "scripts/knowledge-evidence-required.mjs"
+  ],
+  "exit": 1,
+  "inputs": {
+    "scripts/knowledge-evidence-required.mjs": "ada1d12842195886455c6c4352a36023009b73c5132d5e7a31e4c77f9a34fe48",
+    "src/main/ipc/knowledge-handlers.ts": "284de81f3acdfef84ba99ada30f5e09489ce8ba2f4e0866fc3299d31ab97c3c0",
+    "src/main/project-workspace/connector-resource.ts": "1b5341910e3f25731544b07a3715d154372e3b9d2d68ddd9d1090151e2374c85",
+    "src/main/project-workspace/project-connector-lifecycle.ts": "0b3839c7cc5ecc1a8152fea7751f9e92113cadb8f5c9e6f0e601b4b4b40c7b46",
+    "src/main/project-workspace/project-knowledge-search.ts": "051f9851ed391c1f8dededc905a4b294bbce632397abdc662ffc02bb5aad071e",
+    "src/renderer/src/components/knowledge/KnowledgePanel.tsx": "fe16d0d68da89936b0fc669abb2441e7edf16ccdf228737aa0f1c62e72e26c13",
+    "src/shared/knowledge-corpus.ts": "0272cf9596a6b4e93ed10223f26d49ce14b0e87e18973a15509fa5a5fd383041",
+    "src/shared/knowledge-types.ts": "ee33e1770414318bb542356b32472e8afcc2d46c661e409c42ad38d9e0311d1b"
+  },
+  "output": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\n+ actual - expected\r\n\r\n+ [\r\n+   {\r\n+     reason: 'Connector cache content digest does not match citation',\r\n+     resourceId: 'reference'\r\n+   }\r\n+ ]\r\n- []\r\n\r\n    at lookup (<work>/scripts/knowledge-evidence-required.mjs:80:12)\r\n    at async projects (<work>/scripts/knowledge-evidence-required.mjs:88:19)\r\n    at async <work>/scripts/knowledge-evidence-required.mjs:235:19 {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: [\r\n    {\r\n      resourceId: 'reference',\r\n      reason: 'Connector cache content digest does not match citation'\r\n    }\r\n  ],\r\n  expected: [],\r\n  operator: 'deepStrictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v24.21.0\r\nnode:internal/errors:986\r\n  const err = new Error(message);\r\n              ^\r\n\r\nError: Command failed: C:\\Program Files\\nodejs\\node.exe --import tsx <work>\\scripts\\knowledge-evidence-required.mjs --knowledge-child seed <work>\\tmp\\knowledge-fixture-AhAZ53\r\nnode:internal/modules/run_main:107\r\r\n    triggerUncaughtException(\r\r\n    ^\r\r\n\r\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\r\n+ actual - expected\r\r\n\r\r\n+ [\r\r\n+   {\r\r\n+     reason: 'Connector cache content digest does not match citation',\r\r\n+     resourceId: 'reference'\r\r\n+   }\r\r\n+"
+}

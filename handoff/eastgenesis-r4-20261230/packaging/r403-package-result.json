@@ -1,0 +1,53 @@
+{
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "manifestSHA256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "scriptSHA256": "6468b22abae25704961bf30b982236b353fb64a06d4a16acb0e30733fa726268",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.9",
+  "flags": [
+    "--win",
+    "nsis",
+    "--x64",
+    "--publish",
+    "never",
+    "-c.npmRebuild=false",
+    "-c.win.signExecutable=false",
+    "-c.electronDist=runtime-copy"
+  ],
+  "electron": "44.4.5",
+  "builder": "26.15.3",
+  "mode": "local unsigned, no install, no publishing",
+  "launched": false,
+  "checks": [
+    {
+      "name": "package",
+      "code": 0,
+      "signal": null,
+      "ms": 237797
+    }
+  ],
+  "status": "passed",
+  "logAudit": {
+    "bytesScanned": 5973,
+    "sensitiveMatches": 0,
+    "networkBlockMessages": 0,
+    "localeWarnings": 0
+  },
+  "artifacts": {
+    "dist/win-unpacked/EastGenesis.exe": {
+      "size": 246045184,
+      "sha256": "5b776673945009069534132729909493db84ccc20242d8248c06452370b48a44"
+    },
+    "dist/win-unpacked/resources/app.asar": {
+      "size": 165706995,
+      "sha256": "3caa1184c841e02dbb2b8a3104e8ebde375c402cf3941db3ffe3753c950dcfb5"
+    },
+    "dist/EastGenesis Setup 0.1.9.exe": {
+      "size": 146723950,
+      "sha256": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd"
+    }
+  },
+  "installer": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd"
+}

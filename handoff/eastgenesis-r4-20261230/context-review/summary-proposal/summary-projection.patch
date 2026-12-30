@@ -1,0 +1,222 @@
+diff --git a/src/main/agent/context-summary-directives.ts b/src/main/agent/context-summary-directives.ts
+new file mode 100644
+--- /dev/null
++++ b/src/main/agent/context-summary-directives.ts
+@@ -0,0 +1,38 @@
++import type { ObjectiveNameSource } from './context-objective-name'
++
++/** This is a display projection for a single verified, revised Run. It never
++ * edits the transcript, an archived pack or a user quote. Do not compare names
++ * between languages, infer synonyms or search for a list of past titles. An
++ * unsupported instruction in generated text cannot define the current plan. */
++const heading = /^([ \t]*(?:(?:[-*•#]+|\d+[.)、])\s*)?(?:\*\*)?(?:(?:本轮|当前|现行|最新)?(?:交付要求|任务要求|执行要求|交付任务|交付目标|任务目标|工作目标|目标|行动指令|下一步(?:工作|任务|行动)?)|(?:current |active |new )?(?:delivery requirements?|deliverables?|requirements?|task|objective|goal|next steps?|action items?))(?:\*\*)?\s*[:：]\s*(?:\*\*)?\s*)(.*)$/iu
++const action = /^(?:(?:现|仍|还|接下来|下一步)?(?:请|需要|需|必须|应当|应|务必|要求|要|将要|待)?(?:准备|编写|制作|生成|起草|撰写|整理|编制|提交|交付|提供|完成|创建|输出|拟定|发布|印制|分发|发送|更新|导出|实施|执行|编印|拟写|设计)(?:一份)?|(?:(?:please |(?:you |we )?(?:must |should |need to |have to ))?(?:prepare|create|draft|write|deliver|produce|send|generate|submit|publish|issue|provide|build|make|update|design|export|complete|execute|implement)(?: (?:an?|the))? ))(.{2,140})$/iu
++const protectedText = /不|没有|无须|无需|禁止|勿|切勿|不得|取消|撤销|终止|更正|改为|作废|中止|停止|拒绝|暂停|暂缓|保留|存档|归档|原文|引文|历史|此前|过去|曾经|曾于|上轮|上一|原有|原来|原先|最初|以前|上周|去年|昨日|当时|曾有|旧版|已(?:经|完成|办|发送|交付|发布|取消)|尚未|待确认|假设|若|假如|如果|[“”‘’「」"'<>?？]|[\x60]|\b(?:not|never|no|unless|if|previous(?:ly)?|former|prior|historical|history|earlier|archived?|past|old|original|quoted?|already|cancel(?:l?ed)?|withdrawn|replaced|superseded|unchanged|remain|keep|retain|preserve|completed|sent|published|was|were)\b/iu
++const marker = '〔待核〕'
++
++function verified(source: ObjectiveNameSource | undefined): source is ObjectiveNameSource {
++  return Boolean(source && Number.isSafeInteger(source.goalRevision) && source.goalRevision > 1 &&
++    Number.isSafeInteger(source.planVersion) && source.planVersion > 1 && source.objective.trim() &&
++    source.criteria.length && source.criteria.every(v => v === source.objective))
++}
++
++export function projectGeneratedDirectives(text: string, source?: ObjectiveNameSource): string {
++  if (!verified(source)) return text
++  const current = source.objective.toLowerCase()
++  return text.split('\n').map(line => {
++    if (line.length > 1200) return line
++    const match = heading.exec(line)
++    if (!match) return line
++    const [, label, body] = match
++    // Leave later facts and approval conditions byte-exact. If the first
++    // clause refers to history, negation or a literal current name, abstain.
++    const first = body.split(/[，,。；;.!！\r]/u, 1)[0]
++    if (protectedText.test(body) || /\.[\p{L}\d]|[\\/]/u.test(body) || Buffer.byteLength(first.trimEnd()) < Buffer.byteLength(marker)) return line
++    const command = action.exec(first.trimEnd())
++    if (!command) return line
++    const target = command[1].trim().toLowerCase()
++    if (!/^(?:[\p{Script=Han}]{2,30}|[a-z]{2,24}(?: [a-z]{1,24}){0,6})$/u.test(target) ||
++        /确认|审批|许可|必须|之后|之前|仅限|除非|等待|且|并|基于|\b(?:when|until|before|after|pending|only|and|unless|once|with|based|approval|subject|requires)\b/iu.test(target) ||
++        current.includes(target)) return line
++    return label + marker + body.slice(first.trimEnd().length)
++  }).join('\n')
++}
+diff --git a/src/main/openai-text-history.ts b/src/main/openai-text-history.ts
+--- a/src/main/openai-text-history.ts
++++ b/src/main/openai-text-history.ts
+@@ -1,3 +1,5 @@
++import { projectGeneratedDirectives } from './agent/context-summary-directives'
++import type { ObjectiveNameSource } from './agent/context-objective-name'
+ import type { TranscriptEntry } from '../shared/types'
+ import type { ChatMessage } from './openAiEngineTypes'
+ import type { PersistedContextPack } from './agent/context-pack-persistence'
+@@ -88,3 +90,24 @@
+ export function isSummaryMessage(message: ChatMessage): boolean {
+   return message.role === 'system' && typeof message.content === 'string' && message.content.startsWith(SUMMARY_PREFIX)
+ }
++
++/** A bounded first line created by packHistorySummary. Free-form legacy
++ * summaries have no trustworthy boundary and must not be spliced by guessing.
++ * Never parse generated newlines as a user quote or rewrite the quote suffix. */
++export function projectedSummaryHistory(history: ChatMessage[], source?: ObjectiveNameSource): ChatMessage[] {
++  if (!source || !history.some(isSummaryMessage)) return history
++  return history.map(message => {
++    if (!isSummaryMessage(message) || typeof message.content !== 'string') return message
++    const pack = message.content.slice(SUMMARY_PREFIX.length)
++    const end = pack.indexOf('\n')
++    const first = end < 0 ? pack : pack.slice(0, end)
++    if (first.length > 120_000 || !first.startsWith('{"unverifiedHistory":')) return message
++    try {
++      const text = JSON.parse(first)?.unverifiedHistory
++      if (typeof text !== 'string' || packHistorySummary(text, '') !== first) return message
++      const view = projectGeneratedDirectives(text, source)
++      if (view !== text) return summaryMessage(packHistorySummary(view, pack.slice(first.length)))
++    } catch { /* Unknown or malformed historical record. Keep its original bytes. */ }
++    return message
++  })
++}
+diff --git a/src/main/openaiEngine.ts b/src/main/openaiEngine.ts
+--- a/src/main/openaiEngine.ts
++++ b/src/main/openaiEngine.ts
+@@ -46,11 +46,12 @@
+ import { runHasUnresolvedEffects } from './task/effect-runtime'
+ import { nativeHttpRefusalEvidence } from './model/native-http-refusal'
+ import { runtimeConversationReplay, validateRuntimeContinuationContext, runtimeContinuationContextItems } from './session-runtime-continuation-context'
+-import { historyFromContextPack, isSummaryMessage, packHistorySummary, projectRetainedTurns, rebuildOpenAiTextHistory, retainedTurnIndex, summaryMessage } from './openai-text-history'
++import { historyFromContextPack, projectedSummaryHistory, isSummaryMessage, packHistorySummary, projectRetainedTurns, rebuildOpenAiTextHistory, retainedTurnIndex, summaryMessage } from './openai-text-history'
+ import { guardSummaryFigures } from './agent/context-summary-figures'
+ import { persistContextPack, restoreContextPack } from './agent/context-pack-persistence'
+ import { recordOutboundResponse } from './agent/outbound-response'
+-import { objectiveNameReference } from './agent/context-objective-name'
++import { projectGeneratedDirectives } from './agent/context-summary-directives'
++import { objectiveNameReference, type ObjectiveNameSource } from './agent/context-objective-name'
+ import { reviewQuotedStatus } from './agent/context-id-status'
+ import { fieldFormatReminder, formatQuotedIds, receiptFormatReminder, requestedIds } from './agent/context-field-format'
+ import { localDecisionReview } from './agent/context-decision'
+@@ -642,7 +643,7 @@
+       }
+ 
+       if (protocol === 'chat') {
+-        await this.runChatCompletion(prepared.payload, controller, auth, payload.text, prepared.boundRequirements, prepared.historyText)
++        await this.runChatCompletion(prepared.payload, controller, auth, payload.text, prepared.boundRequirements, prepared.historyText, prepared.revision)
+       } else {
+         await this.runResponsesLoop(prepared.payload, controller, auth)
+       }
+@@ -711,6 +712,7 @@
+     manifest: OutboundContextManifest
+     boundRequirements?: boolean
+     historyText?: string
++    revision?: ObjectiveNameSource
+   }> {
+     const desktop = desktopRequest(this.meta.id)
+     if (desktop) {
+@@ -742,7 +744,10 @@
+     )
+     const modelHandoff = sessionModelHandoffPrompt(this.meta.modelChange?.handoff, this.meta, this.transcript.readAll())
+     let nameReference = ''
++    let revision: ObjectiveNameSource | undefined
+     const requirements = await buildSessionRequirementContext(this.meta, app.getPath('userData'), source => {
++      // Host callback only. A model, user text or old pack cannot set this flag.
++      revision = source
+       if (this.protocol() === 'chat' && !desktopTools(this.meta.id) && !payload.images?.length && !payload.documents?.length &&
+           !layered.hasIdeContext && !layered.hasMemoryContext && !this.meta.runtimeContinuation && !modelHandoff && !handoff && !recoveryHandoff) {
+         nameReference = objectiveNameReference(payload.text, source)
+@@ -786,7 +791,7 @@
+     // Keep only the original requirements when this turn becomes history.
+     const historyText = nameReference ? [projectResources, retainedHandoff, documentPrompt, '## Current User Request',
+       layered.payload.text].filter(item => item.trim()).join('\n\n') : undefined
+-    return { payload: enriched, manifest: outbound.manifest, boundRequirements: Boolean(requirements), historyText }
++    return { payload: enriched, manifest: outbound.manifest, boundRequirements: Boolean(requirements), historyText, revision }
+   }
+ 
+   /** 本轮已试过的厂商(防切换打转);send 时重置 */
+@@ -1406,7 +1411,8 @@
+     auth: OpenAIAuthConfig,
+     originalText = payload.text,
+     boundRequirements = false,
+-    historyText?: string
++    historyText?: string,
++    revision?: ObjectiveNameSource
+   ): Promise<void> {
+     const replayRequired = this.responsesReplayRequired
+     const replayEntries = replayRequired ? (this.meta.runtimeContinuation ? this.transcript.readAll() : this.transcript.read()) : []
+@@ -1460,12 +1466,12 @@
+         // For a single explicit reread, select the read from the current request
+         // only. Keep all prior messages intact for reasoning after the tool result.
+         const selectRead = iteration===0 && this.nativeToolRuntime.selectingSource() && !this.meta.runtimeContinuation
+-        const wireHistory = ():ChatMessage[] => selectRead ? [userMessage] : this.chatHistory
++        const wireHistory = ():ChatMessage[] => selectRead ? [userMessage] : projectedSummaryHistory(this.chatHistory, revision)
+         const history = wireHistory()
+         const packed = isSummaryMessage(history[0]) && history[1] === userMessage
+         let prepared = this.prepareChatRequest(auth, system, history, limit, { packed })
+         const previous = this.chatHistory
+-        if (!selectRead) await this.compressHistoryIfNeeded(auth, system, prepared.size, limit, boundRequirements)
++        if (!selectRead) await this.compressHistoryIfNeeded(auth, system, prepared.size, limit, boundRequirements, revision)
+         if (previous !== this.chatHistory) prepared = this.prepareChatRequest(auth, system, wireHistory(), limit, { packed: true })
+         if (controller.signal.aborted || this.disposed) throw new Error('已中断')
+         if (prepared.size.total > limit.windowTokens) {
+@@ -1696,7 +1702,8 @@
+   private async compressHistoryIfNeeded(
+     auth: OpenAIAuthConfig, systemMessage: ChatMessage, wire?: ReturnType<typeof measureNativeRequest>,
+     limit = contextLimit(this.effectiveModel(), auth.provider?.advancedConfig?.modelProfiles),
+-    boundRequirements = false
++    boundRequirements = false,
++    revision?: ObjectiveNameSource
+   ): Promise<void> {
+     const before = wire ? evaluateContextUsage({
+       usedTokens: wire.input, contextWindowTokens: limit.windowTokens, model: this.effectiveModel()
+@@ -1732,7 +1739,7 @@
+       skipped('暂无可独立压缩的早期对话。')
+       return
+     }
+-    const older = this.chatHistory.slice(0, boundary.keepFrom)
++    const older = projectedSummaryHistory(this.chatHistory.slice(0, boundary.keepFrom), revision)
+     const recent = this.chatHistory.slice(boundary.keepFrom)
+     const entries = this.transcript.readAll()
+     const retained = retainedTurnIndex(entries, recent)
+@@ -1751,7 +1758,7 @@
+       // Preserve the tool allowance for multi-part summaries when a merge can
+       // still help. Only the fixed source quotes and the final envelope may
+       // borrow room from optional tools.
+-      const size = this.prepareChatRequest(auth, systemMessage, [summaryMessage(packText(text)), ...recent], limit,
++      const size = this.prepareChatRequest(auth, systemMessage, projectedSummaryHistory([summaryMessage(packText(text)), ...recent], revision), limit,
+         { packed: !text }).size
+       return size.total <= limit.windowTokens && size.total < wire.total
+     }
+@@ -1760,7 +1767,7 @@
+       return
+     }
+     const progress: SummaryProgress = { depth: 0, segment: 0, stage: 'split' }
+-    const generated = await this.summarize(older, auth, fitsSummary, progress, boundRequirements).catch((error) => {
++    const generated = await this.summarize(older, auth, fitsSummary, progress, boundRequirements, revision).catch((error) => {
+       const cause = unwrapModelAttemptOperationError(error)
+       if (isModelAttemptPersistenceError(error) || nativeTurnRejection(error) ||
+         this.abort?.signal.aborted || this.disposed) throw error
+@@ -1777,7 +1784,7 @@
+     const compacted = [summaryMessage(summary), ...recent]
+     let after: ContextUsageState | undefined
+     if (wire) {
+-      const size = this.prepareChatRequest(auth, systemMessage, compacted, limit, { packed: true }).size
++      const size = this.prepareChatRequest(auth, systemMessage, projectedSummaryHistory(compacted, revision), limit, { packed: true }).size
+       if (size.total > limit.windowTokens || size.total >= wire.total) {
+         skipped('压缩后仍超出容量或没有节省空间，已保留原始对话。')
+         return
+@@ -1840,7 +1847,8 @@
+   private async summarize(
+     messages: ChatMessage[], auth: OpenAIAuthConfig, fits: (summary: string) => boolean = () => true,
+     progress: SummaryProgress = { depth: 0, segment: 0, stage: 'split' },
+-    boundRequirements = false
++    boundRequirements = false,
++    revision?: ObjectiveNameSource
+   ): Promise<string | null> {
+     const limit = contextLimit(this.effectiveModel(), auth.provider?.advancedConfig?.modelProfiles)
+     // Bound each physical request. Every part passes through fetchWithRetry's
+@@ -1872,7 +1880,7 @@
+       progress.status = undefined
+       const joined = parts.join('\n\n')
+       if (fits(joined) || Buffer.byteLength(joined) > chunkBytes * parts.length / 2) break
+-      const merged = await reduce(parts.map(content => ({ role: 'assistant', content })), depth + 1)
++      const merged = await reduce(parts.map(content => ({ role: 'assistant', content: projectGeneratedDirectives(content, revision) })), depth + 1)
+       if (Buffer.byteLength(merged.join('\n\n')) >= Buffer.byteLength(joined)) break
+       parts = merged
+     }

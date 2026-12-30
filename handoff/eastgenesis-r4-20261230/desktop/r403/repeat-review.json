@@ -1,0 +1,187 @@
+{
+  "status": "failed",
+  "scope": "R403 follow-up evidence only",
+  "candidate": {
+    "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+    "build": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+    "support": "0aeb645912e4b118711ac2b08ba6a0645670a97d7a898fb01256b643f961abf5",
+    "manifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59"
+  },
+  "initialCrosscheck": "897040a0839f0dd4001f6dd48618b4c3434efb3aa0c95bb023aefe2860eb7f5d",
+  "initialColdHasCpuSamples": false,
+  "originalJournal": "8a4d4bc774f1f73e2ee6efe7ecd1e560ab2cba303541bd13dc87f1092cfeb366",
+  "originalLoad": {
+    "start": "2026-12-30T06:19:53.499Z",
+    "end": "2026-12-30T06:21:29.947Z",
+    "n": 48,
+    "min": 44.1,
+    "median": 70.95,
+    "max": 97.8,
+    "mean": 71.2,
+    "file": "bce78cdb6b927992718c15afe50416746e761caab1d1348446d82f632cd2e89b"
+  },
+  "originalRepeat": {
+    "status": "failed",
+    "scheduled": 3,
+    "practiceCompleted": 2,
+    "firstReadWithoutRefresh": 2,
+    "reopenedWithoutRefresh": 1,
+    "noSelection": 1,
+    "launchProof": "cf142a7a1234f1bd92a9f83690fae717814e5bc189452f703741e1fe51f4f07a",
+    "strictExit": 1,
+    "runs": [
+      {
+        "record": "cold-1",
+        "proof": "41ba9906dff68f79786b6da3814b0cd3254b23cdd080d01c8a2ddd19e433be9c",
+        "result": "391ee16933b2a2920a287698fc5d0780d4c689e02701f2ec33ad5e843c0df846",
+        "started": "2026-12-30T06:19:59.539981+00:00",
+        "finished": "2026-12-30T06:20:21.405199+00:00",
+        "first": 1,
+        "reopen": 1,
+        "pageFocusLosses": 0,
+        "requests": 0,
+        "sessions": 0
+      },
+      {
+        "record": "cold-2",
+        "proof": "3e47042ebfc29242239afb26d873f9d07c8dd3225ee01bc096c88c96474f890d",
+        "result": "ac038bd52bfea5207f6a3c730383c8c1756a8d54f56b7d486b1e3932d6aaef29",
+        "started": "2026-12-30T06:20:22.619162+00:00",
+        "finished": "2026-12-30T06:20:48.142535+00:00",
+        "first": 1,
+        "reopen": 2,
+        "pageFocusLosses": 0,
+        "requests": 0,
+        "sessions": 0
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "file": "54f966c74db42d14a2622fb1bb7236e5ea748ef2a779ab3545f6081aa4003e38",
+      "selection": {
+        "turn": 1,
+        "attempt": 1,
+        "ok": false,
+        "ms": 612,
+        "after": {
+          "focus": false,
+          "hidden": false,
+          "code": "cancelled"
+        }
+      },
+      "firstPendingMs": 256,
+      "closedSecondMs": 116,
+      "started": "2026-12-30T06:20:58.739398+00:00",
+      "finished": "2026-12-30T06:21:06.551272+00:00"
+    },
+    {
+      "file": "a9307513f1dda01c616241b70c915e71dc802c0faf35f76dbfddb1a5f9c63142",
+      "selection": {
+        "turn": 1,
+        "attempt": 1,
+        "ok": false,
+        "ms": 918,
+        "after": {
+          "focus": false,
+          "hidden": false,
+          "code": "cancelled"
+        }
+      },
+      "firstPendingMs": 260,
+      "closedSecondMs": 390,
+      "started": "2026-12-30T06:21:07.478894+00:00",
+      "finished": "2026-12-30T06:21:15.417311+00:00"
+    }
+  ],
+  "revokeRepeat": {
+    "status": "passed",
+    "saved": 0,
+    "followupBlocked": true,
+    "consentInvalidated": true,
+    "observedApprovals": 1,
+    "ms": 10327,
+    "record": "bb6a9cf25f2fbb4ee371e2d816c2bc4ccef4c9aae35963538abeaf5124cb216c",
+    "proof": "dfc9a3236822b336b393446143b09beac064e5499f2cc408595b7548b1ea46e9"
+  },
+  "lockExperiment": "24ebc601d0d24627e8d98ff9fda7ea462483595598a8ddb12edaa7420cd07d28",
+  "alternateCandidate": {
+    "source": "66cfe1a3298b24a415f388a82a2c6f05b10a3cd23b05b4aba40823121c38f868",
+    "build": "64bea738951937709bdd82d52d6ef048806f438b02db4cdfd5cc7bf7d1f49974",
+    "support": "0aeb645912e4b118711ac2b08ba6a0645670a97d7a898fb01256b643f961abf5",
+    "manifest": "464152a6c476677dc0fa3fb1dad66c42721ba8f1e3efab89492dcadbb3639382"
+  },
+  "alternateJournal": "ae654b8ef931aa11f04f2d5e348cc057475dd5dc01c0efd50f2d44ecac73c1f0",
+  "alternateLoad": {
+    "start": "2026-12-30T06:21:31.457Z",
+    "end": "2026-12-30T06:22:41.811Z",
+    "n": 35,
+    "min": 31.6,
+    "median": 49.3,
+    "max": 73.7,
+    "mean": 49.3,
+    "file": "ba2690e648c23727fe8910f9dbc32f5129c57b2960fed6d71c573f1647369549"
+  },
+  "alternateRepeat": {
+    "status": "passed",
+    "scope": "isolated-repeat",
+    "candidate": {
+      "source": "66cfe1a3298b24a415f388a82a2c6f05b10a3cd23b05b4aba40823121c38f868",
+      "build": "64bea738951937709bdd82d52d6ef048806f438b02db4cdfd5cc7bf7d1f49974",
+      "support": "0aeb645912e4b118711ac2b08ba6a0645670a97d7a898fb01256b643f961abf5",
+      "manifest": "464152a6c476677dc0fa3fb1dad66c42721ba8f1e3efab89492dcadbb3639382"
+    },
+    "trials": 3,
+    "firstReadWithoutRefresh": 3,
+    "reopenedWithoutRefresh": 3,
+    "practiceCompleted": 3,
+    "additionalSelections": 0,
+    "strictCheck": "65c041ee2c98e615a354794272b9491ac358e53f34ac3a6d991a68bef2725f1e",
+    "strictExit": 0,
+    "reason": "no-refresh",
+    "runs": [
+      {
+        "record": "cold-1",
+        "proof": "6bb87a7cc00e4515bd19fe14c041fd06e8b79b2cbf105c027d9763da9daf35f5",
+        "result": "391ee16933b2a2920a287698fc5d0780d4c689e02701f2ec33ad5e843c0df846",
+        "started": "2026-12-30T06:21:37.188856+00:00",
+        "finished": "2026-12-30T06:21:56.664741+00:00",
+        "first": 1,
+        "reopen": 1,
+        "pageFocusLosses": 0,
+        "requests": 0,
+        "sessions": 0,
+        "wrapperMs": 20297
+      },
+      {
+        "record": "cold-2",
+        "proof": "59a7d7b594319a94072292f726991a833898dc6e0d526468e3a225f4cc308960",
+        "result": "391ee16933b2a2920a287698fc5d0780d4c689e02701f2ec33ad5e843c0df846",
+        "started": "2026-12-30T06:21:57.583687+00:00",
+        "finished": "2026-12-30T06:22:16.798665+00:00",
+        "first": 1,
+        "reopen": 1,
+        "pageFocusLosses": 0,
+        "requests": 0,
+        "sessions": 0,
+        "wrapperMs": 20125
+      },
+      {
+        "record": "cold-3",
+        "proof": "2170af00f21ad90c8817f5465e75833d0b780be4f1f671f6492f7bb391d93fc0",
+        "result": "391ee16933b2a2920a287698fc5d0780d4c689e02701f2ec33ad5e843c0df846",
+        "started": "2026-12-30T06:22:17.692513+00:00",
+        "finished": "2026-12-30T06:22:37.257953+00:00",
+        "first": 1,
+        "reopen": 1,
+        "pageFocusLosses": 0,
+        "requests": 0,
+        "sessions": 0,
+        "wrapperMs": 20453
+      }
+    ]
+  },
+  "alternateGuard": "5dbafe2edca3263443da37eea4b5ee8bc4f39bae056098fb1c865dcd59147c37",
+  "thirdReadObservedInFullPractice": null,
+  "causalImprovementEstablished": false
+}

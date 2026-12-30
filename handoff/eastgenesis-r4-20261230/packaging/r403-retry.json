@@ -1,0 +1,139 @@
+{
+  "status": "passed",
+  "scope": "Isolated Windows synthetic locks. No Electron or installer launch.",
+  "cases": [
+    {
+      "kind": "task",
+      "mode": "direct",
+      "lock": "none",
+      "exit": 0,
+      "attempts": 1,
+      "code": "removed",
+      "exists": false,
+      "sibling": true,
+      "elapsedMs": 8
+    },
+    {
+      "kind": "task",
+      "mode": "direct",
+      "lock": "brief",
+      "exit": 1,
+      "code": "EBUSY",
+      "exists": true,
+      "sibling": true,
+      "elapsedMs": 9
+    },
+    {
+      "kind": "task",
+      "mode": "direct",
+      "lock": "persistent",
+      "exit": 1,
+      "code": "EBUSY",
+      "exists": true,
+      "sibling": true,
+      "elapsedMs": 7
+    },
+    {
+      "kind": "task",
+      "mode": "bounded",
+      "lock": "none",
+      "exit": 0,
+      "attempts": 1,
+      "code": "removed",
+      "exists": false,
+      "sibling": true,
+      "elapsedMs": 45
+    },
+    {
+      "kind": "task",
+      "mode": "bounded",
+      "lock": "brief",
+      "exit": 0,
+      "attempts": 3,
+      "code": "removed",
+      "exists": false,
+      "sibling": true,
+      "elapsedMs": 604
+    },
+    {
+      "kind": "task",
+      "mode": "bounded",
+      "lock": "persistent",
+      "exit": 1,
+      "code": "EBUSY",
+      "exists": true,
+      "sibling": true,
+      "elapsedMs": 1888
+    },
+    {
+      "kind": "failover",
+      "mode": "direct",
+      "lock": "none",
+      "exit": 0,
+      "attempts": 1,
+      "code": "removed",
+      "exists": false,
+      "sibling": true,
+      "elapsedMs": 6
+    },
+    {
+      "kind": "failover",
+      "mode": "direct",
+      "lock": "brief",
+      "exit": 1,
+      "code": "EBUSY",
+      "exists": true,
+      "sibling": true,
+      "elapsedMs": 3
+    },
+    {
+      "kind": "failover",
+      "mode": "direct",
+      "lock": "persistent",
+      "exit": 1,
+      "code": "EBUSY",
+      "exists": true,
+      "sibling": true,
+      "elapsedMs": 5
+    },
+    {
+      "kind": "failover",
+      "mode": "bounded",
+      "lock": "none",
+      "exit": 0,
+      "attempts": 1,
+      "code": "removed",
+      "exists": false,
+      "sibling": true,
+      "elapsedMs": 4
+    },
+    {
+      "kind": "failover",
+      "mode": "bounded",
+      "lock": "brief",
+      "exit": 0,
+      "attempts": 3,
+      "code": "removed",
+      "exists": false,
+      "sibling": true,
+      "elapsedMs": 475
+    },
+    {
+      "kind": "failover",
+      "mode": "bounded",
+      "lock": "persistent",
+      "exit": 1,
+      "code": "EBUSY",
+      "exists": true,
+      "sibling": true,
+      "elapsedMs": 1691
+    }
+  ],
+  "briefLockMs": 260,
+  "scriptSHA256": "50fcea0d9d62d36b5a18515d797cdfa0b22aa50224884876c6d407ec7c7118fe",
+  "sourceSHA256": {
+    "scripts/lib/packaged-loopback-ui.mjs": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+    "scripts/packaged-task-loopback-required.mjs": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+    "scripts/packaged-failover-loopback-required.mjs": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a"
+  }
+}

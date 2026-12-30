@@ -1,0 +1,44 @@
+﻿编号,本轮目标,复核类别,候选证据相对路径模板,使用前需核对
+MODE-01,新任务遵守默认任务权限,专项,ui-probes/qa01/{tag}/board.json|ui-probes/{tag}/mode/report.json|ui-probes/{tag}/runtime.json,按五项合并入口取值，禁止重复计 UI-only
+PLAN-01,恢复查看、确认和撤销计划的入口,专项,evidence/series/core/plan-confirmation-ui.json|evidence/display/press/report.json|evidence/context/comparison.json,确认、撤销、撤销过期版本与双窗只结算一次
+PACK-01,重启后首次追问保留摘要和原始目标,专项,evidence/context/comparison.json|evidence/context/faults/summary.json|evidence/logs/proof/npm_test_completed-tool-handoff_required.txt,两次重启、工具不重放、失效包回退
+CTX-01,统一容量、压缩阈值与发送前检查,专项,evidence/series/original-gates/context-pack-electron-runtime.json|evidence/series/original-gates/context-pack-contract.json,80% 与 90% 边界、输出预留、切换模型
+GOAL-01,目标修订后直接进入新版计划,专项,evidence/series/core/mission-compile-ui.json|evidence/series/core/goal-intake.json|evidence/context/comparison.json,修订后旧授权失效、错误重试和待批双窗
+GOAL-02,核对目标持续推进、暂停、退出和预算,专项,goal-audit/{tag}/summary.json|goal-audit/{tag}/meter.json|evidence/meter/summary.json,限定本机服务模拟金额，确认等待选择未提前派发、数额截止和重启不重放
+PACK-02,让关键目标、约束和未完成事项进入压缩输入,独立裁决,context-review/{tag}/strict-audit.json|context-review/{tag}/field-diffs.json|evidence/gpu/audit-candidate.json|evidence/choices/challenged/results.json,逐字段严格比对优先。单项不符要保留具体失败，不能只认包含式计分
+PACK-03,超窗或摘要失败时保留草稿并明确下一步,专项,evidence/display/overflow/results.json|evidence/restart.json|evidence/context/faults/summary.json,确认草稿恢复、另存失败、无静默重派
+CTX-02,草稿变化后废弃旧预览，静置时停止重复读取,专项,evidence/contracts/preview/results.json|evidence/series/original-gates/outbound-context-policy.json|evidence/context/comparison.json,预览与实际发出前复核、过期零请求
+CTX-03,区分容量、外发范围和实际请求,部分,receipts.csv|evidence/receipts/transport/results.json|evidence/context/scope/results.json|evidence/context/compound/results.json|evidence/provider/key-inflight-restart.json,单列回执与接收方证据。未知用量、媒体和子任务仍需核对
+CTX-04,把压缩包纳入会话残留核对,专项,evidence/logs/original-gates/npm_test_context-pack-lifecycle_required.txt|evidence/series/original-gates/context-pack-persistence.json,清理失败重试、同会话坏包、其他会话未变
+CORE-QA,修复过期测试并加入真实界面与请求断言,专项,required.csv|ui-probes/{tag}/subcommands.csv|evidence/series/index.json|evidence/context/comparison.json,原 16 入口和两个 npm 原始入口均须同一构建完整执行
+SES-01,重启后继续原会话,专项,evidence/restart.json|evidence/series/core/sidebar-history.json|ui-probes/qa01/{tag}/comparison.csv,两窗重启追问各一次，状态、回复、草稿均检查
+APR-01,双窗审批只生效一次,专项,evidence/approval/early.json|evidence/approval/wait.json|evidence/approvals.json,审批重查、双窗竞争和拒绝无效果
+ROUTE-01,冷却期重启续聊,专项,evidence/series/resources/provider-restart-recheck.json|evidence/logs/core/npm_test_agent-core_required.txt|evidence/series/full/packaged-failover-loopback.json,只计回环主备。重启、固定、过期均需核对
+REL-01,构建身份与并发登记,专项,evidence/series/core/release-gates.json,只计发布校验规则，保留身份并发样本
+REL-02,绑定并验签两份实物,发布阻断,packaging/{tag}-all/verification.json|packaging/{tag}-cross-check.json,未签名或缺安装后程序即阻断
+QA-01,固化恢复及审批回归,部分,ui-probes/qa01/{tag}/board.json|ui-probes/qa01/{tag}/comparison.csv|ui-probes/qa01/{tag}/comparison.json,按五项入口取值。150 行复用 26，缺旧失败反例须单列
+KEY-01,准确判断凭据是否可选,部分,evidence/series/full/provider-identity-rotation.json|evidence/contracts/profile-restart/summary.json|evidence/provider/key-inflight-restart.json,本地回环与系统保管库、真实轮换分开
+AUD-01,从用户决定查到实际效果,专项,evidence/series/core/native-tool-audit.json|evidence/series/contracts/effect-entry-inventory.json|evidence/receipts/decisions/results.json,两引擎与两种存储，保留真实原因与未知效果
+QA-02,同一候选完成回归与安装验收,发布阻断,copies.csv|commands.csv|evidence/series/full/release-workflow-contract.json|packaging/{tag}-combined.json,回归、解包和安装升级分开。未签名、未执行安装的结果不可解锁
+UI-01,带附件时直接看见追问方式,专项,ui-probes/qa01/{tag}/board.json|ui-probes/{tag}/summary.json,直接取原合并入口证据
+UI-02,360 像素厂商分类可发现,专项,ui-probes/qa01/{tag}/board.json|ui-probes/{tag}/summary.json,直接取原合并入口证据
+UI-03,定位折叠或源码中的命中,专项,ui-probes/qa01/{tag}/board.json|ui-probes/{tag}/summary.json,隐藏内容、查找与还焦
+UI-04,补齐语言及平台键名,部分,ui-probes/{tag}/summary.json|evidence/graph/results.json|evidence/contracts/forms/results.json,语言、密度样本不能覆盖全部系统键名
+DS-01,核对旧样式和同名操作,部分,ui-probes/controls/{tag}/review.json|ui-probes/controls/{tag}/changes.csv|control-sites.csv,按控件板合并，保留图标、焦点、原下拉样本缺口
+DS-02,复合按钮和页签补测,部分,ui-probes/controls/{tag}/review.json|ui-probes/controls/{tag}/limits.csv,桌面选择行之外，文件、Office 和冲突页仍需键盘自动化
+DS-03,表单、通知和状态统一,部分,evidence/contracts/forms/results.json|ui-probes/controls/{tag}/review.json,表单、状态和通知范围分开
+DS-04,分类处理系统确认与业务审批,部分,ui-probes/controls/{tag}/review.json|desktop/{tag}/core-crosscheck.json|evidence/approval/wait.json,双窗审批与系统对话框分别核对，前台扩展失败须另列
+DS-05,防止样式再次分裂,专项,ui-probes/controls/{tag}/review.json|ui-probes/controls/{tag}/limits.csv,同版控件上限与实际用量对照，不引用开发目录
+E2E-01,逐页签收布局与操作,部分,ui-probes/controls/{tag}/review.json|evidence/graph/results.json|evidence/display/overflow/results.json,未完成六个设置页逐项签收
+E2E-02,真机输入、缩放和无障碍,部分,desktop/{tag}/core-crosscheck.json|desktop/{tag}/extra-run.json,按前台全量结果核对失败与重跑。物理触摸、读屏、缩放待实机
+E2E-03,真实服务、发送、停止及恢复,部分,evidence/series/full/provider-integration-harness.json|evidence/provider/interrupt-restart.json|evidence/provider/chat-to-responses.json,真实服务阻断、回环和本机推理分开
+E2E-04,文件、工具及自动化闭环,部分,evidence/series/officegit/office-delivery.json|evidence/code/review-ui/results.json|evidence/team/success.json|evidence/team/failure.json|model-cases.csv,保留无 Git 环境失败，临时 Git 无远端，工作树、调试、扩展待补
+E2E-05,新候选、性能和升级证据,发布阻断,packaging/{tag}-combined.json|packaging/{tag}-launch.csv|packaging/{tag}-cross-check.json,计时仅隔离解包，不代表安装升级或真实负载
+NEXT-01,多文件编辑与逐项撤回,后续,evidence/code/review-ui/results.json|evidence/gpu/project-local/results.json,两文件撤回样本单列，未验收按块接受
+NEXT-02,无头评审与 CI,后续,evidence/logs/git/npm_test_headless-review_required.txt,本机无头评审与实际 CI 标签分开
+NEXT-03,技能、Hook、MCP 与工作区信任,后续,evidence/series/contracts/effect-entry-inventory.json,仅入口清单，无全周期证据时保留基线
+NEXT-04,长上下文与多模态,后续,evidence/gpu/audit-candidate.json|evidence/series/original-gates/context-pack-electron-runtime.json,长文本和多媒体分开
+IDEA-01,确认首页能力和设置分组,待定,evidence/series/full/simple-workspace-ui.json,仅首页基线，未确认入口分组
+IDEA-02,知识库召回与引用,待定,,无知识库检索与重排专项时保留基线
+IDEA-03,文档示例和跨工具核对,待定,evidence/series/officegit/office-delivery.json|evidence/logs/report/npm_test_research-report_required.txt,报告材料与跨工具联动分开
+IDEA-04,本地推理和协作工具,待定,model-cases.csv|evidence/gpu/audit-gpu.json|evidence/team/success.json,本机模型和协作调度分开，未定产品范围

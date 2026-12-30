@@ -1,0 +1,3 @@
+- Two staff members are trained. A third person needs training. [facts.txt]
+- At least two trained staff are needed. No other condition applies. [rule.txt]
+- Requirements met. The records show that all required conditions are satisfied. Observed trained staff = 2. Minimum required = 2. [facts.txt] [rule.txt]

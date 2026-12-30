@@ -1,0 +1,70 @@
+'use strict'
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync}=require('node:child_process')
+const root=process.cwd(), temp=path.dirname(root), report=process.env.EG3_REPORTS
+const dest=process.argv[2]||'retest'
+const results={}
+const logs=path.join(temp,'logs')
+fs.mkdirSync(logs,{recursive:true})
+const tmp=path.join(temp,'tmp')
+fs.mkdirSync(tmp,{recursive:true})
+const allowed=/^(path|pathext|systemroot|windir|comspec|programfiles(?:\(x86\))?|programw6432|userprofile|appdata|localappdata|homedrive|homepath|username|computername|systemdrive|number_of_processors|processor_architecture|os|lang|programdata|allusersprofile|public)$/i
+const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>allowed.test(k)))
+Object.assign(env,{TEMP:tmp,TMP:tmp,TMPDIR:tmp,CAOGEN_RUN_REAL_PROVIDER:'',OPENAI_API_KEY:'',ANTHROPIC_API_KEY:'',ANTHROPIC_AUTH_TOKEN:'',npm_config_offline:'true',CAOGEN_USER_DATA_DIR:path.join(tmp,dest+'-userdata'),CAOGEN_MEMORY_DIR:path.join(tmp,dest+'-memory'),NO_PROXY:'localhost,127.0.0.1'})
+fs.mkdirSync(env.CAOGEN_USER_DATA_DIR,{recursive:true})
+const pathkey=Object.keys(env).find(k=>k.toLowerCase()==='path')
+if(fs.existsSync('C:/Program Files/Git/usr/bin/printf.exe')) env[pathkey]+=';C:\\Program Files\\Git\\usr\\bin'
+
+// Launch the unedited npm test command with isolated data and an offline npm configuration.
+const h=path.join(tmp,'test-home')
+for (const role of ['USERPROFILE','HOME','APPDATA','LOCALAPPDATA']){
+  const target=role==='USERPROFILE'||role==='HOME'?h:path.join(h,role)
+  fs.mkdirSync(target,{recursive:true})
+  env[role]=target
+}
+Object.assign(env,{npm_config_cache:path.join(tmp,'npm-test-cache'),npm_config_update_notifier:'false',npm_config_userconfig:path.join(tmp,'npm-test-profile.npmrc'),npm_config_audit:'false'})
+const cli=path.join(path.dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
+
+if(!process.env.EG3_ROOT||path.resolve(process.env.EG3_ROOT,'regression')!==root)throw Error('use the temporary regression copy')
+const checks=[]
+function run(label,command,changes){
+  const r=spawnSync(process.execPath,command,{env,encoding:'utf8',timeout:125000,maxBuffer:12000000,windowsHide:true})
+  const log=(r.stdout||'')+'\n'+(r.stderr||'')
+  fs.writeFileSync(path.join(logs,'probe-'+label+'.txt'),log)
+  const row={label,code:r.status,changes:changes||'unmodified separate subcommand'}
+  if(r.error)row.error=r.error.code
+  const n=log.match(/(\d+)\/(\d+) passed|passed \((\d+)\/(\d+)\)/i)
+  if(n)row.counts={passed:+(n[1]||n[3]),total:+(n[2]||n[4])}
+  row.passLines=log.split('\n').filter(l=>/^PASS\b|\[PASS\]/.test(l)).length
+  checks.push(row)
+  fs.writeFileSync(path.join(report,dest+'.json'),JSON.stringify({scope:'Diagnostic controls, never replaces any original exit code',checks},null,2)+'\n')
+  console.log(row.label,row.code,row.passLines,JSON.stringify(row.counts||null))
+}
+function diagnostic(src,label,description,changes){
+  const file=path.join(root,'scripts',src)
+  const original=fs.readFileSync(file,'utf8')
+  let updated=original
+  for(const [a,b] of changes){
+    if(updated.split(a).length!==2)throw Error('expected 1 anchor: '+src+' '+a)
+    updated=updated.replace(a,()=>b)
+  }
+  const copy=path.join('scripts','independent-'+src)
+  if(fs.existsSync(copy)&&fs.readFileSync(copy,'utf8')!==updated)throw Error('would overwrite previous fixture')
+  if(!fs.existsSync(copy))fs.writeFileSync(copy,updated,{flag:'wx'})
+  run(label,src.endsWith('.ts')?['--import','tsx',copy]:[copy],description)
+}
+
+for(const item of ['Downloads','Desktop','Documents','Pictures','Music','Videos'])fs.mkdirSync(path.join(h,item),{recursive:true})
+for(const n of ['test:eastgenesis-branding:required','test:simple-workspace-ui:required','test:packaged-task-loopback:required','test:packaged-failover-loopback:required']){
+ run(n.replaceAll(':','_'),[cli,'run',n],'original npm command with complete fixture documents and temporary Windows standard directories')
+}
+run('context-electron-2',['scripts/independent-context-pack-electron-runtime-required.mjs'],'same direct Electron control with Windows standard directories available')
+run('browser-junction-2',['scripts/independent-browser-research-source-required.mjs'],'same junction control with Windows standard directories available')
+diagnostic('studio-result-file-changes-required.ts','studio-tsx','tsx child via node --import tsx',[
+  ["spawn(resolve('node_modules/.bin/tsx'), [","spawn(process.execPath, ['--import','tsx',"]
+])
+for (const name of ['task-execution-authority-marker','task-execution-authority-private-marker']){
+ diagnostic(name+'-required.ts',name+'-tsx','tsx child via node --import tsx',[
+  ["spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), [","spawnSync(process.execPath, ['--import','tsx',"]
+ ])
+}
+process.exitCode=checks.some(t=>t.code!==0)?1:0

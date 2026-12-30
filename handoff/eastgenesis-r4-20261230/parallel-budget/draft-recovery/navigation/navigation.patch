@@ -1,0 +1,461 @@
+diff --git a/src/main/model/native-request-budget.ts b/src/main/model/native-request-budget.ts
+--- a/src/main/model/native-request-budget.ts
++++ b/src/main/model/native-request-budget.ts
+@@ -9,6 +9,7 @@
+ import { monthlyObservations } from '../budget/monthly-request-usage'
+ import { earlierBillingDeadline } from '../../shared/goal-billing-deadline'
+ import { getSettings } from '../settings'
++import { pendingGoalHint } from '../../shared/task-charge-types'
+ import { listHistory } from '../history'
+ import { listProviders } from '../providers'
+ import { readRequestBudgetSnapshot } from '../budget/request-budget-store'
+@@ -105,6 +106,27 @@
+   }
+ }
+ 
++/** Early feedback only. The durable reservation and final wire checks stay authoritative. */
++export function pendingGoalChargeNotice(meta: BudgetMeta | undefined, action: 'send' | 'switch'): string | undefined {
++  if (!meta?.workspaceId || !meta.goalId || !meta.workItemId) return
++  const settings = getSettings()
++  let snapshot: ReturnType<typeof nativeBudgetSnapshot>
++  try { snapshot = nativeBudgetSnapshot(meta, { settings }) }
++  catch {
++    return settings.language === 'zh'
++      ? '无法读取目标预算。请先核对本机账本和任务状态。'
++      : 'Unable to read the goal budget. Check the local ledger and task status before retrying.'
++  }
++  const goal = snapshot.aggregateUsage?.find(row => row.id === 'goal:' + meta.workspaceId + ':' + meta.goalId)
++  if (!goal?.admissionBlocked || !goal.uncertainCount) return
++  if (settings.language === 'zh') {
++    const operation = action === 'send' ? '消息未发送。' : '模型未切换。'
++    return operation + pendingGoalHint.zh
++  }
++  const operation = action === 'send' ? 'Message not sent. ' : 'Model unchanged. '
++  return operation + pendingGoalHint.en
++}
++
+ export function nativeBudgetSnapshot(meta: BudgetMeta, input: Parameters<typeof nativeBudgetScope>[1] = {}, rootDir = app.getPath('userData')) {
+   return readRequestBudgetSnapshot(rootDir, nativeBudgetScope(meta, { ...input, rootDir }))
+ }
+diff --git a/src/main/ipc.ts b/src/main/ipc.ts
+--- a/src/main/ipc.ts
++++ b/src/main/ipc.ts
+@@ -37,6 +37,8 @@
+ import { homedir } from 'node:os'
+ import { randomUUID } from 'node:crypto'
+ import { sessionManager } from './sessionManager'
++import { pendingGoalChargeNotice } from './model/native-request-budget'
++import { SessionRoutingBudgetError } from './session-routing-control'
+ import { getTaskSnapshot } from './task/task-snapshot'
+ import type { EffectResolution } from '../shared/effect-recovery-types'
+ import { sessionReadyHandler } from './ipc/session-ready-handler'
+@@ -616,6 +618,12 @@
+         !payload.text?.trim() || payload.images?.length || payload.documents?.length || payload.officeRevisionIntent) return rejected
+       assertTaskExecutionEnvironment(session.meta)
+     }
++    // Reject before adding a transcript entry or binding a new Run.
++    // Internal retries, billing review and cancellation have independent entry points.
++    if (receipt === true) {
++      const reason = pendingGoalChargeNotice(sessionManager.get(id)?.meta, 'send')
++      if (reason) return { accepted: false, reason }
++    }
+     const accepted = await sessionManager.send(id, payload, revision ? { revision } : undefined)
+     if (!accepted) return rejected
+     const sessionMeta = sessionManager.get(id)?.meta
+@@ -683,12 +691,22 @@
+ 
+   ipcMain.handle('sessions:setModel', sessionReadyHandler((_e, id: string, model: unknown) => {
+     if (typeof id !== 'string' || !id.trim()) throw new Error('必须指定当前任务')
+-    return sessionManager.setModel(id, model)
++    return sessionManager.setModel(id, model).catch((error: unknown) => {
++      if (!(error instanceof SessionRoutingBudgetError)) throw error
++      const reason = pendingGoalChargeNotice(sessionManager.get(id)?.meta, 'switch')
++      if (reason) throw new Error(reason)
++      throw error
++    })
+   }))
+ 
+   ipcMain.handle('sessions:setRoutingControl', sessionReadyHandler((_e, id: string, control: unknown) => {
+     if (typeof id !== 'string' || !id.trim()) throw new Error('必须指定当前任务')
+-    return sessionManager.setRoutingControl(id, control)
++    return sessionManager.setRoutingControl(id, control).catch((error: unknown) => {
++      if (!(error instanceof SessionRoutingBudgetError)) throw error
++      const reason = pendingGoalChargeNotice(sessionManager.get(id)?.meta, 'switch')
++      if (reason) throw new Error(reason)
++      throw error
++    })
+   }))
+ 
+   ipcMain.handle('sessions:rename', (_e, id: string, title: string) => {
+diff --git a/src/shared/types.ts b/src/shared/types.ts
+--- a/src/shared/types.ts
++++ b/src/shared/types.ts
+@@ -2687,7 +2687,7 @@
+   ocrImageAttachment(sessionId: string, imagePath: string): Promise<ImageOcrResult>
+   sendMessage(sessionId: string, payload: string | SendMessagePayload): Promise<boolean>
+   sendMessageWithReceipt?(sessionId: string, payload: SendMessagePayload, revision?: ChatRevisionRequest): Promise<
+-    { accepted: true; sessionId: string; messageId: string } | { accepted: false }
++    { accepted: true; sessionId: string; messageId: string } | { accepted: false; reason?: string }
+   >
+   previewOutboundContext(sessionId: string, payload: SendMessagePayload): Promise<OutboundContextManifest>
+   interrupt(sessionId: string): Promise<void>
+diff --git a/src/renderer/src/store/session-send.ts b/src/renderer/src/store/session-send.ts
+--- a/src/renderer/src/store/session-send.ts
++++ b/src/renderer/src/store/session-send.ts
+@@ -66,6 +66,7 @@
+         }
+         return
+       }
++      if (reply.reason) error = new Error(reply.reason)
+     } else if (await window.agentDesk.sendMessage(id, payload)) return
+   } catch (cause) {
+     error = cause
+diff --git a/src/main/sessionManager.ts b/src/main/sessionManager.ts
+--- a/src/main/sessionManager.ts
++++ b/src/main/sessionManager.ts
+@@ -106,7 +106,7 @@
+ import { frozenPolicyForSessionRun } from './task/frozen-routing-from-session'
+ import { lastSuccessfulContinuationAttempt } from './task/frozen-routing-continuation'
+ import { queryPersistedModelAttempts } from './task/model-attempt-api'
+-import { assertFrozenRunRequestTarget, frozenRoutingPolicyForRun } from './task/frozen-routing-policy'
++import { assertFrozenRunRequestTarget, frozenRoutingPolicyForRun, FrozenRoutingPolicyError } from './task/frozen-routing-policy'
+ import { getProvider, getProviderConnectionIdentity, listProviders, providerIsReady } from './providers'
+ import { resolveProviderRuntimeTarget, resolveOpenAIProtocol } from './provider/providerRuntimeTarget'
+ import { isLocalProviderUrl } from './model/routing-expert-policy'
+@@ -1481,6 +1481,11 @@
+       }
+     } catch (error) {
+       clearSessionTurnRoute(session.meta)
++      if (error instanceof FrozenRoutingPolicyError && error.code === 'RUN_ALREADY_STARTED') {
++        return this.rejectBeforeRun(session, getSettings().language === 'zh'
++          ? '消息未发送。请先在恢复中心核对已有执行和未决操作。若并行任务已失败，清账后切回规划，创建新版本并重新审批。'
++          : 'Message not sent. Check existing work and pending actions in Recovery. For a failed parallel plan, settle charges, return to Plan, then create and approve a new version.')
++      }
+       session.rejectSend(`TaskRun 持久化失败，已阻止 Provider 请求：${error instanceof Error ? error.message : String(error)}`)
+       return false
+     }
+diff --git a/src/main/session-routing-control.ts b/src/main/session-routing-control.ts
+--- a/src/main/session-routing-control.ts
++++ b/src/main/session-routing-control.ts
+@@ -17,6 +17,9 @@
+   return { ...meta, model: 'auto', providerId: control.scope?.kind === 'provider' ? control.scope.providerId : meta.providerId,
+     routingScope: control.scope?.kind === 'provider' ? 'provider' : 'global', routingControl: control }
+ }
++
++/** Preserve the original diagnostics unless the evaluator explicitly rejected the budget. */
++export class SessionRoutingBudgetError extends Error {}
+ 
+ export function evaluateSessionRoutingControl(meta: SessionMeta, payload: SendMessagePayload) {
+   const control = sessionRoutingControl(meta)
+@@ -38,7 +41,13 @@
+     strategy: capture.context.baseStrategy, failure: control.kind === 'preferred' ? control.failure : { kind: 'pause' } }] }
+   const result = evaluateRoutingRuleSet({ rules: { kind: 'draft', value: rules, sourcesById: { 'session-routing-control': { kind: 'user' } } },
+     context: capture.context, snapshots: capture.snapshots })
+-  if (result.status !== 'ready') throw new Error(`当前任务路由不可执行：${result.diagnostics.map(item => item.message).join('；') || '目标不符合能力、权限、环境或预算约束。'}`)
++  if (result.status !== 'ready') {
++    const message = '当前任务路由不可执行：' + (result.diagnostics.map(item => item.message).join('；') || '目标不符合能力、权限、环境或预算约束。')
++    if (result.diagnostics.length && result.diagnostics.every(d => d.code === 'HARD_CONSTRAINT_EXCLUDED' && d.path === '$.budget')) {
++      throw new SessionRoutingBudgetError(message)
++    }
++    throw new Error(message)
++  }
+   return { capture, result, rules }
+ }
+ 
+diff --git a/src/shared/task-charge-types.ts b/src/shared/task-charge-types.ts
+--- a/src/shared/task-charge-types.ts
++++ b/src/shared/task-charge-types.ts
+@@ -11,7 +11,16 @@
+   receipt?: { usd: number; reviewedAt: number; referenceTag: string }
+ }
+ 
++/** Links only. Opening another session never transfers its receipt token. */
++export interface PendingChargeTask { sessionId: string; pending: number; createdAt: number }
++
++export const pendingGoalHint = {
++  zh: '此目标有费用待核对。请打开原任务，逐笔核对账单后再试。',
++  en: 'This goal has unresolved charges. Open the original task and check each charge before retrying.'
++}
++
+ export interface TaskChargeList {
++  sources?: PendingChargeTask[]
+   sessionId: string
+   goalId: string
+   workItemId: string
+@@ -30,7 +39,7 @@
+ export type ChargeReviewResult = 'recorded' | 'dismissed' | 'busy' | 'stale' | 'duplicate' | 'invalid' | 'unavailable'
+ export interface TaskChargeApi {
+   getMonthlyCharges(): Promise<import('./budget').MonthReadout>
+-  listTaskCharges(sessionId: string): Promise<TaskChargeList>
++  listTaskCharges(sessionId: string, includeSources?: boolean): Promise<TaskChargeList>
+   confirmTaskCharge(sessionId: string, input: ChargeReviewInput): Promise<ChargeReviewResult>
+ }
+ 
+diff --git a/src/preload/index.ts b/src/preload/index.ts
+--- a/src/preload/index.ts
++++ b/src/preload/index.ts
+@@ -119,7 +119,8 @@
+   ...taskBudgetApi,
+   ...({
+     getMonthlyCharges: () => ipcRenderer.invoke('taskCharges:month'),
+-    listTaskCharges: id => ipcRenderer.invoke('taskCharges:list', id),
++    listTaskCharges: (id, includeSources) => includeSources === true
++      ? ipcRenderer.invoke('taskCharges:list', id, true) : ipcRenderer.invoke('taskCharges:list', id),
+     confirmTaskCharge: (id, input) => ipcRenderer.invoke('taskCharges:confirm', id, input)
+   } satisfies TaskChargeApi),
+   ...sessionInputApi,
+diff --git a/src/main/budget/request-budget-store.ts b/src/main/budget/request-budget-store.ts
+--- a/src/main/budget/request-budget-store.ts
++++ b/src/main/budget/request-budget-store.ts
+@@ -245,6 +245,25 @@
+   }
+ }
+ 
++/** Only the same exact owner binding as charge review can create a link.
++ * No sibling amounts, providers, charge identifiers or review tokens.
++ */
++export function pendingChargeTasks(rootDir: string, scope: ChargeOwner, candidates: ChargeOwner[]): NonNullable<TaskChargeList['sources']> {
++  const doc = readBudgetDocument(rootDir)
++  const possible = new Set(doc.reservations.filter(e => !e.operatorReceipt &&
++    (e.status === 'unknown' || (e.status === 'settled' && e.actualUsd === undefined))).map(e => e.sessionKey))
++  const result: NonNullable<TaskChargeList['sources']> = []
++  for (const candidate of candidates) {
++    if (!possible.has(candidate.sessionId) || candidate.goalId !== scope.goalId || candidate.projectId !== scope.projectId) continue
++    const count = ownCharges(doc, candidate).filter(e => !e.operatorReceipt).length
++    if (count > 0) {
++      result.push({ sessionId: candidate.sessionId, createdAt: candidate.createdAt, pending: count })
++      possible.delete(candidate.sessionId)
++    }
++  }
++  return result
++}
++
+ export function listOwnCharges(rootDir: string, owner: ChargeOwner): TaskChargeList {
+   const entries = ownCharges(readBudgetDocument(rootDir), owner)
+   const pending = entries.filter(e => !e.operatorReceipt)
+diff --git a/src/main/ipc/task-charge-handlers.ts b/src/main/ipc/task-charge-handlers.ts
+--- a/src/main/ipc/task-charge-handlers.ts
++++ b/src/main/ipc/task-charge-handlers.ts
+@@ -1,7 +1,7 @@
+ import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+ import type { ChargeReviewResult } from '../../shared/task-charge-types'
+ import { monthlyObservations, monthlyRequestUsage } from '../budget/monthly-request-usage'
+-import { readBudgetDocument, listOwnCharges, recordOperatorCharge, validChargeInput, type ChargeOwner } from '../budget/request-budget-store'
++import { readBudgetDocument, listOwnCharges, pendingChargeTasks, recordOperatorCharge, validChargeInput, type ChargeOwner } from '../budget/request-budget-store'
+ import { readTaskBudget } from '../budget/task-budget-projection'
+ import { desktopWindowRole } from '../desktop-window-registry'
+ import { taskSessionForWindow } from '../task-window'
+@@ -51,10 +51,24 @@
+       return { ...usage, providers: [...totals].map(([providerId, usd]) => ({ providerId, usd })) }
+     } catch { return { state: 'unavailable' } }
+   }))
+-  ipcMain.handle('taskCharges:list', sessionReadyHandler((event: IpcMainInvokeEvent, id: unknown) => {
++  ipcMain.handle('taskCharges:list', sessionReadyHandler((event: IpcMainInvokeEvent, id: unknown, includeSources?: unknown) => {
+     try {
+       const own = owner(event, id)
+-      if (own) return listOwnCharges(own.root, own.scope)
++      if (own) {
++        const result = listOwnCharges(own.root, own.scope)
++        if (includeSources === true) {
++          const active = sessionManager.list()
++          const ids = new Set(active.map(s => s.id))
++          const candidates: ChargeOwner[] = []
++          for (const item of [...active, ...listHistory().filter(s => !ids.has(s.id))]) {
++            if (item.desktopAssistMode || !item.workItemId || item.workspaceId !== own.scope.projectId || item.goalId !== own.scope.goalId) continue
++            candidates.push({ sessionId: item.id, sdkSessionId: item.sdkSessionId, createdAt: item.createdAt,
++              projectId: item.workspaceId, goalId: item.goalId, workItemId: item.workItemId })
++          }
++          result.sources = pendingChargeTasks(own.root, own.scope, candidates)
++        }
++        return result
++      }
+     } catch { /* Mask private store and host errors. */ }
+     throw new Error('Task charge details unavailable')
+   }))
+diff --git a/src/renderer/src/TaskWindowApp.tsx b/src/renderer/src/TaskWindowApp.tsx
+--- a/src/renderer/src/TaskWindowApp.tsx
++++ b/src/renderer/src/TaskWindowApp.tsx
+@@ -1,4 +1,5 @@
+ import { EGButton } from './design-system'
++import { OwnPendingReview } from './components/workbench/PendingChargeTasks'
+ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+ import { ArrowLeft, Pin, PinOff } from 'lucide-react'
+ import { useStore } from './store'
+@@ -135,6 +136,8 @@
+       </div>
+     </header>
+     {error && <div className="notice notice-error" role="alert">{error}</div>}
++    {!loading && available && session?.meta.goalId && !showSettings && !showNewSession &&
++      <OwnPendingReview key={sessionId} sessionId={sessionId} zh={zh} />}
+     {loading ? <div className="task-window-empty">{zh ? '正在打开原任务…' : 'Opening task…'}</div>
+       : !available ? <div className="task-window-empty">{zh ? '任务已关闭或移除，请从主窗口历史记录中打开。' : 'This task is closed or removed. Open it from history in the main window.'}</div>
+         : showSettings ? <Suspense fallback={<div className="task-window-empty">{zh ? '加载设置…' : 'Loading settings…'}</div>}><SettingsPage /></Suspense>
+diff --git a/src/renderer/src/components/Composer.tsx b/src/renderer/src/components/Composer.tsx
+--- a/src/renderer/src/components/Composer.tsx
++++ b/src/renderer/src/components/Composer.tsx
+@@ -36,6 +36,7 @@
+ import { useAutosizeTextarea } from './useAutosizeTextarea'
+ import { COMPOSER_DRAFTS_DELETED_EVENT, draftWriteFailed, exceedsComposerStorageLimit, isDeletedComposerDraft, subscribeDraftPersistence } from '../store/composer-draft-persistence'
+ import VoiceDraftInput from './VoiceDraftInput'
++import { PendingChargeTasks } from './workbench/PendingChargeTasks'
+ import { DesktopAssistButton } from './desktop-assist/DesktopAssist'
+ import { ComposerSurface, ComposerToolbar, ComposerModelLabel } from './composer/ComposerSurface'
+ import { lastTurnWasLocalReview } from './experience/task-display'
+@@ -773,6 +774,7 @@
+           </div>
+         )}
+         {attachmentError && <div className="composer-error">{attachmentError}</div>}
++        {attachmentError && activeId && <PendingChargeTasks key={activeId} sessionId={activeId} error={attachmentError} zh={zh} />}
+         {activeSession?.meta.executionEnvironment?.kind === 'wsl' && <div className="settings-hint" data-task-execution-environment="wsl">
+           WSL2 · {activeSession.meta.executionEnvironment.distribution} · {activeSession.meta.executionEnvironment.guestCwd}
+         </div>}
+diff --git a/src/renderer/src/components/composer/SessionModelPicker.tsx b/src/renderer/src/components/composer/SessionModelPicker.tsx
+--- a/src/renderer/src/components/composer/SessionModelPicker.tsx
++++ b/src/renderer/src/components/composer/SessionModelPicker.tsx
+@@ -1,4 +1,5 @@
+ import { EGButton } from '../../design-system'
++import { PendingChargeTasks } from '../workbench/PendingChargeTasks'
+ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import { useKeyLayer } from '../../hooks/use-focus-trap'
+ import { useStore } from '../../store'
+@@ -112,6 +113,7 @@
+     </p>}
+     {notice && <p role="status">{notice}</p>}
+     {error && <p role="alert">{error}</p>}
++    {error && <PendingChargeTasks key={sessionId} sessionId={sessionId} error={error} zh={zh} />}
+     <EGButton variant="primary" type="button" className="btn btn-primary" disabled={busy || running || !meta ||
+       (JSON.stringify(control) === JSON.stringify(sessionRoutingForm(meta)) && meta.modelChange?.state !== 'prepared')} onClick={() => void apply()}>
+       {busy ? (zh ? '保存交接中…' : 'Saving handoff…') : (zh ? '应用到后续对话' : 'Apply to subsequent turns')}</EGButton>
+diff --git a/src/renderer/src/components/workbench/PendingChargeTasks.tsx b/src/renderer/src/components/workbench/PendingChargeTasks.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/renderer/src/components/workbench/PendingChargeTasks.tsx
+@@ -0,0 +1,119 @@
++import { useEffect, useRef, useState } from 'react'
++import { pendingGoalHint, type PendingChargeTask } from '../../../../shared/task-charge-types'
++import type { TaskBudgetView } from '../../../../shared/task-budget-types'
++import { EGButton } from '../../design-system'
++import { useStore } from '../../store'
++import { historyResumeOptions } from '../../store/session-experience'
++import { TaskChargeReview } from './TaskChargeReview'
++import './PendingChargeTasks.css'
++
++type Link = PendingChargeTask & { title: string; active: boolean }
++
++async function loadLinks(sessionId: string): Promise<Link[]> {
++  const api = window.agentDesk
++  const result = await api.listTaskCharges(sessionId, true)
++  if (result.sessionId !== sessionId || !result.sources?.length) return []
++  const [sessions, history] = await Promise.all([api.listSessions(), api.listHistory()])
++  const owner = sessions.find(s => s.id === sessionId)
++  if (!owner?.workspaceId || owner.goalId !== result.goalId || owner.workItemId !== result.workItemId) return []
++  const links: Link[] = []
++  for (const source of result.sources) {
++    const active = sessions.find(s => s.id === source.sessionId)
++    const item = active ?? history.find(s => s.id === source.sessionId)
++    if (!item || item.createdAt !== source.createdAt || item.workspaceId !== owner.workspaceId ||
++        item.goalId !== owner.goalId || !item.workItemId || (!active && !item.sdkSessionId)) continue
++    links.push({ ...source, active: Boolean(active), title: item.title?.trim().slice(0, 56) || item.childTaskId || '' })
++  }
++  return links
++}
++
++/** Only a deliberate click reopens history. Never submit a message or approve a receipt from the sibling task. */
++export function PendingChargeTasks({ sessionId, error, zh }: { sessionId: string; error: string; zh: boolean }) {
++  const shown = error.endsWith(pendingGoalHint.zh) || error.endsWith(pendingGoalHint.en)
++  const [links, setLinks] = useState<Link[]>([])
++  const [busy, setBusy] = useState(false)
++  const [failed, setFailed] = useState(false)
++  const revision = useRef(0)
++  const running = useRef(false)
++  useEffect(() => {
++    const n = ++revision.current
++    setLinks([])
++    setBusy(false)
++    setFailed(false)
++    if (!shown) return
++    void loadLinks(sessionId).then(items => {
++      if (revision.current === n) { setLinks(items); setFailed(!items.length) }
++    }).catch(() => { if (revision.current === n) setFailed(true) })
++    return () => { ++revision.current }
++  }, [sessionId, shown])
++  const open = async (selected: Link) => {
++    if (running.current) return
++    running.current = true
++    const n = revision.current
++    setBusy(true)
++    setFailed(false)
++    try {
++      const api = window.agentDesk
++      const current = await loadLinks(sessionId)
++      if (n !== revision.current) return
++      setLinks(current)
++      const next = current.find(t => t.sessionId === selected.sessionId && t.createdAt === selected.createdAt)
++      // Never turn an "open" action into an unexpected history restoration.
++      if (!next || next.active !== selected.active) throw Error()
++      if (!next.active) {
++        const history = await api.listHistory()
++        const entry = history.find(h => h.id === next.sessionId && h.createdAt === next.createdAt)
++        if (!entry?.sdkSessionId || history.filter(h => h.sdkSessionId === entry.sdkSessionId).length !== 1) throw Error()
++        if (n !== revision.current) return
++        const opened = await useStore.getState().createSession(historyResumeOptions(entry), { activate: false })
++        if (opened !== next.sessionId) throw Error()
++      }
++      const verified = await loadLinks(sessionId)
++      if (n !== revision.current) return
++      if (!verified.some(t => t.sessionId === next.sessionId && t.createdAt === next.createdAt && t.active)) throw Error()
++      if (api.taskWindowSessionId === next.sessionId) {
++        const panel = document.querySelector<HTMLDetailsElement>('[data-own-pending] .task-charge-review')
++        if (panel) { panel.open = true; panel.querySelector('summary')?.focus(); return }
++      }
++      if (!(await api.openTaskWindow(next.sessionId)).available) throw Error()
++    } catch { if (n === revision.current) setFailed(true) }
++    finally { running.current = false; if (n === revision.current) setBusy(false) }
++  }
++  if (!shown) return null
++  return <div className="pending-charge-links" data-pending-charge-links aria-busy={busy}>
++    {links.map(item => <EGButton key={item.sessionId} type="button" size="sm" variant="secondary"
++      disabled={busy} onClick={() => void open(item)}>
++      {item.active ? (zh ? '打开' : 'Open') : (zh ? '重开历史任务' : 'Reopen from history')}{' '}
++      {item.title || (zh ? '任务' : 'Task')} · {item.sessionId.slice(0, 8)} · {item.pending}{zh ? ' 笔' : ' pending'}
++    </EGButton>)}
++    {failed && <span role="alert">{zh ? '任务或账本已变化，请在历史记录中核对原任务。' :
++      'The task or ledger changed. Check the original task in History.'}</span>}
++  </div>
++}
++
++/** No cross-window receipt access. Only the originating task can display or confirm its own details. */
++export function OwnPendingReview({ sessionId, zh }: { sessionId: string; zh: boolean }) {
++  const [view, setView] = useState<TaskBudgetView>()
++  const [refresh, setRefresh] = useState(0)
++  useEffect(() => {
++    let active = true
++    const reload = () => setRefresh(n => n + 1)
++    const read = async () => {
++      const api = window.agentDesk
++      const budget = await api.getTaskBudget(sessionId)
++      if (!active) return
++      if (budget.state !== 'ready' || !budget.uncertainCount) { setView(undefined); return }
++      const own = await api.listTaskCharges(sessionId)
++      if (active && own.sessionId === sessionId && own.goalId === budget.goal?.id &&
++          own.workItemId === budget.workItemId && own.pending > 0) setView(budget)
++      else if (active) setView(undefined)
++    }
++    void read().catch(() => { if (active) setView(undefined) })
++    window.addEventListener('focus', reload)
++    return () => { active = false; window.removeEventListener('focus', reload) }
++  }, [sessionId, refresh])
++  if (!view || view.sessionId !== sessionId) return null
++  return <div data-own-pending className="task-budget-summary local-pending-review no-drag">
++    <TaskChargeReview view={view} zh={zh} refresh={() => setRefresh(n => n + 1)} />
++  </div>
++}
+diff --git a/src/renderer/src/components/workbench/PendingChargeTasks.css b/src/renderer/src/components/workbench/PendingChargeTasks.css
+new file mode 100644
+--- /dev/null
++++ b/src/renderer/src/components/workbench/PendingChargeTasks.css
+@@ -0,0 +1,4 @@
++.pending-charge-links { display: flex; flex-wrap: wrap; gap: var(--eg-s2); margin-block: var(--eg-s2); max-block-size: 9rem; overflow: auto; }
++.pending-charge-links button { max-inline-size: 100%; height: auto; min-height: var(--eg-h-sm); white-space: normal; overflow-wrap: anywhere; }
++.pending-charge-links .eg-btn__label { white-space: normal; }
++.task-window-app .local-pending-review { flex: 0 0 auto; max-block-size: 48vh; overflow: auto; margin: 0 var(--eg-s3) var(--eg-s2); }

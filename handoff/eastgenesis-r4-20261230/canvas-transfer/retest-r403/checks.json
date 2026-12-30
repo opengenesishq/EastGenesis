@@ -1,0 +1,78 @@
+{
+  "tag": "r403",
+  "original": {
+    "createdAt": "2026-12-30T04:28:08.563Z",
+    "digest": "594363eb41a2c76d82eeedf1bc15afb538c98c588b61e23b33f939fedba56772"
+  },
+  "lock": {
+    "createdAt": "2026-12-30T05:53:16.612Z",
+    "digest": "fff51ca1ef0138e368809c42d7cb2296a335973673d97dece78ab198d973e567"
+  },
+  "sample": "same-problem retry r403",
+  "release": {
+    "desktop": "1f1d169fb91a82b55e26bbc0174a9166ab4e4a595ed8242c3d1b23e33d126a34",
+    "mainEntry": "b3de890ea3697a1b34c39178479129b63ae567a35e5c2f80bac692d89956d625",
+    "builtAt": "2026-12-30T05:51:42.398Z",
+    "sources": {
+      "src/main/ipc/renderer-mutation-handlers.ts": "be7927f2d59096afb2a1c2fa0f77a4bc212c7ee533f85ce6518bc268440cf5dc",
+      "src/main/project-workspace/canonical-write.ts": "bc911235d60c7dcfec9903eed86a6ef3e458d243467e6c81c380c53658743816",
+      "src/main/project-workspace/ledger-migration.ts": "8c2b7f76e9b2daba81121c3f67c176e29fbd4e391ddcb4a26f456686245d09fc",
+      "src/main/task/workflow-ledger-migration.ts": "f005e223366d638f228b02f0c56bae82aede5f55979bd2125c3b736f56e106c0",
+      "src/main/task/workflow-ledger-migration-types.ts": "0226708b0ed993bd5a2221d93f102940be9f1ebdc54d2125f9506e57702b1771",
+      "src/main/agent/code-edit-review.ts": "916a5a95beb264a6ba961e1aa82747c89b1472ba4f90796af95819899ead1340",
+      "src/main/agent/return-expression-review.ts": "5c9e9950365c56c2f121cc12c51b9e928c94c5ff61439f5c8b3596f940aca1af",
+      "src/main/native-tool-runtime.ts": "dcc66aaf233f657b517c2fcc79eadc991ccd17fa6df8b3b2b0b2356df85f916d",
+      "src/main/agent/return-parameter-review.ts": "e4e43850cb7333bbfebb606296cfc984d88c2354e262d5242cc0af481a861bd6"
+    },
+    "manifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59"
+  },
+  "unchangedPromptScoringAndLimits": true,
+  "retry": {
+    "result": "0800214cee70a1b86c6a1cc87be78469464df8bb465cb575e95498e13262de34",
+    "observer": "3a5cc1ee4d9f81ea78a13805045674bcef0037cfbf25a79bbef3362a63265a5c",
+    "observed": true,
+    "stage": "complete",
+    "requests": 10,
+    "ordered": false,
+    "writes": 2,
+    "reads": 2,
+    "hidden": {
+      "total": 134,
+      "passed": 78,
+      "groups": {
+        "offset": [
+          36,
+          36
+        ],
+        "orient": [
+          10,
+          10
+        ],
+        "project": [
+          4,
+          16
+        ],
+        "combined": [
+          28,
+          72
+        ]
+      }
+    },
+    "score": {
+      "checks": {
+        "baseline": true,
+        "scope": false,
+        "receipts": false,
+        "behavior": false,
+        "undo": true,
+        "regression": false,
+        "source": true,
+        "precommitted": true
+      },
+      "passed": false,
+      "live": true,
+      "modelSolved": false,
+      "liveEndToEnd": false
+    }
+  }
+}

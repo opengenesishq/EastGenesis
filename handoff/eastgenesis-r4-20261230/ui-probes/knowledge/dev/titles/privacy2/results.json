@@ -1,0 +1,1847 @@
+{
+  "checks": [
+    {
+      "label": "zh collision label, privacy and accessibility",
+      "ok": false
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": false,
+  "browser": "Chrome/159.0.8154.113",
+  "scope": "Chrome UI, 3 IPC replies, one legacy response and synthetic boundaries. Simulated window and dispatch. No live desktop, provider or OS screen reader.",
+  "samples": [
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "collision",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · 文档标识 doc-1798601000001",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 doc-1798601000002",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · 文档标识 doc-1798601000001"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · 文档标识 doc-1798601000002"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "legacy",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · 文档标识 doc-1798601000001",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 doc-1798601000002",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · 文档标识 doc-1798601000001"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · 文档标识 doc-1798601000002"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "distinct",
+      "valid": true,
+      "distinct": true,
+      "readable": true,
+      "numbered": true,
+      "accessible": true,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "交付手册· archive/north.md",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册· archive/south.md",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册· archive/north.md"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册· archive/south.md"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "repeated",
+      "valid": true,
+      "distinct": true,
+      "readable": true,
+      "numbered": true,
+      "accessible": true,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "交付手册",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "reordered",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · 文档标识 doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[3]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · 文档标识 doc-beta"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · 文档标识 doc-alpha"
+        },
+        {
+          "role": "listitem",
+          "text": "[3] 交付手册 · 文档标识 doc-beta"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "mixed",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · 文档标识 doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[3]"
+        },
+        {
+          "visible": "different",
+          "doc": "",
+          "name": "different",
+          "overflow": false,
+          "markup": false,
+          "tag": "[4]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · 文档标识 doc-beta"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · 文档标识 doc-alpha"
+        },
+        {
+          "role": "listitem",
+          "text": "[3] 交付手册 · 文档标识 doc-beta"
+        },
+        {
+          "role": "listitem",
+          "text": "[4] different"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "separators",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "Manual · X",
+          "doc": "",
+          "name": "Manual · X",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Manual· X",
+          "doc": "",
+          "name": "Manual",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Manual · X"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Manual· X"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "bidirectional",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "Manual‮",
+          "doc": "",
+          "name": "Manual‮",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Manual",
+          "doc": "",
+          "name": "Manual",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Manual‮"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Manual"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "mixed-script",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "ספר הוראות · 文档标识 key-1",
+          "doc": "",
+          "name": "ספר הוראות",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "ספר הוראות · 文档标识 key-2",
+          "doc": "",
+          "name": "ספר הוראות",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] ספר הוראות · 文档标识 key-1"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] ספר הוראות · 文档标识 key-2"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "hidden",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · 文档标识 private-address-a",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 private-address-b",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · 文档标识 private-address-a"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · 文档标识 private-address-b"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "hidden-missing",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "private-address-a",
+          "doc": "",
+          "name": "private-address-a",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "private-address-b",
+          "doc": "",
+          "name": "private-address-b",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] private-address-a"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] private-address-b"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "missing-source",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "Manual· · 文档标识 opaque-A",
+          "doc": "",
+          "name": "Manual",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Manual · 文档标识 opaque-B",
+          "doc": "",
+          "name": "Manual",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Manual· · 文档标识 opaque-A"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Manual · 文档标识 opaque-B"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "single-untitled",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "opaque-private",
+          "doc": "",
+          "name": "opaque-private",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] opaque-private"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "grouped",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · 文档标识 doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        },
+        {
+          "visible": "交付手册 · 文档标识 doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[3]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · 文档标识 doc-alpha"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · 文档标识 doc-beta"
+        },
+        {
+          "role": "listitem",
+          "text": "[3] 交付手册 · 文档标识 doc-alpha"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "one-document",
+      "valid": true,
+      "distinct": true,
+      "readable": true,
+      "numbered": true,
+      "accessible": true,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "交付手册",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "same-path",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册· archive/同名资料.md · 文档标识 doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册· archive/同名资料.md · 文档标识 doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册· archive/同名资料.md · 文档标识 doc-alpha"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册· archive/同名资料.md · 文档标识 doc-beta"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "different-path",
+      "valid": true,
+      "distinct": true,
+      "readable": true,
+      "numbered": true,
+      "accessible": true,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "交付手册· archive/同名资料.md",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册· archive/north.md",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册· archive/同名资料.md"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册· archive/north.md"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "long",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook· reports/abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij/release.pdf · 文档标识 id-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "doc": "",
+          "name": "HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook· reports/abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij/release.pdf · 文档标识 id-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "doc": "",
+          "name": "HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook· reports/abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij/release.pdf · 文档标识 id-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook· reports/abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij/release.pdf · 文档标识 id-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "escaped",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "<em>North</em> · 文档标识 id-south",
+          "doc": "",
+          "name": "<em>North</em>",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "<em>North</em> · 文档标识 id-west",
+          "doc": "",
+          "name": "<em>North</em>",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] <em>North</em> · 文档标识 id-south"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] <em>North</em> · 文档标识 id-west"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "spaces",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "Shared handbook · 文档标识 letter-A",
+          "doc": "",
+          "name": "Shared handbook",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Shared handbook · 文档标识 letter-B",
+          "doc": "",
+          "name": "Shared handbook",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Shared handbook · 文档标识 letter-A"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Shared handbook · 文档标识 letter-B"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "normalized",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "Résumé · 文档标识 accent-A",
+          "doc": "",
+          "name": "Résumé",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Résumé · 文档标识 accent-B",
+          "doc": "",
+          "name": "Résumé",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Résumé · 文档标识 accent-A"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Résumé · 文档标识 accent-B"
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 320,
+      "key": "empty",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "doc-first",
+          "doc": "",
+          "name": "doc-first",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "doc-last",
+          "doc": "",
+          "name": "doc-last",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] doc-first"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] doc-last"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "collision",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · Document ID doc-1798601000001",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · Document ID doc-1798601000002",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · Document ID doc-1798601000001"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · Document ID doc-1798601000002"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "legacy",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · Document ID doc-1798601000001",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · Document ID doc-1798601000002",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · Document ID doc-1798601000001"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · Document ID doc-1798601000002"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "distinct",
+      "valid": true,
+      "distinct": true,
+      "readable": true,
+      "numbered": true,
+      "accessible": true,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "交付手册· archive/north.md",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册· archive/south.md",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册· archive/north.md"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册· archive/south.md"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "repeated",
+      "valid": true,
+      "distinct": true,
+      "readable": true,
+      "numbered": true,
+      "accessible": true,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "交付手册",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "reordered",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · Document ID doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · Document ID doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        },
+        {
+          "visible": "交付手册 · Document ID doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[3]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · Document ID doc-beta"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · Document ID doc-alpha"
+        },
+        {
+          "role": "listitem",
+          "text": "[3] 交付手册 · Document ID doc-beta"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "mixed",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · Document ID doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · Document ID doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        },
+        {
+          "visible": "交付手册 · Document ID doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[3]"
+        },
+        {
+          "visible": "different",
+          "doc": "",
+          "name": "different",
+          "overflow": false,
+          "markup": false,
+          "tag": "[4]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · Document ID doc-beta"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · Document ID doc-alpha"
+        },
+        {
+          "role": "listitem",
+          "text": "[3] 交付手册 · Document ID doc-beta"
+        },
+        {
+          "role": "listitem",
+          "text": "[4] different"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "separators",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "Manual · X",
+          "doc": "",
+          "name": "Manual · X",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Manual· X",
+          "doc": "",
+          "name": "Manual",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Manual · X"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Manual· X"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "bidirectional",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "Manual‮",
+          "doc": "",
+          "name": "Manual‮",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Manual",
+          "doc": "",
+          "name": "Manual",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Manual‮"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Manual"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "mixed-script",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "ספר הוראות · Document ID key-1",
+          "doc": "",
+          "name": "ספר הוראות",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "ספר הוראות · Document ID key-2",
+          "doc": "",
+          "name": "ספר הוראות",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] ספר הוראות · Document ID key-1"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] ספר הוראות · Document ID key-2"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "hidden",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · Document ID private-address-a",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · Document ID private-address-b",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · Document ID private-address-a"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · Document ID private-address-b"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "hidden-missing",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "private-address-a",
+          "doc": "",
+          "name": "private-address-a",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "private-address-b",
+          "doc": "",
+          "name": "private-address-b",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] private-address-a"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] private-address-b"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "missing-source",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "Manual· · Document ID opaque-A",
+          "doc": "",
+          "name": "Manual",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Manual · Document ID opaque-B",
+          "doc": "",
+          "name": "Manual",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Manual· · Document ID opaque-A"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Manual · Document ID opaque-B"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "single-untitled",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "opaque-private",
+          "doc": "",
+          "name": "opaque-private",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] opaque-private"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "grouped",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册 · Document ID doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册 · Document ID doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        },
+        {
+          "visible": "交付手册 · Document ID doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[3]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册 · Document ID doc-alpha"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册 · Document ID doc-beta"
+        },
+        {
+          "role": "listitem",
+          "text": "[3] 交付手册 · Document ID doc-alpha"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "one-document",
+      "valid": true,
+      "distinct": true,
+      "readable": true,
+      "numbered": true,
+      "accessible": true,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "交付手册",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "same-path",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "交付手册· archive/同名资料.md · Document ID doc-alpha",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册· archive/同名资料.md · Document ID doc-beta",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册· archive/同名资料.md · Document ID doc-alpha"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册· archive/同名资料.md · Document ID doc-beta"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "different-path",
+      "valid": true,
+      "distinct": true,
+      "readable": true,
+      "numbered": true,
+      "accessible": true,
+      "overflow": false,
+      "safe": true,
+      "ui": [
+        {
+          "visible": "交付手册· archive/同名资料.md",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "交付手册· archive/north.md",
+          "doc": "",
+          "name": "交付手册",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] 交付手册· archive/同名资料.md"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] 交付手册· archive/north.md"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "long",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook· reports/abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij/release.pdf · Document ID id-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "doc": "",
+          "name": "HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook· reports/abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij/release.pdf · Document ID id-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "doc": "",
+          "name": "HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook· reports/abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij/release.pdf · Document ID id-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] HandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbookHandbook· reports/abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij/release.pdf · Document ID id-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "escaped",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "<em>North</em> · Document ID id-south",
+          "doc": "",
+          "name": "<em>North</em>",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "<em>North</em> · Document ID id-west",
+          "doc": "",
+          "name": "<em>North</em>",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] <em>North</em> · Document ID id-south"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] <em>North</em> · Document ID id-west"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "spaces",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "Shared handbook · Document ID letter-A",
+          "doc": "",
+          "name": "Shared handbook",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Shared handbook · Document ID letter-B",
+          "doc": "",
+          "name": "Shared handbook",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Shared handbook · Document ID letter-A"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Shared handbook · Document ID letter-B"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "normalized",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "Résumé · Document ID accent-A",
+          "doc": "",
+          "name": "Résumé",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "Résumé · Document ID accent-B",
+          "doc": "",
+          "name": "Résumé",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] Résumé · Document ID accent-A"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] Résumé · Document ID accent-B"
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1080,
+      "key": "empty",
+      "valid": false,
+      "distinct": true,
+      "readable": false,
+      "numbered": true,
+      "accessible": false,
+      "overflow": false,
+      "safe": false,
+      "ui": [
+        {
+          "visible": "doc-first",
+          "doc": "",
+          "name": "doc-first",
+          "overflow": false,
+          "markup": false,
+          "tag": "[1]"
+        },
+        {
+          "visible": "doc-last",
+          "doc": "",
+          "name": "doc-last",
+          "overflow": false,
+          "markup": false,
+          "tag": "[2]"
+        }
+      ],
+      "ax": [
+        {
+          "role": "listitem",
+          "text": "[1] doc-first"
+        },
+        {
+          "role": "listitem",
+          "text": "[2] doc-last"
+        }
+      ]
+    }
+  ]
+}

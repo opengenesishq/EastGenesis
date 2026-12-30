@@ -1,0 +1,95 @@
+{
+  "status": "failed",
+  "scope": "desktop-original-first-runs",
+  "candidate": {
+    "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+    "build": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+    "support": "0aeb645912e4b118711ac2b08ba6a0645670a97d7a898fb01256b643f961abf5",
+    "manifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59"
+  },
+  "chromeFirstRead": 0,
+  "chromeReopened": 3,
+  "chromeTrials": 3,
+  "coldStatus": "failed",
+  "coreStatus": "failed",
+  "extraStatus": "passed",
+  "offlineStatus": "passed",
+  "scripts": 21,
+  "scenarioStatus": "failed",
+  "scenarioCounts": {
+    "desktop": {
+      "passed": 28,
+      "total": 29,
+      "requests": 39,
+      "approvals": 24
+    },
+    "step": {
+      "passed": 30,
+      "total": 30,
+      "requests": 36,
+      "approvals": 15
+    },
+    "lesson": {
+      "passed": 28,
+      "total": 28,
+      "requests": 0,
+      "approvals": 0
+    },
+    "core": {
+      "passed": 20,
+      "total": 21,
+      "requests": 22,
+      "approvals": 15
+    },
+    "extra": {
+      "passed": 66,
+      "total": 66,
+      "requests": 53,
+      "approvals": 24
+    },
+    "all": {
+      "passed": 86,
+      "total": 87,
+      "requests": 75,
+      "approvals": 39
+    }
+  },
+  "failures": [
+    {
+      "group": "desktop",
+      "id": "revoke",
+      "stage": "approvals",
+      "sha256": "b485a4df5b43025fa285ee971f3aa1d471f8646cb60f8f76bca5eb1827b72460"
+    }
+  ],
+  "lessonRequests": 0,
+  "unexpectedRequests": 0,
+  "postsWithPrivateDataOrAuth": 0,
+  "scriptedPosts": 75,
+  "historiesAfterRestart": [
+    "midstop",
+    "approve",
+    "uncertain"
+  ],
+  "originalApprovalReturned": [
+    "stop",
+    "midstop"
+  ],
+  "uncertainWriteBlocked": [
+    "uncertain"
+  ],
+  "approvedSaves": [
+    "approve",
+    "responses",
+    "anthropic"
+  ],
+  "officeSample": "4dc022ffbf9413a6e228ae168c140264eec508d470b4000c037604a44b6307cc",
+  "officePermissionChecks": 12,
+  "coldEvidence": "c187836e926bcdd1bfa9c26ae9858d94cc3446b4dcd5f7e25a377f32ac2c9435",
+  "scenarioEvidence": "e302c1a3de45ffb29ef22da78d544e0651a3c6f693b4ffcda13a90ba928dee7c",
+  "journalChecksums": {
+    "offline": "68b80841182dec9751c7f238399bb18e7631f12f3d7795e2b96bb8feedbd74e0",
+    "core": "0fec4b123dfcf147aa36877b67447eb8333669e91ab65d133f8cebf069622732",
+    "extra": "6f3608e8163ed987e388b838a44e5eb0b80e7fe6b807be13a4393af3ae34920b"
+  }
+}

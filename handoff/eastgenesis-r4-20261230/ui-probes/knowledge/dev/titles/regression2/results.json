@@ -1,0 +1,140 @@
+{
+  "checks": [
+    {
+      "label": "north clears stale drafts and citations",
+      "ok": true
+    },
+    {
+      "label": "north displays every citation in prompt order",
+      "ok": true
+    },
+    {
+      "label": "south clears stale drafts and citations",
+      "ok": true
+    },
+    {
+      "label": "south displays every citation in prompt order",
+      "ok": true
+    },
+    {
+      "label": "multi clears stale drafts and citations",
+      "ok": true
+    },
+    {
+      "label": "multi displays every citation in prompt order",
+      "ok": true
+    },
+    {
+      "label": "legacy clears stale drafts and citations",
+      "ok": true
+    },
+    {
+      "label": "legacy displays every citation in prompt order",
+      "ok": true
+    },
+    {
+      "label": "keyboard and mouse submit exactly once in the selected session",
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": true,
+  "browser": "Chrome/159.0.8154.113",
+  "scope": "Real local stores in fresh Node processes. Simulated connector and session dispatch. Offline React replay.",
+  "projects": {
+    "local": [
+      {
+        "projectId": "alpha",
+        "version": "sha256:b82888b73fb6a9c45e58024ab7912ad732228cf390a6796207e135dcd14d4881",
+        "evidenceId": "project-knowledge:alpha:b70d5247a651c928b0a0aefd29091d8566c77ab6cfe26f0e0ca004718fd72603:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:alpha-resource:b82888b73fb6a9c45e58024ab7912ad732228cf390a6796207e135dcd14d4881"
+      },
+      {
+        "projectId": "beta",
+        "version": "sha256:8b7572a198688a12c133a941704ad80a319654928b0be2e0d29d9a4322088621",
+        "evidenceId": "project-knowledge:beta:b70d5247a651c928b0a0aefd29091d8566c77ab6cfe26f0e0ca004718fd72603:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:beta-resource:8b7572a198688a12c133a941704ad80a319654928b0be2e0d29d9a4322088621"
+      }
+    ],
+    "cachedEvidence": "connector-search:pearls:reference:5ba7c02535cd676569eada7e076eef7aa56ae89bd6599016f9a66603d4066d71:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:56ce65219f8aa4e6c87f0c9a1934726666658e876f41a59efc7ebbb2fa6dd762:1798610511265",
+    "cacheDigest": "sha256:56ce65219f8aa4e6c87f0c9a1934726666658e876f41a59efc7ebbb2fa6dd762"
+  },
+  "observed": [
+    {
+      "id": "north",
+      "rows": [
+        [
+          "[1]",
+          "Exact"
+        ],
+        [
+          "[2]",
+          "Scattered"
+        ]
+      ],
+      "expected": [
+        [
+          "[1]",
+          "Exact"
+        ],
+        [
+          "[2]",
+          "Scattered"
+        ]
+      ]
+    },
+    {
+      "id": "south",
+      "rows": [
+        [
+          "[1]",
+          "Secondary"
+        ]
+      ],
+      "expected": [
+        [
+          "[1]",
+          "Secondary"
+        ]
+      ]
+    },
+    {
+      "id": "multi",
+      "rows": [
+        [
+          "[1]",
+          "Two passages"
+        ],
+        [
+          "[2]",
+          "Two passages"
+        ]
+      ],
+      "expected": [
+        [
+          "[1]",
+          "Two passages"
+        ],
+        [
+          "[2]",
+          "Two passages"
+        ]
+      ]
+    },
+    {
+      "id": "legacy",
+      "rows": [
+        [
+          "[1]",
+          "Secondary"
+        ]
+      ],
+      "expected": [
+        [
+          "[1]",
+          "Secondary"
+        ]
+      ]
+    }
+  ],
+  "forbidden": []
+}

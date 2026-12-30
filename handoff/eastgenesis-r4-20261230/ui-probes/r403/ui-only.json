@@ -1,0 +1,54 @@
+{
+  "preview": false,
+  "synthetic": true,
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "summarySha256": "9d1576be7f2ad259d2fff789800bc87ad3c3b7258398ef7fa3ef70b09204aae9",
+  "scope": "仅隔离构建的自动化专项。未接真实模型、安装程序、实体触控或真人验收。",
+  "reportCount": 8,
+  "images": 192,
+  "evidenceFiles": 209,
+  "checks": [
+    {
+      "id": "MODE-01",
+      "summary": "首页和独立窗各三档，点击与回车合计 12 组。界面 25 例、策略组合 24 例、离线草稿 11 例、运行时 12 例和本地计划 16 例通过。",
+      "evidence": [
+        "ui-probes/r403/mode/report.json",
+        "ui-probes/r403/runtime.json",
+        "ui-probes/r403/summary.json"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "UI-01",
+      "summary": "源码和构建样式各 23 个场景、318 项检查通过。带附件追问初始可见 9/9，聚焦后 15/15，阻止原因 12/12，首条审批 12/12，停止可用 15/15。",
+      "evidence": [
+        "ui-probes/r403/layout/results.json",
+        "ui-probes/r403/css/results.json",
+        "ui-probes/r403/summary.json"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "UI-02",
+      "summary": "360 像素中英文与两种密度共 4 组，484 项通过。鼠标与键盘均可选中五类，返回及重载保留草稿，全程未发送。",
+      "evidence": [
+        "ui-probes/r403/filters/electron-flow.json",
+        "ui-probes/r403/summary.json"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "UI-03",
+      "summary": "公开消息 101 项、长消息 234 项、超高消息 234 项通过。覆盖折叠命中、源码定位、复制、阅读位置、Esc 返回焦点与私有内容隔离。",
+      "evidence": [
+        "ui-probes/r403/find/report.json",
+        "ui-probes/r403/history/report.json",
+        "ui-probes/r403/tall/report.json",
+        "ui-probes/r403/summary.json"
+      ],
+      "status": "passed"
+    }
+  ],
+  "candidate": "r403",
+  "manifest": "ui-probes/r403/manifest.json"
+}

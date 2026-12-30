@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "suite": "worktree-handoff-supplemental",
+  "generatedAt": "2026-12-30T05:54:48.632Z",
+  "platform": "win32",
+  "node": "v24.21.0",
+  "status": "file-symlink-unverified",
+  "supplementalPassed": true,
+  "scope": "Three isolated profiles and temporary Git repositories. Original entry kept unchanged. Regular-file fixture replaces only the file-link creation and adds content checks. Directory junctions verify rejection of redirected parent directories.",
+  "limits": "Supplementary checks do not validate file symlink preservation. No live provider, user repository, system changes or UI. Original exit status remains separate.",
+  "hashes": {
+    "scripts/workspace-handoff-required.mjs": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+    "src/main/workspace-handoff.ts": "09526b4e1b7ac4113781da69dbb3a6505152d6c53e91aedc568d2cb9b03c99ea",
+    "src/main/git/workspace-handoff-files.ts": "8d0bca2ccb2b11f3b74f88bf66e3f91ee4d3b9554cb4c48d3c8c7c680ecfabeb",
+    "src/main/workspace-handoff-operation.ts": "199788693e5b709c26e393d9a682da618ad0c0cf8716dd244b04c3a71eb192f5",
+    "src/main/managed-worktree-lifecycle.ts": "f80e1be701f71cc454a0cbb9b712519b8687bf77d8155005a2d45631f605df09"
+  },
+  "verifier": "abbf0d2d5b74a682a92fe951724ea1625b60390f1755a4a0d190b3e4d7770ea4",
+  "results": [
+    {
+      "id": "original",
+      "exit": 1,
+      "signal": null,
+      "sha256": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+      "checks": [],
+      "deniedFileLink": true,
+      "error": "EPERM: operation not permitted, symlink a.txt -> link, workspace-handoff-required.mjs:42"
+    },
+    {
+      "id": "regular",
+      "exit": 0,
+      "signal": null,
+      "sha256": "dc308b3d549ebb1ba1be720f2b56bba16cb9e482daa69e0da90fab46efe0e27d",
+      "checks": [
+        "same Session and SDK keep staged, unstaged, binary, regular and untracked files; original directory stays intact",
+        "return to local preserves new commits and pending changes with one task identity",
+        "destination changes after leaving block overwrite",
+        "interrupted file transfer blocks sending and resumes from frozen old/new byte states",
+        "same pending decision is retried idempotently; durable placement restores stale metadata",
+        "tampered journal cannot replace task identity",
+        "production Effect gateway commits and settles without replacing the source Session",
+        "production gateway failure resumes its original Effect and clears the pending operation"
+      ],
+      "deniedFileLink": false
+    },
+    {
+      "id": "junction",
+      "exit": 0,
+      "signal": null,
+      "sha256": "33bc3647c1b64d283f6e69a0c97523e6e8ac33439b3a9da653c207a7e1452384",
+      "checks": [
+        "foreign Git index lock blocks transfer and remains intact",
+        "target directory junction inserted after snapshot blocks transfer without outside writes",
+        "source directory junction at capture rejects external file import",
+        "source directory junction inserted after snapshot blocks reuse of frozen transfer"
+      ],
+      "deniedFileLink": false
+    }
+  ]
+}

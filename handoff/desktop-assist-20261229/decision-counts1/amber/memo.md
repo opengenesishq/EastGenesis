@@ -1,0 +1,3 @@
+- Seven technicians arrived. Only five hold a valid licence today. [attendance.txt]
+- At least six licensed technicians must be present to start. Morgan coordinates the next shift. [policy.txt]
+- Requirements not met. The recorded result is outside the required limit. Observed licensed technicians = 5. Minimum required = 6. [attendance.txt] [policy.txt]

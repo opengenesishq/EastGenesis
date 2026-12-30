@@ -1,0 +1,1586 @@
+{
+  "manifest": "a8a8aba4ac0f1fe3d80bc4bb2c525e4db5dbb893f4a1dd71fafada39fc9947e7",
+  "main": "b3de890ea3697a1b34c39178479129b63ae567a35e5c2f80bac692d89956d625",
+  "probe": "73867e31d41795fa9a15eaa17218cbd16253af04c20e49bf7f856594b3151453",
+  "cap": 2.25,
+  "models": [
+    "audit-red",
+    "audit-blue"
+  ],
+  "exits": [
+    0,
+    0,
+    0
+  ],
+  "calls": [
+    {
+      "n": 1,
+      "tag": "PEER-701",
+      "model": "audit-red",
+      "stage": "baseline",
+      "at": 1798611137467,
+      "end": 1798611137469,
+      "closedEarly": false
+    },
+    {
+      "n": 2,
+      "tag": "PEER-702",
+      "model": "audit-blue",
+      "stage": "switch",
+      "at": 1798611139464,
+      "end": 1798611139464,
+      "closedEarly": false
+    },
+    {
+      "n": 3,
+      "tag": "NOTE-711",
+      "model": "audit-red",
+      "stage": "dispatch",
+      "at": 1798611144462,
+      "end": 1798611153913,
+      "closedEarly": true
+    },
+    {
+      "n": 4,
+      "tag": "NOTE-712",
+      "model": "audit-red",
+      "stage": "dispatch",
+      "at": 1798611146628,
+      "end": 1798611153927,
+      "closedEarly": true
+    },
+    {
+      "n": 5,
+      "tag": "PEER-705",
+      "model": "audit-red",
+      "stage": "active-switch",
+      "at": 1798611151861,
+      "end": 1798611151861,
+      "closedEarly": false
+    },
+    {
+      "n": 6,
+      "tag": "PEER-706",
+      "model": "audit-blue",
+      "stage": "after-receipts",
+      "at": 1798611221334,
+      "end": 1798611221334,
+      "closedEarly": false
+    }
+  ],
+  "bad": 0,
+  "samples": {
+    "first": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.002,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.248
+        }
+      },
+      "peer": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 1,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.002,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.248
+        }
+      },
+      "children": [],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557"
+          ]
+        }
+      ],
+      "posts": 1
+    },
+    "second": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.006,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.244
+        }
+      },
+      "peer": {
+        "model": "audit-blue",
+        "status": "idle",
+        "goal": true,
+        "turns": 2,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.006,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.244
+        }
+      },
+      "children": [],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d"
+          ]
+        }
+      ],
+      "posts": 2
+    },
+    "parallel": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "plan": [
+          "running",
+          "running",
+          "waiting"
+        ],
+        "dag": "running",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.006,
+          "reserved": 2,
+          "held": 0.031376,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.212624
+        }
+      },
+      "peer": {
+        "model": "audit-blue",
+        "status": "idle",
+        "goal": true,
+        "turns": 2,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.006,
+          "reserved": 2,
+          "held": 0.031376,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.212624
+        }
+      },
+      "children": [
+        {
+          "step": "front",
+          "model": "audit-red",
+          "status": "running",
+          "goal": true,
+          "turns": 0,
+          "tools": 0,
+          "error": "",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.006,
+            "reserved": 2,
+            "held": 0.031376,
+            "unknown": 0,
+            "uncertain": 0,
+            "state": "available",
+            "remaining": 2.212624
+          }
+        },
+        {
+          "step": "back",
+          "model": "audit-red",
+          "status": "running",
+          "goal": true,
+          "turns": 0,
+          "tools": 0,
+          "error": "",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.006,
+            "reserved": 2,
+            "held": 0.031376,
+            "unknown": 0,
+            "uncertain": 0,
+            "state": "available",
+            "remaining": 2.212624
+          }
+        }
+      ],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "reserved",
+          "estimated": 0.015688,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "reserved",
+          "estimated": 0.015688,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        }
+      ],
+      "posts": 4
+    },
+    "bothHeld": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "plan": [
+          "running",
+          "running",
+          "waiting"
+        ],
+        "dag": "running",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 2,
+          "held": 0.031376,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.210624
+        }
+      },
+      "peer": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 3,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 2,
+          "held": 0.031376,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.210624
+        }
+      },
+      "children": [
+        {
+          "step": "front",
+          "model": "audit-red",
+          "status": "running",
+          "goal": true,
+          "turns": 0,
+          "tools": 0,
+          "error": "",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 2,
+            "held": 0.031376,
+            "unknown": 0,
+            "uncertain": 0,
+            "state": "available",
+            "remaining": 2.210624
+          }
+        },
+        {
+          "step": "back",
+          "model": "audit-red",
+          "status": "running",
+          "goal": true,
+          "turns": 0,
+          "tools": 0,
+          "error": "",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 2,
+            "held": 0.031376,
+            "unknown": 0,
+            "uncertain": 0,
+            "state": "available",
+            "remaining": 2.210624
+          }
+        }
+      ],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "reserved",
+          "estimated": 0.015688,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "reserved",
+          "estimated": 0.015688,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.02119,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        }
+      ],
+      "posts": 5
+    },
+    "interrupted": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "plan": [
+          "running",
+          "waiting",
+          "waiting"
+        ],
+        "dag": "running",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 2,
+          "uncertain": 0.031376,
+          "state": "unknown"
+        }
+      },
+      "peer": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 3,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 2,
+          "uncertain": 0.031376,
+          "state": "unknown"
+        }
+      },
+      "children": [
+        {
+          "step": "front",
+          "model": "audit-red",
+          "status": "error",
+          "goal": true,
+          "turns": 1,
+          "tools": 0,
+          "error": "已中断",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 0,
+            "held": 0,
+            "unknown": 2,
+            "uncertain": 0.031376,
+            "state": "unknown"
+          }
+        },
+        {
+          "step": "back",
+          "model": "audit-red",
+          "status": "error",
+          "goal": true,
+          "turns": 1,
+          "tools": 0,
+          "error": "已中断",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 0,
+            "held": 0,
+            "unknown": 2,
+            "uncertain": 0.031376,
+            "state": "unknown"
+          }
+        }
+      ],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "unknown",
+          "estimated": 0.015688,
+          "observed": 0.0006,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "unknown",
+          "estimated": 0.015688,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.02119,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        }
+      ],
+      "posts": 5
+    },
+    "after": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "plan": [
+          "failed",
+          "failed",
+          "failed"
+        ],
+        "dag": "failed",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 2,
+          "uncertain": 0.031376,
+          "state": "unknown"
+        }
+      },
+      "peer": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 3,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 2,
+          "uncertain": 0.031376,
+          "state": "unknown"
+        }
+      },
+      "children": [
+        {
+          "step": "front",
+          "model": "audit-red",
+          "status": "error",
+          "goal": true,
+          "turns": 1,
+          "tools": 0,
+          "error": "已中断",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 0,
+            "held": 0,
+            "unknown": 2,
+            "uncertain": 0.031376,
+            "state": "unknown"
+          }
+        },
+        {
+          "step": "back",
+          "model": "audit-red",
+          "status": "error",
+          "goal": true,
+          "turns": 1,
+          "tools": 0,
+          "error": "已中断",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 0,
+            "held": 0,
+            "unknown": 2,
+            "uncertain": 0.031376,
+            "state": "unknown"
+          }
+        },
+        {
+          "step": "front",
+          "model": "audit-red",
+          "status": "error",
+          "goal": true,
+          "turns": 1,
+          "tools": 0,
+          "error": "任务、目标或月度预算已耗尽，或存在费用待对账的请求。",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 0,
+            "held": 0,
+            "unknown": 2,
+            "uncertain": 0.031376,
+            "state": "unknown"
+          }
+        },
+        {
+          "step": "front",
+          "model": "audit-red",
+          "status": "error",
+          "goal": true,
+          "turns": 1,
+          "tools": 0,
+          "error": "任务、目标或月度预算已耗尽，或存在费用待对账的请求。",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 0,
+            "held": 0,
+            "unknown": 2,
+            "uncertain": 0.031376,
+            "state": "unknown"
+          }
+        },
+        {
+          "step": "back",
+          "model": "audit-red",
+          "status": "error",
+          "goal": true,
+          "turns": 1,
+          "tools": 0,
+          "error": "任务、目标或月度预算已耗尽，或存在费用待对账的请求。",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 0,
+            "held": 0,
+            "unknown": 2,
+            "uncertain": 0.031376,
+            "state": "unknown"
+          }
+        },
+        {
+          "step": "back",
+          "model": "audit-red",
+          "status": "error",
+          "goal": true,
+          "turns": 1,
+          "tools": 0,
+          "error": "任务、目标或月度预算已耗尽，或存在费用待对账的请求。",
+          "b": {
+            "bound": true,
+            "cutoff": true,
+            "cap": 2.25,
+            "spent": 0.008,
+            "reserved": 0,
+            "held": 0,
+            "unknown": 2,
+            "uncertain": 0.031376,
+            "state": "unknown"
+          }
+        }
+      ],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "unknown",
+          "estimated": 0.015688,
+          "observed": 0.0006,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "unknown",
+          "estimated": 0.015688,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.02119,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        }
+      ],
+      "posts": 5
+    },
+    "restored": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "plan": [
+          "failed",
+          "failed",
+          "failed"
+        ],
+        "dag": "failed",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 2,
+          "uncertain": 0.031376,
+          "state": "unknown"
+        }
+      },
+      "peer": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 3,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 2,
+          "uncertain": 0.031376,
+          "state": "unknown"
+        }
+      },
+      "children": [],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "unknown",
+          "estimated": 0.015688,
+          "observed": 0.0006,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "unknown",
+          "estimated": 0.015688,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.02119,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        }
+      ],
+      "posts": 5
+    },
+    "final": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "plan": [
+          "failed",
+          "failed",
+          "failed"
+        ],
+        "dag": "failed",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 2,
+          "uncertain": 0.031376,
+          "state": "unknown"
+        }
+      },
+      "peer": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 3,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.008,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 2,
+          "uncertain": 0.031376,
+          "state": "unknown"
+        }
+      },
+      "children": [],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "unknown",
+          "estimated": 0.015688,
+          "observed": 0.0006,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "unknown",
+          "estimated": 0.015688,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.02119,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        }
+      ],
+      "posts": 5
+    },
+    "paidRestart": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "plan": [
+          "failed",
+          "failed",
+          "failed"
+        ],
+        "dag": "failed",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.032,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.218
+        }
+      },
+      "peer": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 3,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.032,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.218
+        }
+      },
+      "children": [],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.015688,
+          "actual": 0.011,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.015688,
+          "actual": 0.013,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.02119,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2"
+          ]
+        }
+      ],
+      "posts": 5
+    },
+    "activated": {
+      "parent": {
+        "model": "audit-red",
+        "status": "idle",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "",
+        "plan": [
+          "failed",
+          "failed",
+          "failed"
+        ],
+        "dag": "failed",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.036,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.214
+        }
+      },
+      "peer": {
+        "model": "audit-blue",
+        "status": "idle",
+        "goal": true,
+        "turns": 4,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.036,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.214
+        }
+      },
+      "children": [],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2",
+            "4538183cc4d0"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2",
+            "4538183cc4d0"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.015688,
+          "actual": 0.011,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.015688,
+          "actual": 0.013,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.02119,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2",
+            "4538183cc4d0"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.043572,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2",
+            "4538183cc4d0"
+          ]
+        }
+      ],
+      "posts": 6
+    },
+    "last": {
+      "parent": {
+        "model": "audit-red",
+        "status": "error",
+        "goal": true,
+        "turns": 0,
+        "tools": 0,
+        "error": "消息未发送。此前的执行已有记录，请先在恢复中心核对任务和未决操作，再选择可用的恢复方式。",
+        "plan": [
+          "failed",
+          "failed",
+          "failed"
+        ],
+        "dag": "failed",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.036,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.214
+        }
+      },
+      "peer": {
+        "model": "audit-blue",
+        "status": "idle",
+        "goal": true,
+        "turns": 4,
+        "tools": 0,
+        "error": "",
+        "b": {
+          "bound": true,
+          "cutoff": true,
+          "cap": 2.25,
+          "spent": 0.036,
+          "reserved": 0,
+          "held": 0,
+          "unknown": 0,
+          "uncertain": 0,
+          "state": "available",
+          "remaining": 2.214
+        }
+      },
+      "children": [],
+      "charges": [
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.01408,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2",
+            "4538183cc4d0"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.0412,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2",
+            "4538183cc4d0"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.015688,
+          "actual": 0.011,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "2d34ec884dfc"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.015688,
+          "actual": 0.013,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "5c0e6989ab77"
+          ]
+        },
+        {
+          "model": "audit-red",
+          "status": "settled",
+          "estimated": 0.02119,
+          "actual": 0.002,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2",
+            "4538183cc4d0"
+          ]
+        },
+        {
+          "model": "audit-blue",
+          "status": "settled",
+          "estimated": 0.043572,
+          "actual": 0.004,
+          "scoped": true,
+          "groups": [
+            "5e63906ef339",
+            "0cac248b8557",
+            "5f1184019a2d",
+            "3df064c8d6f2",
+            "4538183cc4d0"
+          ]
+        }
+      ],
+      "posts": 6
+    }
+  },
+  "checks": [],
+  "stage": "recorded",
+  "first": {
+    "accepted": true
+  },
+  "second": {
+    "accepted": true
+  },
+  "during": {
+    "accepted": true
+  },
+  "interrupt": [
+    {
+      "step": "front",
+      "returned": true
+    },
+    {
+      "step": "back",
+      "returned": true
+    }
+  ],
+  "attempt": {
+    "changed": false,
+    "error": "Error invoking remote method 'sessions:setModel': Error: 模型未切换。此目标有费用待核对。请回到产生费用的原会话，打开“逐笔核对本任务费用”，按账单核实后再试。"
+  },
+  "third": {
+    "draft": true,
+    "current": true,
+    "retained": false,
+    "empty": false,
+    "inChat": false,
+    "visible": [
+      "消息未发送。此目标有费用待核对。请回到产生费用的原会话，打开“逐笔核对本任务费用”，按账单核实后再试。"
+    ],
+    "controls": []
+  },
+  "chargeLists": [
+    {
+      "step": "front",
+      "pending": 1,
+      "reviewed": 0
+    },
+    {
+      "step": "back",
+      "pending": 1,
+      "reviewed": 0
+    },
+    {
+      "step": "front",
+      "pending": 0,
+      "reviewed": 0
+    },
+    {
+      "step": "front",
+      "pending": 0,
+      "reviewed": 0
+    },
+    {
+      "step": "back",
+      "pending": 0,
+      "reviewed": 0
+    },
+    {
+      "step": "back",
+      "pending": 0,
+      "reviewed": 0
+    }
+  ],
+  "history": {
+    "listed": true,
+    "active": true
+  },
+  "retry": {
+    "changed": false,
+    "error": "Error invoking remote method 'sessions:setModel': Error: 模型未切换。此目标有费用待核对。请回到产生费用的原会话，打开“逐笔核对本任务费用”，按账单核实后再试。"
+  },
+  "fourth": {
+    "draft": true,
+    "current": true,
+    "retained": false,
+    "empty": false,
+    "inChat": false,
+    "visible": [
+      "消息未发送。此目标有费用待核对。请回到产生费用的原会话，打开“逐笔核对本任务费用”，按账单核实后再试。"
+    ],
+    "controls": []
+  },
+  "late": [
+    {
+      "pending": 1,
+      "charged": 0.019000000000000003,
+      "count": 5
+    },
+    {
+      "pending": 0,
+      "charged": 0.032,
+      "count": 5
+    }
+  ],
+  "manualModel": {
+    "changed": true
+  },
+  "manual": {
+    "accepted": true
+  },
+  "fifth": {
+    "draft": true,
+    "current": true,
+    "retained": true,
+    "empty": false,
+    "inChat": false,
+    "visible": [
+      "消息未发送。此前的执行已有记录，请先在恢复中心核对任务和未决操作，再选择可用的恢复方式。",
+      "消息未被执行引擎接受,请根据会话中的错误提示修复后重试。"
+    ],
+    "controls": []
+  }
+}

@@ -1,0 +1,4 @@
+- Ticket NQ-084, packaging only. [walk.txt]
+- Site 149: bent casing, assigned to Arlo. [walk.txt]
+- Casing replacement due Wednesday. Dispatch requires second review. [fix.txt]
+- Shipment blocked until issue resolved. [walk.txt]

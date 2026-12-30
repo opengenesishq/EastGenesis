@@ -1,0 +1,91 @@
+{
+  "status": "reproduced-original-manifest-still-fails",
+  "generatedAt": "2026-12-30T06:10:21.532684+00:00",
+  "scope": "Offline name-only controls. Original manifest failure retained. No signing, upload, install or network update.",
+  "scriptSHA256": "c520e99bf8a422add8adc0b3e0500b2981d7916206a6b762b4fd543f55776a09",
+  "identitySHA256": "0588183c40cd40d0352557df7bb441fadbe2317fad7dda8f5d171d079fd30274",
+  "manifestSHA256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "installer": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+  "artifacts": {
+    "dist/EastGenesis Setup 0.1.9.exe": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+    "dist/latest.yml": "5a5321734681ce3c6376871b43d9d84921177a649c67ecb960d246df4375867b",
+    "dist/EastGenesis Setup 0.1.9.exe.blockmap": "47810c338fc99beb0e22feeecaa3cd932898b42a4a644ee6f5647aa7deb663c9",
+    "dist/win-unpacked/resources/app.asar": "3caa1184c841e02dbb2b8a3104e8ebde375c402cf3941db3ffe3753c950dcfb5"
+  },
+  "sources": {
+    "scripts/validate-windows-update-manifest.mjs": "aec29e3653c022a32f7e136d94d80e9a015ffc4a634d6ceb4ddbf5c501db7cbb",
+    "scripts/lib/update-manifest-common.mjs": "34e307261cf34107ea2927e7af37e8ef2701361eaeae5926360357bcffb2df3c",
+    "scripts/validate-windows-signing.mjs": "bb8fb2221797248e229de38cd04df30ae7e679537a9b1f10551b344fa0facec2",
+    "scripts/lib/release-platform-matrix.mjs": "62f2f2463c9902f72710c34228c09b20ba3b0a0b1669d7530dcea9b46b101ef0",
+    "scripts/lib/release-packaging-policy.mjs": "b217890774d307afa42de5d4a9f7393b2b542e779e05203b9916f93106388a7e",
+    "package.json": "9f5d405fe266f50d4a12df121e5a52b2c6788a77ab5d7c76238ba3627b724af2",
+    "package-lock.json": "b1103897c2f3de815ef69e5673658c6eafef94330bf3da72667aa0460444925c"
+  },
+  "moduleSHA256": {
+    "node_modules/app-builder-lib/out/platformPackager.js": "70cfafee4176a4931ee839159f2b6f9c3a15a20e32c520a7c43cbe17e57697bd",
+    "node_modules/app-builder-lib/out/publish/updateInfoBuilder.js": "e0d01c7e9496dfea814a76661c1ffc664610ce8446c6d9639efca1267715fa29",
+    "node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js": "43a6cb5c64b0f0f889bc9dd9d66fa351e5294cd6a7baedfa834c0067fd123372",
+    "node_modules/app-builder-lib/out/targets/differentialUpdateInfoBuilder.js": "d9ae97504feb6a3bcf2232fb1fa3e2d206f9c7d319f2ae1e1f5d2a27e3c5471d",
+    "node_modules/electron-updater/out/providers/GitHubProvider.js": "17c0ae98c1fb7943057fe88c0cc951a84acc81988813dba1aca20e911f82f601",
+    "node_modules/electron-updater/out/providers/Provider.js": "48601c5ceb7aaaeec096b84186a1155964128e64bbe8c009dd2d9cb9afccda37",
+    "node_modules/electron-updater/out/util.js": "104ee9520aecd56ec9311e2ac8980d02f86b07b20010b6b59a280c61478ce1a1"
+  },
+  "versions": {
+    "app-builder-lib": "26.15.3",
+    "electron-updater": "6.8.9"
+  },
+  "offline": {
+    "releaseName": "EastGenesis Setup 0.1.9.exe",
+    "releaseFiles": [
+      "EastGenesis Setup 0.1.9.exe",
+      "EastGenesis Setup 0.1.9.exe.blockmap",
+      "latest.yml"
+    ],
+    "safe": "EastGenesis-Setup-0.1.9.exe",
+    "github": {
+      "provider": "github",
+      "path": "EastGenesis-Setup-0.1.9.exe",
+      "url": "EastGenesis-Setup-0.1.9.exe",
+      "sizeAndSha512Match": true
+    },
+    "generic": {
+      "provider": "generic",
+      "path": "EastGenesis Setup 0.1.9.exe",
+      "url": "EastGenesis Setup 0.1.9.exe",
+      "sizeAndSha512Match": true
+    },
+    "packaged": [
+      "node_modules/electron-updater/out/providers/GitHubProvider.js",
+      "node_modules/electron-updater/out/providers/Provider.js",
+      "node_modules/electron-updater/out/util.js"
+    ],
+    "resolver": {
+      "original": {
+        "installer": "EastGenesis-Setup-0.1.9.exe",
+        "blockmap": "EastGenesis-Setup-0.1.9.exe.blockmap"
+      },
+      "localControl": {
+        "installer": "EastGenesis-Setup-0.1.9.exe",
+        "blockmap": "EastGenesis-Setup-0.1.9.exe.blockmap"
+      }
+    }
+  },
+  "originalGuardCode": 1,
+  "renamedExeGuardCode": 0,
+  "localManifestControl": {
+    "code": 0,
+    "consistent": true,
+    "installer": "EastGenesis Setup 0.1.9.exe",
+    "manifestSHA256": "c4af09917eb95858208b2053b3990e20d9338e0b881f954cddcfd82320a6db6f",
+    "changedFields": [
+      "path",
+      "files[0].url"
+    ],
+    "installerSHA256": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd"
+  },
+  "signingNameChecks": "static only, signing never run",
+  "qaBuildLogPresent": false,
+  "originalUnchanged": true
+}

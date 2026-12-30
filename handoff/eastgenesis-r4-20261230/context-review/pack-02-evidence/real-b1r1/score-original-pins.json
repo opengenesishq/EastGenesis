@@ -1,0 +1,135 @@
+{
+  "mode": "real",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "total": 4,
+  "passed": 0,
+  "fields": 28,
+  "modelFields": 21,
+  "appFields": 21,
+  "rawAcks": 12,
+  "appAcks": 12,
+  "requests": 25,
+  "summaries": 9,
+  "rows": [
+    {
+      "key": "skywatch",
+      "pass": false,
+      "failed": [
+        "run"
+      ],
+      "raw": {
+        "schema": true,
+        "matches": 7,
+        "failed": [],
+        "pass": true
+      },
+      "app": {
+        "schema": true,
+        "matches": 7,
+        "failed": [],
+        "pass": true
+      },
+      "posts": 6,
+      "summary": 2,
+      "edits": [],
+      "rawAcks": 3,
+      "appAcks": 3
+    },
+    {
+      "key": "weaving",
+      "pass": false,
+      "failed": [
+        "run",
+        "finished",
+        "approved",
+        "effects",
+        "original",
+        "literalFields",
+        "compressed",
+        "question"
+      ],
+      "raw": {
+        "schema": false,
+        "matches": 0,
+        "failed": [
+          "lead",
+          "color",
+          "weekday",
+          "accepted",
+          "waiting",
+          "internal",
+          "document"
+        ],
+        "pass": false
+      },
+      "app": {
+        "schema": false,
+        "matches": 0,
+        "failed": [
+          "lead",
+          "color",
+          "weekday",
+          "accepted",
+          "waiting",
+          "internal",
+          "document"
+        ],
+        "pass": false
+      },
+      "posts": 6,
+      "summary": 2,
+      "edits": [],
+      "rawAcks": 3,
+      "appAcks": 3
+    },
+    {
+      "key": "captions",
+      "pass": false,
+      "failed": [
+        "run"
+      ],
+      "raw": {
+        "schema": true,
+        "matches": 7,
+        "failed": [],
+        "pass": true
+      },
+      "app": {
+        "schema": true,
+        "matches": 7,
+        "failed": [],
+        "pass": true
+      },
+      "posts": 7,
+      "summary": 3,
+      "edits": [],
+      "rawAcks": 3,
+      "appAcks": 3
+    },
+    {
+      "key": "keybed",
+      "pass": false,
+      "failed": [
+        "run"
+      ],
+      "raw": {
+        "schema": true,
+        "matches": 7,
+        "failed": [],
+        "pass": true
+      },
+      "app": {
+        "schema": true,
+        "matches": 7,
+        "failed": [],
+        "pass": true
+      },
+      "posts": 6,
+      "summary": 2,
+      "edits": [],
+      "rawAcks": 3,
+      "appAcks": 3
+    }
+  ]
+}

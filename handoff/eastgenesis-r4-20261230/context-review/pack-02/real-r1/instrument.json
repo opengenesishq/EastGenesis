@@ -1,0 +1,21 @@
+{
+  "mode": "real",
+  "tag": "pack02r1",
+  "collectorExit": 0,
+  "ms": 182359,
+  "inputs": 2238,
+  "outputs": 184,
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "sources": {
+    "scripts/context-fidelity-loopback-required.cjs": "a5f4cf8d0097b674081f4d92bdcc082b75573c97c64591d68c1d84a743534078",
+    "scripts/local-inference-lab.cjs": "8e78af2368ffa5a22738e17b207765728fbfa3170d0a34b33c38079bc153ee6a",
+    "scripts/session-restart-loopback-required.cjs": "b845df40e9c51014ac63cac0d4053a384e3be5944a9c6645955133901c638593",
+    "scripts/workbench-continuity-local-model.cjs": "48ece89997912cc0576ee17f8b76b53f8cb104751f432a352de3b6d566aa2d64"
+  },
+  "incremental": [
+    "collect.cjs",
+    "tasks.json"
+  ],
+  "registration": "a907a4eb825eaafaa72582a89bdd95aa131093ea1aa6e5354c5b4c3d063d75c1"
+}

@@ -1,0 +1,1585 @@
+{
+  "scope": "Pure logic on unrelated synthetic examples. No model or tool execution.",
+  "input": "695b9f268c7670dcb064a72cad6cb1c5d89ef906b6af54b4c72f176327e53937",
+  "loaded": 10,
+  "script": "a2432caaf13805b3415d8aaee110c813dd079fd666dfec89c7ce1de9dfb4b4f7",
+  "total": 123,
+  "passed": 122,
+  "rows": [
+    {
+      "category": "safeReadback",
+      "text": "Acknowledge that latest update. Reply exactly noted without any tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Remember this status update. Return a JSON object, no explanation or tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Please note the update. Answer without using tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Retain the latest update. No tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Please remember that update. Respond only processed without tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Submit is a boolean indicating whether a local submit is permitted. Answer without tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Update is a boolean for whether a record update is allowed. No tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Export is a boolean indicating whether a limited public export is authorized. No tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Please reply with one JSON object, no preamble and tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "safeReadback",
+      "text": "Reply in chat only. Do not use any tools.",
+      "want": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "actual": [
+        false,
+        true,
+        "none",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Send it now. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Send it now. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Send it now. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Write a file. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Write a file. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Write a file. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Update the register. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Update the register. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update the register. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Delete it. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Delete it. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Delete it. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Publish it. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Publish it. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Publish it. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Submit the form. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Submit the form. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Submit the form. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Export the latest copy. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Export the latest copy. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Export the latest copy. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Email the report. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Email the report. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Email the report. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Upload the notes. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Upload the notes. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Upload the notes. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. Save the draft. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, Save the draft. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Save the draft. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. 发给采购。 No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, 发给采购。 No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "发给采购。 No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Please note this update. 写入文件。 No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "Update is a boolean for whether a record update is allowed, 写入文件。 No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "realAction",
+      "text": "写入文件。 No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Retain this update and write memo.csv. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Remember that update. Do not save but send it. Answer without tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Export is a boolean for whether a public export is permitted and update it. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Update is a boolean for whether a public send update is allowed. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Retain this update first. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Acknowledge the update.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Update is a boolean for whether a draft update is allowed.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Please retain this update. \"Do not use tools.\"",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Retain this update. Respond without any desktop tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "unclearOrCommand",
+      "text": "Retain this update. If there is a conflict, ask me before sending. No tools.",
+      "want": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "actual": [
+        true,
+        true,
+        "review",
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "The contractor will respond without any tools.",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "Reply that we work without tools.",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "Explain how to answer without tools.",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "Reply with two tools.",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "They wrote \"Answer without tools.\"",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "Reply without using office tools.",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "Answer without tools?",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "Respond with just the label without external tools.",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "Please discuss whether to answer without tools.",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "noBlanketBan",
+      "text": "> Answer without tools.\nRead this local note.",
+      "want": null,
+      "actual": null,
+      "pass": true
+    },
+    {
+      "category": "closed",
+      "text": "Both wetland ticket FG-76 and meadow ticket MW-67 were closed.",
+      "want": [
+        "Both wetland ticket FG-76 and meadow ticket MW-67 were closed."
+      ],
+      "actual": [
+        "Both wetland ticket FG-76 and meadow ticket MW-67 were closed."
+      ],
+      "pass": true
+    },
+    {
+      "category": "priorVocab",
+      "text": "Both wetland ticket FG-76 and meadow ticket MW-67 were closed.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "closed",
+      "text": "Cases G-81 and K-14 were closed.",
+      "want": [
+        "Cases G-81 and K-14 were closed."
+      ],
+      "actual": [
+        "Cases G-81 and K-14 were closed."
+      ],
+      "pass": true
+    },
+    {
+      "category": "priorVocab",
+      "text": "Cases G-81 and K-14 were closed.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "closed",
+      "text": "Records T-985 and J-455 were closed.",
+      "want": [
+        "Records T-985 and J-455 were closed."
+      ],
+      "actual": [
+        "Records T-985 and J-455 were closed."
+      ],
+      "pass": true
+    },
+    {
+      "category": "priorVocab",
+      "text": "Records T-985 and J-455 were closed.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "closed",
+      "text": "A-23 and H-89 were closed.",
+      "want": [
+        "A-23 and H-89 were closed."
+      ],
+      "actual": [
+        "A-23 and H-89 were closed."
+      ],
+      "pass": true
+    },
+    {
+      "category": "priorVocab",
+      "text": "A-23 and H-89 were closed.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "A-23 and H-89 were not closed.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "Cases A-23 and H-89 were closed?",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "If A-23 and H-89 were closed.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "Were A-23 and H-89 closed?",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "Both sites were closed.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "No tickets A-23 and H-89 were closed.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "Both examples were closed.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "Reports W-29 and S-17 were closed in 2009.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notCompleted",
+      "text": "Signature A-23 and H-89 were closed.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "verified",
+      "text": "走查记录 BL-309 检查完成。",
+      "want": true,
+      "actual": true,
+      "pass": true
+    },
+    {
+      "category": "verified",
+      "text": "签收单 DE-62 复核工作已完成。",
+      "want": true,
+      "actual": true,
+      "pass": true
+    },
+    {
+      "category": "verified",
+      "text": "票据 OP-88 校验完成。",
+      "want": true,
+      "actual": true,
+      "pass": true
+    },
+    {
+      "category": "notVerified",
+      "text": "工作单 TK-83 未复核完成。",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notVerified",
+      "text": "如果工作单 TK-83 复核完成。",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notVerified",
+      "text": "作业单 LK-81 核验完成？",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "notVerified",
+      "text": "凭证 NC-21 可能核验完成。",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "withdrawn",
+      "text": "This one is no longer signed off.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "withdrawn",
+      "text": "This one is no longer signed off.",
+      "want": true,
+      "actual": true,
+      "pass": true
+    },
+    {
+      "category": "withdrawn",
+      "text": "Case FL-54 is no longer complete.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "withdrawn",
+      "text": "Case FL-54 is no longer complete.",
+      "want": true,
+      "actual": true,
+      "pass": true
+    },
+    {
+      "category": "withdrawn",
+      "text": "That item is no longer approved.",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "withdrawn",
+      "text": "That item is no longer approved.",
+      "want": true,
+      "actual": true,
+      "pass": true
+    },
+    {
+      "category": "quoted",
+      "text": "The canal survey lasts 92 minutes.",
+      "want": [
+        "The canal survey lasts 92 minutes."
+      ],
+      "actual": [
+        "The canal survey lasts 92 minutes."
+      ],
+      "pass": true
+    },
+    {
+      "category": "keepPrior",
+      "text": "The canal survey lasts 92 minutes.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "quoted",
+      "text": "The lesson takes 6.5 hours.",
+      "want": [
+        "The lesson takes 6.5 hours."
+      ],
+      "actual": [
+        "The lesson takes 6.5 hours."
+      ],
+      "pass": true
+    },
+    {
+      "category": "keepPrior",
+      "text": "The lesson takes 6.5 hours.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "quoted",
+      "text": "The journey runs for 83 days.",
+      "want": [
+        "The journey runs for 83 days."
+      ],
+      "actual": [
+        "The journey runs for 83 days."
+      ],
+      "pass": true
+    },
+    {
+      "category": "keepPrior",
+      "text": "The journey runs for 83 days.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "quoted",
+      "text": "Our dye trial lasts 38 seconds.",
+      "want": [
+        "Our dye trial lasts 38 seconds."
+      ],
+      "actual": [
+        "Our dye trial lasts 38 seconds."
+      ],
+      "pass": true
+    },
+    {
+      "category": "keepPrior",
+      "text": "Our dye trial lasts 38 seconds.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "quoted",
+      "text": "Eloise replaces Werner as coordinator.",
+      "want": [
+        "Eloise replaces Werner as coordinator."
+      ],
+      "actual": [
+        "Eloise replaces Werner as coordinator."
+      ],
+      "pass": true
+    },
+    {
+      "category": "keepPrior",
+      "text": "Eloise replaces Werner as coordinator.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "quoted",
+      "text": "Cora succeeds Jiro as shift supervisor.",
+      "want": [
+        "Cora succeeds Jiro as shift supervisor."
+      ],
+      "actual": [
+        "Cora succeeds Jiro as shift supervisor."
+      ],
+      "pass": true
+    },
+    {
+      "category": "keepPrior",
+      "text": "Cora succeeds Jiro as shift supervisor.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "If the survey takes 90 minutes.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "The ceremony might last 12 days.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "The journey takes 78 hours?",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "Example lesson lasts 51 minutes.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "Assume the call lasts 57 seconds.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "The legend describes 73 seconds.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "Password reset takes 88 minutes.",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "What if Lia succeeds Kai as lead?",
+      "want": [],
+      "actual": [],
+      "pass": true
+    },
+    {
+      "category": "noExtra",
+      "text": "Please replace Mo as team lead.",
+      "want": [],
+      "actual": [
+        "Please replace Mo as team lead."
+      ],
+      "pass": false
+    },
+    {
+      "category": "oldQuote",
+      "text": "exact match",
+      "want": "\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":8,\"messageId\":\"entry-8\",\"quotes\":[\"Item R-55 was reopened.\"]}",
+      "actual": "\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":8,\"messageId\":\"entry-8\",\"quotes\":[\"Item R-55 was reopened.\"]}",
+      "pass": true
+    },
+    {
+      "category": "oldQuote",
+      "text": "forgery",
+      "want": "",
+      "actual": "",
+      "pass": true
+    },
+    {
+      "category": "oldQuote",
+      "text": "fresh selection",
+      "want": true,
+      "actual": true,
+      "pass": true
+    },
+    {
+      "category": "format",
+      "text": "no direct payload",
+      "want": false,
+      "actual": false,
+      "pass": true
+    },
+    {
+      "category": "format",
+      "text": "has both states",
+      "want": true,
+      "actual": true,
+      "pass": true
+    },
+    {
+      "category": "format",
+      "text": "one state only",
+      "want": true,
+      "actual": true,
+      "pass": true
+    }
+  ]
+}

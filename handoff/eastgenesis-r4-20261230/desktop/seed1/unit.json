@@ -1,0 +1,675 @@
+{
+  "scope": "Panel callback unit tests. In-memory hook and IPC doubles. No effects, DOM, browser, rendering, permissions, network or physical devices.",
+  "source": "7094cecfb585538d8d9a0274dc07fc96492ae5bd33f4dd1f063376750735e2ae",
+  "experiment": "fdabb76f5b80ff5016d4c0ed3497bbbfc3596c0155dc0535a13fbc34b59f963a",
+  "shared": "b14e52e6f563f3ef73d5cf1e377ca056fe52f06a723c5ee229630542b3d6bf8a",
+  "patch": "63f634f70b3ad9ad725a7148d7117b102458e0eb95752b208425d08725c39707",
+  "unit": "60d0ef38ad519bad2e06a0bc4a09c067e5dbc46a24dfe2d9854b78e0199be022",
+  "typeScript": "5.9.3",
+  "original": [
+    {
+      "language": "zh",
+      "passed": 28,
+      "total": 38,
+      "failed": [
+        "invalid target hidden",
+        "localized recovery instructions",
+        "explicit refresh action",
+        "first selection preserves search",
+        "search survives explicit refresh",
+        "list failure offers recovery and no stale action",
+        "reselection notice describes preserved text without disclosing it",
+        "expire user draft restored exactly",
+        "send user draft restored exactly",
+        "reject user draft restored exactly"
+      ],
+      "rows": [
+        {
+          "name": "cancel does not read twice or transmit",
+          "ok": true
+        },
+        {
+          "name": "invalid target hidden",
+          "ok": false
+        },
+        {
+          "name": "localized recovery instructions",
+          "ok": false
+        },
+        {
+          "name": "explicit refresh action",
+          "ok": false
+        },
+        {
+          "name": "first selection preserves search",
+          "ok": false
+        },
+        {
+          "name": "original error retained",
+          "ok": true
+        },
+        {
+          "name": "picker refreshed without auto-selection",
+          "ok": true
+        },
+        {
+          "name": "search survives explicit refresh",
+          "ok": false
+        },
+        {
+          "name": "fresh key only and no implicit seed",
+          "ok": true
+        },
+        {
+          "name": "seed inserted only on demand",
+          "ok": true
+        },
+        {
+          "name": "explicit close has no submission",
+          "ok": true
+        },
+        {
+          "name": "list failure offers recovery and no stale action",
+          "ok": false
+        },
+        {
+          "name": "valid consent possible",
+          "ok": true
+        },
+        {
+          "name": "reselection notice describes preserved text without disclosing it",
+          "ok": false
+        },
+        {
+          "name": "manual text remains after reselect without consent",
+          "ok": true
+        },
+        {
+          "name": "expiry disables existing approval",
+          "ok": true
+        },
+        {
+          "name": "failed refresh requires manual reselect",
+          "ok": true
+        },
+        {
+          "name": "expired retry keeps draft but not authority",
+          "ok": true
+        },
+        {
+          "name": "expire step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "expire no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "expire generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "expire user draft restored exactly",
+          "ok": false
+        },
+        {
+          "name": "expire no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "send step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "only reviewed generated text and one control reach the stub",
+          "ok": true
+        },
+        {
+          "name": "send no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "send generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "send user draft restored exactly",
+          "ok": false
+        },
+        {
+          "name": "send no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "step rejection leaves only the local checklist",
+          "ok": true
+        },
+        {
+          "name": "reject generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "reject user draft restored exactly",
+          "ok": false
+        },
+        {
+          "name": "reject no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "blank step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "blank no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "blank generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "blank user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "blank no unexpected submissions",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "passed": 28,
+      "total": 38,
+      "failed": [
+        "invalid target hidden",
+        "localized recovery instructions",
+        "explicit refresh action",
+        "first selection preserves search",
+        "search survives explicit refresh",
+        "list failure offers recovery and no stale action",
+        "reselection notice describes preserved text without disclosing it",
+        "expire user draft restored exactly",
+        "send user draft restored exactly",
+        "reject user draft restored exactly"
+      ],
+      "rows": [
+        {
+          "name": "cancel does not read twice or transmit",
+          "ok": true
+        },
+        {
+          "name": "invalid target hidden",
+          "ok": false
+        },
+        {
+          "name": "localized recovery instructions",
+          "ok": false
+        },
+        {
+          "name": "explicit refresh action",
+          "ok": false
+        },
+        {
+          "name": "first selection preserves search",
+          "ok": false
+        },
+        {
+          "name": "original error retained",
+          "ok": true
+        },
+        {
+          "name": "picker refreshed without auto-selection",
+          "ok": true
+        },
+        {
+          "name": "search survives explicit refresh",
+          "ok": false
+        },
+        {
+          "name": "fresh key only and no implicit seed",
+          "ok": true
+        },
+        {
+          "name": "seed inserted only on demand",
+          "ok": true
+        },
+        {
+          "name": "explicit close has no submission",
+          "ok": true
+        },
+        {
+          "name": "list failure offers recovery and no stale action",
+          "ok": false
+        },
+        {
+          "name": "valid consent possible",
+          "ok": true
+        },
+        {
+          "name": "reselection notice describes preserved text without disclosing it",
+          "ok": false
+        },
+        {
+          "name": "manual text remains after reselect without consent",
+          "ok": true
+        },
+        {
+          "name": "expiry disables existing approval",
+          "ok": true
+        },
+        {
+          "name": "failed refresh requires manual reselect",
+          "ok": true
+        },
+        {
+          "name": "expired retry keeps draft but not authority",
+          "ok": true
+        },
+        {
+          "name": "expire step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "expire no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "expire generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "expire user draft restored exactly",
+          "ok": false
+        },
+        {
+          "name": "expire no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "send step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "only reviewed generated text and one control reach the stub",
+          "ok": true
+        },
+        {
+          "name": "send no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "send generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "send user draft restored exactly",
+          "ok": false
+        },
+        {
+          "name": "send no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "step rejection leaves only the local checklist",
+          "ok": true
+        },
+        {
+          "name": "reject generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "reject user draft restored exactly",
+          "ok": false
+        },
+        {
+          "name": "reject no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "blank step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "blank no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "blank generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "blank user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "blank no unexpected submissions",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "candidate": [
+    {
+      "language": "zh",
+      "passed": 38,
+      "total": 38,
+      "failed": [],
+      "rows": [
+        {
+          "name": "cancel does not read twice or transmit",
+          "ok": true
+        },
+        {
+          "name": "invalid target hidden",
+          "ok": true
+        },
+        {
+          "name": "localized recovery instructions",
+          "ok": true
+        },
+        {
+          "name": "explicit refresh action",
+          "ok": true
+        },
+        {
+          "name": "first selection preserves search",
+          "ok": true
+        },
+        {
+          "name": "original error retained",
+          "ok": true
+        },
+        {
+          "name": "picker refreshed without auto-selection",
+          "ok": true
+        },
+        {
+          "name": "search survives explicit refresh",
+          "ok": true
+        },
+        {
+          "name": "fresh key only and no implicit seed",
+          "ok": true
+        },
+        {
+          "name": "seed inserted only on demand",
+          "ok": true
+        },
+        {
+          "name": "explicit close has no submission",
+          "ok": true
+        },
+        {
+          "name": "list failure offers recovery and no stale action",
+          "ok": true
+        },
+        {
+          "name": "valid consent possible",
+          "ok": true
+        },
+        {
+          "name": "reselection notice describes preserved text without disclosing it",
+          "ok": true
+        },
+        {
+          "name": "manual text remains after reselect without consent",
+          "ok": true
+        },
+        {
+          "name": "expiry disables existing approval",
+          "ok": true
+        },
+        {
+          "name": "failed refresh requires manual reselect",
+          "ok": true
+        },
+        {
+          "name": "expired retry keeps draft but not authority",
+          "ok": true
+        },
+        {
+          "name": "expire step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "expire no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "expire generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "expire user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "expire no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "send step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "only reviewed generated text and one control reach the stub",
+          "ok": true
+        },
+        {
+          "name": "send no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "send generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "send user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "send no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "step rejection leaves only the local checklist",
+          "ok": true
+        },
+        {
+          "name": "reject generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "reject user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "reject no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "blank step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "blank no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "blank generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "blank user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "blank no unexpected submissions",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "passed": 38,
+      "total": 38,
+      "failed": [],
+      "rows": [
+        {
+          "name": "cancel does not read twice or transmit",
+          "ok": true
+        },
+        {
+          "name": "invalid target hidden",
+          "ok": true
+        },
+        {
+          "name": "localized recovery instructions",
+          "ok": true
+        },
+        {
+          "name": "explicit refresh action",
+          "ok": true
+        },
+        {
+          "name": "first selection preserves search",
+          "ok": true
+        },
+        {
+          "name": "original error retained",
+          "ok": true
+        },
+        {
+          "name": "picker refreshed without auto-selection",
+          "ok": true
+        },
+        {
+          "name": "search survives explicit refresh",
+          "ok": true
+        },
+        {
+          "name": "fresh key only and no implicit seed",
+          "ok": true
+        },
+        {
+          "name": "seed inserted only on demand",
+          "ok": true
+        },
+        {
+          "name": "explicit close has no submission",
+          "ok": true
+        },
+        {
+          "name": "list failure offers recovery and no stale action",
+          "ok": true
+        },
+        {
+          "name": "valid consent possible",
+          "ok": true
+        },
+        {
+          "name": "reselection notice describes preserved text without disclosing it",
+          "ok": true
+        },
+        {
+          "name": "manual text remains after reselect without consent",
+          "ok": true
+        },
+        {
+          "name": "expiry disables existing approval",
+          "ok": true
+        },
+        {
+          "name": "failed refresh requires manual reselect",
+          "ok": true
+        },
+        {
+          "name": "expired retry keeps draft but not authority",
+          "ok": true
+        },
+        {
+          "name": "expire step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "expire no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "expire generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "expire user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "expire no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "send step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "only reviewed generated text and one control reach the stub",
+          "ok": true
+        },
+        {
+          "name": "send no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "send generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "send user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "send no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "step rejection leaves only the local checklist",
+          "ok": true
+        },
+        {
+          "name": "reject generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "reject user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "reject no unexpected submissions",
+          "ok": true
+        },
+        {
+          "name": "blank step hides manual input and has no consent",
+          "ok": true
+        },
+        {
+          "name": "blank no stale authorization or multi-target refresh",
+          "ok": true
+        },
+        {
+          "name": "blank generated text never becomes a draft",
+          "ok": true
+        },
+        {
+          "name": "blank user draft restored exactly",
+          "ok": true
+        },
+        {
+          "name": "blank no unexpected submissions",
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

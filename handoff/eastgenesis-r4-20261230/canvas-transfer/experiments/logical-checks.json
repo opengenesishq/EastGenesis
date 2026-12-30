@@ -1,0 +1,248 @@
+{
+  "script": "404c0a66387fbf1ca84726c7df50a8af895ec75085c608e3a217949a20687285",
+  "test": "ed5f2bc43a3bef24e00aa61f0567d3243d51968c78f2732e6f93aa2c0f4c2286",
+  "sample": "c6d8674974bed2718e6a052e9faf3348b5a7d276eca6d0f961171901a6a50c14",
+  "n": 44,
+  "results": [
+    {
+      "id": "or to conditional",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "and to conditional",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "nested identical",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "conditional prior fallback",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "truth preserving redundant gate",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "nullish recheck",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "combined branches",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "literal order",
+      "state": "same",
+      "compared": 1000,
+      "different": 0
+    },
+    {
+      "id": "empty text",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "negated decision",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "identity",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "truthy to bool",
+      "state": "same",
+      "compared": 729,
+      "different": 0
+    },
+    {
+      "id": "truth vs nullish",
+      "state": "different",
+      "compared": 729,
+      "different": 369
+    },
+    {
+      "id": "null vs undefined",
+      "state": "different",
+      "compared": 729,
+      "different": 72
+    },
+    {
+      "id": "string zero",
+      "state": "different",
+      "compared": 1000,
+      "different": 270
+    },
+    {
+      "id": "signed zero",
+      "state": "different",
+      "compared": 729,
+      "different": 81
+    },
+    {
+      "id": "false branch",
+      "state": "different",
+      "compared": 729,
+      "different": 666
+    },
+    {
+      "id": "alias fallback",
+      "state": "different",
+      "compared": 729,
+      "different": 518
+    },
+    {
+      "id": "logical and",
+      "state": "different",
+      "compared": 729,
+      "different": 666
+    },
+    {
+      "id": "null retained",
+      "state": "different",
+      "compared": 729,
+      "different": 72
+    },
+    {
+      "id": "truthy non-bool",
+      "state": "different",
+      "compared": 729,
+      "different": 74
+    },
+    {
+      "id": "empty vs falsy",
+      "state": "different",
+      "compared": 729,
+      "different": 441
+    },
+    {
+      "id": "function",
+      "state": "unsupported"
+    },
+    {
+      "id": "member",
+      "state": "unsupported"
+    },
+    {
+      "id": "computed",
+      "state": "unsupported"
+    },
+    {
+      "id": "unknown",
+      "state": "unsupported"
+    },
+    {
+      "id": "assignment",
+      "state": "unsupported"
+    },
+    {
+      "id": "array",
+      "state": "unsupported"
+    },
+    {
+      "id": "object",
+      "state": "unsupported"
+    },
+    {
+      "id": "caller",
+      "state": "unsupported"
+    },
+    {
+      "id": "function body",
+      "state": "unsupported"
+    },
+    {
+      "id": "getter",
+      "state": "unsupported"
+    },
+    {
+      "id": "unparenthesized",
+      "state": "unsupported"
+    },
+    {
+      "id": "independent equality",
+      "state": "unsupported"
+    },
+    {
+      "id": "side effect",
+      "state": "unsupported"
+    },
+    {
+      "id": "trailing statement",
+      "state": "unsupported"
+    },
+    {
+      "id": "math out of scope",
+      "state": "unsupported"
+    },
+    {
+      "id": "deep",
+      "state": "unsupported"
+    },
+    {
+      "id": "too long",
+      "state": "unsupported"
+    },
+    {
+      "id": "template",
+      "state": "unsupported"
+    },
+    {
+      "id": "loose equality",
+      "state": "unsupported"
+    },
+    {
+      "id": "duplicate binding",
+      "state": "unsupported"
+    },
+    {
+      "id": "too many bindings",
+      "state": "unsupported"
+    },
+    {
+      "id": "large partition",
+      "state": "unsupported"
+    }
+  ],
+  "trial": [
+    {
+      "file": 1,
+      "state": "same",
+      "compared": 81,
+      "different": 0
+    },
+    {
+      "file": 2,
+      "state": "different",
+      "compared": 729,
+      "different": 666
+    },
+    {
+      "file": 3,
+      "state": "different",
+      "compared": 729,
+      "different": 457
+    }
+  ]
+}

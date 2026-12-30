@@ -1,0 +1,19 @@
+{
+  "case": "old-order",
+  "command": [
+    "node",
+    "scripts/knowledge-evidence-required.mjs"
+  ],
+  "exit": 1,
+  "inputs": {
+    "scripts/knowledge-evidence-required.mjs": "ada1d12842195886455c6c4352a36023009b73c5132d5e7a31e4c77f9a34fe48",
+    "src/main/ipc/knowledge-handlers.ts": "dae26ece80e046a1f30d7a23656c7b0ef0774a4dd554cb4bdcfad1177ecb7207",
+    "src/main/project-workspace/connector-resource.ts": "9ce843fc84fe70c6aa087f5b385c2c4e4c4a2080fff2822d44b68a9fa9d32579",
+    "src/main/project-workspace/project-connector-lifecycle.ts": "f1d9a128e1e08d5c43ed7bb630e07a6eddcb8e433ad4fbf2eec60a8e0f1f97ae",
+    "src/main/project-workspace/project-knowledge-search.ts": "008cb1ac8db877146086a0d2f406846b0edc6094d75e5d8db7b01506f3f7dd5e",
+    "src/renderer/src/components/knowledge/KnowledgePanel.tsx": "7249144e58c43822c1b5a4812228cb92b08128c8dbf4ab13949f8bffd8cf8ad4",
+    "src/shared/knowledge-corpus.ts": "b83bf69db27ca71b2e932fe1f28e9a372aa5f36014916cfd61a88196eeb5ffa2",
+    "src/shared/knowledge-types.ts": "77a2d6a82b2bf8414d8c2c4ad27b99d152ce25e3844b72199836cc7130585786"
+  },
+  "output": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\n+ actual - expected\r\n\r\n  [\r\n+   's',\r\n    'p',\r\n-   's'\r\n  ]\r\n\r\n    at sessions (<work>/scripts/knowledge-evidence-required.mjs:156:12)\r\n    at async <work>/scripts/knowledge-evidence-required.mjs:236:19 {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: [ 's', 'p' ],\r\n  expected: [ 'p', 's' ],\r\n  operator: 'deepStrictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v24.21.0\r\nnode:internal/errors:986\r\n  const err = new Error(message);\r\n              ^\r\n\r\nError: Command failed: C:\\Program Files\\nodejs\\node.exe --import tsx <work>\\scripts\\knowledge-evidence-required.mjs --knowledge-child seed <work>\\tmp\\knowledge-fixture-tffjNJ\r\nnode:internal/modules/run_main:107\r\r\n    triggerUncaughtException(\r\r\n    ^\r\r\n\r\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\r\n+ actual - expected\r\r\n\r\r\n  [\r\r\n+   's',\r\r\n    'p',\r\r\n-   's'\r\r\n  ]\r\r\n\r\r\n    at sessions (<work>/scripts/knowledge-evidence-required.mjs:156:12)\r\r\n    at async <work>/scripts/knowledge-evidence-required.mjs:236:19 {\r\r\n  generatedMessage: true,\r\r\n  code: 'ERR_ASSERTION',\r\r\n  actual: [ 's', 'p' ],\r\r\n  expected: [ 'p', 's' ],\r\r\n  operator: 'deepStrictEqual',\r\r\n  diff: 'simp"
+}

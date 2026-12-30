@@ -1,0 +1,57 @@
+{
+  "release": {
+    "desktop": "0c7a39964d2d83ce84f3bdc746ab8f6bf640e6a4a987df9e12902b5ce1899fd6",
+    "mainEntry": "b3de890ea3697a1b34c39178479129b63ae567a35e5c2f80bac692d89956d625",
+    "builtAt": "2026-12-30T06:05:37.445Z",
+    "sources": {
+      "src/main/ipc/renderer-mutation-handlers.ts": "be7927f2d59096afb2a1c2fa0f77a4bc212c7ee533f85ce6518bc268440cf5dc",
+      "src/main/project-workspace/canonical-write.ts": "bc911235d60c7dcfec9903eed86a6ef3e458d243467e6c81c380c53658743816",
+      "src/main/project-workspace/ledger-migration.ts": "8c2b7f76e9b2daba81121c3f67c176e29fbd4e391ddcb4a26f456686245d09fc",
+      "src/main/task/workflow-ledger-migration.ts": "f005e223366d638f228b02f0c56bae82aede5f55979bd2125c3b736f56e106c0",
+      "src/main/task/workflow-ledger-migration-types.ts": "0226708b0ed993bd5a2221d93f102940be9f1ebdc54d2125f9506e57702b1771",
+      "src/main/agent/code-edit-review.ts": "e4ffbd8c4625944d96e189c1ac6dc8cf7ba0691a8ddee459c051a3c778922efa",
+      "src/main/agent/return-expression-review.ts": "5c9e9950365c56c2f121cc12c51b9e928c94c5ff61439f5c8b3596f940aca1af",
+      "src/main/native-tool-runtime.ts": "a75df77c8728b3cd8a997e1374071e8b68deae6884babd59d4adedaa89015c7f",
+      "src/main/agent/return-parameter-review.ts": "e4e43850cb7333bbfebb606296cfc984d88c2354e262d5242cc0af481a861bd6"
+    },
+    "manifest": "ea5e274355bddefe4fa73f1b7b9917a18045c74316185362a1df778fa7d5fe1d"
+  },
+  "mode": "live",
+  "prompt": "original",
+  "review": "direct",
+  "sample": "same-problem retry scope1",
+  "publicBefore": [
+    "FAIL offset",
+    "FAIL orient",
+    "FAIL project",
+    "FAIL combined"
+  ],
+  "publicAfter": [
+    "PASS offset",
+    "PASS orient",
+    "PASS project",
+    "PASS combined"
+  ],
+  "publicUndo": [
+    "PASS offset",
+    "FAIL orient",
+    "PASS project",
+    "FAIL combined"
+  ],
+  "private": "all cases in score.cjs must pass; syntax outside the task language is rejected without a score",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "seed": 412,
+  "temperature": 0,
+  "context": 16384,
+  "maxTokensPerCall": 1400,
+  "maxRequests": 15,
+  "harness": {
+    "out/main/index.js": "b3de890ea3697a1b34c39178479129b63ae567a35e5c2f80bac692d89956d625",
+    "out/main/desktop.js": "0c7a39964d2d83ce84f3bdc746ab8f6bf640e6a4a987df9e12902b5ce1899fd6",
+    "scripts/session-restart-loopback-required.cjs": "b845df40e9c51014ac63cac0d4053a384e3be5944a9c6645955133901c638593",
+    "scripts/workbench-continuity-local-model.cjs": "48ece89997912cc0576ee17f8b76b53f8cb104751f432a352de3b6d566aa2d64",
+    "scripts/local-inference-lab.cjs": "8e78af2368ffa5a22738e17b207765728fbfa3170d0a34b33c38079bc153ee6a",
+    "scripts/workbench-followup-loopback-required.cjs": "23c8efff0b82e4b7749328acacb894fcb1f723003b5b90e0fdacc3bb5e12582d"
+  },
+  "uncertainty": "Fresh synthetic transfer case. Same tool protocol, no generalization claim beyond this fixture."
+}

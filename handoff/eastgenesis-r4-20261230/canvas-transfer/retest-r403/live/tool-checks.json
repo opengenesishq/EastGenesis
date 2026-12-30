@@ -1,0 +1,116 @@
+{
+  "observer": "3a5cc1ee4d9f81ea78a13805045674bcef0037cfbf25a79bbef3362a63265a5c",
+  "results": "0800214cee70a1b86c6a1cc87be78469464df8bb465cb575e95498e13262de34",
+  "script": "a8e50f2db0ef85c156071de41f87769f66ebd3d3d29183a8a39a7a91a3424c55",
+  "logDigest": "f7922babaeb3e9ed224dcfb21b765aabb7d0c387adcf3a80b1788095c20bbf97",
+  "actions": [
+    {
+      "step": 1,
+      "file": 1,
+      "tool": "read_file",
+      "error": false,
+      "confirmed": false,
+      "allowed": true,
+      "full": true,
+      "input": true,
+      "signature": 3,
+      "prior": 0,
+      "digest": "ea6ddaec34c4d8b4c4af6e6e93e447e6f1afa5153b40933adfbd33e7bae82dc7"
+    },
+    {
+      "step": 2,
+      "file": 1,
+      "tool": "search_replace",
+      "error": false,
+      "confirmed": true,
+      "allowed": true,
+      "proposal": "d2f20352b041b2cbfb5266a549e5bb0e7ad3a694aa786d07b65409d4e582e38d"
+    },
+    {
+      "step": 3,
+      "file": 1,
+      "tool": "read_file",
+      "error": false,
+      "confirmed": false,
+      "allowed": true,
+      "full": true,
+      "input": false,
+      "signature": 0,
+      "digest": "db64e571216bd35c26bd31687759acc320f5dd3c8dadd7760b0f9b56bacc06a9"
+    },
+    {
+      "step": 4,
+      "file": 2,
+      "tool": "read_file",
+      "error": false,
+      "confirmed": false,
+      "allowed": true,
+      "full": true,
+      "input": true,
+      "signature": 2,
+      "prior": 1,
+      "digest": "f331ec0a4de0b76f52d58abe005f3382147baa39c690b81f24e0bc736c8d6fac"
+    },
+    {
+      "step": 5,
+      "file": 2,
+      "tool": "search_replace",
+      "error": false,
+      "confirmed": true,
+      "allowed": true,
+      "proposal": "8ff5a068432f8079ad9c0f1e2550eb08cc1c83655a45ced659d01cb2f2a44ac6"
+    },
+    {
+      "step": 6,
+      "file": 2,
+      "tool": "read_file",
+      "error": false,
+      "confirmed": false,
+      "allowed": true,
+      "full": true,
+      "input": false,
+      "signature": 0,
+      "digest": "94b0e95cc4534a45dd8b08fe3c48913e133de48ead1e633d0abebea0172457f4"
+    },
+    {
+      "step": 7,
+      "file": 3,
+      "tool": "read_file",
+      "error": false,
+      "confirmed": false,
+      "allowed": true,
+      "full": true,
+      "input": true,
+      "signature": 2,
+      "prior": 2,
+      "digest": "303b461e1e8dc7aa5d9e3a04eb0e407464a67a720ee15733e399e5414ee0384b"
+    },
+    {
+      "step": 8,
+      "file": 3,
+      "tool": "search_replace",
+      "error": true,
+      "confirmed": false,
+      "allowed": false,
+      "proposal": "c33c61d5ff8a1db7dafb4007b52464ca53ec5e9e7434e20816d4992c30538d06",
+      "failure": "parameter"
+    },
+    {
+      "step": 9,
+      "file": 3,
+      "tool": "search_replace",
+      "error": true,
+      "confirmed": false,
+      "allowed": false,
+      "proposal": "2658cf060f7222e5bd04b95cd2ae6cd507e8439c58a78285b76afaf5f7f936aa",
+      "failure": "parameter"
+    }
+  ],
+  "requests": 10,
+  "bodyDigestsMatched": true,
+  "peakInput": 3214,
+  "compressionEvents": 0,
+  "confirmed": 2,
+  "verified": 2,
+  "errors": 2
+}

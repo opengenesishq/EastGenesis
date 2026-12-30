@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "suite": "worktree-file-links",
+  "generatedAt": "2026-12-30T05:54:02.272Z",
+  "platform": "win32",
+  "node": "v24.21.0",
+  "verifier": "9f93f56910619e60e1ead8d0181180866efecc7b95a520764307914ce8d57bd9",
+  "status": "file-symlink-unverified",
+  "originalFileLinkPassed": false,
+  "supplementalPassed": true,
+  "scope": "Local temporary repositories and fixtures only. No privilege changes. Git pointer text is not a native Windows symlink.",
+  "hashes": {
+    "scripts/workspace-handoff-required.mjs": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+    "src/main/git/workspace-handoff-files.ts": "8d0bca2ccb2b11f3b74f88bf66e3f91ee4d3b9554cb4c48d3c8c7c680ecfabeb",
+    "src/main/workspace-handoff.ts": "09526b4e1b7ac4113781da69dbb3a6505152d6c53e91aedc568d2cb9b03c99ea",
+    "src/main/workspace-handoff-operation.ts": "199788693e5b709c26e393d9a682da618ad0c0cf8716dd244b04c3a71eb192f5",
+    "src/main/managed-worktree-lifecycle.ts": "f80e1be701f71cc454a0cbb9b712519b8687bf77d8155005a2d45631f605df09"
+  },
+  "original": {
+    "exit": 1,
+    "signal": null,
+    "deniedFileLink": true,
+    "digest": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+    "checks": []
+  },
+  "supplemental": {
+    "exit": 0,
+    "signal": null,
+    "deniedFileLink": false,
+    "digest": "96a094036810cdfe124acf17e40349a89ee87a5351ae0d29cf93ea21985039cb",
+    "checks": [
+      "Git mode 120000 materialized as regular pointer text with core.symlinks=false",
+      "capture stores pointer text only and does not import the external sentinel",
+      "real handoff preserves staged mode 120000 and plain pointer in the peer",
+      "reverse transfer retains Git link identity without writing through the pointer",
+      "changed peer pointer blocks repeat transfer without overwriting the edit",
+      "changed source pointer invalidates the frozen handoff"
+    ],
+    "probes": [
+      {
+        "tool": "Node fs.symlinkSync",
+        "exit": 1,
+        "reason": "EPERM",
+        "native": false,
+        "regular": false
+      },
+      {
+        "tool": "Python os.symlink",
+        "exit": 1,
+        "reason": "WinError 1314",
+        "native": false,
+        "regular": false
+      },
+      {
+        "tool": "PowerShell New-Item",
+        "exit": 1,
+        "reason": "HRESULT -2147024891",
+        "native": false,
+        "regular": false
+      },
+      {
+        "tool": "Git checkout core.symlinks=true",
+        "exit": 1,
+        "reason": "link denied",
+        "native": false,
+        "regular": false
+      }
+    ]
+  }
+}

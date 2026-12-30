@@ -1,0 +1,220 @@
+{
+  "scope": "Temporary settings, canonical task, plan, transcript and durable receipt. Synthetic session and engine for the strategy matrix.",
+  "cases": [
+    {
+      "preference": "view",
+      "requested": "view",
+      "patch": {},
+      "expected": "view",
+      "sent": {
+        "strategy": "view",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "view",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "plan",
+      "requested": "plan",
+      "patch": {},
+      "expected": "plan",
+      "sent": {
+        "strategy": "plan",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "plan",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "execute",
+      "requested": "execute",
+      "patch": {},
+      "expected": "execute",
+      "sent": {
+        "strategy": "execute",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "execute",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "view",
+      "requested": "execute",
+      "patch": {},
+      "expected": "view",
+      "sent": {
+        "strategy": "view",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "view",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "plan",
+      "requested": "execute",
+      "patch": {},
+      "expected": "plan",
+      "sent": {
+        "strategy": "plan",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "plan",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "execute",
+      "requested": "view",
+      "patch": {},
+      "expected": "view",
+      "sent": {
+        "strategy": "view",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "view",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "view",
+      "patch": {
+        "toolScope": "execute"
+      },
+      "expected": "view",
+      "sent": {
+        "strategy": "view",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "view",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "execute",
+      "patch": {
+        "toolScope": "plan"
+      },
+      "expected": "plan",
+      "sent": {
+        "strategy": "plan",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "plan",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "view",
+      "patch": {
+        "acceptanceCriteria": [
+          "核验来源"
+        ]
+      },
+      "expected": "view",
+      "sent": {
+        "strategy": "view",
+        "approvalStatus": "not_created"
+      },
+      "sessionStrategy": "view",
+      "recovered": "submitted"
+    },
+    {
+      "preference": "execute",
+      "requested": "execute",
+      "patch": {
+        "acceptanceCriteria": [
+          "核验来源"
+        ]
+      },
+      "expected": "plan",
+      "sent": {
+        "strategy": "plan",
+        "approvalStatus": "pending"
+      },
+      "sessionStrategy": "plan",
+      "recovered": "submitted"
+    },
+    {
+      "changed": "session",
+      "status": "not_sent",
+      "code": "PERSONAL_TASK_STRATEGY_CHANGED",
+      "replay": "not_sent",
+      "sends": 0
+    },
+    {
+      "changed": "settings",
+      "status": "not_sent",
+      "code": "PERSONAL_TASK_STRATEGY_CHANGED",
+      "replay": "not_sent",
+      "sends": 0
+    }
+  ],
+  "localPlanScope": "Real SessionManager, offline engine and two Node processes. Stub Electron and source parser. No external model, paid execution or UI.",
+  "localPlanCases": [
+    {
+      "phase": "create",
+      "name": "reject incompatible strategies, routing, attachments and out-of-policy budgets before reservation"
+    },
+    {
+      "phase": "create",
+      "name": "a frozen read-only receipt cannot gain planning permission on retry"
+    },
+    {
+      "phase": "create",
+      "name": "permission tightened during creation blocks automatic plan and replay"
+    },
+    {
+      "phase": "create",
+      "name": "permission tightened during creation blocks manual plan and replay"
+    },
+    {
+      "phase": "create",
+      "name": "concurrent calls, second service and retry share one unbound session and v1"
+    },
+    {
+      "phase": "create",
+      "name": "active and persisted requests reject a different objective, budget or online route"
+    },
+    {
+      "phase": "create",
+      "name": "multiline objective preserved with page, format and source requirements and separate no-send and no-overwrite criteria"
+    },
+    {
+      "phase": "create",
+      "name": "local approval survives replay without binding or running"
+    },
+    {
+      "phase": "create",
+      "name": "pre-commit failure retains identity and retry rechecks permission"
+    },
+    {
+      "phase": "create",
+      "name": "lost acknowledgement after durable v1 recovers without regeneration",
+      "initial": "needs_reconciliation"
+    },
+    {
+      "phase": "create",
+      "name": "business workflow, deliverables and acceptance criteria stay frozen across retries"
+    },
+    {
+      "phase": "create",
+      "name": "same objective with mismatched first acceptance contract never yields planned"
+    },
+    {
+      "phase": "create",
+      "name": "no dispatch claim, model attempt, run, tool event or network access",
+      "sends": 0,
+      "network": 0
+    },
+    {
+      "phase": "restart",
+      "name": "read approved v1 without reopening, rewriting the receipt or appending transcript events"
+    },
+    {
+      "phase": "restart",
+      "name": "explicit history reopen preserves session, ownership, budget, unbound route, approval and v1"
+    },
+    {
+      "phase": "restart",
+      "name": "no dispatch claim, model attempt, run, tool event or network access",
+      "sends": 0,
+      "network": 0
+    }
+  ]
+}

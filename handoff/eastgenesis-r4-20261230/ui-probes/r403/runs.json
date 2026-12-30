@@ -1,0 +1,96 @@
+{
+  "started": "2026-12-30T05:53:15.126Z",
+  "hashes": {
+    "archive/preview/run.cjs": "d7da81a0bb5b4e7692ebf8a08c34f3b9b45f9fbe9f59a247f87cebf1e85452fe",
+    "archive/preview/scene.tsx": "ad6047004cf05ea096e77a8a4d982c77eb874a8931f434f7325e47d7d07ad201",
+    "archive/ui/electron/run-electron.cjs": "defe5589e819ca29b0fbb4dfb5f3712f026aa11e178cba543bec998e13e4ddbc",
+    "archive/ui/electron/electron-flow.cjs": "6796047819e57f1e15a7f09811f6fc0152e459f5579b735ce977e402111c144e",
+    "archive/ui/long/verify-public.cjs": "0d311650ff79dfdd9c668d61915c28b7b0298bc9aa0675d2c7c552211161bf16",
+    "archive/ui/long/verify-header.cjs": "24b531562e78da89f6279adeff7a18969ab89b195b6ffff0a44dc91ca1e6032b",
+    "archive/ui/long/verify-header-tall.cjs": "52c7fcbe599b195a94c4c1b93e82de094c8dc490e534e8eab1e484c1c3179c05",
+    "archive/ui/long/fixture-public.tsx": "aa8523a583bac4732cc9e15e1e619a7fc5a83f9c1b4c4e5354328c3823597d85",
+    "archive/ui/long/fixture.tsx": "ead71fcb6a84b272060db389846ffdb22863857665b878cb2cf65022cbb15b72",
+    "archive/ui/long/fixture-tall.tsx": "a7f3ca1cc575d66784451e16b4e0e776023eb2be5497201ebdfcc64de1f604b2",
+    "scripts/welcome-task-strategy-required.mjs": "a74b386bb675c779901d038400669485f1459293bafc7bc250baee979b62df87",
+    "scripts/lib/welcome-task-strategy-fixture.tsx": "9b81b472a1cdf34eb0cff393a005cab64feaa0468f243d767dfdd72475088480",
+    "scripts/welcome-personal-task-runtime-required.cjs": "4d376d553a895318fb251d55e0d53ee854aed603df6a13fdcfcec388f36a6fff",
+    "scripts/lib/welcome-personal-local-plan.cjs": "88b5b439d32a2a2d6e114d56bec39553129340cd7b74484efa3e84bad1330dd3",
+    "out/main/desktop.js": "1f1d169fb91a82b55e26bbc0174a9166ab4e4a595ed8242c3d1b23e33d126a34",
+    "out/main/index.js": "b3de890ea3697a1b34c39178479129b63ae567a35e5c2f80bac692d89956d625",
+    "out/renderer/index.html": "2080e9bafa1f31b3d1f1ff59e398f66d317ea6b1e64ac01d6772c3d2dfbdee0f",
+    "out/preload/index.js": "87bcb93b6b9aaebfaf07274e26f896a75d4b36e4104d3daf8c7a413c70381056",
+    "runner": "6bc69c6806e45fc6a7fbabb82560d0e42d7b0db7f37e56a328f1e68fba3c4efd",
+    "verifier": "8478c8976f9641a1f0e3795d030d2ab315e7b155731715772354bb21d34271e3",
+    "manifest": {
+      "sha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+      "inputGroupDigest": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+      "files": 2238,
+      "supportDigest": "0aeb645912e4b118711ac2b08ba6a0645670a97d7a898fb01256b643f961abf5",
+      "support": 75,
+      "outputGroupDigest": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+      "outputs": 184
+    }
+  },
+  "adapted": {
+    "run.cjs": "1c4dc7092658dd9c87e3ef3c30255913cf76109940eb0701f0c9be8365e24048",
+    "verify-public.cjs": "83553a16743d234f6a37a874c3c43646ffe02e4d66158548320a54f3803c9872",
+    "verify-header.cjs": "22b5a457866d49b21cc36682836a3cc1db34429a1f7d56144d5f581ca5382080",
+    "verify-header-tall.cjs": "ff6096da21ce0adfdf3c685bc229431363aad6d30ec6d1f708d5ef7f916e3256",
+    "scene.tsx": "1fd706e45c93fa094c66df68c36772c9c96ed65207ea7de4687175213b03b47e",
+    "fixture.tsx": "cc07bb8ddb0e6e8b77c71fd030a871d413021e0b5d41c683ef3d1c93f3b3c7f2",
+    "fixture-public.tsx": "65998814ece524d87f0bea460f1443029ed5614fcca79d8a3de680b36397ddd2",
+    "fixture-tall.tsx": "cfbb646d4aa949e6bc0da647549f2c401d1a978b4b2f4673cb09e5455d4e0112"
+  },
+  "steps": {
+    "filters": {
+      "started": "2026-12-30T05:53:15.138Z",
+      "exit": 0,
+      "signal": null,
+      "ended": "2026-12-30T05:55:21.445Z"
+    },
+    "mode": {
+      "started": "2026-12-30T05:53:15.188Z",
+      "exit": 0,
+      "signal": null,
+      "ended": "2026-12-30T05:55:53.257Z"
+    },
+    "layout": {
+      "started": "2026-12-30T05:53:15.217Z",
+      "exit": 0,
+      "signal": null,
+      "ended": "2026-12-30T05:53:56.239Z"
+    },
+    "find": {
+      "started": "2026-12-30T05:53:15.237Z",
+      "exit": 0,
+      "signal": null,
+      "ended": "2026-12-30T05:54:12.028Z"
+    },
+    "runtime": {
+      "started": "2026-12-30T05:53:56.244Z",
+      "exit": 0,
+      "signal": null,
+      "ended": "2026-12-30T05:58:18.358Z"
+    },
+    "history": {
+      "started": "2026-12-30T05:54:12.031Z",
+      "exit": 0,
+      "signal": null,
+      "ended": "2026-12-30T05:55:12.380Z"
+    },
+    "tall": {
+      "started": "2026-12-30T05:55:12.567Z",
+      "exit": 0,
+      "signal": null,
+      "ended": "2026-12-30T05:55:59.508Z"
+    },
+    "css": {
+      "started": "2026-12-30T05:55:21.448Z",
+      "exit": 0,
+      "signal": null,
+      "ended": "2026-12-30T05:55:54.377Z"
+    }
+  },
+  "complete": true,
+  "ended": "2026-12-30T05:58:18.980Z"
+}

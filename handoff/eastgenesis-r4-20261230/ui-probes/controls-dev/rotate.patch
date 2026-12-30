@@ -1,0 +1,58 @@
+--- a/scripts/desktop-assist-keyboard-required.mjs
++++ b/scripts/desktop-assist-keyboard-required.mjs
+@@ -18,6 +18,7 @@
+   window.forbidden = []
+   window.observed = []
+   const targets = [{key:'a',title:'North',app:'Alpha'}, {key:'b',title:'South',app:'Beta'}]
++  // Rotated handles intentionally collide on visible title and app when returning.
+   const preview = document.createElement('canvas')
+   preview.width = 400
+   preview.height = 200
+@@ -36,10 +37,13 @@
+     {ref:'C3', role:'Edit', label:'Subject', rect:{x:10,y:20,width:100,height:24}, actions}
+   ]
+   window.agentDesk = new Proxy({
+-    listDesktopTargets:async () => targets,
++    listDesktopTargets:async () => window.listed++
++      ? [{key:'r1',title:'South',app:'Beta'},{key:'r2',title:'South',app:'Beta'}]
++      : targets,
+     releaseDesktopTarget:async () => {},
+     observeDesktopTarget:async key => {
+       window.observed.push(key)
++      if(window.delay) await new Promise(resolve=>{window.release=resolve})
+       return {controls,target:targets.find(t=>t.key===key),revision:'1',preview:preview.toDataURL(),
+               width:400,height:200,capturedAt:Date.now(),truncated:false}
+     }
+@@ -47,6 +51,7 @@
+   window.present = (language,theme) => {
+     document.documentElement.lang = language
+     Object.assign(document.documentElement.dataset,{theme,density:theme==='dark'?'compact':'comfortable'})
++    window.listed = 0
+     window.state = {settings:{language,guiAutomationEnabled:true},providers:[]}
+     root.render(<Panel key={language+theme} seed="" close={()=>window.forbidden.push('close')} />)
+   }
+@@ -173,10 +178,22 @@
+     await settle()
+     check(await tabTo('[data-assist-back]'),label+'return with Tab')
+     await press('Enter')
+-    await page.waitForSelector(target)
++    await page.waitForSelector('[data-desktop-target="r2"]')
+     await settle()
+-    await record(label+'restore original window on back',target)
++    await record(label+'focus search after key rotation','.da-choose input[type=search]')
++    check(await page.evaluate(n=>window.observed.length===n+1,n),label+'no implicit selection')
+     check(await page.evaluate(()=>window.forbidden.length===0),label+'no dispatch or desktop action')
+   }
++  await page.evaluate(()=>{window.delay=true; window.present('zh','light')})
++  await page.waitForSelector(target)
++  await settle()
++  check(await tabTo(target),'delayed target reachable')
++  await press('Enter')
++  check(await tabTo('[data-assist-cancel]'),'pending read leaves cancel reachable')
++  await page.evaluate(()=>window.release())
++  await page.waitForSelector(control)
++  await settle()
++  await record('delayed reply respects explicit keyboard focus','[data-assist-cancel]')
++  check(await page.evaluate(()=>window.forbidden.length===0),'delayed request no IPC side effects')
+   for (const step of report.transitions) check(step.ok,step.label)
+ }, [entry])

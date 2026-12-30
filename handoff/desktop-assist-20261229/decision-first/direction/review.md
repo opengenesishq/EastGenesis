@@ -1,0 +1,3 @@
+- All 16 panels passed visual inspection. [check.txt]
+- Both visual and power tests are required for approval. [safety.txt]
+- The lot does not qualify for approval because power testing is incomplete, as required by safety standards. [check.txt] [safety.txt]

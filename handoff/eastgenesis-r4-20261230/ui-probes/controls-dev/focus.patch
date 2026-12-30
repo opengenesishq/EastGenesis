@@ -1,0 +1,65 @@
+--- a/src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx
++++ b/src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx
+@@ -97,6 +97,21 @@
+   const reviewed=approved===proposal
+   const setReviewed=(checked:boolean):void=>setApproved(checked?proposal:undefined)
+   const [busy,setBusy]=useState('')
++  const search=useRef<HTMLInputElement>(null)
++  const windowList=useRef<HTMLDivElement>(null)
++  const keyboardTarget=useRef<string | null>(null)
++  // Keyboard activation replaces the focused button. Restore focus only if
++  // the user has not moved elsewhere while the desktop read was pending.
++  useEffect(()=>{
++    const key=keyboardTarget.current
++    if(busy || key===null)return
++    keyboardTarget.current=null
++    if(document.activeElement!==document.body)return
++    const previous=Array.from(windowList.current?.querySelectorAll<HTMLButtonElement>('[data-desktop-target]') ?? [])
++      .find(button=>button.dataset.desktopTarget===key)
++    const next=previous ?? search.current
++    next?.focus()
++  },[busy,view,targets])
+   const [warning,setWarning]=useState('')
+   const [notice,setNotice]=useState('')
+   const [voice,setVoice]=useState(false)
+@@ -309,13 +324,16 @@
+         <h3>{t('选择一个应用窗口','Choose one application window')}</h3>
+         <p>{t('选中后会读取控件并在本机预览。不会操作鼠标，也不会自动发送。','Preview controls locally. No pointer movement or automatic sharing.')}</p>
+         <div className="da-line">
+-          <EGInput type="search" prefix={<Search size={15}/>} value={query} onChange={event=>setQuery(event.target.value)}
++          <EGInput ref={search} type="search" prefix={<Search size={15}/>} value={query} onChange={event=>setQuery(event.target.value)}
+             aria-label={t('查找应用或窗口','Find an app or window')} placeholder={t('查找应用或窗口','Find an app or window')}/>
+           <EGButton icon={<RefreshCw size={15}/>} disabled={disabled} onClick={list} variant="secondary">{refresh}</EGButton>
+         </div>
+-        <div className="da-windows">
++        <div ref={windowList} className="da-windows">
+           {windows.map(w=><EGButton key={w.key} bare className="da-window" data-desktop-target={w.key}
+-            onClick={()=>observe(w.key)} disabled={disabled}>
++            onClick={event=>{
++              if(event.detail===0)keyboardTarget.current=w.key
++              observe(w.key)
++            }} disabled={disabled}>
+             <Monitor size={17}/><span><strong>{w.title}</strong><small>{w.app}</small></span>
+           </EGButton>)}
+           {!busy && !windows.length && <p>{t('没有可用窗口。展开应用窗口后刷新。','No matching windows. Restore a window and refresh.')}</p>}
+@@ -325,7 +343,10 @@
+         <div className="da-review">
+           <div className="da-line">
+             <EGButton variant="ghost" size="sm" data-assist-back aria-label={t('重新选择','Choose another window')}
+-              icon={<ArrowLeft size={16}/>} disabled={disabled} onClick={list}/>
++              icon={<ArrowLeft size={16}/>} disabled={disabled} onClick={event=>{
++                if(event.detail===0)keyboardTarget.current=view.target.key
++                list()
++              }}/>
+             <strong title={view.target.title}>{view.target.app} · {view.target.title}</strong>
+             <EGButton variant="ghost" size="sm" title={refresh} aria-label={refresh} icon={<RefreshCw size={15}/>}
+               data-assist-refresh disabled={disabled} onClick={()=>observe(view.target.key)}/>
+@@ -356,7 +377,7 @@
+             </label>}
+           </div>}
+           {!consumed && <><div className="da-line">
+-            <EGInput type="search" prefix={<Search size={15}/>} value={query} onChange={event=>setQuery(event.target.value)}
++            <EGInput ref={search} type="search" prefix={<Search size={15}/>} value={query} onChange={event=>setQuery(event.target.value)}
+               aria-label={t('筛选控件','Find controls')} placeholder={t('筛选控件','Find controls')+' · '+view.controls.length}/>
+             <EGButton icon={<Crosshair size={14}/>} size="sm" variant="secondary" onClick={showPoint} disabled={disabled || !selected} data-assist-point>
+               {t('在应用上标出','Highlight in app')}

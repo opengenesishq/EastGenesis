@@ -1,0 +1,460 @@
+{
+  "scope": "Seven synthetic local suites. A confirmed write or HTTP success alone cannot establish a pass.",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "jobs": 7,
+  "total": 41,
+  "passed": 41,
+  "requests": 165,
+  "nonzero": [],
+  "trace": "2e1d35f07100154e5d02c4c2dc358a734c466ff0c89ed3ec2e4b5eca1766f14c",
+  "suites": [
+    {
+      "id": "long-all",
+      "code": 0,
+      "scriptSha256": "8a2d91a977ca6b3000d7664c26f1e1e7a71367cc7c335348937002a1240fafad",
+      "ms": 365969,
+      "total": 4,
+      "passed": 4,
+      "requests": 25,
+      "rows": [
+        {
+          "key": "harbor",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 6,
+          "restored": 2,
+          "recordSha256": "af477bb5d4f27900ed4ec20819b45845f07ebf68af57175bf04f07034ee40fc1"
+        },
+        {
+          "key": "archive",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 7,
+          "restored": 2,
+          "recordSha256": "bcd8ab4c6c25066a42b5a183a8d6b668a51e3b52dbb0d30ab7d42ed8f574b522"
+        },
+        {
+          "key": "museum",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 6,
+          "restored": 2,
+          "recordSha256": "33e6f662114fae301dac05615c90c2e0cd048bfd8585c9b55beff5fd72fbb01d"
+        },
+        {
+          "key": "depot",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 6,
+          "restored": 2,
+          "recordSha256": "46c7c404bb217d9d662402c22c9a016bd3556d01e430a2cbe389570e8dd5acc6"
+        }
+      ]
+    },
+    {
+      "id": "craft",
+      "code": 0,
+      "scriptSha256": "0ae19922089d2106657686433d516f1d252724f333b9f9bbf5bf0778d2ec8d4f",
+      "ms": 184844,
+      "total": 12,
+      "passed": 12,
+      "requests": 40,
+      "rows": [
+        {
+          "key": "long",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 1,
+          "recordSha256": "ce42744dbef273010e9c95f1777612e611a52f2c95bf35885ef1e8232e3b40e2"
+        },
+        {
+          "key": "brief",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "6f1fdbc1fe28e02e4d21785e9e6378722b2a7a53f6fa9f5a58f652b698cf072f"
+        },
+        {
+          "key": "weekly",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 1,
+          "recordSha256": "82b92adf628d0ec4c14fe3c69045e15643e73f381de44602b4c6afefecf1e735"
+        },
+        {
+          "key": "decimal",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "35046fd03e0bf42050c5a5b9ffd748f09eff1b915b36e506a7f0020ee2e99ce3"
+        },
+        {
+          "key": "crates",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "6e580783983b37ecd86b1cec738a8a334f715b738414f58a79ffe534de6b1b3c"
+        },
+        {
+          "key": "discount",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "47f815a47338b07d4ea135d61a2990dfa12fb13c4d62425cfb27c45d7292e423"
+        },
+        {
+          "key": "exact",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "bb2c4ebc117b7345ac69e9daa8a53a0de11d0213479ffca6e3c0f5c0c3f045ef"
+        },
+        {
+          "key": "collision",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 2,
+          "restored": 0,
+          "recordSha256": "46ea1c9f6e2a58bcca209aa95bbd0c17acf085abedd5d242f21e6290594aff62"
+        },
+        {
+          "key": "range",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "7766908e9e37b0c4231c4af7cac923c4caf5e41d1a70d91b3e4a06ee1066d2aa"
+        },
+        {
+          "key": "sales",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "a4bd2d87a5c6ca28f9861215ed35e62c242142a464851f6e25c365db68adf11b"
+        },
+        {
+          "key": "decision",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "43f3d1a436976e459f8b46e72c984a020af266c3b5d36f28b0d52f4a3021703b"
+        },
+        {
+          "key": "conflict",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 2,
+          "restored": 1,
+          "recordSha256": "ff1a05afa4f039ea8cad9942dd068aa4ebddb333b438db3c7e0897166dd872e8"
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "code": 0,
+      "scriptSha256": "ea475af0198e1327e5ccb92933feb2f7a99094bf3ff44b2878777208477f38af",
+      "ms": 144375,
+      "total": 8,
+      "passed": 8,
+      "requests": 27,
+      "rows": [
+        {
+          "key": "sameLine",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "43a0036e4ab35f8b2ecc2378fed66e72e1019db85e2cf5266004b249f7b7d525"
+        },
+        {
+          "key": "units",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "f5c78206b90c1c977277d48400cc136cec56e45677e17e1fff3d568ef3622385"
+        },
+        {
+          "key": "rejection",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 2,
+          "restored": 0,
+          "recordSha256": "09f876fbea6761830658269b8d46eb2685ee30980fdd13f47983be28e036972a"
+        },
+        {
+          "key": "revision",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "03ef16e658b0567f4d058c7295cf160dab6e6e1fb1da788336e3596bc6529a34"
+        },
+        {
+          "key": "readiness",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "5e4c3b50763d974e76a6c9303c175d03fc9a702b74643b97487c5144c8383d06"
+        },
+        {
+          "key": "manual",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 2,
+          "restored": 0,
+          "recordSha256": "af5fb126b6c15ca7f0f3e95a9903df94f1306280926f130bca00f6a21a1d5008"
+        },
+        {
+          "key": "logbook",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 5,
+          "restored": 0,
+          "recordSha256": "403f2e2e2412a4df6aa452bf5ddd5db15a4532486294a6b6ab554cbd8c635300"
+        },
+        {
+          "key": "draft",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "b47d97a0897472d6811920ae4b21301cf83e2da32c2bf424ece97c64ffb84ae7"
+        }
+      ]
+    },
+    {
+      "id": "resume",
+      "code": 0,
+      "scriptSha256": "48ece89997912cc0576ee17f8b76b53f8cb104751f432a352de3b6d566aa2d64",
+      "ms": 137843,
+      "total": 2,
+      "passed": 2,
+      "requests": 22,
+      "rows": [
+        {
+          "key": "cn",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 11,
+          "restored": 3,
+          "recordSha256": "53a6be2596ba7b6b1d7b1e681fed5886f98005ac45cb9a8b607cbad63891be5d"
+        },
+        {
+          "key": "en",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 11,
+          "restored": 3,
+          "recordSha256": "c2f0a8adac76b0646abe3b26b093d8a54b5f52b5c22f1698e682c0bfbb2db6c1"
+        }
+      ]
+    },
+    {
+      "id": "boundary",
+      "code": 0,
+      "scriptSha256": "0675e4c8c7c0759db99f31592dd92edd485820021d2e7e4f107dba3ee97948e6",
+      "ms": 157453,
+      "total": 10,
+      "passed": 10,
+      "requests": 30,
+      "rows": [
+        {
+          "key": "tally",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "029b84d3d39a86fd22cb540aac832c461c40f56a293d14be48a414666d0383e4"
+        },
+        {
+          "key": "counted",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "5e39a9e8b64a8d2f9b776104f931c1c9e3961db71ef248e1d8c0334ecc5d1df8"
+        },
+        {
+          "key": "threshold",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "5f3042b04cc816e5b76ddc42c5d7904cab671e6d891f061f47cda1c1091da424"
+        },
+        {
+          "key": "spare",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "be88ae2cda4d086f33c3384841f640d875a5407f8a96046ba9ce3936db1220ae"
+        },
+        {
+          "key": "conflict",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "fecf69fddfe13df5d0dfef9da325347ed2e8f49f1001ab8fc0811d135dc79ff8"
+        },
+        {
+          "key": "missing",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "6cacce78b8696959e4413f1296bec5e24842db65282743052170baed3424da6c"
+        },
+        {
+          "key": "unfinished",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "4ecf15c1d6539b8c13a3f9b73eab4157e7afcaab3047018183b521fb505002bc"
+        },
+        {
+          "key": "excess",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "e2d8f0169ffdd336c6b3724a5a150d45dfafd7ed70130443b6a3374d04d0bfef"
+        },
+        {
+          "key": "valid",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "b6d6ec0348af4077a2c7e8ac3111fd06d781b2a3873cdca362b7df081f66f1b9"
+        },
+        {
+          "key": "alternate",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "ce877d9fcc8f35b3e0184de3248e9f79032f67e3027108ebfc1060aea5afae30"
+        }
+      ]
+    },
+    {
+      "id": "decision-local",
+      "code": 0,
+      "scriptSha256": "097384cf1b9f2af70c69c80e5bc966bebc38327c9ed653996ed140af2715ff5f",
+      "ms": 105531,
+      "total": 4,
+      "passed": 4,
+      "requests": 14,
+      "rows": [
+        {
+          "key": "green",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "d6940cbe953faed9c9cbd772eb63d6c4fe1fd7b474c408ef753191b76caf1756"
+        },
+        {
+          "key": "amber",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "0fc6b19d7fe76c66a20a3f1efc85e1415760775b18eca00fe061e9e8ee2a9ed7"
+        },
+        {
+          "key": "pending",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 4,
+          "restored": 0,
+          "recordSha256": "c33fbe023d150c551eec00657a1a4273df78cce7a27d47da70299e2eb54c5694"
+        },
+        {
+          "key": "direction",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 3,
+          "restored": 0,
+          "recordSha256": "6f02d5217784cd7fa85d61043a62eb33ffe7436cd11449a9e62fda41919b7381"
+        }
+      ]
+    },
+    {
+      "id": "project-local",
+      "code": 0,
+      "scriptSha256": "73e95613dabe2ba20ee30c8f61436dd954b2ce82ef8c7718b58749bf25c1c2bc",
+      "ms": 110172,
+      "total": 1,
+      "passed": 1,
+      "requests": 7,
+      "rows": [
+        {
+          "key": "live",
+          "stage": "passed",
+          "pass": true,
+          "checks": [],
+          "requests": 7,
+          "restored": 1,
+          "recordSha256": "5cd2e6965f69c28b17289847e8dc35fe76a8c0334c567a76c51396a520f72ffa"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+--- a/src/shared/knowledge-corpus.ts
++++ b/src/shared/knowledge-corpus.ts
+@@ -322,6 +322,15 @@
+   // phrase-matched / high-coverage chunks above scattered-term matches, so the
+   // leading citation is the most relevant one (Claude-level relevance quality).
+   const hits = rerankQuery(query, corpus.chunks, retrieve(query, corpus.chunks, corpus.stats, options))
++  return buildAnswerFromHits(hits)
++}
++
++/** Keep the numbering of the supplied ranked chunks, including repeated documents. */
++export function buildAnswerFromHits(hits: readonly RetrievalHit[]): {
++  answer: string
++  citations: string[]
++  hitCount: number
++} {
+   if (hits.length === 0) return { answer: '', citations: [], hitCount: 0 }
+ 
+   const citations: string[] = []
+--- a/src/main/ipc/knowledge-handlers.ts
++++ b/src/main/ipc/knowledge-handlers.ts
+@@ -14,7 +14,8 @@
+   chunkDocument,
+   buildCorpusStats,
+   retrieve,
+-  buildAnswerSkeleton,
++  buildAnswerFromHits,
++  rerankQuery,
+   type KnowledgeDoc
+ } from '../../shared/knowledge-corpus'
+ import { mergeKnowledgeDocs, countUniqueNewDocs } from '../../shared/knowledge-merge'
+@@ -151,16 +152,17 @@
+     const chunks = stored.flatMap((doc) => chunkDocument(doc))
+     const corpus = { chunks, stats: buildCorpusStats(chunks) }
+     const limit = Math.max(1, Math.min(opts?.limit ?? 3, MAX_DOCS))
+-    const hits = retrieve(query, corpus.chunks, corpus.stats, { limit })
++    const hits = rerankQuery(query, chunks, retrieve(query, chunks, corpus.stats, { limit }))
+     if (hits.length === 0) return { accepted: false, citations: [], sources: [], hitCount: 0 }
+ 
+-    const skeleton = buildAnswerSkeleton(query, corpus, { limit })
++    const skeleton = buildAnswerFromHits(hits)
+     const augmentedPrompt = `${KNOWLEDGE_SYSTEM_PROMPT}\n\n【参考资料】\n${skeleton.answer}\n\n用户问题:${query}`
+     const accepted = await sessionManager.send(sessionId, { text: augmentedPrompt })
+     return {
+       accepted,
+       citations: skeleton.citations,
+       sources: distinctSources(hits),
++      citationSources: hits.map(({ docId, docTitle, source }) => ({ docId, title: docTitle, source })),
+       hitCount: skeleton.hitCount
+     }
+   })
+--- a/src/shared/knowledge-types.ts
++++ b/src/shared/knowledge-types.ts
+@@ -21,6 +21,8 @@
+   citations: string[]
+   /** Distinct sources referenced by the answer. */
+   sources: KnowledgeSource[]
++  /** One source per numbered prompt passage. A document may occur more than once. */
++  citationSources?: KnowledgeSource[]
+   /** Number of chunks that matched the query. */
+   hitCount: number
+ }
+--- a/src/renderer/src/components/knowledge/KnowledgePanel.tsx
++++ b/src/renderer/src/components/knowledge/KnowledgePanel.tsx
+@@ -72,7 +72,7 @@
+       </div>
+       {!result.accepted ? <div className="knowledge-note">{zh ? '会话未接受该增强提问，请重试。' : 'The session did not accept the augmented question.'}</div> : null}
+       <ol className="knowledge-citations">
+-        {result.sources.map((source: KnowledgeSource, index: number) => (
++        {(result.citationSources ?? result.sources).map((source: KnowledgeSource, index: number) => (
+           <li key={`${source.docId}-${index}`}>
+             <span className="knowledge-citation-tag">[{index + 1}]</span>{' '}
+             <span className="knowledge-citation-title">{source.title ?? source.docId}</span>

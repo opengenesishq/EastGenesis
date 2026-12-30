@@ -1,0 +1,75 @@
+{
+  "status": "passed",
+  "generatedAt": "2026-12-30T05:31:02.949145+00:00",
+  "scope": "Isolated branch test only, no main checkout or foreground window. Negative control uses the new test file with original R402 product sources.",
+  "patch": {
+    "base": "c9b732bbb7e6e6e7c8c931bb6dcdc29f83722b10f0833b74f9f566208250fe7b",
+    "patch": "7f16be2cb6c818d3517826be5a61c2d624de63e68f6c3d65c188a9723361eca5",
+    "changed": [
+      {
+        "file": "src/main/agent/agent-capacity-coordinator.ts",
+        "before": "c94ec30ad5dd1c486c2daabc2052d41bd8b9c1b2cd6b440dd12532146b905634",
+        "after": "f47986eb7edee69d7b066654398158dce289b49774a35226ce51f1582ea2b95d"
+      },
+      {
+        "file": "src/main/agent/dag-scheduler.ts",
+        "before": "21116762dfebbb029a4f8643ef94ba9cc17ba8ccda73aa9abab78e322012d2b5",
+        "after": "a2149e6170fc56a6d4c423acdf32570b54d32ad29c149b2bf2ec377df3d3f794"
+      },
+      {
+        "file": "scripts/team-capacity-required.cjs",
+        "before": "c63126757b81d91b822fe769775b0f2664269ee7b37a13b3474129f20832ef20",
+        "after": "b328ad8e2699f7a6b10b8fa9fe637cc9f16a142d72d69d54aef4a7c698736753"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "name": "apply-check",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    },
+    {
+      "name": "test-only",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    },
+    {
+      "name": "unmodified-R402-with-new-tests",
+      "code": 1,
+      "passed": 23,
+      "failed": [
+        "FAIL a fourth ready parent gets the next primary vacancy before a 33-step chain refills Expected values to be strictly deep-equal:",
+        "FAIL under rolling arrivals one parent yields and the other two may refill Expected values to be strictly equal:",
+        "FAIL older queued parents survive reordered scans and a new arrival Expected values to be strictly equal:"
+      ]
+    },
+    {
+      "name": "apply-source",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    },
+    {
+      "name": "capacity",
+      "code": 0,
+      "passed": 26,
+      "failed": []
+    },
+    {
+      "name": "dag",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    },
+    {
+      "name": "node-types",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    }
+  ],
+  "scriptSha256": "3c1f376d663424a37a4217ef97f294e7252f4985293924cb62cbbf4886c37334"
+}

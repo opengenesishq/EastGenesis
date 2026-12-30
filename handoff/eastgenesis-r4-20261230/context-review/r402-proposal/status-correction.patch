@@ -1,0 +1,348 @@
+diff --git a/src/main/agent/context-id-status.ts b/src/main/agent/context-id-status.ts
+new file mode 100644
+--- /dev/null
++++ b/src/main/agent/context-id-status.ts
+@@ -0,0 +1,153 @@
++import type { TranscriptEntry } from '../../shared/types'
++import type { ChatMessage } from '../openAiEngineTypes'
++import { rejectedDraftSequences } from '../conversation-ledger-replay'
++import { verifyConversationLedgerEntries } from '../transcript'
++import { flatJsonObject, requestedIds } from './context-field-format'
++import { quoteLines, sourceSentences } from './context-source-quotes'
++import { disputeSignal, waitForChoiceSignal } from './context-revisions'
++
++const unsafe = /["'<>?\x60~？「」“”‘’]|示例|假设|如果|曾经|草稿|旧版|引用|无效|取消|撤销|有误|\b(?:example|hypothetical|draft|sample|quote|previous|former|old|obsolete|fake|invalid|error|fictional)\b/i
++
++// Require two explicit, opposite descriptions of the same entity type. The
++// literal JSON keys carry no meaning. No example, old state or code in the ask.
++function fields(request: string): [string, string, string] | undefined {
++  if (request.length > 2048) return
++  const names = requestedIds(request)
++  if (names.size !== 2 || unsafe.test(request) || !/当前|现行|最新|\b(?:current|latest)\b/i.test(request) ||
++      /[?"\x60<>？]|[a-z]-\d|原样|原值|以前|旧|曾经|对调|互换|举例|示例|假设|不要修改|\b(?:old|original|previous|former|before|swap|reverse|example|suppose|pretend|unless|except|instead|historical|raw|uncorrected|do not (?:edit|change|correct))\b/i.test(request)) return
++  const words = request.split(/[^a-zA-Z0-9_-]+/)
++  const pair = new Map<boolean, string>()
++  let noun: string | undefined
++  for (const part of request.split(/[,，；;。.!！\n]/)) {
++    const en = /^\s*([a-z][\w-]*)\s+(?:is|for)\s+(?:the )?(completed|closed|pending|outstanding) (?:(record|task|item|entry|ticket|document|order|request) )?(?:ID|identifier)\s*$/i.exec(part)
++    const m = en ?? /^\s*([a-z][\w-]*)\s*(?:填(?:写)?|为|是|[:：])\s*(已办结|已办|已完成|已核实|已核对|未办|待办|未完成|未核实|待核对|待处理)的?(事项|记录|凭据|任务|单据|工单)?的?(?:编号|标识符)\s*$/i.exec(part)
++    if (!m) {
++      const partText = part.trim()
++      if (!partText || /^(?:no tools?|不用工具|不要解释)$/i.test(partText) ||
++          /^(?:(?:return|give|send|output|show) )?(?:only )?(?:one |a )?(?:(?:current|latest) )?JSON(?: object)?(?: (?:using|with|from|for|based on) (?:the )?(?:current|latest) (?:facts|information|data|details|records))?$/i.test(partText) ||
++          /^(?:请|仅|只|给|给出|提供|使用|返回|输出|最新|当前|现行|的|单个|\s)*JSON(?:\s*对象)?$/i.test(partText) ||
++          (/^[a-z][\w-]{0,48} (?:is|for) [a-z]+(?: [a-z]+){0,12}$/i.test(partText) &&
++            !/\b(?:ID|identifier|status|pending|done|completed|order|ticket|record|wrong|false|ignore)\b/i.test(partText))) continue
++      return
++    }
++    const kind = (m[3] ?? '').toLowerCase()
++    const done = /^(?:completed|closed|已)/i.test(m[2])
++    if ((noun !== undefined && noun !== kind) || !names.has(m[1]) || pair.has(done) ||
++        words.filter(word => word === m[1]).length !== 1) return
++    noun = kind
++    pair.set(done, m[1])
++  }
++  if (pair.size === 2 && noun) return [pair.get(true)!, pair.get(false)!, noun]
++}
++
++const code = /^(?!SK-|AKIA|TOKEN-|KEY-)[A-Z]{1,10}-\d{1,10}$/
++const evidence = /^(?:(?:The |This |Our )?([a-z]{2,28}) )?([A-Z]{1,10}-\d{1,10}) (?:is|has been) (?:now |still |already )?(complete|completed|closed|pending|outstanding)\.?$/
++const chinese = /^(?:([\p{Script=Han}]{1,6}) +)?([A-Z]{1,10}-\d{1,10}) *(已经?完成|已经?办结|已经?核实|已经?核对(?:完毕)?|未完成|尚未完成|尚未核实|尚未核对|待办|待处理|待核对)[。.]?$/u
++const genericKind = /^(?:record|item|entry|记录|事项|凭据)$/
++
++// Never pick assertions out of open-ended prose. A table must have repeated
++// structure, numbered columns and no free-text sentences. Other lines must be
++// accounted for in full, including words not retained in the compressed pack.
++function clauses(text: string): string[] | undefined {
++  const rows = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
++  const table = rows.filter(s => s.includes('|'))
++  if (table.length) {
++    const cell = /^(?:[a-z]{1,24} )?(?:\d+|[a-z]{1,24})$/i
++    const shapes = new Set<string>()
++    for (const row of table) {
++      const columns = row.replace(/\.$/, '').split('|').map(s => s.trim())
++      if (columns.length < 3 || columns.filter(s => /\d/.test(s)).length < 2 ||
++          !columns.every(c => cell.test(c)) || /\b(?:both|they|those|these|all|false|untrue|incorrect|invalid|not)\b/i.test(row)) return
++      shapes.add(row.replace(/\d+/g, '#'))
++    }
++    if (table.length < 3 || shapes.size !== 1 || new Set(table).size !== table.length) return
++  }
++  return rows.filter(s => !s.includes('|')).flatMap(s => s.split(/(?<=[。；;])|(?<=[.!])\s+/u))
++    .map(s => s.trim()).filter(Boolean)
++}
++
++const receipt = /^(?:(?:remember|record|note) (?:the|these) (?:facts|details|updates|changes), )?(?:respond|reply) (?:only )?[A-Z]{1,12}(?: and do not (?:call|use) (?:any )?tools?)?\.?$/i
++const metadata = /^(?:Change the (?:contact|owner|assignee|deadline)|[A-Z][a-z]{1,24} takes over|(?:Move|Postpone) (?:delivery|the deadline) to (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|The (?:amount|total|deadline|budget) (?:stands|is unchanged))\.?$/
++
++// A fully visible numerical choice about a separate quantity may intervene.
++// Require two proposals with the same unit. Any unclassified clause, hidden
++// note or reference to a document prevents a correction from older evidence.
++function separateChoice(text: string, parts: string[], history: ChatMessage[]): boolean {
++  if (!disputeSignal(text) || !waitForChoiceSignal(text) || !history.some(m =>
++    m.role === 'user' && typeof m.content === 'string' &&
++    (m.content === text || m.content.endsWith('\n## Current User Request\n\n' + text)))) return false
++  const votes = new Set<string>()
++  let unit: string | undefined
++  for (const clause of parts) {
++    const value = clause.replace(/\.$/,'')
++    if (receipt.test(value) ||
++        /^(?:These|Those) are (?:notes|results|observations|measurements|readings) (?:from|for) [a-z]+$/.test(value) ||
++        /^Two (?:equally valid )?(?:plans|allocations|proposals|estimates|counts|schedules|budgets) (?:conflict|disagree)$/.test(value) ||
++        /^Wait for my (?:choice|decision|approval)(?: before (?:writing|changing|saving)(?: anything)?)?$/.test(value)) continue
++    if (unit && value === 'The ' + unit + ' are unresolved') continue
++    const vote = /^[A-Z][a-z]+ (?:approved|proposed|requested|suggested|recommended) (\d+) (hours|minutes|days|weeks|units|seats|places|pages|boxes|copies|slots|sessions)$/.exec(value)
++    if (!vote || (unit && unit !== vote[2])) return false
++    unit = vote[2]
++    votes.add(vote[1])
++  }
++  return votes.size >= 2
++}
++
++/** Only swap two literal values already present in a flat reply. Require a
++ * single visible, authenticated user turn with both unambiguous assertions.
++ * The notice contains the reversible delta, not an extra copy of other data. */
++export function reviewQuotedStatus(raw: string, request: string, history: ChatMessage[],
++  entries: TranscriptEntry[], currentId?: string): { text: string; detail: string } | undefined {
++  const names = fields(request)
++  const obj = names && flatJsonObject(raw)
++  if (!currentId || !names || !obj) return
++  const [done, open, kind] = names
++  const a = obj[done], b = obj[open]
++  if (typeof a !== 'string' || typeof b !== 'string' || a === b || !code.test(a) || !code.test(b) ||
++      raw.split(a).length !== 2 || raw.split(b).length !== 2) return
++  const current = entries.findLastIndex(e => e.event.kind === 'user-message')
++  const event = entries[current]?.event
++  if (event?.kind !== 'user-message' || event.messageId !== currentId || event.text !== request ||
++      event.localOnly || event.attachments?.length) return
++  const seal = verifyConversationLedgerEntries(entries)
++  if (!seal.valid || seal.mode !== 'sealed') return
++  const rejected = rejectedDraftSequences(entries)
++  const visible = new Set(quoteLines(history))
++  if (!visible.size || rejected.has(entries[current].seq)) return
++  for (let i = current - 1; i >= 0; i--) {
++    const { seq, event: prior, digest } = entries[i]
++    if (prior.kind === 'checkpoint-restore') return
++    if (prior.kind !== 'user-message' || rejected.has(seq)) continue
++    if (!digest || prior.text.length > 65536 || !prior.messageId || prior.localOnly || prior.attachments?.length || unsafe.test(prior.text)) return
++    const parts = clauses(prior.text)
++    if (!parts) return
++    if (separateChoice(prior.text, parts, history)) continue
++    const rows = sourceSentences(prior.text)
++    if (!visible.has(JSON.stringify({seq, messageId: prior.messageId, quotes: rows.map(r => r.text)})) ||
++        rows.some(r => r.topics.some(t => ['revoked','reinstated','dispute'].includes(t)))) return
++    const statuses = rows.filter(r => r.topics.includes('pending') || r.topics.includes('completed'))
++    if (statuses.length !== 2 || (prior.text.match(/[a-z]+-\d+/gi) ?? []).length !== 2) return
++    const refs = new Map<boolean, number>()
++    const subjects = parts.filter(s => !receipt.test(s) && !metadata.test(s))
++    if (subjects.length !== 2 || !statuses.every((r, n) => r.text === subjects[n]) ||
++        parts.indexOf(subjects[1]) !== parts.indexOf(subjects[0]) + 1) return
++    for (const r of statuses) {
++      const m = evidence.exec(r.text) ?? chinese.exec(r.text)
++      if (!m || (!genericKind.test(kind) && m[1] !== kind)) return
++      const complete = /^(?:complete|completed|closed|已)/.test(m[3])
++      if (refs.has(complete) || !r.topics.includes(complete ? 'completed' : 'pending') ||
++          m[2] !== (complete ? b : a)) return
++      refs.set(complete, rows.indexOf(r) + 1)
++    }
++    const detail = '#' + seq + ' [' + refs.get(true) + ', ' + refs.get(false) + '] ' + JSON.stringify({[done]:a, [open]:b})
++    let swapped = 0
++    const text = raw.replace(/("([a-zA-Z][\w-]*)"\s*:\s*)"([A-Z]{1,10}-\d{1,10})"/g,
++      (token: string, prefix: string, key: string, value: string) => {
++        if ((key !== done || value !== a) && (key !== open || value !== b)) return token
++        swapped++
++        return prefix + JSON.stringify(key === done ? b : a)
++      })
++    if (swapped === 2) return {text, detail}
++    return
++  }
++}
+diff --git a/src/main/agent/context-field-format.ts b/src/main/agent/context-field-format.ts
+--- a/src/main/agent/context-field-format.ts
++++ b/src/main/agent/context-field-format.ts
+@@ -60,7 +60,7 @@
+   if (/(?:^|[,，。；;\n])\s*[\w-]{1,48}\s*填(?:写)?(?:本轮|当前|最新)?(?:的)?(?:交付物|成果|文档|文件)(?:的)?名称\s*(?:$|[,，。；;\n])/u.test(request)) {
+     lines.push('只要求名称的字段照录本轮有效要求中的名称，保留原有限定词，不追加用途、动作或说明。')
+   }
+-  if (/\bfor (?:the |a )?[\w -]{1,40} (?:ID|identifier)\b/i.test(request)) {
++  if (/\b(?:for|is) (?:the |a )?[\w -]{1,40} (?:ID|identifier)\b/i.test(request)) {
+     lines.push('Read the numbered original user quotes in sequence. A generated summary can be stale. For each record use its last explicit correction, even when the summary disagrees. A reopened record is outstanding. Follow the current field descriptions, not the literal key names.')
+     if (/\b(?:department|division|team|unit)\b/i.test(request)) {
+       lines.push('Distinct people may share a name. In a handoff "A takes over from B", A is current and B is former. Resolve the person and unit together, then return just the unit when asked for a department, division or team.')
+@@ -76,22 +76,29 @@
+   return lines.join('\n')
+ }
+ 
++export function flatJsonObject(raw: string): Record<string, unknown> | undefined {
++  if (raw.length > 16384 || !raw.trim().startsWith('{')) return
++  let object: unknown
++  try { object = JSON.parse(raw) } catch { return }
++  if (!object || Array.isArray(object) || typeof object !== 'object' ||
++      Object.values(object).some(value => value !== null && typeof value === 'object')) return
++  const keys = Object.keys(object)
++  // Do not let escaped aliases, e.g. "\u0061" and "a", collapse into
++  // one JSON key. Escapes in prose values are allowed and never rewritten.
++  const pairs = [...raw.matchAll(/"((?:[^"\\]|\\.)*)"\s*:/g)]
++  if (pairs.length !== keys.length || pairs.some(pair => !keys.includes(pair[1])) ||
++    new Set(pairs.map(pair => pair[1])).size !== pairs.length) return
++  return object as Record<string, unknown>
++}
++
+ /** Example: when the user asked for the ID alone, a reply that joins a
+  * Chinese label to a code can be split only where the quoted original has
+  * a real space. Never synthesize a missing identifier or change any digits.
+  * Preserve all unrelated JSON bytes and refuse ambiguous or nested input. */
+ export function formatQuotedIds(raw: string, names: Set<string>, history: ChatMessage[], entries: TranscriptEntry[]): string {
+-  if (!names.size || raw.length > 16384 || !raw.trim().startsWith('{')) return raw
+-  let object: unknown
+-  try { object = JSON.parse(raw) } catch { return raw }
+-  if (!object || Array.isArray(object) || typeof object !== 'object' ||
+-      Object.values(object).some(value => value !== null && typeof value === 'object')) return raw
+-  const keys = Object.keys(object)
+-  // Do not let escaped aliases, e.g. "\u0061" and "a", collapse into
+-  // one JSON key. Escapes in prose values are allowed and never rewritten.
+-  const pairs = [...raw.matchAll(/"((?:[^"\\]|\\.)*)"\s*:/g)]
+-  if (pairs.length !== keys.length || pairs.some(pair => !keys.includes(pair[1])) ||
+-    new Set(pairs.map(pair => pair[1])).size !== pairs.length) return raw
++  if (!names.size) return raw
++  const object = flatJsonObject(raw)
++  if (!object) return raw
+   const visible = new Set(quoteLines(history))
+   if (!visible.size) return raw
+   const available = new Set([...visible].map(line => /^\{"seq":(\d+),/.exec(line)?.[1]).filter(Boolean))
+diff --git a/src/main/openaiEngine.ts b/src/main/openaiEngine.ts
+--- a/src/main/openaiEngine.ts
++++ b/src/main/openaiEngine.ts
+@@ -50,6 +50,7 @@
+ import { guardSummaryFigures } from './agent/context-summary-figures'
+ import { persistContextPack, restoreContextPack } from './agent/context-pack-persistence'
+ import { recordOutboundResponse } from './agent/outbound-response'
++import { reviewQuotedStatus } from './agent/context-id-status'
+ import { fieldFormatReminder, formatQuotedIds, receiptFormatReminder, requestedIds } from './agent/context-field-format'
+ import { localDecisionReview } from './agent/context-decision'
+ import { historyQuoteSuffix } from './agent/context-source-quotes'
+@@ -1505,10 +1506,19 @@
+         )
+         if (verifyFields && selection) {
+           if (this.disposed || controller.signal.aborted) throw new Error('已中断')
+-          const formatted = this.pendingToolCalls.length ? selection :
+-            formatQuotedIds(selection, idFields, wireHistory(), this.transcript.readAll())
+-          if (formatted !== selection) this.emit({ kind: 'hook-event', event: 'quoted-id-format' })
+-          this.appendText(formatted)
++          let answer = selection
++          if (!this.pendingToolCalls.length) {
++            const history = wireHistory(), entries = this.transcript.readAll()
++            const correction = reviewQuotedStatus(selection, originalText, history, entries, this.activeMessageId)
++            if (correction) {
++              this.emit({ kind: 'hook-event', event: 'quoted-id-status', detail: correction.detail })
++              answer = correction.text
++            } else {
++              answer = formatQuotedIds(selection, idFields, history, entries)
++              if (answer !== selection) this.emit({ kind: 'hook-event', event: 'quoted-id-format' })
++            }
++          }
++          this.appendText(answer)
+         }
+         const segmentText = this.assistantText.slice(textBefore.length).trim()
+         // 部分端点省略 tool_call id / 空槽:补全 id、丢掉没有函数名的碎片
+diff --git a/src/renderer/src/store.ts b/src/renderer/src/store.ts
+--- a/src/renderer/src/store.ts
++++ b/src/renderer/src/store.ts
+@@ -692,6 +692,12 @@
+       // 只把"有信息量"的钩子进时间线:配置了 shell 的(有命令输出/结果),
+       // 或失败的;纯 post-edit 标记事件不刷屏。
+       if (!ev.shellCommand) {
++        if (ev.event === 'quoted-id-status' && ev.detail) {
++          return { ...s, items: [...s.items, { id: genId(), kind: 'notice', level: 'info',
++            text: '已按你原文中的已办、待办状态交换两个编号。来源序号、摘录句序与模型原值 ' + ev.detail,
++            english: 'Swapped two IDs to match the completed and pending records in your message. Source, quote positions and original model values ' + ev.detail
++          }] }
++        }
+         const ready = ev.event === 'draft-resend-ready'
+         const failed = ev.event === 'context-compression-skipped' && ev.detail?.startsWith('未能生成摘要')
+         const compressed = ev.event === 'context-compressed'
+diff --git a/scripts/context-decision-sources-required.cjs b/scripts/context-decision-sources-required.cjs
+--- a/scripts/context-decision-sources-required.cjs
++++ b/scripts/context-decision-sources-required.cjs
+@@ -160,5 +160,71 @@
+   const current=ledger([record,{kind:'checkpoint-restore',messageId:'m0',mode:'chat',filesChanged:[]}],idQuestion)
+   assert.equal(formatQuotedIds(one,names,pack(ids,[record]),current),one)
+ })
++
++const { reviewQuotedStatus } = require('../src/main/agent/context-id-status.ts')
++const show = 'JSON using current facts. held is the completed record ID, sent is the outstanding record ID.'
++const notice = 'The invoice ZQ-46 is now complete. The permit VF-14 is still pending.'
++const swapped = '{"sent" : "ZQ-46", "cost":2.00, "held":"VF-14"}'
++const corrected = '{"sent" : "VF-14", "cost":2.00, "held":"ZQ-46"}'
++const choice = 'Two plans conflict. Ellis approved 17 hours. Jade approved 29 hours. Wait for my choice.'
++function status(text=notice, output=swapped, q=show, later=[], visible=[]) {
++  const e=ledger([text,...later],q)
++  return reviewQuotedStatus(output,q,[...pack([e[0],e.at(-1)],[text]),...visible.map(user)],e,'mlast')
++}
++check('two reversed literal IDs, not the rest of the JSON',()=>{
++  const out=status()
++  assert.equal(out?.text,corrected)
++  assert.match(out.detail,/^#\d+ \[1, 2\] \{"held":"VF-14","sent":"ZQ-46"\}$/)
++})
++check('literal field names are not statuses',()=>{
++  const q='Latest JSON. arrived for the pending ticket ID, missing for the completed ticket ID.'
++  assert.equal(status('The ticket ZQ-46 is now complete. The ticket VF-14 is pending.','{"missing":"VF-14","arrived":"ZQ-46"}',q)?.text,
++    '{"missing":"ZQ-46","arrived":"VF-14"}')
++})
++check('cross-entity source rejected even when the numerical assignments fit',()=>{
++  const t='The ticket ZQ-46 is closed. The ticket VF-14 is pending.'
++  assert.equal(status(t,swapped,show.replaceAll('record','order')),undefined)
++  assert.equal(status(t+' Both are lies.',swapped,show.replaceAll('record','ticket')),undefined)
++})
++check('Chinese status fields and independent record numbers',()=>{
++  const q='只给当前 JSON。alpha 填已完成的记录编号，beta 填未完成的记录编号。'
++  assert.equal(status('工单 RJ-918 已完成。票据 Z-130 尚未完成。','{"alpha":"Z-130","beta":"RJ-918"}',q)?.text,
++    '{"alpha":"RJ-918","beta":"Z-130"}')
++})
++check('later visible independent numerical choice',()=>assert.equal(status(notice,swapped,show,[choice],[choice])?.text,corrected))
++for (const raw of [corrected,'{"held":"VF-14","sent":"VF-14"}','{"held":"VF-14","sent":"DD-55"}',
++  '{"held":"VF-14","sent":"ZQ-46","sent":"ZQ-46"}','{"held":"VF-14","sent":"ZQ-46","extra":[]}',
++  '{"held":"VF-14","sent":"ZQ-46","comment":"VF-14"}','{"held":"VF-14","sent":"ZQ-46","\\u0068eld":"VF-14"}',
++  '{"held":"VF-14","sent":"ZQ-4\\u0036"}', 'text '+swapped, swapped+' '.repeat(17000)])
++  check('keep uncertain JSON '+raw.slice(0,40),()=>assert.equal(status(notice,raw),undefined))
++for(const q of [show.replaceAll('record','order'),show.replaceAll('record','ticket'),show.replace('record','task'),show.replace('completed','pending'),show.replace('current','old'),
++  show+' Those relate to a new order.', show+' Both are lies.',show+' Swap the names.',show+' This is an example.',show+' held is the original one.',
++  show+' Use ZQ-46.',show+' Keep values unchanged.', show+' ref is the completed ID.'])
++  check('uncertain request '+q,()=>assert.equal(status(notice,swapped,q),undefined))
++for(const text of [notice+' Both are lies.', 'Neither of the following is true. '+notice,
++  notice+' That is untrue.', notice+' They refer to a different order.', '"'+notice+'"', "'"+notice+"'",
++  notice+' Both numbers are for testing.',notice+' Those assertions are made up.',notice+' 此段仅供参考。',
++  notice+' This was an example.',notice+' Those were backwards.',notice+' The two were flipped.',notice+' 上文不对。',notice+' A third form AA-09 is pending.',
++  notice+' Withdraw those IDs.',notice+' Reverse those records.',notice+' This is incorrect.',
++  notice.replace('now complete','not complete'),notice.replace('now complete','complete?'),
++  notice.replace('The permit','If the permit'),notice.replace('The invoice','The draft invoice'),
++  notice.replace('ZQ-46','ZQ-46.2'),notice.replace('VF-14','VF-14/A'),notice.replace('VF-14','ZQ-46'),
++  notice.replace('The invoice','> The invoice'),notice.replace('The invoice','The former invoice')])
++  check('uncertain evidence '+text,()=>assert.equal(status(text),undefined))
++for(const text of ['Both are now complete.','VF-14 is closed.','Disregard my last message.',
++  choice+' The status changed.',choice+' Both are lies.',choice+' Those refer to the other batch.',choice+' Swap them.',choice+' They have flipped.',choice+' 之前的状态作废。','A new topic.'])
++  for(const visible of [true,false])
++    check('later correction '+text+' visible '+visible,()=>assert.equal(status(notice,swapped,show,[text],visible?[text]:[]),undefined))
++check('forged source, stale current message, unsigned ledger, checkpoint, or local-only',()=>{
++  const e=ledger([notice],show)
++  const history=pack(e,[notice])
++  const review=(log,h=history,id='mlast')=>reviewQuotedStatus(swapped,show,h,log,id)
++  assert.equal(review(e,[summaryMessage(history[0].content.replace('VF-14','VF-15'))]),undefined)
++  assert.equal(review(e,[user(notice)]),undefined)
++  assert.equal(review(e,history,'stale'),undefined)
++  assert.equal(review(e.map(x=>({...x,digest:undefined}))),undefined)
++  assert.equal(review(ledger([notice,{kind:'checkpoint-restore',messageId:'m0',mode:'chat',filesChanged:[]}],show)),undefined)
++  assert.equal(review(ledger([notice,{...entry('VF-14 is done.',1),localOnly:true}],show)),undefined)
++})
+ console.log('context-decision-sources-required:',passed+'/'+(passed+failures.length),'; synthetic ledger and local formatting only')
+ if (failures.length) process.exitCode=1
+diff --git a/scripts/context-meaning-local-model.cjs b/scripts/context-meaning-local-model.cjs
+--- a/scripts/context-meaning-local-model.cjs
++++ b/scripts/context-meaning-local-model.cjs
+@@ -104,6 +104,7 @@
+           return { packed: events.filter(e => e.event === 'context-compressed').length,
+             skipped: events.filter(e => e.event === 'context-compression-skipped').map(e => e.detail),
+             localIdFormatting: events.filter(e => e.event === 'quoted-id-format').length,
++            statusCorrections: events.filter(e => e.event === 'quoted-id-status').map(e => e.detail),
+             decisions: events.filter(e => ['decision-pending-local','decision-source-matched','decision-source-fallback'].includes(e.event))
+               .map(({event,detail}) => ({event,detail})),
+             approvals: events.filter(e => e.kind === 'permission-request').length }

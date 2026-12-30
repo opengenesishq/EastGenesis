@@ -1,0 +1,23 @@
+{
+  "candidate": "r403",
+  "manifest": "ui-probes/r403/manifest.json",
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "preview": false,
+  "synthetic": true,
+  "checks": [
+    {
+      "id": "IDEA-02",
+      "status": "partial",
+      "summary": "知识库 4 组 97 项通过。两个本地项目隔离、模拟连接器首次读取、缓存及手动刷新均可写入证据。另起进程读回一致。三组会话及一组旧格式答复按顺序显示引文。窗口、连接器传输和模型派发为模拟，跨库切换、向量召回、完整应用重启与真实回答质量待验。",
+      "evidence": [
+        "ui-probes/knowledge/r403/runtime.json",
+        "ui-probes/knowledge/r403/review.json",
+        "ui-probes/knowledge/r403/script/results.json",
+        "ui-probes/knowledge/r403/panel/results.json",
+        "ui-probes/knowledge/r403/script/north.png",
+        "ui-probes/knowledge/r403/script/multi.png",
+        "ui-probes/knowledge/r403/script/legacy.png"
+      ]
+    }
+  ]
+}

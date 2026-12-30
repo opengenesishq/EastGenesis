@@ -1,0 +1,59 @@
+{
+  "status": "failed",
+  "scope": "initial-cold-starts",
+  "candidate": {
+    "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+    "build": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+    "support": "0aeb645912e4b118711ac2b08ba6a0645670a97d7a898fb01256b643f961abf5",
+    "manifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59"
+  },
+  "trials": 3,
+  "firstReadWithoutRefresh": 0,
+  "reopenedWithoutRefresh": 3,
+  "practiceCompleted": 3,
+  "additionalSelections": 3,
+  "strictCheck": "65c041ee2c98e615a354794272b9491ac358e53f34ac3a6d991a68bef2725f1e",
+  "strictExit": 1,
+  "reason": "manual-refresh-required",
+  "runs": [
+    {
+      "record": "cold-1",
+      "proof": "d87c6c7c1f664f0d4d3bfa7343865b48b79cc215ef676a76e354bfcd4e227ee6",
+      "result": "e8002812ddc8658aef3e84a06f44d7a0ac10427ea58c44d5fd586b80f7a04f94",
+      "started": "2026-12-30T05:53:28.455096+00:00",
+      "finished": "2026-12-30T05:54:13.491334+00:00",
+      "first": 2,
+      "reopen": 1,
+      "pageFocusLosses": 0,
+      "requests": 0,
+      "sessions": 0,
+      "wrapperMs": 48375
+    },
+    {
+      "record": "cold-2",
+      "proof": "bbd61cb967ece286892f932efa7c6b1e99230b5fd763d39e5087d306b4fbe273",
+      "result": "e8002812ddc8658aef3e84a06f44d7a0ac10427ea58c44d5fd586b80f7a04f94",
+      "started": "2026-12-30T05:54:15.515868+00:00",
+      "finished": "2026-12-30T05:54:58.417917+00:00",
+      "first": 2,
+      "reopen": 1,
+      "pageFocusLosses": 0,
+      "requests": 0,
+      "sessions": 0,
+      "wrapperMs": 44859
+    },
+    {
+      "record": "cold-3",
+      "proof": "e54d1d21984b5614417cfb17f2f5c5cbed7ae080a4875f6fa81727d0e0820c3f",
+      "result": "e8002812ddc8658aef3e84a06f44d7a0ac10427ea58c44d5fd586b80f7a04f94",
+      "started": "2026-12-30T05:55:00.214579+00:00",
+      "finished": "2026-12-30T05:55:38.503963+00:00",
+      "first": 2,
+      "reopen": 1,
+      "pageFocusLosses": 0,
+      "requests": 0,
+      "sessions": 0,
+      "wrapperMs": 40078
+    }
+  ]
+}

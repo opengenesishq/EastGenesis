@@ -1,0 +1,192 @@
+--- a/src/renderer/src/store.ts
++++ b/src/renderer/src/store.ts
+@@ -178,6 +178,7 @@
+   }
+   if (event.kind === 'permission-request' && session.permissionSettled?.includes(event.request.requestId)) return session
+   let next = applyEvent(session, seq, event, eventId)
++  if (event.kind === 'status' && next !== session) return settleHistoricalActivity(next)
+   if (!permission) return next
+   // Other messages can be delivered before a request. Independent requests
+   // still belong in the queue without moving the transcript cursor backwards.
+@@ -236,6 +237,10 @@
+ 
+ function settleHistoricalActivity(state: SessionState): SessionState {
+   if (state.meta.status === 'running' || state.meta.status === 'starting') return state
++  return clearRetiredActivity(state)
++}
++
++function clearRetiredActivity(state: SessionState): SessionState {
+   if (!state.streamText && !state.streamThinking && !Object.keys(state.runningTools).length) return state
+   return { ...state, streamText: '', streamThinking: '', runningTools: {} }
+ }
+@@ -263,26 +268,40 @@
+       childResults: { ...prefix.childResults, ...s.childResults }
+     }
+   }
+-  return settleHistoricalActivity(sorted.reduce((state, entry) => applyTranscriptEntry(state, entry), current))
++  const next = sorted.reduce((state, entry) => applyTranscriptEntry(state, entry), current)
++  // A prefix-only or duplicate read has no authority over newer IPC activity.
++  // The cached list can still say idle while the first live frame is painting.
++  return next.lastSeq === s.lastSeq && s.meta.status === 'idle' ? next : settleHistoricalActivity(next)
+ }
+ 
+ // A read triggered by a restore can already contain the following turn result
+ // and status. Historical replay deliberately ignores their live metadata, but
+ // advancing lastSeq past them would discard the real IPC events as duplicates.
+ // Anchor the replacement at the observed audit, then use the live tail only.
+-function checkpointEntries(entries: TranscriptEntry[], tail: TranscriptEntry[]): TranscriptEntry[] {
+-  const audit = tail[0]
+-  if (audit?.event.kind !== 'checkpoint-restore') return [...entries, ...tail]
+-  return [...entries.filter(entry => entry.seq < audit.seq && (!audit.eventId || entry.eventId !== audit.eventId)), ...tail]
++type CheckpointView = { entries: TranscriptEntry[]; liveFrom?: number }
++
++function checkpointEntries(entries: TranscriptEntry[], tail: TranscriptEntry[]): CheckpointView {
++  const first = tail[0]
++  if (!first) return { entries }
++  const prefix = entries.filter(entry => entry.seq < first.seq && (!first.eventId || entry.eventId !== first.eventId))
++  return { entries: [...prefix, ...tail], liveFrom: first.seq }
+ }
+ 
+-function replaceTranscript(s: SessionState, entries: TranscriptEntry[]): SessionState {
++function replaceTranscript(s: SessionState, entries: TranscriptEntry[], liveFrom?: number): SessionState {
+   // 检查点是一次完整替换，旧视图里的事件 ID 不能用于过滤新视图。
+   const seen = new Map<string, string[]>()
+-  const next = [...entries].sort((a, b) => a.seq - b.seq).reduce(
+-    (state, entry) => applyTranscriptEntry(state, entry, seen), newSessionState(s.meta))
++  let next = newSessionState(s.meta)
++  for (const entry of [...entries].sort((a, b) => a.seq - b.seq)) {
++    // Clear retired activity before applying the observed IPC tail, never after it.
++    if (entry.seq === liveFrom) next = clearRetiredActivity(next)
++    next = applyTranscriptEntry(next, entry, seen)
++    if (liveFrom !== undefined && entry.seq >= liveFrom && entry.event.kind === 'status' &&
++        entry.event.status !== 'running' && entry.event.status !== 'starting') {
++      next = clearRetiredActivity(next)
++    }
++  }
+   appliedEventIds.set(s.meta.id, seen.get(s.meta.id) ?? [])
+-  return settleHistoricalActivity(next)
++  return liveFrom === undefined ? settleHistoricalActivity(next) : next
+ }
+ 
+ interface StreamDeltaBuffer {
+@@ -1253,18 +1272,18 @@
+     }
+   }
+ 
+-  async function restoreSessionView(id: string, checkpoint?: TranscriptEntry[], seed?: PermissionUpdates): Promise<void> {
++  async function restoreSessionView(id: string, checkpoint?: CheckpointView, seed?: PermissionUpdates): Promise<void> {
+     if (!get().sessions[id]) return
+     const read = Symbol()
+     transcriptReads.set(id, read)
+     const permissions = refreshPermissions(id, seed)
+     try {
+-      const transcript = checkpoint ?? await transcriptHydrator.load(id)
++      const transcript = checkpoint?.entries ?? await transcriptHydrator.load(id)
+       if (transcriptReads.get(id) !== read || (!transcript.length && !checkpoint)) return
+       set(s => {
+         const session = s.sessions[id]
+         if (!session) return s
+-        const next = checkpoint ? replaceTranscript(session, transcript) : replayTranscript(session, transcript)
++        const next = checkpoint ? replaceTranscript(session, transcript, checkpoint.liveFrom) : replayTranscript(session, transcript)
+         // History may prove settlement on older builds with no cursor. A
+         // replayed request alone can never become an actionable approval.
+         let settled = session.permissionSettled
+@@ -2288,7 +2307,15 @@
+         transcriptHydrator.invalidate(id)
+         // A restore replaces the entire history, even when the audit event
+         // advanced lastSeq. Replay new output without reusing the old items.
+-        await restoreSessionView(id, checkpointEntries(result.transcript, pending.tail))
++        let entries = result.transcript
++        if (pending.tail.length && pending.tail[0].event.kind !== 'checkpoint-restore') {
++          // Older bridges can deliver a stale receipt without the audit. Read
++          // the committed prefix again. Never borrow state from a reopened ID.
++          try { entries = await transcriptHydrator.load(id) } catch { /* use the receipt */ }
++          if (checkpointReads.get(id) !== pending) return undefined
++          flushStreamBuffer(id)
++        }
++        await restoreSessionView(id, checkpointEntries(entries, pending.tail))
+       }
+       return checkpointReads.get(id) === pending ? result : undefined
+     } finally {
+--- a/scripts/session-view-recovery-required.cjs
++++ b/scripts/session-view-recovery-required.cjs
+@@ -353,3 +353,79 @@
+   await lookup
+   assert.equal(f.get().activeId, second.id)
+ })
++
++test('a delayed prefix and reselect preserve live text and tools before running metadata arrives', async t => {
++  const delayed = Promise.withResolvers()
++  const f = fixture(t, { getTranscript: () => delayed.promise })
++  const loading = f.get().init()
++  await tick()
++  f.emit(entry(11, { kind: 'text-delta', text: 'active' }))
++  f.emit(entry(12, { kind: 'thinking-delta', text: 'draft' }))
++  f.emit(entry(13, { kind: 'tool-start', toolUseId: 'current' }))
++  delayed.resolve(history)
++  await loading
++  await f.select()
++  assert.deepEqual(f.state().runningTools, { current: true })
++  assert.equal(f.state().streamText, 'active')
++  assert.equal(f.state().streamThinking, 'draft')
++  f.emit(entry(14, { kind: 'status', status: 'idle' }))
++  await f.select()
++  assert.deepEqual(f.state().runningTools, {})
++  assert.equal(f.state().streamText, '')
++  assert.equal(f.state().streamThinking, '')
++})
++
++test('a delayed receipt without an audit refreshes the committed prefix and preserves new output', async t => {
++  const receipt = Promise.withResolvers()
++  const committed = Promise.withResolvers()
++  const f = fixture(t, { restoreCheckpoint: () => receipt.promise })
++  await f.get().init()
++  let reads = 0
++  f.api.getTranscript = () => { reads++; return committed.promise }
++  const pending = f.get().restoreCheckpoint('legacy', 'chat', false)
++  f.emit(entry(11, { kind: 'text-delta', text: 'current' }))
++  receipt.resolve({ applied: true, transcript: [history[0]] })
++  await tick()
++  assert.equal(reads, 1)
++  f.emit(entry(12, { kind: 'thinking-delta', text: 'later' }))
++  committed.resolve([...history, entry(13, { kind: 'status', status: 'closed' })])
++  await pending
++  assert.deepEqual(f.state().items.slice(0, 2).map(item => item.kind), ['user', 'assistant'])
++  assert.deepEqual(f.state().runningTools, {})
++  assert.equal(f.state().streamText, 'current')
++  assert.equal(f.state().streamThinking, 'later')
++  assert.equal(f.state().lastSeq, 12)
++  f.emit(entry(13, { kind: 'status', status: 'running' }))
++  assert.equal(f.state().meta.status, 'running')
++})
++
++test('a failed legacy checkpoint reread uses the receipt without reviving discarded items', async t => {
++  const receipt = Promise.withResolvers()
++  const f = fixture(t, { restoreCheckpoint: () => receipt.promise })
++  await f.get().init()
++  f.api.getTranscript = async () => { throw new Error('unavailable') }
++  const pending = f.get().restoreCheckpoint('legacy', 'chat', false)
++  f.emit(entry(11, { kind: 'text-delta', text: 'working' }))
++  receipt.resolve({ applied: true, transcript: [history[0]] })
++  await pending
++  assert.deepEqual(f.state().items.map(item => item.kind), ['user'])
++  assert.equal(f.state().streamText, 'working')
++})
++
++test('an unmarked restore reread cannot overwrite a reopened session with the same id', async t => {
++  const receipt = Promise.withResolvers()
++  const committed = Promise.withResolvers()
++  const f = fixture(t, { restoreCheckpoint: () => receipt.promise })
++  await f.get().init()
++  f.api.getTranscript = () => committed.promise
++  const pending = f.get().restoreCheckpoint('legacy', 'chat', false)
++  f.emit(entry(11, { kind: 'text-delta', text: 'old' }))
++  receipt.resolve({ applied: true, transcript: [] })
++  await tick()
++  await f.get().closeSession(id)
++  f.api.getTranscript = async () => history
++  await f.get().createSession({ resumeSdkSessionId: live.sdkSessionId })
++  committed.resolve([entry(99, { kind: 'user-message', text: 'wrong session' })])
++  assert.equal(await pending, undefined)
++  assertHealthyView(f.state())
++})

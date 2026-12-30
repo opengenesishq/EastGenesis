@@ -1,0 +1,209 @@
+{
+  "status": "verified",
+  "checkoutChecks": 28,
+  "oldPlusNewTests": 27,
+  "firstDPosition": [
+    43,
+    9
+  ],
+  "cohorts": [
+    "turn2",
+    "hot3"
+  ],
+  "roundsPerWorkload": 21,
+  "workloadsPerVersion": 11,
+  "perVersion": {
+    "planned": 2604,
+    "successful": 2562,
+    "controlledFailures": 42,
+    "missing": 0,
+    "repeated": 0,
+    "violations": 0
+  },
+  "backlogRoundsPerCondition": 7,
+  "backlog": [
+    {
+      "n": 4,
+      "reversed": false,
+      "first": {
+        "viewCalls": 74,
+        "probes": 2,
+        "scans": 30,
+        "medianMs": 0.379,
+        "minMs": 0.178,
+        "maxMs": 6.43
+      },
+      "second": {
+        "viewCalls": 47,
+        "probes": 5,
+        "scans": 28,
+        "medianMs": 0.288,
+        "minMs": 0.173,
+        "maxMs": 2.567
+      }
+    },
+    {
+      "n": 4,
+      "reversed": true,
+      "first": {
+        "viewCalls": 72,
+        "probes": 2,
+        "scans": 30,
+        "medianMs": 0.376,
+        "minMs": 0.176,
+        "maxMs": 0.881
+      },
+      "second": {
+        "viewCalls": 47,
+        "probes": 5,
+        "scans": 28,
+        "medianMs": 0.36,
+        "minMs": 0.167,
+        "maxMs": 0.499
+      }
+    },
+    {
+      "n": 12,
+      "reversed": false,
+      "first": {
+        "viewCalls": 2146,
+        "probes": 90,
+        "scans": 358,
+        "medianMs": 2.647,
+        "minMs": 1.584,
+        "maxMs": 4.716
+      },
+      "second": {
+        "viewCalls": 1019,
+        "probes": 297,
+        "scans": 268,
+        "medianMs": 1.387,
+        "minMs": 0.961,
+        "maxMs": 2.455
+      }
+    },
+    {
+      "n": 12,
+      "reversed": true,
+      "first": {
+        "viewCalls": 2938,
+        "probes": 330,
+        "scans": 598,
+        "medianMs": 2.403,
+        "minMs": 1.363,
+        "maxMs": 3.586
+      },
+      "second": {
+        "viewCalls": 1019,
+        "probes": 297,
+        "scans": 268,
+        "medianMs": 2.023,
+        "minMs": 1.645,
+        "maxMs": 2.453
+      }
+    },
+    {
+      "n": 33,
+      "reversed": false,
+      "first": {
+        "viewCalls": 46764,
+        "probes": 930,
+        "scans": 3046,
+        "medianMs": 21.096,
+        "minMs": 20.261,
+        "maxMs": 22.855
+      },
+      "second": {
+        "viewCalls": 22551,
+        "probes": 9488,
+        "scans": 2116,
+        "medianMs": 15.065,
+        "minMs": 10.568,
+        "maxMs": 26.257
+      }
+    },
+    {
+      "n": 33,
+      "reversed": true,
+      "first": {
+        "viewCalls": 152409,
+        "probes": 9920,
+        "scans": 12036,
+        "medianMs": 54.814,
+        "minMs": 49.191,
+        "maxMs": 63.962
+      },
+      "second": {
+        "viewCalls": 22551,
+        "probes": 9488,
+        "scans": 2116,
+        "medianMs": 11.186,
+        "minMs": 9.788,
+        "maxMs": 18.418
+      }
+    },
+    {
+      "n": 64,
+      "reversed": false,
+      "first": {
+        "viewCalls": 345294,
+        "probes": 3782,
+        "scans": 11850,
+        "medianMs": 112.137,
+        "minMs": 107.646,
+        "maxMs": 133.031
+      },
+      "second": {
+        "viewCalls": 169057,
+        "probes": 77595,
+        "scans": 8068,
+        "medianMs": 88.282,
+        "minMs": 70.136,
+        "maxMs": 102.444
+      }
+    },
+    {
+      "n": 64,
+      "reversed": true,
+      "first": {
+        "viewCalls": 2123017,
+        "probes": 79422,
+        "scans": 87490,
+        "medianMs": 597.453,
+        "minMs": 568.492,
+        "maxMs": 619.134
+      },
+      "second": {
+        "viewCalls": 169057,
+        "probes": 77595,
+        "scans": 8068,
+        "medianMs": 70.006,
+        "minMs": 68.2,
+        "maxMs": 88.894
+      }
+    }
+  ],
+  "hashes": {
+    "turn2-files.json": "2c9fecd2ff1b1624bf5d389b9a6bcf25e4620e696c3346387941663b308d5eae",
+    "hot3-files.json": "8cdd39f590eeb278a767d0af9cbea0f3afc929459b6c3ef71f05916b3e9d72da",
+    "hot3.patch": "aafc940bc76b60e2789233eaca9decdaf089d749af4bdd30d39e0684ffefebfa",
+    "turn2.patch": "7f16be2cb6c818d3517826be5a61c2d624de63e68f6c3d65c188a9723361eca5",
+    "verifyhot3.json": "6b70019332997534d3131152a327fa1ce814a8cdb52b853d94e275b98617cee7",
+    "integratedhot.json": "d548d79a82899bcbff2690d4a002a083f5be656aec484ab9088ae220d439e32c",
+    "checkhot.py": "9aec606ea4b99ad0356b3c503f324ffa45ddfe5e769a677d2bb7d682f6078e81",
+    "integratedhot.py": "461448b2446392b112c39c9252b161a0a69d17a71cd81f08499e4c46e9fbe7c3",
+    "hot3-observed.json": "6a99f2228b68fddc8256477abf48d3da715a7525c12d2c0718ed148abcb61743",
+    "hot.cjs": "d5b7fef2030a6c801785a449a162ce66111e82f1c91cd34bc8ce8cd013d24804",
+    "bench.cjs": "7fea47a8aafee53820409713d54c150d99bcad7645be883f5a9be8776e7efbc0",
+    "hot3-fairness.json": "a85079e9ec3c22fa821eb96a0d6bc8af8032e38c798d7605feb66a72b7b48f0d",
+    "fairness.cjs": "80402b12efdc61c002ff7c8580ab820b21f5b7f451cf715819860bfbec8f6edf",
+    "hot3-rolling.json": "b5ec8a9ed766f3d4dc6a38137e79e0ad59550bb0642d45d2b0ddce94f6ee1836",
+    "rolling.cjs": "5b55de518788d7fb28209605423334fa3352474891346013a5c5aeb989657464",
+    "hot3-backlog.json": "ae6295865c6479a02630ed5e9d246fc548baff772e745a53fde8afb22438ea47",
+    "backlog.cjs": "1f4514322fd9868362fcca6db23c0b427171d2224525ab2fa893ddd5c093fddd",
+    "rolling-hot.json": "c274cecd0478a545eff9a7883c0b7684895fb0b47843abebf426993f280630f9",
+    "final-rolling.cjs": "8645fd20b43656fcb82978b863ab2c3e3844b40f7576957028b9b647fb0f770d",
+    "hot3-verified.csv": "b7708a5825194aea18eee9bb3e52f8cab9e9292aa2a6cd8bfe66777a9bdcc0ac",
+    "summarizehot.py": "ae63546d4344cf104e2b292f7067f2362f1284579d0a30e7e1516725c3fff32b"
+  }
+}

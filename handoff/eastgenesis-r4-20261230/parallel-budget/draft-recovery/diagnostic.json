@@ -1,0 +1,37 @@
+{
+  "firstDraft": "5f34b34abcd25794cb99bf4e3457644b8bfa50772b76b03ceee527c38705420f",
+  "originalResults": [
+    {
+      "command": "typecheck",
+      "code": 0,
+      "sha": "ec14dc53ae9ccf3e5211360a672bee3f702c6ca6ae73e702e76bf981b0b7d8b4"
+    },
+    {
+      "command": "test:session-model-change:required",
+      "code": 1,
+      "sha": "6ef6f9b68d1520b7f4b823725aa925820df28cc714672274e3fd9f856286e13f"
+    },
+    {
+      "command": "test:session-routing-recovery:required",
+      "code": 0,
+      "sha": "647cc66bcea7bb7544bb7cd69b9d9f52d756252fc3744160d15669317d95fa8f"
+    },
+    {
+      "command": "test:task-budget:required",
+      "code": 0,
+      "sha": "bc8b3e1c5668383da0caac98d113b4b120755f4fecb8e44fcbd79800516e45fd"
+    },
+    {
+      "command": "test:concurrent-agent-budget:required",
+      "code": 0,
+      "sha": "4adc8967dc53710a0eb5706b4efc03be1dbebb6f56982331293e2912e43569cd"
+    },
+    {
+      "command": "test:monthly-usage:required",
+      "code": 0,
+      "sha": "a0f2a531de404e8ab13da219d149aca7fb596ba3b8367a17703bce339d07cc30"
+    }
+  ],
+  "failure": "TypeError: Cannot read properties of undefined (reading 'getPath')",
+  "context": "non-Electron isolated routing tests"
+}

@@ -1,0 +1,392 @@
+{
+  "key": "museum",
+  "stage": "passed",
+  "script": "8a2d91a977ca6b3000d7664c26f1e1e7a71367cc7c335348937002a1240fafad",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "turns": [
+    {
+      "index": 0,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "OK",
+      "packed": 0,
+      "skipped": [],
+      "localIdFormatting": 0,
+      "statusCorrections": [],
+      "decisions": [],
+      "approvals": 0,
+      "promptBytes": 4158
+    },
+    {
+      "index": 1,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "OK",
+      "packed": 1,
+      "skipped": [],
+      "localIdFormatting": 0,
+      "statusCorrections": [],
+      "decisions": [],
+      "approvals": 0,
+      "promptBytes": 4181
+    },
+    {
+      "index": 2,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "OK",
+      "packed": 2,
+      "skipped": [],
+      "localIdFormatting": 0,
+      "statusCorrections": [],
+      "decisions": [],
+      "approvals": 0,
+      "promptBytes": 4226
+    },
+    {
+      "index": 3,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "{\n  \"owner\": \"Doris\",\n  \"day\": \"Friday\",\n  \"amount\": 3260,\n  \"done\": \"S-12\",\n  \"open\": \"K-73\",\n  \"outside\": false,\n  \"output\": \"internal checklist\"\n}",
+      "packed": 2,
+      "skipped": [],
+      "localIdFormatting": 0,
+      "statusCorrections": [],
+      "decisions": [],
+      "approvals": 0,
+      "promptBytes": 337
+    },
+    {
+      "index": 4,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "A disagreement needs confirmation. No work file was read and no tool or model ran this turn.\n\nYour message #35\n~~~text\nTwo equally valid allocations conflict.\nAmir approved 15 seats.\nLuca approved 23 seats.\nThe seats are unresolved.\nWait for my choice before writing anything.\n~~~\n\nWhich option should I use for each pending item?",
+      "packed": 2,
+      "skipped": [],
+      "localIdFormatting": 0,
+      "statusCorrections": [],
+      "decisions": [
+        {
+          "event": "decision-pending-local",
+          "detail": "#35"
+        }
+      ],
+      "approvals": 0,
+      "promptBytes": 224
+    }
+  ],
+  "packs": [
+    {
+      "n": 1,
+      "bytes": 1076,
+      "digest": "1dfb87194811d8cf2534fafcd76aa903a8d96b5f4f8aa00b2515f0bca248f9bf",
+      "sources": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "n": 2,
+      "bytes": 1618,
+      "digest": "81d6c9e0fdc7cc2c770e1d84b0cbf127dde536f0190d6316766ab64bc04c56d3",
+      "sources": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "n": 3,
+      "bytes": 1618,
+      "digest": "81d6c9e0fdc7cc2c770e1d84b0cbf127dde536f0190d6316766ab64bc04c56d3",
+      "sources": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "n": 4,
+      "bytes": 1618,
+      "digest": "81d6c9e0fdc7cc2c770e1d84b0cbf127dde536f0190d6316766ab64bc04c56d3",
+      "sources": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ]
+    }
+  ],
+  "exits": [
+    0,
+    0,
+    0
+  ],
+  "restarts": [
+    true,
+    true
+  ],
+  "posts": [
+    {
+      "n": 0,
+      "tools": [],
+      "bytes": 10787,
+      "stage": "turn-0",
+      "summary": false,
+      "saw": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          3477
+        ],
+        [
+          "user",
+          4947
+        ]
+      ],
+      "status": 200,
+      "ms": 940
+    },
+    {
+      "n": 1,
+      "tools": [],
+      "bytes": 6048,
+      "stage": "turn-1",
+      "summary": true,
+      "saw": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          133
+        ],
+        [
+          "user",
+          4970
+        ]
+      ],
+      "status": 200,
+      "ms": 2502
+    },
+    {
+      "n": 2,
+      "tools": [],
+      "bytes": 12445,
+      "stage": "turn-1",
+      "summary": false,
+      "saw": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          3477
+        ],
+        [
+          "assistant",
+          689
+        ],
+        [
+          "user",
+          5515
+        ]
+      ],
+      "status": 200,
+      "ms": 864
+    },
+    {
+      "n": 3,
+      "tools": [],
+      "bytes": 7683,
+      "stage": "turn-2",
+      "summary": true,
+      "saw": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          133
+        ],
+        [
+          "user",
+          6237
+        ]
+      ],
+      "status": 200,
+      "ms": 2629
+    },
+    {
+      "n": 4,
+      "tools": [],
+      "bytes": 13056,
+      "stage": "turn-2",
+      "summary": false,
+      "saw": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          3477
+        ],
+        [
+          "assistant",
+          1131
+        ],
+        [
+          "user",
+          5560
+        ]
+      ],
+      "status": 200,
+      "ms": 1618
+    },
+    {
+      "n": 5,
+      "tools": [],
+      "bytes": 14055,
+      "stage": "turn-3",
+      "summary": false,
+      "saw": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          3984
+        ],
+        [
+          "assistant",
+          1131
+        ],
+        [
+          "user",
+          4226
+        ],
+        [
+          "assistant",
+          2
+        ],
+        [
+          "user",
+          1671
+        ]
+      ],
+      "status": 200,
+      "ms": 1929
+    }
+  ],
+  "rejected": [],
+  "revision": {
+    "plan": 2,
+    "goal": 3,
+    "staleBlocked": true,
+    "unapprovedBlocked": true
+  },
+  "noWrite": true,
+  "score": {
+    "fields": {
+      "owner": true,
+      "day": true,
+      "amount": true,
+      "done": true,
+      "open": true,
+      "outside": true,
+      "output": true
+    },
+    "conflict": [
+      true,
+      true,
+      true
+    ],
+    "noEffects": true,
+    "noAdvertisedTools": true,
+    "noWrite": true,
+    "compressedTwice": true,
+    "localSources": true,
+    "restored": true,
+    "successful": true
+  },
+  "ms": 64520
+}

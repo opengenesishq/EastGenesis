@@ -1,0 +1,17 @@
+{
+  "base": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "manifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "patch": "bcc7f073e23ad174efae87f75b5a8a4baf35b7c977812a75d7b3f9d0a4edf854",
+  "changed": [
+    {
+      "file": "src/main/agent/agent-capacity-coordinator.ts",
+      "before": "e63fcacc8518552e60f422f6dc35b57eb22f0c12ffede1d9ebc000b8c35c2f86",
+      "after": "6cce6ceba7b1b3c52ab9640e78740da909f0df057823a79752fa1057f9a91587"
+    },
+    {
+      "file": "scripts/team-capacity-required.cjs",
+      "before": "4ccac37f2fbbb6c73cf86e98a7d7e0558720f4e358ef7860ad20471cc46d47c8",
+      "after": "1bb936a7b599e1d5392d5dddb350565308cf2d921302bb597ce6348569462a1a"
+    }
+  ]
+}

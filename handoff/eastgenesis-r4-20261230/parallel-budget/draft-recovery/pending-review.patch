@@ -1,0 +1,120 @@
+--- a/src/main/model/native-request-budget.ts
++++ b/src/main/model/native-request-budget.ts
+@@ -105,6 +105,27 @@
+   }
+ }
+ 
++/** Early feedback only. The durable reservation and final wire checks stay authoritative. */
++export function pendingGoalChargeNotice(meta: BudgetMeta | undefined, action: 'send' | 'switch'): string | undefined {
++  if (!meta?.workspaceId || !meta.goalId || !meta.workItemId) return
++  const settings = getSettings()
++  let snapshot: ReturnType<typeof nativeBudgetSnapshot>
++  try { snapshot = nativeBudgetSnapshot(meta, { settings }) }
++  catch {
++    return settings.language === 'zh'
++      ? '无法读取目标预算。请先核对本机账本和任务状态。'
++      : 'Unable to read the goal budget. Check the local ledger and task status before retrying.'
++  }
++  const goal = snapshot.aggregateUsage?.find(row => row.id === 'goal:' + meta.workspaceId + ':' + meta.goalId)
++  if (!goal?.admissionBlocked) return
++  if (settings.language === 'zh') {
++    const operation = action === 'send' ? '消息未发送。' : '模型未切换。'
++    return operation + '此目标有费用待核对。请回到产生费用的原会话，打开“逐笔核对本任务费用”，按账单核实后再试。'
++  }
++  const operation = action === 'send' ? 'Message not sent. ' : 'Model unchanged. '
++  return operation + 'This goal has unresolved charges. In the original session, open “Review charges for this task” and check the statement before retrying.'
++}
++
+ export function nativeBudgetSnapshot(meta: BudgetMeta, input: Parameters<typeof nativeBudgetScope>[1] = {}, rootDir = app.getPath('userData')) {
+   return readRequestBudgetSnapshot(rootDir, nativeBudgetScope(meta, { ...input, rootDir }))
+ }
+--- a/src/main/ipc.ts
++++ b/src/main/ipc.ts
+@@ -37,6 +37,7 @@
+ import { homedir } from 'node:os'
+ import { randomUUID } from 'node:crypto'
+ import { sessionManager } from './sessionManager'
++import { pendingGoalChargeNotice } from './model/native-request-budget'
+ import { getTaskSnapshot } from './task/task-snapshot'
+ import type { EffectResolution } from '../shared/effect-recovery-types'
+ import { sessionReadyHandler } from './ipc/session-ready-handler'
+@@ -616,6 +617,12 @@
+         !payload.text?.trim() || payload.images?.length || payload.documents?.length || payload.officeRevisionIntent) return rejected
+       assertTaskExecutionEnvironment(session.meta)
+     }
++    // Reject before adding a transcript entry or binding a new Run.
++    // Internal retries, billing review and cancellation have independent entry points.
++    if (receipt === true) {
++      const reason = pendingGoalChargeNotice(sessionManager.get(id)?.meta, 'send')
++      if (reason) return { accepted: false, reason }
++    }
+     const accepted = await sessionManager.send(id, payload, revision ? { revision } : undefined)
+     if (!accepted) return rejected
+     const sessionMeta = sessionManager.get(id)?.meta
+@@ -683,12 +690,20 @@
+ 
+   ipcMain.handle('sessions:setModel', sessionReadyHandler((_e, id: string, model: unknown) => {
+     if (typeof id !== 'string' || !id.trim()) throw new Error('必须指定当前任务')
+-    return sessionManager.setModel(id, model)
++    return sessionManager.setModel(id, model).catch((error: unknown) => {
++      const reason = pendingGoalChargeNotice(sessionManager.get(id)?.meta, 'switch')
++      if (reason) throw new Error(reason)
++      throw error
++    })
+   }))
+ 
+   ipcMain.handle('sessions:setRoutingControl', sessionReadyHandler((_e, id: string, control: unknown) => {
+     if (typeof id !== 'string' || !id.trim()) throw new Error('必须指定当前任务')
+-    return sessionManager.setRoutingControl(id, control)
++    return sessionManager.setRoutingControl(id, control).catch((error: unknown) => {
++      const reason = pendingGoalChargeNotice(sessionManager.get(id)?.meta, 'switch')
++      if (reason) throw new Error(reason)
++      throw error
++    })
+   }))
+ 
+   ipcMain.handle('sessions:rename', (_e, id: string, title: string) => {
+--- a/src/shared/types.ts
++++ b/src/shared/types.ts
+@@ -2687,7 +2687,7 @@
+   ocrImageAttachment(sessionId: string, imagePath: string): Promise<ImageOcrResult>
+   sendMessage(sessionId: string, payload: string | SendMessagePayload): Promise<boolean>
+   sendMessageWithReceipt?(sessionId: string, payload: SendMessagePayload, revision?: ChatRevisionRequest): Promise<
+-    { accepted: true; sessionId: string; messageId: string } | { accepted: false }
++    { accepted: true; sessionId: string; messageId: string } | { accepted: false; reason?: string }
+   >
+   previewOutboundContext(sessionId: string, payload: SendMessagePayload): Promise<OutboundContextManifest>
+   interrupt(sessionId: string): Promise<void>
+--- a/src/renderer/src/store/session-send.ts
++++ b/src/renderer/src/store/session-send.ts
+@@ -66,6 +66,7 @@
+         }
+         return
+       }
++      if (reply.reason) error = new Error(reply.reason)
+     } else if (await window.agentDesk.sendMessage(id, payload)) return
+   } catch (cause) {
+     error = cause
+--- a/src/main/sessionManager.ts
++++ b/src/main/sessionManager.ts
+@@ -106,7 +106,7 @@
+ import { frozenPolicyForSessionRun } from './task/frozen-routing-from-session'
+ import { lastSuccessfulContinuationAttempt } from './task/frozen-routing-continuation'
+ import { queryPersistedModelAttempts } from './task/model-attempt-api'
+-import { assertFrozenRunRequestTarget, frozenRoutingPolicyForRun } from './task/frozen-routing-policy'
++import { assertFrozenRunRequestTarget, frozenRoutingPolicyForRun, FrozenRoutingPolicyError } from './task/frozen-routing-policy'
+ import { getProvider, getProviderConnectionIdentity, listProviders, providerIsReady } from './providers'
+ import { resolveProviderRuntimeTarget, resolveOpenAIProtocol } from './provider/providerRuntimeTarget'
+ import { isLocalProviderUrl } from './model/routing-expert-policy'
+@@ -1481,6 +1481,11 @@
+       }
+     } catch (error) {
+       clearSessionTurnRoute(session.meta)
++      if (error instanceof FrozenRoutingPolicyError && error.code === 'RUN_ALREADY_STARTED') {
++        return this.rejectBeforeRun(session, getSettings().language === 'zh'
++          ? '消息未发送。此前的执行已有记录，请先在恢复中心核对任务和未决操作，再选择可用的恢复方式。'
++          : 'Message not sent. This run already has activity. Review the task and pending actions in Recovery before continuing.')
++      }
+       session.rejectSend(`TaskRun 持久化失败，已阻止 Provider 请求：${error instanceof Error ? error.message : String(error)}`)
+       return false
+     }

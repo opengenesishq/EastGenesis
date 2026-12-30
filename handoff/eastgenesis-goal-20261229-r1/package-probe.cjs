@@ -1,0 +1,16 @@
+'use strict'
+// Diagnostic launch with a new local-only, credential-free profile; examine child output, not user data.
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict')
+const root=process.cwd()
+const {profileEnvironment}=require(path.join(root,'scripts/session-restart-loopback-required.cjs'))
+const dir=fs.mkdtempSync(path.join(root,'tmp','coldstart-'))
+const env=profileEnvironment(dir,1)
+Object.assign(env,{ELECTRON_ENABLE_LOGGING:'1',ELECTRON_NO_ATTACH_CONSOLE:'1',NODE_DEBUG:'module',HTTPS_PROXY:'http://127.0.0.1:1',HTTP_PROXY:'http://127.0.0.1:1',NO_PROXY:'localhost,127.0.0.1'})
+const exe=path.resolve('dist/win-unpacked/EastGenesis.exe')
+assert(fs.existsSync(exe)&&root!==path.resolve(__dirname,'../..'))
+const file=path.join(dir,'electron.log')
+const result=require('child_process').spawnSync(exe,['--disable-background-networking','--disable-component-update','--disable-sync','--disable-gpu','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--remote-debugging-port=0','--enable-logging=file','--log-file='+file,'--user-data-dir='+env.CAOGEN_USER_DATA_DIR],{env,cwd:dir,windowsHide:true,encoding:'utf8',maxBuffer:24000000,timeout:12500})
+const s=[result.stdout,result.stderr,fs.existsSync(file)?fs.readFileSync(file,'utf8'):''].join('\n')
+fs.writeFileSync(path.join(dir,'diagnostics.txt'),s)
+console.log(path.basename(dir),result.status,result.error?.code,s.length)
+console.log(s.split(/\r?\n/).filter(x=>/error|failed|cannot|MODULE.*(load|REQUEST)|uncaught|DevTools listening/i.test(x)).slice(-16).map(t=>t.replaceAll(root,'<fixture>').slice(0,260)).join('\n'))

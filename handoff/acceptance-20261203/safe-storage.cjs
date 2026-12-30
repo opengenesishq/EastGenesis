@@ -1,0 +1,3 @@
+const {app,safeStorage}=require('electron'); const fs=require('node:fs'), os=require('node:os'),p=require('node:path');
+app.setPath('userData',fs.mkdtempSync(p.join(os.tmpdir(),'eg-safe-probe-')));
+app.whenReady().then(()=>{const r={electron:process.versions.electron,platform:process.platform,available:safeStorage.isEncryptionAvailable(),selectedBackendMethod:typeof safeStorage.getSelectedStorageBackend};try{r.backend=safeStorage.getSelectedStorageBackend()}catch(e){r.backendError=e.message}try{r.encryptionRoundTrip=safeStorage.decryptString(safeStorage.encryptString('acceptance-probe'))==='acceptance-probe'}catch(e){r.roundTripError=e.message}fs.writeFileSync(p.join(__dirname,'safe-storage.json'),JSON.stringify(r,null,2));app.quit()});

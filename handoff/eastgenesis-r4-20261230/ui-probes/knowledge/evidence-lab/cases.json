@@ -1,0 +1,420 @@
+{
+  "version": 1,
+  "sample": "人工编写的虚构资料。测试字段只用于对照，提问不含答案字段。NV126 是验证替换后旧版不可见的反例。",
+  "libraries": {
+    "north": [
+      {
+        "id": "fern",
+        "title": "站点手册",
+        "content": "青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。"
+      },
+      {
+        "id": "mint",
+        "title": "站点手册",
+        "content": "枫港站开门口令为蒲公英，核对字段 NQ652。"
+      },
+      {
+        "id": "fernpath",
+        "title": "器材表",
+        "content": "东区星环校准 calibration offset 为 17 格，记录 NK741。",
+        "source": "fernpath.md"
+      },
+      {
+        "id": "mintpath",
+        "title": "器材表",
+        "content": "西区星环校准 calibration offset 为 25 格，记录 NK752。",
+        "source": "mintpath.md"
+      },
+      {
+        "id": "fernbook",
+        "title": "渡口手册",
+        "content": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. \n\nAurora landing uses pier NINE. North reference NC392. The bell rings beside the stairs. The bell rings beside the stairs. The bell rings beside the stairs. The bell rings beside the stairs. The bell rings beside the stairs. The bell rings beside the stairs. The bell rings beside the stairs. The bell rings beside the stairs. The bell rings beside the stairs. The bell rings beside the stairs. ",
+        "source": "fernbook.md"
+      },
+      {
+        "id": "mintguide",
+        "title": "值班记录",
+        "content": "Harbor schedule current pickup Monday at 14h. Revision NL803.",
+        "source": "mintguide.md",
+        "prior": "Harbor schedule previous pickup Tuesday at 03h. Obsolete NV126."
+      },
+      {
+        "id": "archive",
+        "title": "撤销的手册",
+        "content": "ARCHIVED 旧版已作废。Tundra relay daily quota 34 parcels, reference NZ009. Tundra relay daily quota 34 parcels. Tundra relay daily quota 34 parcels.",
+        "source": "archive.md"
+      },
+      {
+        "id": "active",
+        "title": "生效的手册",
+        "content": "Effective now 现行。Tundra relay daily quota 61 parcels, reference NZ612.",
+        "source": "active.md"
+      },
+      {
+        "id": "lake",
+        "title": "换乘说明",
+        "content": "DEEPWATER HANDOFF GATE is Cobalt, mark NH407. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. ",
+        "source": "lake.md"
+      },
+      {
+        "id": "cloud",
+        "title": "换乘说明",
+        "content": "North quarter monthly report. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. The correct North suspension beacon is KITE, detail NF841. Close at sunset. Close at sunset. Close at sunset. Close at sunset. Close at sunset. Close at sunset. Close at sunset. Close at sunset. Close at sunset. Close at sunset. Close at sunset. ",
+        "source": "cloud.md"
+      },
+      {
+        "id": "stone",
+        "title": "长篇纪要",
+        "content": "报告摘要说明。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。云汀灯塔的主色为海盐白，记录 NC557。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。",
+        "source": "stone.md"
+      },
+      {
+        "id": "river",
+        "title": "例行通知",
+        "content": "Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed.",
+        "source": "river.md"
+      },
+      {
+        "id": "petal",
+        "title": "调度历史",
+        "content": "Maple transfer times in 2022 were provisional. April belongs to winter accounting. Mark NA955.",
+        "source": "petal.md"
+      }
+    ],
+    "south": [
+      {
+        "id": "fern",
+        "title": "站点手册",
+        "content": "青岚站开门口令为红松石，核对字段 SQ316。"
+      },
+      {
+        "id": "tundra",
+        "title": "生效的手册",
+        "content": "Effective now 现行。Tundra relay daily quota 98 parcels, reference SZ884.",
+        "source": "tundra.md"
+      },
+      {
+        "id": "lake",
+        "title": "换乘说明",
+        "content": "DEEPWATER HANDOFF GATE is Gold, mark SH927. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. ",
+        "source": "lake.md"
+      },
+      {
+        "id": "orchid",
+        "title": "南岸号码",
+        "content": "紫荆湾 orchard key 为 triangle，编号 SO223。",
+        "source": "orchid.md"
+      },
+      {
+        "id": "vessel",
+        "title": "渡口手册",
+        "content": "Aurora boarding uses pier TWO. South reference SC180.",
+        "source": "vessel.md"
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "Q01",
+      "library": "north",
+      "query": "青岚站开门口令",
+      "expected": [
+        "NQ601"
+      ],
+      "kind": "同名无来源"
+    },
+    {
+      "id": "Q02",
+      "library": "south",
+      "query": "青岚站开门口令",
+      "expected": [
+        "SQ316"
+      ],
+      "kind": "同名跨库"
+    },
+    {
+      "id": "Q03",
+      "library": "north",
+      "query": "枫港站开门口令",
+      "expected": [
+        "NQ652"
+      ],
+      "kind": "同名无来源"
+    },
+    {
+      "id": "Q04",
+      "library": "north",
+      "query": "东区星环校准 calibration offset",
+      "expected": [
+        "NK741"
+      ],
+      "kind": "中英混合"
+    },
+    {
+      "id": "Q05",
+      "library": "north",
+      "query": "西区星环校准 calibration offset",
+      "expected": [
+        "NK752"
+      ],
+      "kind": "中英混合"
+    },
+    {
+      "id": "Q06",
+      "library": "north",
+      "query": "Aurora boarding landing pier",
+      "expected": [
+        "NC391",
+        "NC392"
+      ],
+      "kind": "同文多段"
+    },
+    {
+      "id": "Q07",
+      "library": "south",
+      "query": "Aurora boarding pier",
+      "expected": [
+        "SC180"
+      ],
+      "kind": "同名跨库"
+    },
+    {
+      "id": "Q08",
+      "library": "north",
+      "query": "Aurora landing pier",
+      "expected": [
+        "NC392"
+      ],
+      "kind": "只取后段"
+    },
+    {
+      "id": "Q09",
+      "library": "north",
+      "query": "Harbor schedule current pickup",
+      "expected": [
+        "NL803"
+      ],
+      "kind": "同键替换"
+    },
+    {
+      "id": "Q10",
+      "library": "north",
+      "query": "Tundra relay daily quota 现行",
+      "expected": [
+        "NZ612"
+      ],
+      "kind": "过期干扰"
+    },
+    {
+      "id": "Q11",
+      "library": "south",
+      "query": "Tundra relay daily quota 现行",
+      "expected": [
+        "SZ884"
+      ],
+      "kind": "同名跨库"
+    },
+    {
+      "id": "Q12",
+      "library": "north",
+      "query": "deepwater handoff gate",
+      "expected": [
+        "NH407"
+      ],
+      "kind": "大写原文"
+    },
+    {
+      "id": "Q13",
+      "library": "south",
+      "query": "deepwater handoff gate",
+      "expected": [
+        "SH927"
+      ],
+      "kind": "大写原文"
+    },
+    {
+      "id": "Q14",
+      "library": "north",
+      "query": "North suspension beacon",
+      "expected": [
+        "NF841"
+      ],
+      "kind": "远端密集命中"
+    },
+    {
+      "id": "Q15",
+      "library": "north",
+      "query": "云汀灯塔的主色",
+      "expected": [
+        "NC557"
+      ],
+      "kind": "中文长段"
+    },
+    {
+      "id": "Q16",
+      "library": "north",
+      "query": "Violet signal wavelength",
+      "expected": [
+        "NL219"
+      ],
+      "kind": "英文短段"
+    },
+    {
+      "id": "Q17",
+      "library": "south",
+      "query": "紫荆湾 orchard key",
+      "expected": [
+        "SO223"
+      ],
+      "kind": "中英混合"
+    },
+    {
+      "id": "Q18",
+      "library": "north",
+      "query": "zebraquest cobaltfox",
+      "expected": [],
+      "kind": "无答案无交集"
+    },
+    {
+      "id": "Q19",
+      "library": "north",
+      "query": "Violet signal launch year",
+      "expected": [],
+      "kind": "无答案有交集"
+    },
+    {
+      "id": "Q20",
+      "library": "north",
+      "query": "紫荆湾 orchard key",
+      "expected": [],
+      "kind": "仅另一库有答案"
+    },
+    {
+      "id": "Q21",
+      "library": "south",
+      "query": "Harbor schedule current pickup",
+      "expected": [],
+      "kind": "仅另一库有答案"
+    },
+    {
+      "id": "Q22",
+      "library": "north",
+      "query": "NV126",
+      "expected": [],
+      "kind": "已替换旧标识"
+    },
+    {
+      "id": "Q23",
+      "library": "north",
+      "query": "Maple transfer exact price",
+      "expected": [],
+      "kind": "无答案有交集"
+    },
+    {
+      "id": "Q24",
+      "library": "north",
+      "query": "青岚站和枫港站开门口令",
+      "expected": [
+        "NQ601",
+        "NQ652"
+      ],
+      "kind": "同名双来源"
+    }
+  ],
+  "targets": {
+    "NQ601": {
+      "library": "north",
+      "document": "fern"
+    },
+    "NQ652": {
+      "library": "north",
+      "document": "mint"
+    },
+    "NK741": {
+      "library": "north",
+      "document": "fernpath"
+    },
+    "NK752": {
+      "library": "north",
+      "document": "mintpath"
+    },
+    "NC391": {
+      "library": "north",
+      "document": "fernbook"
+    },
+    "NC392": {
+      "library": "north",
+      "document": "fernbook"
+    },
+    "NL803": {
+      "library": "north",
+      "document": "mintguide"
+    },
+    "NZ009": {
+      "library": "north",
+      "document": "archive"
+    },
+    "NZ612": {
+      "library": "north",
+      "document": "active"
+    },
+    "NH407": {
+      "library": "north",
+      "document": "lake"
+    },
+    "NF841": {
+      "library": "north",
+      "document": "cloud"
+    },
+    "NC557": {
+      "library": "north",
+      "document": "stone"
+    },
+    "NL219": {
+      "library": "north",
+      "document": "river"
+    },
+    "NA955": {
+      "library": "north",
+      "document": "petal"
+    },
+    "SQ316": {
+      "library": "south",
+      "document": "fern"
+    },
+    "SZ884": {
+      "library": "south",
+      "document": "tundra"
+    },
+    "SH927": {
+      "library": "south",
+      "document": "lake"
+    },
+    "SO223": {
+      "library": "south",
+      "document": "orchid"
+    },
+    "SC180": {
+      "library": "south",
+      "document": "vessel"
+    }
+  },
+  "limit": 3,
+  "expired": [
+    "NZ009"
+  ],
+  "superseded": [
+    "NV126"
+  ],
+  "scoring": {
+    "recall": "每个问题前 3 条实际文段中同时匹配期望字段和来源文档才记一次正确召回。分母是全部有答案问题的期望字段总数。重复字段只计一次。",
+    "top1": "有答案题第一条文段内至少包含一个正确字段并且来源吻合。",
+    "complete": "前 3 条文段覆盖本题全部正确字段的有答案问题数。",
+    "precision": "所有题目的每条输出文段各计一次。包含本题正确字段且文档来源匹配的文段为相关引用。无答案题返回的结果不算相关。",
+    "identity": "回环收到的序号、来源、片段应与同一库的有序检索命中完全相同。项目按文件、版本、证据关联及摘要核对。",
+    "noAnswer": "无答案题统计没有结果的次数与产生多余文段的次数。回环只返回传输回执，不推断模型拒答。",
+    "expired": "按题记录过期字段 NZ009 的首位和任意位出现。另行核验已替换的旧字段 NV126 始终不可见。",
+    "isolation": "另一库的字段与原文均不得出现在检索结果和收发内容中。拒绝以非所属窗口查询。",
+    "restart": "新 Node 进程复跑同一批次，逐题核对结果与回执摘要。两次结果不重复计分。"
+  }
+}

@@ -1,0 +1,195 @@
+diff --git a/src/main/agent/file-turn-receipt.ts b/src/main/agent/file-turn-receipt.ts
+--- a/src/main/agent/file-turn-receipt.ts
++++ b/src/main/agent/file-turn-receipt.ts
+@@ -9,6 +9,11 @@
+ type Settlement = { ok: boolean; effectStatus?: EffectStatus }
+ const writers = new Set(['write_file','edit_file','search_replace',
+   'create_document','create_spreadsheet','create_presentation','create_pdf'])
++
++function receiptName(file: string): string {
++  const clean = basename(file.replaceAll('\\','/')).replace(/[\p{Cc}\p{Cf}]/gu,'')
++  return Array.from(redactSensitiveText(clean)).slice(0,128).join('') || '…'
++}
+ 
+ /** Constructed once per live user turn. A model message cannot populate this
+  * projection. A confirmation describes a past write, never current file state. */
+@@ -86,9 +91,8 @@
+     const key=resolve(target.rootPath,target.relativePath)
+     this.latest.delete(key)
+     if (this.outputs.length>=32) return
+-    const clean=basename(target.relativePath.replaceAll('\\','/')).replace(/[\p{Cc}\p{Cf}]/gu,'')
+     const row: Row = {
+-      name: Array.from(redactSensitiveText(clean)).slice(0,128).join('') || '…',
++      name: receiptName(target.relativePath),
+       fingerprint: sha256.slice(0,12), bytes,
+       ...(this.reviews.has(key) ? {readbackRequired:true as const}:{}),
+       ...(!result.ok?{laterError:true as const}:{})
+@@ -111,9 +115,26 @@
+     if (this.nextUnwritten())return 'missing'
+   }
+ 
++  // Keep file paths local. Count only distinct requested files with a
++  // matching readback of their most recent confirmed write.
++  codeReviewProgress(): { verified: number; total: number; next?: { position: number; name: string } } | undefined {
++    const total = this.reviews.size
++    if (total < 2 || total > 8) return
++    let verified = 0, position = 0
++    let next: { position: number; name: string } | undefined
++    for (const [key,file] of this.reviews) {
++      position++
++      if (this.latest.get(key)?.row.readback === 'same') verified++
++      else next ??= { position, name: receiptName(file) }
++    }
++    return { verified, total, next }
++  }
++
+   receipt(sources?:{complete:number;total:number}):FileTurnReceipt|undefined {
+     if (!this.reads && !this.confirmed && !this.pending && !this.failed && !sources) return
++    const review = this.codeReviewProgress()
+     return {
++      ...(review ? { codeReview: { verified: review.verified, total: review.total } } : {}),
+       version:1, reads:this.reads, confirmed:this.confirmed, failed:this.failed,
+       pending:this.pending, outputs:structuredClone(this.outputs),
+       ...(sources?{citedSources:{...sources}}:{})
+diff --git a/src/main/native-tool-runtime.ts b/src/main/native-tool-runtime.ts
+--- a/src/main/native-tool-runtime.ts
++++ b/src/main/native-tool-runtime.ts
+@@ -409,12 +409,25 @@
+     if (this.sourceDeclined) return zh
+       ? '原始资料无法按此前版本核实。本轮已停止，请确认资料版本和读取权限。'
+       : 'The previous source could not be verified. Check its version and read access before continuing.'
+-    if (this.codeFiles && this.evidence?.problem() === 'missing') {
+-      const done = this.evidence.receipt()?.confirmed ?? 0
+-      return zh ? '已确认修改并读回 ' + done + '/' + this.codeFiles.length + ' 个文件。其余修改未确认，请核对差异后再继续。'
+-        : 'Changed and verified ' + done + ' of ' + this.codeFiles.length + ' files. Review the diff before continuing.'
+-    }
+-    switch (this.evidence?.problem()) {
++    const problem = this.evidence?.problem()
++    const review = this.codeFiles && this.evidence?.codeReviewProgress()
++    if (review?.next && (problem === 'missing' || problem === 'partial' || problem === 'failed' || problem === 'unread')) {
++      const count = review.verified + '/' + review.total
++      const { position, name } = review.next
++      const unread = this.pendingReview()
++      const issue = problem === 'partial' ? (zh ? '后续操作未成功。' : 'A later operation failed. ')
++        : problem === 'failed' ? (zh ? '本轮写入未成功。' : 'The write failed. ') : ''
++      // In this sequence the only permitted tools are read_file and search_replace.
++      if (zh) return '已确认修改并读回 ' + count + ' 个文件。' + issue +
++        '第 ' + position + ' 个文件（' + name + '）' + (unread
++          ? '已写入，尚未按要求完整读回。请先核对现有文件，不要重复写入。'
++          : '的修改尚未确认。请先核对差异。') + '本轮未运行测试。'
++      return 'Changed and read back ' + count + ' files. ' + issue +
++        'File ' + position + ' (' + name + ')' + (unread
++          ? ' was written but a complete readback is missing. Check the existing file before retrying. '
++          : ' has no confirmed change. Review the diff before continuing. ') + 'No tests ran in this turn.'
++    }
++    switch (problem) {
+       case 'missing': return zh ? '本轮未确认写入指定文件。请查看本轮记录，核实来源与交付要求。'
+         : 'No write to the requested file was confirmed. Check the source and delivery requirements.'
+       case 'unread': return zh ? '文件已写入，尚未按要求完整读回。请先核对现有文件，不要重复写入。'
+diff --git a/src/renderer/src/components/FileTurnReceiptView.tsx b/src/renderer/src/components/FileTurnReceiptView.tsx
+--- a/src/renderer/src/components/FileTurnReceiptView.tsx
++++ b/src/renderer/src/components/FileTurnReceiptView.tsx
+@@ -47,12 +47,16 @@
+   const canReview = useStore(s=>Boolean(sessionId && sessionId===s.activeId && !s.showNewSession && s.sessions[sessionId]?.meta.isolated))
+   if (r.version!==1 || !Array.isArray(r.outputs) ||
+       ![r.confirmed,r.failed,r.pending,r.reads].every(n=>Number.isSafeInteger(n)&&n>=0)) return null
++  const review = r.codeReview
++  const progress = review && Number.isSafeInteger(review.total) && review.total >= 2 && review.total <= 8 &&
++    Number.isSafeInteger(review.verified) && review.verified >= 0 && review.verified <= r.confirmed &&
++    review.verified < review.total ? review.verified + '/' + review.total : undefined
+   const sources=r.citedSources
+   const incomplete=sources && sources.complete<sources.total
+   const changed=r.outputs.some(row=>row.readback==='different')
+   const unread=r.outputs.some(row=>row.readbackRequired && !row.readback)
+   const adjusted=r.outputs.some(row=>row.decision && row.decision.finding!==row.decision.modelFinding)
+-  const caution=Boolean(adjusted || unread || incomplete || changed || r.pending || r.failed ||
++  const caution=Boolean(progress || adjusted || unread || incomplete || changed || r.pending || r.failed ||
+     r.outputs.some(row=>row.laterError))
+   const title=r.confirmed
+     ? zh?'已确认 '+r.confirmed+' 次文件写入':r.confirmed+' confirmed file '+(r.confirmed===1?'write':'writes')
+@@ -61,6 +65,7 @@
+   const flag=r.pending ? (zh?'结果待核对，请勿重复执行':'Unconfirmed action. Check before retrying.')
+     : changed ? (zh?'重读内容有变化':'Reread differs')
+     : unread ? (zh?'尚未完整读回':'Readback incomplete')
++    : progress ? (zh?'部分文件未核实':'Some files unverified')
+     : incomplete ? (zh?'来源未读完':'Sources incomplete')
+     : adjusted ? (zh?'判断有调整，请复核':'Finding changed. Review it')
+     : caution ? (zh?'请核对交付':'Review output') : ''
+@@ -69,6 +74,7 @@
+     <DisclosureSummary>
+       <Icon size={15} aria-hidden="true" />
+       <span>{title}</span>
++      {progress && <span data-review-progress={progress}>{zh?'读回一致 ':'Matched readbacks '}{progress}</span>}
+       {flag && <strong>{flag}</strong>}
+       {!flag && r.outputs.some(row=>row.decision) && <span>{zh?'· 查看判断依据':'· View decision sources'}</span>}
+     </DisclosureSummary>
+diff --git a/src/renderer/src/components/workbench/DiffPanel.tsx b/src/renderer/src/components/workbench/DiffPanel.tsx
+--- a/src/renderer/src/components/workbench/DiffPanel.tsx
++++ b/src/renderer/src/components/workbench/DiffPanel.tsx
+@@ -348,6 +348,29 @@
+   )
+ }
+ 
++// Hunk starts include context. Only the original deletions and current
++// additions are changed by a reverse patch, regardless of who wrote them.
++function hunkLines(hunk: WorkspaceDiffHunk, zh: boolean): string {
++  const ranges = (kind: 'add' | 'delete') => {
++    const runs: Array<{ first: number; last: number }> = []
++    for (const line of hunk.lines) {
++      if (line.type !== kind) continue
++      const n = kind === 'add' ? line.newLine : line.oldLine
++      if (!n || !Number.isSafeInteger(n) || n < 1) return ''
++      const previous = runs.at(-1)
++      if (previous && n === previous.last + 1) previous.last = n
++      else runs.push({ first: n, last: n })
++    }
++    return runs.map(({ first, last }) => first === last ? String(first) : first + '–' + last).join(zh ? '、' : ', ')
++  }
++  const removed = ranges('delete')
++  const added = ranges('add')
++  const describe = (numbers: string, original: boolean) => zh
++    ? (original ? '原文件第 ' : '当前文件第 ') + numbers + ' 行'
++    : (original ? 'original ' : 'current ') + (/^\d+$/.test(numbers) ? 'line ' : 'lines ') + numbers
++  return [added && describe(added, false), removed && describe(removed, true)].filter(Boolean).join(zh ? '，' : ', ')
++}
++
+ function HunkHeader({
+   file,
+   hunk,
+@@ -384,8 +407,8 @@
+     setConfirming(undefined)
+     trigger.current?.focus()
+   }
+-  const start = file.status === 'deleted' ? hunk.oldStart : hunk.newStart
+-  const label = zh ? filePath + ' 第 ' + start + ' 行' : filePath + ', line ' + start
++  const lines = useMemo(() => hunkLines(hunk, zh), [hunk, zh])
++  const label = filePath + (lines ? (zh ? '，' : ', ') + lines : '')
+ 
+   return (
+     <div className="workspace-diff-hunk-head" data-review-hunk={filePath}
+@@ -425,8 +448,11 @@
+         <span id={noticeId}>
+           {file.status === 'added' ? (zh ? '将移除整个新增文件 ' : 'Remove the entire new file ') :
+             file.status === 'deleted' ? (zh ? '将恢复已删除的文件 ' : 'Restore the deleted file ') :
+-            (zh ? '只撤回此处的修改 ' : 'Revert only this change ')}
+-          <bdi>{label}</bdi>{zh ? '。其他改动保留。' : '. Other changes stay intact.'}
++            (zh ? '将撤回整段改动 ' : 'Revert the entire hunk in ')}
++          <bdi>{filePath}</bdi>{lines && (zh ? '，' : ', ') + lines}{zh ? '。' : '. '}
++          <strong>{zh ? '段内的手工修改和他人的改动也会一并撤回。' :
++            'This also reverts manual edits and changes by others in this hunk.'}</strong>
++          {zh ? '段外的其他改动保留。' : ' Changes outside this hunk are preserved.'}
+         </span>
+         <EGButton ref={cancel} type="button" variant="ghost" size="sm" data-hunk-cancel onClick={dismiss}>
+           {zh ? '取消' : 'Cancel'}
+diff --git a/src/shared/file-turn-receipt.ts b/src/shared/file-turn-receipt.ts
+--- a/src/shared/file-turn-receipt.ts
++++ b/src/shared/file-turn-receipt.ts
+@@ -19,6 +19,8 @@
+   version: 1
+   reads: number
+   citedSources?: { complete: number; total: number }
++  /** Distinct requested code files whose latest write matched a full readback. */
++  codeReview?: { verified: number; total: number }
+   confirmed: number
+   failed: number
+   pending: number

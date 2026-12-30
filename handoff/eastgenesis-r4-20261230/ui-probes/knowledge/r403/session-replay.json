@@ -1,0 +1,103 @@
+{
+  "first": {
+    "accepted": true,
+    "citations": [
+      "[1] 「Exact · notes/exact.md」",
+      "[2] 「Scattered · notes/scattered.md」"
+    ],
+    "sources": [
+      {
+        "docId": "p",
+        "title": "Exact",
+        "source": "notes/exact.md"
+      },
+      {
+        "docId": "s",
+        "title": "Scattered",
+        "source": "notes/scattered.md"
+      }
+    ],
+    "citationSources": [
+      {
+        "docId": "p",
+        "title": "Exact",
+        "source": "notes/exact.md"
+      },
+      {
+        "docId": "s",
+        "title": "Scattered",
+        "source": "notes/scattered.md"
+      }
+    ],
+    "hitCount": 2
+  },
+  "second": {
+    "accepted": true,
+    "citations": [
+      "[1] 「Secondary · notes/second.md」"
+    ],
+    "sources": [
+      {
+        "docId": "s",
+        "title": "Secondary",
+        "source": "notes/second.md"
+      }
+    ],
+    "citationSources": [
+      {
+        "docId": "s",
+        "title": "Secondary",
+        "source": "notes/second.md"
+      }
+    ],
+    "hitCount": 1
+  },
+  "third": {
+    "accepted": true,
+    "citations": [
+      "[1] 「Two passages · notes/chunks.md」",
+      "[2] 「Two passages · notes/chunks.md」"
+    ],
+    "sources": [
+      {
+        "docId": "d",
+        "title": "Two passages",
+        "source": "notes/chunks.md"
+      }
+    ],
+    "citationSources": [
+      {
+        "docId": "d",
+        "title": "Two passages",
+        "source": "notes/chunks.md"
+      },
+      {
+        "docId": "d",
+        "title": "Two passages",
+        "source": "notes/chunks.md"
+      }
+    ],
+    "hitCount": 2
+  },
+  "miss": {
+    "accepted": false,
+    "citations": [],
+    "sources": [],
+    "hitCount": 0
+  },
+  "tally": [
+    [
+      "s",
+      "p",
+      "n"
+    ],
+    [
+      "s"
+    ],
+    [
+      "d"
+    ]
+  ],
+  "dispatches": 3,
+  "firstContext": "[1] alpha beta gamma. verified phrase.\n[2] alpha and gamma or beta. alpha and gamma or beta.\n\n用户问题:alpha beta gamma"
+}

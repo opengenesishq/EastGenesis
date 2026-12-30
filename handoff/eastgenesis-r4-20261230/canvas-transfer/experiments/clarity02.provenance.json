@@ -1,0 +1,26 @@
+{
+  "baseManifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "sha256": "83045ce80be12ce2b166406aeea796fa18b96482ee1d5109960cf93073397ea3",
+  "files": {
+    "src/main/agent/file-turn-receipt.ts": {
+      "base": "b298c0f9b2dccf4ef47a495a36f6f9ab0817629bc15c493fc5cf64a29f8fa349",
+      "isolated": "49508e55a25d6117fbb39db8eaa1884f00f6da8051ef45943f939a57a1f1e10b"
+    },
+    "src/main/native-tool-runtime.ts": {
+      "base": "dcc66aaf233f657b517c2fcc79eadc991ccd17fa6df8b3b2b0b2356df85f916d",
+      "isolated": "3007d0aa5c5894df94b4fc0d5c37df34ea51c95d1777f682be3a4637caf7d478"
+    },
+    "src/renderer/src/components/FileTurnReceiptView.tsx": {
+      "base": "8f0b9cf8be14e52aea30c88fa67a6a3a620378f81ed811e7cbd02c7a75cfb0de",
+      "isolated": "e88f97df55f7731b867fc7a426e7c092cb9618369cff559a693b07b98c5b1a6c"
+    },
+    "src/renderer/src/components/workbench/DiffPanel.tsx": {
+      "base": "c91d836ea329594be0ebb63297a0ed4d7db6968062117b981226bc38764dbaee",
+      "isolated": "d2527540488bdc02e01bf55d1c15c8bd0332ab0f8a2fb289a8fa79c5b6cb3dd3"
+    },
+    "src/shared/file-turn-receipt.ts": {
+      "base": "190ccb9816f684c164c66e9f45f05e66cc5b7d7f8828d3ba2123cbb2e0bee3e9",
+      "isolated": "520adc0a745bddd37b6e05ca31879971f35b43570bfe1c20b082998211ee9c08"
+    }
+  }
+}

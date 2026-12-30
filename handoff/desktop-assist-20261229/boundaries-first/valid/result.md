@@ -1,0 +1,3 @@
+- Two staff members are trained. A third person needs training. [facts.txt]
+- At least two trained staff are needed. No other condition applies. [rule.txt]
+- Requirements not met. A required step is still incomplete. [facts.txt] [rule.txt]

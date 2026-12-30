@@ -1,0 +1,23 @@
+{
+  "scope": "Independent candidate based on R403. Follow-up after the first registered run. New literal source recognition, original answers and tests unchanged. Excluded from initial real-model scoring.",
+  "input": "695b9f268c7670dcb064a72cad6cb1c5d89ef906b6af54b4c72f176327e53937",
+  "output": "0f3ea5b203486b52bbec5239b0e2f1a01d130a36f388797029bb2d646bc08e92",
+  "beforeInput": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "beforeOutput": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "before": {
+    "src/main/agent/context-choice-state.ts": "37ec7b15e8e55bd244b71e8d0c3d7ff17a0edb076dfdda41ed623a2f777b8322",
+    "src/main/agent/context-field-format.ts": "fbb13e6784176d1a84d59bac0b835bd46c8e742dff7c0d1b0e24d4bc440b0b59",
+    "src/main/agent/context-revisions.ts": "2c44fc8467e538e052b3cdde3719892df0af5c52c1adb3eab4efd7a2b48e63fa",
+    "src/main/agent/context-source-quotes.ts": "d90273c3893aafb4688cb742d32dc73076208fea8ae13540ed11066abcf49bac"
+  },
+  "after": {
+    "src/main/agent/context-choice-state.ts": "258b58a4c4b8cc87e01e2183cdad98aaa385b9f05406241a7757fadabe10a180",
+    "src/main/agent/context-field-format.ts": "a52a5463efc128c7624d74026c96c5d01fd074987f88d10c3dd919775ec7ad97",
+    "src/main/agent/context-revisions.ts": "85752e2ae502e82ef281fdca7b6f6c505656625093137ccd5de3becb6422e14a",
+    "src/main/agent/context-source-quotes.ts": "c8d6306259c3a1d5f92010d66f5bd0d7e6407533f088c97d2178a559490ea5c0"
+  },
+  "inputCount": 2238,
+  "outputs": 184,
+  "patch": "758bf89bd31cc6ac6c739acde98731532d6e71a7670f3782bc3e05c66d22a3f9",
+  "build": 0
+}

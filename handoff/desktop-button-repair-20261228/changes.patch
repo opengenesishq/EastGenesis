@@ -1,0 +1,2910 @@
+--- /dev/null
++++ b/scripts/desktop-button-controls-required.mjs
+@@ -0,0 +1,140 @@
++// node scripts/desktop-button-controls-required.mjs [new-report.json]
++// Offline button regression using the application's React components and CSS.
++import assert from 'node:assert/strict'
++import { writeFileSync } from 'node:fs'
++import { fileURLToPath } from 'node:url'
++import { build } from 'esbuild'
++import puppeteer from 'puppeteer-core'
++
++const icons = { more: 16, refresh: 14, copy: 14, check: 14, edit: 14, run: 14, stop: 14, loading: 14, close: 15, closePanel: 16, remove: 14 }
++const fixture = `
++  import { createRoot } from 'react-dom/client'
++  import { EGActionIcon, EGButton } from './src/renderer/src/design-system'
++  window.clicks = []
++  const track = event => window.clicks.push(event.currentTarget.id)
++  createRoot(document.getElementById('root')).render(
++    <section className="desktop-settings">
++      <div className="provider-webdav-head">
++        <EGButton id="cancel" variant="ghost" size="sm" className="btn btn-sm btn-ghost">取消</EGButton>
++      </div>
++      <EGButton id="clean" variant="ghost" size="sm">取消</EGButton>
++      <EGButton id="danger" variant="danger" size="sm" className="btn btn-sm btn-danger">删除</EGButton>
++      <EGButton id="plain" bare className="btn btn-sm">取消</EGButton>
++      <button id="native" type="button" className="btn btn-sm">取消</button>
++      {Object.keys(${JSON.stringify(icons)}).map(name =>
++        <EGButton key={name} id={name} variant="text" className={name === 'copy' ? 'copy-button' : name === 'edit' ? 'message-action-button' : 'icon-btn'}
++          size={name === 'closePanel' ? 'md' : 'sm'} aria-label={name}
++          icon={<EGActionIcon name={name} />} onClick={track} />)}
++      <EGButton id="busy" size="sm" variant="ghost" loading onClick={track}>等待</EGButton>
++      <EGButton id="locked" disabled onClick={track}>禁用</EGButton>
++      <EGButton id="inactive" aria-disabled="true" onClick={track}>不可用</EGButton>
++    </section>
++  )
++`
++const bundle = async contents => (await build({
++  stdin: { contents, resolveDir: fileURLToPath(new URL('../', import.meta.url)), loader: 'tsx' },
++  bundle: true, jsx: 'automatic', outfile: 'buttons.js', write: false, define: { 'process.env.NODE_ENV': '"development"' }
++})).outputFiles
++const product = await bundle(fixture)
++const sheets = await bundle(`
++  import './src/renderer/src/styles.css'
++  import './src/renderer/src/components/codex-desktop-shell.css'
++  import './src/renderer/src/components/settings/desktop-settings.css'
++  import './src/renderer/src/components/settings/settings-layout.css'
++  import './src/renderer/src/components/routines/routine-editor.css'
++`)
++const css = files => files.find(f => f.path.endsWith('.css')).text
++const browser = await puppeteer.launch({
++  ...(process.env.EG_CHROME ? { executablePath: process.env.EG_CHROME } : { channel: 'chrome' }),
++  headless: true, args: ['--disable-background-networking', '--disable-sync', '--no-first-run']
++})
++const report = { browser: await browser.version(), cases: [], errors: [] }
++try {
++  for (const designFirst of [false, true]) {
++    const page = await browser.newPage()
++    await page.setOfflineMode(true)
++    page.on('pageerror', error => report.errors.push(error.message))
++    page.on('console', msg => { if (['warning', 'error'].includes(msg.type())) report.errors.push(msg.text()) })
++    await page.setContent('<!doctype html><html lang="zh-CN"><body><main id="root" class="caogen-desktop-shell"></main></body></html>')
++    for (const files of designFirst ? [product, sheets] : [sheets, product]) await page.addStyleTag({ content: css(files) })
++    await page.addStyleTag({ content: '#root, #root section { display:block; padding:16px } #root button { transition:none }' })
++    await page.addScriptTag({ content: product.find(f => f.path.endsWith('.js')).text })
++    await page.waitForSelector('#cancel')
++    const cdp = await page.createCDPSession()
++    const emulate = (motion, colors) => cdp.send('Emulation.setEmulatedMedia', { features: [
++      { name: 'prefers-reduced-motion', value: motion }, { name: 'forced-colors', value: colors }
++    ] })
++    const sample = selector => page.$eval(selector, el => {
++      const box = el.getBoundingClientRect(), style = getComputedStyle(el)
++      const label = getComputedStyle(el.querySelector('.eg-btn__label') || el)
++      // A rotating loader's transformed bounding box grows as it turns. Measure its CSS viewport.
++      const svg = el.querySelector('svg')
++      const viewport = svg && getComputedStyle(svg)
++      return {
++        width: box.width, height: box.height, radius: style.borderRadius, color: label.color,
++        size: label.fontSize, background: style.backgroundColor, border: style.border,
++        icon: viewport && [parseFloat(viewport.width), parseFloat(viewport.height), viewport.strokeWidth],
++        outline: style.outlineStyle, shadow: style.boxShadow, disabled: el.disabled
++      }
++    })
++    for (const theme of ['light', 'dark']) for (const density of ['comfortable', 'compact']) {
++      await emulate('no-preference', 'none')
++      await page.mouse.move(1, 1)
++      await page.evaluate(({ theme, density }) => {
++        Object.assign(document.documentElement.dataset, { theme, density })
++        window.clicks = []
++        document.activeElement.blur()
++      }, { theme, density })
++      const sizes = {}
++      for (const [name, pixels] of Object.entries(icons)) {
++        const s = await sample('#' + name)
++        const side = name === 'closePanel' && density === 'comfortable' ? 32 : 28
++        assert.deepEqual([s.width, s.height, s.radius, ...s.icon], [side, side, '8px', pixels, pixels, '2px'], name)
++        sizes[name] = [side, pixels]
++      }
++      assert.deepEqual(await sample('#plain'), await sample('#native'))
++      assert.deepEqual(await sample('#cancel'), await sample('#clean'))
++      await page.hover('#clean')
++      const hover = await sample('#clean')
++      await page.hover('#cancel')
++      assert.deepEqual(await sample('#cancel'), hover)
++      await page.hover('#danger')
++      const danger = await sample('#danger')
++      assert.equal(danger.color, 'rgb(255, 255, 255)')
++      assert.equal(danger.height, 28)
++      await page.hover('#more')
++      const more = await sample('#more')
++      for (const action of ['close', 'edit', 'copy']) {
++        await page.hover('#' + action)
++        assert.equal((await sample('#' + action)).background, more.background)
++      }
++      assert.notEqual(more.background, 'rgba(0, 0, 0, 0)')
++      await page.click('#more')
++      for (const id of ['busy', 'locked', 'inactive']) {
++        assert.equal((await sample('#' + id)).disabled, true)
++        await page.click('#' + id)
++      }
++      assert.deepEqual(await page.evaluate(() => window.clicks), ['more'])
++      await page.focus('#clean')
++      await page.keyboard.press('Tab')
++      assert.equal(await page.evaluate(() => document.activeElement.id), 'danger')
++      const focus = await sample('#danger')
++      assert.equal(focus.outline, 'none')
++      assert.notEqual(focus.shadow, 'none')
++      const animation = () => page.$eval('#loading svg', icon => getComputedStyle(icon).animationName)
++      assert.notEqual(await animation(), 'none')
++      await emulate('reduce', 'active')
++      assert.equal(await animation(), 'none')
++      const forced = await sample('#danger')
++      assert.equal(forced.outline, 'solid')
++      assert.equal(forced.shadow, 'none')
++      report.cases.push({ designFirst, theme, density, sizes, hover, danger, more, focus, forced })
++    }
++    await page.close()
++  }
++  assert.deepEqual(report.errors, [])
++  if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2) + '\n', { flag: 'wx' })
++  console.log('PASS', report.cases.length, 'theme/density/cascade cases,', Object.keys(icons).length, 'actions, disabled, focus, forced colors and reduced motion')
++} finally {
++  await browser.close()
++}
+--- a/src/renderer/src/components/ChatHeaderIcons.tsx
++++ b/src/renderer/src/components/ChatHeaderIcons.tsx
+@@ -1,54 +1,43 @@
+ import {
++  Activity,
++  Bell,
+   Bookmark,
+   Building2,
+   Clock3,
++  Coins,
+   Film,
+   FileSearch,
+   Files,
+   FolderKanban,
+   GitBranch,
+   Globe2,
++  History,
+   LayoutGrid,
+   Lightbulb,
+   ListTree,
+   Network,
+   Puzzle,
+   RotateCcw,
++  Search,
+   Settings,
+   SlidersHorizontal,
+   SquarePen,
+   SquareTerminal,
++  UserRound,
+   ZoomIn,
+   ZoomOut,
+   type LucideIcon
+ } from 'lucide-react'
+ 
+-export type HeaderIconName =
+-  | 'compose'
+-  | 'project'
+-  | 'video'
+-  | 'office'
+-  | 'recovery'
+-  | 'settings'
+-  | 'summary'
+-  | 'tools'
+-  | 'review'
+-  | 'worktree'
+-  | 'subagents'
+-  | 'files'
+-  | 'plugins'
+-  | 'routines'
+-  | 'suggestions'
+-  | 'memory'
+-  | 'browser'
+-  | 'terminal'
+-  | 'zoomOut'
+-  | 'zoomReset'
+-  | 'zoomIn'
+-  | 'density'
+-
+-const ICONS: Record<HeaderIconName, LucideIcon> = {
++const ICONS = {
+   compose: SquarePen,
++  activity: Bell,
++  history: History,
++  search: Search,
++  profile: UserRound,
++  usage: Coins,
++  status: Activity,
++  modelSettings: SlidersHorizontal,
+   project: FolderKanban,
+   video: Film,
+   office: Building2,
+@@ -70,7 +59,9 @@
+   zoomReset: RotateCcw,
+   zoomIn: ZoomIn,
+   density: SlidersHorizontal
+-}
++} satisfies Record<string, LucideIcon>
++
++export type HeaderIconName = keyof typeof ICONS
+ 
+ export function HeaderIcon({ name }: { name: HeaderIconName }): React.JSX.Element {
+   const Icon = ICONS[name]
+--- a/src/renderer/src/components/ChatView.tsx
++++ b/src/renderer/src/components/ChatView.tsx
+@@ -1,6 +1,5 @@
+-import { EGButton } from '../design-system'
++import { EGActionIcon, EGButton } from '../design-system'
+ import './conversation-layout.css'
+-import { Ellipsis, X } from 'lucide-react'
+ import { createPortal } from 'react-dom'
+ import { useKeyLayer } from '../hooks/use-focus-trap'
+ import { taskDisplayTitle } from './experience/task-display'
+@@ -244,7 +243,7 @@
+       <div className="chat-controls no-drag">
+         <EGButton variant="ghost" size="sm" type="button" className={`btn btn-ghost btn-sm${activePanelId === 'sources' ? ' active' : ''}`} data-task-sources-launcher aria-pressed={activePanelId === 'sources'} title={zh ? '任务资料与来源' : 'Task materials and sources'} onClick={() => activePanelId === 'sources' ? closePanel() : openPanel('sources')}>{zh ? '资料' : 'Sources'}</EGButton>
+         <div className="header-more" ref={moreRef}>
+-          <EGButton variant="text" size="sm" icon={<Ellipsis size={17} />}
++          <EGButton variant="text" size="sm" icon={<EGActionIcon name="more" />}
+             ref={find.openerRef}
+             type="button"
+             className={`icon-btn ${moreOpen ? 'icon-btn-active' : ''}`}
+@@ -326,7 +325,7 @@
+               <div className="header-more-separator" role="separator" />
+               <EGButton bare type="button" className="header-more-item" role="menuitem"
+                 onClick={() => { setMoreOpen(false); void closeSession(activeId) }}>
+-                <X size={15} aria-hidden="true" /><span>{t('closeSession')}</span>
++                <EGActionIcon name="close" /><span>{t('closeSession')}</span>
+               </EGButton>
+             </div>
+           )}
+--- a/src/renderer/src/components/CopyButton.tsx
++++ b/src/renderer/src/components/CopyButton.tsx
+@@ -1,6 +1,5 @@
+-import { EGButton } from '../design-system'
++import { EGActionIcon, EGButton } from '../design-system'
+ import { useEffect, useRef, useState } from 'react'
+-import { Check, Copy } from 'lucide-react'
+ import { useT } from '../i18n'
+ 
+ export default function CopyButton({
+@@ -36,7 +35,7 @@
+   }
+ 
+   return (
+-    <EGButton variant="text" size="sm" icon={state === 'copied' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
++    <EGButton variant="text" size="sm" icon={<EGActionIcon name={state === 'copied' ? 'check' : 'copy'} />}
+       type="button"
+       className={`copy-button ${className}`.trim()}
+       aria-label={label}
+--- a/src/renderer/src/components/DocumentAttachmentTray.tsx
++++ b/src/renderer/src/components/DocumentAttachmentTray.tsx
+@@ -1,5 +1,5 @@
+-import { EGButton } from '../design-system'
+-import { FileText, X } from 'lucide-react'
++import { EGActionIcon, EGButton } from '../design-system'
++import { FileText } from 'lucide-react'
+ import type { DocumentAttachmentView } from '../../../shared/types'
+ import { useT } from '../i18n'
+ 
+@@ -38,7 +38,7 @@
+               )}
+             </span>
+           </span>
+-          <EGButton variant="text" size="sm" icon={<X size={15} aria-hidden="true" />}
++          <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />}
+             type="button"
+             className="document-attachment-remove"
+             onClick={() => onRemove(attachment.id)}
+--- a/src/renderer/src/components/ImageAttachmentTray.tsx
++++ b/src/renderer/src/components/ImageAttachmentTray.tsx
+@@ -1,5 +1,4 @@
+-import { X } from 'lucide-react'
+-import { EGButton } from '../design-system'
++import { EGActionIcon, EGButton } from '../design-system'
+ import { useT } from '../i18n'
+ import { useStore } from '../store'
+ 
+@@ -104,7 +103,7 @@
+               </EGButton>
+             )}
+             {onRemove && (
+-              <EGButton variant="text" size="sm" icon={<X size={15} aria-hidden="true" />}
++              <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />}
+                 type="button"
+                 className="image-attachment-remove"
+                 onClick={() => onRemove(attachment.id, attachment)}
+--- a/src/renderer/src/components/MessageItem.tsx
++++ b/src/renderer/src/components/MessageItem.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGTextarea } from '../design-system'
++import { EGActionIcon, EGButton, EGTextarea } from '../design-system'
+ import { memo, Suspense, lazy, useEffect, useState } from 'react'
+-import { ArrowUp, GitBranch, Pencil, RefreshCw, X } from 'lucide-react'
++import { ArrowUp, GitBranch } from 'lucide-react'
+ import type { ChatItem, ToolResultInfo } from '../store'
+ import { useStore } from '../store'
+ import { matchesDesktopShortcut } from '../desktop-keyboard'
+@@ -126,7 +126,7 @@
+               />
+               <div className="message-edit-actions">
+                 {rewind}
+-                <EGButton variant="text" size="sm" icon={<X size={15} aria-hidden="true" />}
++                <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />}
+                   type="button"
+                   className="message-action-button"
+                   aria-label={t('cancel')}
+@@ -173,7 +173,7 @@
+                 />
+               )}
+               {revision?.kind === 'edit' && onRevise && (
+-                <EGButton variant="text" size="sm" icon={<Pencil size={14} aria-hidden="true" />}
++                <EGButton variant="text" size="sm" icon={<EGActionIcon name="edit" />}
+                   type="button"
+                   className="message-action-button"
+                   data-message-action="edit"
+@@ -231,10 +231,11 @@
+           })}
+           <div className="message-actions">
+             {revision?.kind === 'regenerate' && onRevise && (
+-              <EGButton variant="text" size="sm" icon={<RefreshCw size={14} className={busy ? 'message-action-spin' : undefined} aria-hidden="true" />}
++              <EGButton variant="text" size="sm" icon={<EGActionIcon name={busy ? 'loading' : 'refresh'} />}
+                 type="button"
+                 className="message-action-button"
+                 data-message-action="regenerate"
++                aria-busy={busy}
+                 aria-label={t('regenerateResponse')}
+                 title={t('regenerateResponse')}
+                 disabled={busy}
+--- a/src/renderer/src/components/ProviderAdvancedConfigEditor.tsx
++++ b/src/renderer/src/components/ProviderAdvancedConfigEditor.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useMemo, useState } from 'react'
+-import { Download, Plus, RefreshCw, Trash2 } from 'lucide-react'
++import { Download, Plus } from 'lucide-react'
+ import type {
+   EngineKind,
+   ProviderAdvancedConfig,
+@@ -13,7 +13,7 @@
+   syncDiscoveredModelProfiles
+ } from '../../../shared/provider-pricing-catalog'
+ import { useT } from '../i18n'
+-import { EGButton, EGCheck, EGInput, EGSelect, EGTextarea } from '../design-system'
++import { EGActionIcon, EGButton, EGCheck, EGInput, EGSelect, EGTextarea } from '../design-system'
+ import ProviderAnthropicRuntimeSection from './ProviderAnthropicRuntimeSection'
+ import ProviderGeminiRuntimeSection from './ProviderGeminiRuntimeSection'
+ import ProviderMediaModelFields from './ProviderMediaModelFields'
+@@ -380,7 +380,7 @@
+           <div className="field-hint">{t('providerModelProfilesSummary', { profiles: models.length, discovered: availableModelCount })}</div>
+         </div>
+         <div className="provider-model-actions">
+-          <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" icon={<RefreshCw size={14} />} onClick={onSync} disabled={availableModelCount === 0} title={t('providerSyncModelsTitle')}>
++          <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" icon={<EGActionIcon name="refresh" />} onClick={onSync} disabled={availableModelCount === 0} title={t('providerSyncModelsTitle')}>
+             {t('providerSyncModels')}
+           </EGButton>
+           <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" icon={<Download size={14} />} onClick={onImport} disabled={catalogBusy} title={t('providerImportPricingTitle')}>
+@@ -404,7 +404,7 @@
+           <div className="provider-advanced-row">
+             <EGInput bare className="input" aria-label={t('providerModelId')} value={model.model} onChange={(event) => update((draft) => updateModel(draft, index, { model: event.target.value }))} placeholder="model id" />
+             <EGInput bare className="input" aria-label={t('providerModelDisplayName')} value={model.displayName ?? ''} onChange={(event) => update((draft) => updateModel(draft, index, { displayName: event.target.value || undefined }))} placeholder={t('providerModelDisplayName')} />
+-            <EGButton variant="danger" size="sm" type="button" icon={<Trash2 size={14} />} className="btn btn-ghost btn-icon-sm" aria-label={t('providerRemoveModel')} title={t('providerRemoveModel')} onClick={() => update((draft) => removeAt(draft, 'modelProfiles', index))} />
++            <EGButton variant="danger" size="sm" type="button" icon={<EGActionIcon name="remove" />} className="btn btn-ghost btn-icon-sm" aria-label={t('providerRemoveModel')} title={t('providerRemoveModel')} onClick={() => update((draft) => removeAt(draft, 'modelProfiles', index))} />
+           </div>
+           <div className="provider-advanced-row">
+             <EGInput bare className="input" aria-label={t('providerModelAliases')} value={(model.aliases ?? []).join(', ')} onChange={(event) => update((draft) => updateModel(draft, index, { aliases: splitList(event.target.value) }))} placeholder={t('providerModelAliasesPlaceholder')} />
+@@ -513,7 +513,7 @@
+       <div className="provider-advanced-section-title">
+         <div><strong>{t('providerBillingQueryTitle')}</strong><div className="field-hint">{t('providerBillingQueryHint')}</div></div>
+         <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" onClick={() => update((draft) => { delete draft.billingQuery })}>
+-          <Trash2 size={14} aria-hidden="true" /> {t('providerBillingQueryClear')}
++          <EGActionIcon name="remove" /> {t('providerBillingQueryClear')}
+         </EGButton>
+       </div>
+       <div className="provider-advanced-row">
+--- a/src/renderer/src/components/SettingsModal.tsx
++++ b/src/renderer/src/components/SettingsModal.tsx
+@@ -18,14 +18,13 @@
+   Search,
+   Settings2,
+   ShieldCheck,
+-  Sparkles,
+-  X
++  Sparkles
+ } from 'lucide-react'
+ import type { LucideIcon } from 'lucide-react'
+ import { DRIVE_MODE_OPTIONS, modelOptionsForProvider, PERMISSION_OPTIONS, STRATEGY_OPTIONS, useStore } from '../store'
+ import type { SettingsTab } from '../store/settings-navigation'
+ import { useT } from '../i18n'
+-import { EGButton, EGCheck, EGInput, EGSelect } from '../design-system'
++import { EGActionIcon, EGButton, EGCheck, EGInput, EGSelect } from '../design-system'
+ import { AUTO_MODEL } from '../../../shared/types'
+ import { validateDesktopShortcuts } from '../../../shared/desktop-shortcuts'
+ import GitPreferences from './settings/GitPreferences'
+@@ -564,7 +563,7 @@
+                   type="button"
+                   variant="text"
+                   size="sm"
+-                  icon={<X size={13} />}
++                  icon={<EGActionIcon name="close" />}
+                   className="settings-search-clear"
+                   aria-label={t('clearSearch')}
+                   title={t('clearSearch')}
+@@ -582,7 +581,7 @@
+                     <EGButton
+                       type="button"
+                       variant="text"
+-                      icon={<tb.icon size={14} />}
++                      icon={<tb.icon size={16} strokeWidth={1.8} />}
+                       key={tb.id}
+                       data-settings-tab={tb.id}
+                       className={`settings-tab ${tab === tb.id ? 'active' : ''}`}
+@@ -1205,8 +1204,8 @@
+                                 type="button"
+                                 variant="danger"
+                                 size="sm"
+-                                icon={<X size={14} />}
+-                                className="btn btn-ghost btn-sm permission-rule-delete"
++                                icon={<EGActionIcon name="remove" />}
++                                className="permission-rule-delete"
+                                 title={t('permissionRuleDelete')}
+                                 aria-label={t('permissionRuleDelete')}
+                                 onClick={() => deletePermissionRule(rule.id)}
+--- a/src/renderer/src/components/Sidebar.tsx
++++ b/src/renderer/src/components/Sidebar.tsx
+@@ -1,8 +1,8 @@
+ import SidebarTaskList from './SidebarTaskList'
+ import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+ import type * as React from 'react'
+-import { Bell, Ellipsis, History, Search } from 'lucide-react'
+-import { EGButton, EGInput } from '../design-system'
++import { History, Search } from 'lucide-react'
++import { EGActionIcon, EGButton, EGInput } from '../design-system'
+ import { useKeyLayer } from '../hooks/use-focus-trap'
+ import { desktopShortcutPlatform } from '../desktop-keyboard'
+ import { formatShortcut, shortcutFor } from '../../../shared/desktop-shortcuts'
+@@ -20,6 +20,7 @@
+ import { isTaskSnapshotRecoverable } from './TaskRecoveryItem'
+ import { useSidebarResize } from './useSidebarResize'
+ import { DisclosureChevron } from './DisclosureChevron'
++import { HeaderIcon } from './ChatHeaderIcons'
+ import SidebarPrimaryAction from './SidebarPrimaryAction'
+ import SidebarFooter from './SidebarFooter'
+ import { restoreComposerFocus } from './SidebarControls'
+@@ -430,7 +431,7 @@
+           title={`${title} · ${hint} · ${detail}`}>
+           {active
+             ? <span className={`status-dot status-${entry.meta.status}`} title={hint} />
+-            : <History size={14} className="history-icon" aria-hidden="true" />}
++            : <History size={14} strokeWidth={1.8} className="history-icon" aria-hidden="true" />}
+           <span className="session-card-body">
+             <span className="session-card-title">
+               {activityForSession(activitySnapshot, entry.id)?.unread && <span className="sidebar-unread-dot" title={language === 'zh' ? '未读' : 'Unread'}>●</span>}
+@@ -443,12 +444,11 @@
+             {language === 'zh' ? '待确认' : 'Pending'} {pending}
+           </span>}
+         </EGButton>
+-        <EGButton bare type="button" className="session-action session-card-more" title={t('moreActions')}
++        <EGButton variant="text" size="sm" icon={<EGActionIcon name="more" />}
++          type="button" className="session-card-more" title={t('moreActions')}
+           aria-label={`${t('moreActions')} · ${title}`} aria-haspopup="menu"
+           aria-expanded={menu?.entry.kind === entry.kind && menu.entry.id === entry.id}
+-          onClick={(event) => showButtonMenu(event, entry)}>
+-          <Ellipsis size={16} aria-hidden="true" />
+-        </EGButton>
++          onClick={(event) => showButtonMenu(event, entry)} />
+       </div>
+     )
+   }
+@@ -458,7 +458,7 @@
+     return (
+       <EGButton bare key={result.sdkSessionId} type="button" className="session-card search-hit-card"
+         title={t('resumeSessionTitle', { cwd: result.cwd })} onClick={() => void openSearchResult(result)}>
+-        <Search className="history-icon" size={14} aria-hidden="true" />
++        <Search className="history-icon" size={14} strokeWidth={1.8} aria-hidden="true" />
+         <span className="session-card-body"><span className="session-card-title">{result.title}</span><span className="search-hit-snippet">{first ? highlightSnippet(first.snippet, query.trim()) : result.note}</span></span>
+       </EGButton>
+     )
+@@ -492,7 +492,7 @@
+             useActivityStore.getState().setVisible(true)
+             finishNavigation()
+           }}>
+-          <Bell size={16} aria-hidden="true" /><span>{language === 'zh' ? '活动' : 'Activity'}</span>
++          <HeaderIcon name="activity" /><span>{language === 'zh' ? '活动' : 'Activity'}</span>
+           {Boolean(activitySnapshot?.unreadCount) && <strong className="sidebar-nav-badge">{activitySnapshot!.unreadCount}</strong>}
+         </EGButton>
+         {recoveryCount > 0 && <EGButton bare type="button" className={`sidebar-nav-item sidebar-recovery ${showTaskRecovery ? 'is-active' : ''}`}
+@@ -501,7 +501,7 @@
+             finishNavigation()
+             setShowTaskRecovery(true)
+           }}>
+-          <History size={16} aria-hidden="true" /><span>{t('recoveryCenter')}</span><strong className="sidebar-nav-badge">{recoveryCount}</strong>
++          <HeaderIcon name="history" /><span>{t('recoveryCenter')}</span><strong className="sidebar-nav-badge">{recoveryCount}</strong>
+         </EGButton>}
+       </nav>
+ 
+@@ -509,7 +509,7 @@
+         <span>{language === 'zh' ? '最近会话' : 'Recent conversations'}</span>
+         <EGButton ref={searchTrigger} variant="text" className="sidebar-header-action no-drag"
+           aria-label={searchPlaceholder} aria-expanded={searchVisible} aria-controls="sidebar-search"
+-          title={searchHint} onClick={searchVisible ? closeSearch : openSearch} icon={<Search size={16} strokeWidth={1.8} />} />
++          title={searchHint} onClick={searchVisible ? closeSearch : openSearch} icon={<HeaderIcon name="search" />} />
+       </div>
+       <div className={`sidebar-search-wrap${searchVisible ? ' is-open' : ''}`} hidden={!searchVisible}>
+         <EGInput ref={searchRef} type="search" id="sidebar-search" inputClassName="sidebar-search"
+--- a/src/renderer/src/components/SidebarFooter.tsx
++++ b/src/renderer/src/components/SidebarFooter.tsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useRef, useState } from 'react'
+ import type * as React from 'react'
+-import { Activity, Coins, Settings, UserRound } from 'lucide-react'
+ import { EGButton } from '../design-system'
++import { HeaderIcon } from './ChatHeaderIcons'
+ import type { AppSettings } from '../../../shared/types'
+ import { useT } from '../i18n'
+ import { normalizeDesktopPersonalization } from '../../../shared/desktop-personalization'
+@@ -59,7 +59,7 @@
+       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
+       <EGButton bare type="button" className="sidebar-nav-item sidebar-settings" data-sidebar-action="settings"
+         aria-label={settingsLabel} title={shortcut ? `${settingsLabel} (${shortcut})` : settingsLabel} onClick={() => openSettings('general')}>
+-        <Settings size={16} aria-hidden="true" /><span>{settingsLabel}</span>
++        <HeaderIcon name="settings" /><span>{settingsLabel}</span>
+         {shortcut && <kbd>{shortcut}</kbd>}
+       </EGButton>
+       <EGButton bare
+@@ -77,9 +77,9 @@
+       </EGButton>
+       {open && <section className="sidebar-personal-menu" id="sidebar-personal-menu" aria-label={zh ? '个人工作区' : 'Personal workspace'}>
+         <div className="sidebar-personal-identity">{brandMark}<span><strong title={profileName}>{profileName}</strong><small>{zh ? 'EastGenesis · 本地' : 'EastGenesis · Local'}</small></span></div>
+-        <EGButton bare type="button" className="sidebar-nav-item" data-sidebar-action="local-profile" onClick={() => openSettings('profile')}><UserRound size={16} aria-hidden="true" /><span>{zh ? '编辑本地个人资料' : 'Edit local profile'}</span></EGButton>
+-        <EGButton bare type="button" className="sidebar-nav-item" data-sidebar-action="usage" onClick={() => openSettings('usage')}><Coins size={16} aria-hidden="true" /><span>{zh ? '使用情况与费用' : 'Usage & costs'}</span></EGButton>
+-        <EGButton bare type="button" className="sidebar-nav-item" data-sidebar-action="status" onClick={() => openSettings('status')}><Activity size={16} aria-hidden="true" /><span>{zh ? '状态' : 'Status'}</span></EGButton>
++        <EGButton bare type="button" className="sidebar-nav-item" data-sidebar-action="local-profile" onClick={() => openSettings('profile')}><HeaderIcon name="profile" /><span>{zh ? '编辑本地个人资料' : 'Edit local profile'}</span></EGButton>
++        <EGButton bare type="button" className="sidebar-nav-item" data-sidebar-action="usage" onClick={() => openSettings('usage')}><HeaderIcon name="usage" /><span>{zh ? '使用情况与费用' : 'Usage & costs'}</span></EGButton>
++        <EGButton bare type="button" className="sidebar-nav-item" data-sidebar-action="status" onClick={() => openSettings('status')}><HeaderIcon name="status" /><span>{zh ? '状态' : 'Status'}</span></EGButton>
+       </section>}
+     </div>
+   )
+--- a/src/renderer/src/components/TaskRecoveryModal.tsx
++++ b/src/renderer/src/components/TaskRecoveryModal.tsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+-import { Ban, CircleAlert, CirclePause, Play, RotateCcw, X } from 'lucide-react'
+-import { EGButton, EGNotice } from '../design-system'
++import { Ban, CircleAlert, CirclePause, Play, RotateCcw } from 'lucide-react'
++import { EGActionIcon, EGButton, EGNotice } from '../design-system'
+ import { useKeyLayer } from '../hooks/use-focus-trap'
+ import './desktop-action-surfaces.css'
+ import type { LucideIcon } from 'lucide-react'
+@@ -229,7 +229,7 @@
+         <EGButton
+           ref={closeButton}
+           variant="text"
+-          icon={<X size={16} />}
++          icon={<EGActionIcon name="closePanel" />}
+           className="task-recovery-drawer-close"
+           aria-label={labels.close}
+           title={labels.close}
+--- a/src/renderer/src/components/VoiceDraftInput.tsx
++++ b/src/renderer/src/components/VoiceDraftInput.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGTextarea } from '../design-system'
++import { EGActionIcon, EGButton, EGTextarea } from '../design-system'
+ import { useEffect, useRef, useState } from 'react'
+-import { Mic, Square, X, RotateCcw, Settings2 } from 'lucide-react'
++import { Mic, Square, RotateCcw, Settings2 } from 'lucide-react'
+ import type { VoiceDraftApi, VoiceInputPreparation } from '../../../shared/voice-input-types'
+ import { VOICE_INPUT_MAX_BYTES, VOICE_INPUT_MAX_DURATION_MS } from '../../../shared/voice-input-types'
+ import './voice-draft-input.css'
+@@ -149,7 +149,7 @@
+     <EGButton variant="text" size="sm" icon={<Mic size={16} />} type="button" className="btn btn-ghost btn-icon-sm" data-voice-start disabled={disabled}
+       title={tr('听写到草稿', 'Dictate into draft')} aria-label={tr('听写到草稿', 'Dictate into draft')} aria-expanded={open} onClick={() => { if (open) reset(true); else void start() }} />
+     {open && <section className="voice-draft-panel" data-voice-phase={phase} role="region" aria-label={tr('语音输入到当前草稿', 'Voice input for the current draft')}>
+-      <header><strong>{tr('语音输入', 'Voice input')}</strong><EGButton variant="text" size="sm" icon={<X size={15} />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={tr('关闭语音输入', 'Close voice input')} data-voice-close onClick={() => reset(true)} /></header>
++      <header><strong>{tr('语音输入', 'Voice input')}</strong><EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={tr('关闭语音输入', 'Close voice input')} data-voice-close onClick={() => reset(true)} /></header>
+       {preparation && <p className="voice-draft-target">{preparation.providerName} · {preparation.model}</p>}
+       <p className="voice-draft-hint">{tr('转写后先预览，确认插入当前草稿；发送由你操作。', 'Preview and insert the transcription into your draft. You choose when to send.')}</p>
+       {phase === 'starting' && <p role="status">{tr('正在准备麦克风…', 'Preparing microphone…')}</p>}
+--- a/src/renderer/src/components/WelcomeView.tsx
++++ b/src/renderer/src/components/WelcomeView.tsx
+@@ -1,6 +1,7 @@
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+-import { ChevronDown, SlidersHorizontal } from 'lucide-react'
++import { ChevronDown } from 'lucide-react'
+ import { EGButton, EGSelect, EGTextarea } from '../design-system'
++import { HeaderIcon } from './ChatHeaderIcons'
+ import ComposerAction from './composer/ComposerAction'
+ import ComposerMenu from './composer/ComposerMenu'
+ import './composer/desktop-composer.css'
+@@ -383,7 +384,7 @@
+       </div>
+       {computeAvailable && <EGButton variant="ghost" className="welcome-advanced-trigger"
+         aria-label={zh ? '打开模型设置' : 'Open model settings'} title={zh ? '模型与连接设置' : 'Model and connection settings'}
+-        onClick={onOpenSettings} icon={<SlidersHorizontal size={16} />} />}
++        onClick={onOpenSettings} icon={<HeaderIcon name="modelSettings" />} />}
+       <VoiceDraftInput contextId={voiceDraftId.current} disabled={actions.busy}
+         onOpenSettings={() => useStore.getState().setShowSettings(true, 'voice')}
+         onInsert={transcript => {
+--- a/src/renderer/src/components/codex-desktop-shell.css
++++ b/src/renderer/src/components/codex-desktop-shell.css
+@@ -330,7 +330,7 @@
+   }
+   .caogen-desktop-shell .first-launch-onboarding-examples { margin-top: 8px; }
+ }
+-.caogen-desktop-shell button:focus-visible,
++.caogen-desktop-shell button:where(:not(.eg-btn)):focus-visible,
+ .caogen-desktop-shell summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ @media (prefers-reduced-motion: reduce) {
+   .caogen-desktop-shell .sidebar-projects-actions { transition: none; }
+--- a/src/renderer/src/components/composer/desktop-composer.css
++++ b/src/renderer/src/components/composer/desktop-composer.css
+@@ -72,7 +72,7 @@
+   color: var(--text-dim);
+ }
+ .composer-toolbar > .eg-btn--ghost, .composer-toolbar .voice-draft-input > .btn,
+-.composer-toolbar > details > summary, .composer-model-trigger {
++.composer-toolbar > details > summary, .welcome-model-menu > summary, .composer-model-trigger {
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+@@ -82,7 +82,7 @@
+   padding: 0 6px;
+   margin: 0;
+   border: 0;
+-  border-radius: 8px;
++  border-radius: var(--eg-r-md);
+   background: transparent;
+   color: var(--text-dim);
+   list-style: none;
+@@ -91,6 +91,7 @@
+   white-space: nowrap;
+ }
+ .composer-toolbar > details > summary:hover, .composer-toolbar > details[open] > summary,
++.welcome-model-menu > summary:hover, .welcome-model-menu[open] > summary,
+ .composer-model-trigger:hover, .composer-toolbar > .eg-btn--ghost:hover:not(:disabled),
+ .composer-toolbar .voice-draft-input > .btn:hover:not(:disabled) {
+   color: var(--text);
+@@ -102,12 +103,21 @@
+   flex: none;
+   padding: 0;
+ }
+-.composer-toolbar > details > summary::-webkit-details-marker { display: none; }
++.composer-toolbar > details > summary::-webkit-details-marker,
++.welcome-model-menu > summary::-webkit-details-marker { display: none; }
+ .composer-toolbar :is(summary, .composer-model-trigger):focus-visible {
+   outline: none;
+   box-shadow: var(--eg-focus-ring);
+ }
+-.composer-toolbar > details > summary, .composer-toolbar > details > summary span, .composer-model-trigger span {
++@media (forced-colors: active) {
++  .composer-toolbar :is(summary, .composer-model-trigger):focus-visible {
++    outline: 2px solid Highlight;
++    outline-offset: -2px;
++    box-shadow: none;
++  }
++}
++.composer-toolbar > details > summary, .composer-toolbar > details > summary span,
++.welcome-model-menu > summary, .welcome-model-menu > summary span, .composer-model-trigger span {
+   max-width: 100%;
+   overflow: hidden;
+   text-overflow: ellipsis;
+--- a/src/renderer/src/components/conversation-find.tsx
++++ b/src/renderer/src/components/conversation-find.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGInput } from '../design-system'
++import { EGActionIcon, EGButton, EGInput } from '../design-system'
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+-import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
++import { ChevronDown, ChevronUp, Search } from 'lucide-react'
+ import type { ChatItem } from '../store'
+ import { useStore } from '../store'
+ import { isShortcutCapture, matchesDesktopShortcut } from '../desktop-keyboard'
+@@ -115,7 +115,7 @@
+         : (zh ? '当前对话' : 'This conversation')}</span>
+       <EGButton variant="text" size="sm" icon={<ChevronUp size={16} />} type="button" className="icon-btn" disabled={!find.count} aria-label={zh ? '上一条匹配消息' : 'Previous matching message'} title="Shift+Enter" onClick={() => find.move(-1)} />
+       <EGButton variant="text" size="sm" icon={<ChevronDown size={16} />} type="button" className="icon-btn" disabled={!find.count} aria-label={zh ? '下一条匹配消息' : 'Next matching message'} title="Enter" onClick={() => find.move(1)} />
+-      <EGButton variant="text" size="sm" icon={<X size={15} />} type="button" className="icon-btn" aria-label={zh ? '关闭对话查找' : 'Close conversation search'} onClick={find.close} />
++      <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />} type="button" aria-label={zh ? '关闭对话查找' : 'Close conversation search'} onClick={find.close} />
+     </div>
+     {find.selected && <div className="conversation-find-excerpt">{find.selected.before}<mark>{find.selected.match}</mark>{find.selected.after}</div>}
+     {find.query.trim() && !find.count && <div className="conversation-find-excerpt">{zh ? '当前对话中没有匹配的消息。' : 'No matching messages in this conversation.'}</div>}
+--- a/src/renderer/src/components/experience/TaskPlanEditor.tsx
++++ b/src/renderer/src/components/experience/TaskPlanEditor.tsx
+@@ -1,5 +1,5 @@
+ import { DisclosureSummary } from '../DisclosureSummary'
+-import { EGButton, EGInput, EGSelect, EGTextarea } from '../../design-system'
++import { EGActionIcon, EGButton, EGInput, EGSelect, EGTextarea } from '../../design-system'
+ import { useMemo } from 'react'
+ import type { TaskPlanRiskLevel, TaskPlanStateView, TaskPlanVersion } from '../../../../shared/types'
+ import type { useT } from '../../i18n'
+@@ -101,15 +101,13 @@
+             <EGInput bare data-task-plan-step-title={index} aria-label={t('taskPlanStepTitle')}
+               placeholder={t('taskPlanStepTitle')} value={step.title} disabled={!canEdit}
+               onChange={(event) => updatePlanStep(setForm, index, { title: event.target.value })} />
+-            <EGButton bare className="icon-btn task-plan-remove-step" type="button"
++            <EGButton variant="text" size="sm" icon={<EGActionIcon name="remove" />} className="task-plan-remove-step" type="button"
+               disabled={!canEdit || form.steps.length === 1} title={t('taskPlanRemoveStep')}
+               aria-label={t('taskPlanRemoveStep')}
+               onClick={() => setForm((value) => ({
+                 ...value,
+                 steps: value.steps.filter((_, itemIndex) => itemIndex !== index)
+-              }))}>
+-              ×
+-            </EGButton>
++              }))} />
+           </div>
+           <div style={fieldGrid}>
+             <label className="task-plan-field">
+--- a/src/renderer/src/components/experience/TaskRequirementSummary.tsx
++++ b/src/renderer/src/components/experience/TaskRequirementSummary.tsx
+@@ -1,6 +1,5 @@
+-import { EGButton } from '../../design-system'
++import { EGActionIcon, EGButton } from '../../design-system'
+ import { useCallback, useEffect, useRef, useState } from 'react'
+-import { RefreshCw } from 'lucide-react'
+ import type { Goal, TaskPlanVersion } from '../../../../shared/types'
+ import { useStore } from '../../store'
+ import { DisclosureChevron } from '../DisclosureChevron'
+@@ -71,7 +70,7 @@
+       <strong>{zh ? '交付与验收要求' : 'Delivery requirements'}</strong>
+       {binding.goalId && binding.workItemId && <EGButton variant="ghost" size="sm" type="button" data-task-requirement-edit onClick={() => setRevising(true)}>{zh ? '修改要求' : 'Revise'}</EGButton>}
+       <span>{[summary.goalRevision !== undefined ? `${zh ? '目标' : 'Goal'} v${summary.goalRevision}` : '', summary.planVersion !== undefined ? `${zh ? '计划' : 'Plan'} v${summary.planVersion}` : ''].filter(Boolean).join(' · ')}</span>
+-      {binding.goalId && <EGButton bare className="task-plan-toggle" type="button" aria-label={zh ? '刷新交付要求' : 'Refresh requirements'} title={zh ? '刷新交付要求' : 'Refresh requirements'} disabled={loading} onClick={() => void refresh()}><RefreshCw size={13} aria-hidden="true" /></EGButton>}
++      {binding.goalId && <EGButton variant="ghost" size="sm" type="button" aria-label={zh ? '刷新交付要求' : 'Refresh requirements'} title={zh ? '刷新交付要求' : 'Refresh requirements'} disabled={loading} onClick={() => void refresh()} icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />} />}
+     </header>
+     {revising && <TaskRequirementRevision sessionId={binding.id} onClose={() => setRevising(false)} />}
+     {!expanded && summary.preview.length > 0 && <p className="task-requirement-preview">{summary.preview.join(zh ? '；' : '; ')}</p>}
+--- a/src/renderer/src/components/knowledge/KnowledgePanel.tsx
++++ b/src/renderer/src/components/knowledge/KnowledgePanel.tsx
+@@ -1,6 +1,6 @@
+ import { useCallback, useState } from 'react'
+-import { EGButton, EGInput, EGTextarea } from '../../design-system'
+-import { BookOpen, MessageSquarePlus, Trash2 } from 'lucide-react'
++import { EGActionIcon, EGButton, EGInput, EGTextarea } from '../../design-system'
++import { BookOpen, MessageSquarePlus } from 'lucide-react'
+ import type { KnowledgeDoc } from '../../../../shared/knowledge-corpus'
+ import type { KnowledgeAskResult, KnowledgeSource } from '../../../../shared/knowledge-types'
+ import { useStore } from '../../store'
+@@ -154,7 +154,7 @@
+             <EGButton variant="secondary" size="sm" type="button" className="btn btn-secondary btn-sm" disabled={busy || !content.trim()} onClick={() => void store()}>
+               {zh ? '存入' : 'Store'}
+             </EGButton>
+-            <EGButton variant="danger" size="sm" type="button" icon={<Trash2 size={14} />} className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void clear()}>
++            <EGButton variant="danger" size="sm" type="button" icon={<EGActionIcon name="remove" />} className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void clear()}>
+               {zh ? '清空' : 'Clear'}
+             </EGButton>
+           </div>
+--- a/src/renderer/src/components/routines/routine-editor.css
++++ b/src/renderer/src/components/routines/routine-editor.css
+@@ -24,11 +24,6 @@
+ .routine-panel .routine-panel-actions { width: 148px; }
+ .routine-panel .routine-panel-switch-input { clip-path: none; pointer-events: auto; }
+ .routine-panel .routine-panel-secondary { padding-inline: var(--eg-s2); }
+-.routine-panel .routine-panel-secondary-danger:not(:hover) {
+-  background: transparent;
+-  color: var(--eg-error-text);
+-  border-color: transparent;
+-}
+ .routine-panel .routine-run-inbox { margin-inline: var(--eg-s3); padding-bottom: var(--eg-s4); }
+ .routine-editor-modal :is(.eg-select-native.select-block, .eg-input-native.input-block) { width: 100%; }
+ .modal.routine-editor-modal {
+--- a/src/renderer/src/components/settings/DataRetentionSettings.tsx
++++ b/src/renderer/src/components/settings/DataRetentionSettings.tsx
+@@ -1,14 +1,12 @@
+-import { EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
+ import { useEffect, useMemo, useState } from 'react'
+ import {
+   Clock3,
+   Download,
+   LockKeyhole,
+   Plus,
+-  RefreshCw,
+   Save,
+   ShieldAlert,
+-  Trash2,
+   UnlockKeyhole
+ } from 'lucide-react'
+ import type {
+@@ -242,7 +240,7 @@
+     .slice()
+     .sort((left, right) => statusRank(left) - statusRank(right) || right.createdAt - left.createdAt)
+ 
+-  if (loading && !authority) return <div className="retention-loading"><RefreshCw size={16} className="spin" />{t('retentionLoading')}</div>
++  if (loading && !authority) return <div className="retention-loading"><EGActionIcon name="loading" />{t('retentionLoading')}</div>
+ 
+   return <div className="data-retention-settings" data-data-retention-settings>
+     <div className="retention-toolbar">
+@@ -255,7 +253,7 @@
+           <Download size={15} />{t('retentionExport')}
+         </EGButton>
+         <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>
+-          <RefreshCw size={15} />{t('retentionRefresh')}
++          <EGActionIcon name={loading ? 'loading' : 'refresh'} />{t('retentionRefresh')}
+         </EGButton>
+       </div>
+     </div>
+@@ -286,7 +284,7 @@
+               onChange={(event) => setOverrides((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, days: event.target.value } : candidate))} />
+             <span>{t('retentionDays')}</span>
+           </div>
+-          <EGButton variant="ghost" size="sm" icon={<Trash2 size={16} />} type="button" className="icon-btn" title={t('delete')} aria-label={t('delete')} disabled={busy} onClick={() => setOverrides((current) => current.filter((_, candidateIndex) => candidateIndex !== index))} />
++          <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="remove" />} type="button" title={t('delete')} aria-label={t('delete')} disabled={busy} onClick={() => setOverrides((current) => current.filter((_, candidateIndex) => candidateIndex !== index))} />
+         </div>)}
+       </div>
+       {!policyValid && <p className="retention-validation" role="alert">{hasDuplicateOverride ? t('retentionDuplicateOverride') : t('retentionInvalidDays')}</p>}
+--- a/src/renderer/src/components/settings/DesktopStatus.tsx
++++ b/src/renderer/src/components/settings/DesktopStatus.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton } from '../../design-system'
++import { EGActionIcon, EGButton } from '../../design-system'
+ import { useCallback, useEffect, useRef, useState } from 'react'
+-import { Activity, RefreshCw } from 'lucide-react'
++import { Activity } from 'lucide-react'
+ import type { EngineInfo, ProviderHealthView, SessionMeta } from '../../../../shared/types'
+ import type { FeedbackAppInfo } from '../../../../shared/feedback-types'
+ import type { ProviderGatewayStatusView } from '../../../../shared/provider-gateway-types'
+@@ -91,7 +91,7 @@
+   }
+   return <section className="desktop-status" data-desktop-status>
+     <header><div><h3><Activity size={18} />{tr('状态', 'Status')}</h3><p className="settings-hint">{tr('本机任务、连接记录与运行环境。', 'Local tasks, connection records, and runtimes.')}</p></div>
+-      <EGButton variant="secondary" type="button" className="btn btn-secondary" disabled={busy} onClick={() => void refresh()}><RefreshCw size={14} />{tr('刷新', 'Refresh')}</EGButton></header>
++      <EGButton variant="secondary" type="button" className="btn btn-secondary" disabled={busy} onClick={() => void refresh()}><EGActionIcon name={busy ? 'loading' : 'refresh'} />{tr('刷新', 'Refresh')}</EGButton></header>
+     {busy && <p role="status">{tr('正在读取本机状态…', 'Reading local status…')}</p>}
+     {snapshot && <p className="settings-hint">{tr('读取时间：', 'Read at: ')}{date(snapshot.at)}</p>}
+     {snapshot?.unavailable.length ? <p role="alert" className="notice notice-error">{tr('以下信息未能读取：', 'Unavailable: ')}{snapshot.unavailable.join('、')}</p> : null}
+--- a/src/renderer/src/components/settings/ProviderAuthorizationQuota.tsx
++++ b/src/renderer/src/components/settings/ProviderAuthorizationQuota.tsx
+@@ -1,4 +1,4 @@
+-import { EGButton } from '../../design-system'
++import { EGActionIcon, EGButton } from '../../design-system'
+ import type {
+   ProviderAuthorizationQuotaTierView,
+   ProviderAuthorizationQuotaView
+@@ -24,16 +24,16 @@
+     <div className="provider-authorization-quota">
+       <div className="provider-authorization-quota-head">
+         <span>{t('providerAuthorizationQuotaTitle')}</span>
+-        <EGButton variant="ghost" size="sm" icon={<span className={loading ? 'provider-quota-refresh spin' : 'provider-quota-refresh'} aria-hidden="true">
+-            &#8635;
+-          </span>}
++        <EGButton
++          variant="ghost"
++          size="sm"
++          icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />}
+           type="button"
+-          className="icon-btn"
+           disabled={loading || !authorized}
+           aria-label={t('providerAuthorizationQuotaRefresh')}
+           title={t('providerAuthorizationQuotaRefresh')}
+           onClick={() => void onRefresh()}
+-         />
++        />
+       </div>
+       <QuotaStatus quota={quota} loading={loading} error={error} />
+     </div>
+--- a/src/renderer/src/components/settings/ProviderAuthorizationRouting.tsx
++++ b/src/renderer/src/components/settings/ProviderAuthorizationRouting.tsx
+@@ -1,4 +1,4 @@
+-import { EGButton, EGCheck, EGInput } from '../../design-system'
++import { EGActionIcon, EGButton, EGCheck, EGInput } from '../../design-system'
+ import { useEffect, useState } from 'react'
+ import type {
+   ProviderAuthorizationAccountPolicy,
+@@ -153,14 +153,16 @@
+         <span>{remaining === undefined
+           ? t('providerAuthorizationQuotaUnknown')
+           : t('providerAuthorizationQuotaRemaining', { value: Math.round(remaining) })}</span>
+-        <EGButton variant="ghost" size="sm" icon={<span aria-hidden="true">&#8635;</span>}
++        <EGButton
++          variant="ghost"
++          size="sm"
++          icon={<EGActionIcon name="refresh" />}
+           type="button"
+-          className="icon-btn"
+           disabled={busy || account.requiresReauth}
+           aria-label={t('providerAuthorizationQuotaRefresh')}
+           title={t('providerAuthorizationQuotaRefresh')}
+           onClick={() => void onRefreshQuota(account.id)}
+-         />
++        />
+       </div>
+       <div className="provider-authorization-routing-policy">
+         <label>
+--- a/src/renderer/src/components/settings/ProviderBillingReconciliation.tsx
++++ b/src/renderer/src/components/settings/ProviderBillingReconciliation.tsx
+@@ -1,5 +1,5 @@
+-import { EGButton, EGInput, EGSelect } from '../../design-system'
+-import { CheckCircle2, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react'
++import { EGActionIcon, EGButton, EGInput, EGSelect } from '../../design-system'
++import { CheckCircle2, Plus, TriangleAlert } from 'lucide-react'
+ import { useCallback, useEffect, useState } from 'react'
+ import type {
+   ProviderBillingReconciliationView,
+@@ -152,8 +152,8 @@
+   return <div className="provider-billing-head">
+     <div><h4>{t('providerBillingTitle')}</h4><p>{providerId ? providerName : t('providerBillingSelectProvider')}</p></div>
+     <div className="provider-billing-actions">
+-      {data.capability?.supported && <EGButton variant="secondary" size="sm" type="button" className="btn btn-secondary btn-sm provider-billing-sync" disabled={!providerId || data.loading || Math.min(period.to, Date.now()) <= period.from} onClick={() => void editor.syncOfficialBill()}><RefreshCw size={14} aria-hidden="true" className={data.loading ? 'provider-usage-spin' : ''} />{data.loading ? t('providerBillingSyncing') : t('providerBillingSync')}</EGButton>}
+-      <EGButton variant="ghost" size="sm" icon={<RefreshCw size={14} aria-hidden="true" className={data.loading ? 'provider-usage-spin' : ''} />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerBillingRefresh')} title={t('providerBillingRefresh')} disabled={!providerId || data.loading} onClick={() => void data.reload()} />
++      {data.capability?.supported && <EGButton variant="secondary" size="sm" type="button" className="btn btn-secondary btn-sm provider-billing-sync" disabled={!providerId || data.loading || Math.min(period.to, Date.now()) <= period.from} onClick={() => void editor.syncOfficialBill()}><EGActionIcon name={data.loading ? 'loading' : 'refresh'} />{data.loading ? t('providerBillingSyncing') : t('providerBillingSync')}</EGButton>}
++      <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={data.loading ? 'loading' : 'refresh'} />} type="button" aria-label={t('providerBillingRefresh')} title={t('providerBillingRefresh')} disabled={!providerId || data.loading} onClick={() => void data.reload()} />
+       <EGButton variant="ghost" size="sm" icon={<Plus size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerBillingAdd')} title={t('providerBillingAdd')} disabled={!providerId || data.loading} onClick={() => editor.setEditing((value) => !value)} />
+     </div>
+   </div>
+@@ -205,14 +205,17 @@
+           {row.incompleteReasons.map((reason) => <span key={reason}>{t(`providerBillingReason_${reason}`)}</span>)}
+         </div>
+       )}
+-      <EGButton variant="ghost" size="sm" icon={<Trash2 size={14} aria-hidden="true" />}
++      <EGButton
++        variant="ghost"
++        size="sm"
++        icon={<EGActionIcon name="remove" />}
+         type="button"
+-        className="icon-btn provider-billing-remove"
++        className="provider-billing-remove"
+         aria-label={t('providerBillingRemove')}
+         title={t('providerBillingRemove')}
+         disabled={disabled}
+         onClick={() => void onRemove(row.statement.id)}
+-       />
++      />
+     </article>
+   )
+ }
+--- a/src/renderer/src/components/settings/ProviderGatewayPanel.tsx
++++ b/src/renderer/src/components/settings/ProviderGatewayPanel.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGCheck, EGInput } from '../../design-system'
++import { EGActionIcon, EGButton, EGCheck, EGInput } from '../../design-system'
+ import { useEffect, useState } from 'react'
+-import { Check, Copy, KeyRound, Power, RefreshCw, Save } from 'lucide-react'
++import { Check, KeyRound, Power, Save } from 'lucide-react'
+ import type {
+   ProviderGatewayModelView,
+   ProviderGatewayStatusView
+@@ -24,7 +24,7 @@
+             <span>{t('providerGatewayActiveRequests')}: {status?.activeRequests ?? 0}</span>
+           </div>
+         </div>
+-        <EGButton variant="ghost" size="sm" icon={<RefreshCw size={15} className={busy === 'refresh' ? 'provider-gateway-spin' : ''} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" disabled={Boolean(busy)} aria-label={t('providerGatewayRefresh')} title={t('providerGatewayRefresh')} onClick={() => void gateway.refresh()} />
++        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={busy === 'refresh' ? 'loading' : 'refresh'} />} type="button" disabled={Boolean(busy)} aria-label={t('providerGatewayRefresh')} title={t('providerGatewayRefresh')} onClick={() => void gateway.refresh()} />
+       </div>
+       {status?.lastError && <div className="notice notice-error" role="alert">{status.lastError}</div>}
+       {error && <div className="notice notice-error" role="alert">{error}</div>}
+@@ -145,7 +145,7 @@
+       <div className="provider-gateway-token-row">
+         <div><span>{t('providerGatewayToken')}</span><strong>{tokenLabel}</strong></div>
+         <div>
+-          <EGButton variant="secondary" type="button" className="btn btn-secondary" disabled={!status?.tokenConfigured || Boolean(busy)} onClick={() => void gateway.copyToken()}><Copy size={14} aria-hidden="true" />{t('providerGatewayCopyToken')}</EGButton>
++          <EGButton variant="secondary" type="button" className="btn btn-secondary" disabled={!status?.tokenConfigured || Boolean(busy)} onClick={() => void gateway.copyToken()}><EGActionIcon name="copy" />{t('providerGatewayCopyToken')}</EGButton>
+           <EGButton variant="ghost" type="button" className="btn btn-ghost" disabled={!status || Boolean(busy)} onClick={() => void gateway.update({ regenerateToken: true }, 'token')}><KeyRound size={14} aria-hidden="true" />{t('providerGatewayRegenerateToken')}</EGButton>
+         </div>
+       </div>
+@@ -160,7 +160,7 @@
+       <span>{label}</span>
+       <div>
+         <code>{value ?? '-'}</code>
+-        <EGButton variant="ghost" size="sm" icon={<Copy size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" disabled={!value} aria-label={t('providerGatewayCopyBaseUrl')} title={t('providerGatewayCopyBaseUrl')} onClick={() => void onCopy(value)} />
++        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="copy" />} type="button" className="btn btn-ghost btn-icon-sm" disabled={!value} aria-label={t('providerGatewayCopyBaseUrl')} title={t('providerGatewayCopyBaseUrl')} onClick={() => void onCopy(value)} />
+       </div>
+     </label>
+   )
+--- a/src/renderer/src/components/settings/ProviderImportedModelRecovery.tsx
++++ b/src/renderer/src/components/settings/ProviderImportedModelRecovery.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton } from '../../design-system'
++import { EGActionIcon, EGButton } from '../../design-system'
+ import { useRef, useState } from 'react'
+-import { Download, Pencil, RefreshCw } from 'lucide-react'
++import { Download } from 'lucide-react'
+ import type { ProviderView } from '../../../../shared/types'
+ import { useT } from '../../i18n'
+ import { useStore } from '../../store'
+@@ -57,10 +57,10 @@
+       </div>
+       <div className="provider-profile-actions">
+         <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" data-provider-import-model-fetch={provider.id} disabled={active || (!provider.hasToken && provider.authMode !== 'none')} onClick={() => void discover([provider.id])}>
+-          <RefreshCw size={14} aria-hidden="true" /> {t(running.includes(provider.id) ? 'providerNativeModelsFetching' : 'providerNativeModelsFetch')}
++          <EGActionIcon name={running.includes(provider.id) ? 'loading' : 'refresh'} /> {t(running.includes(provider.id) ? 'providerNativeModelsFetching' : 'providerNativeModelsFetch')}
+         </EGButton>
+         {onEdit && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={active} data-provider-import-model-edit={provider.id} onClick={() => onEdit(provider)}>
+-          <Pencil size={14} aria-hidden="true" /> {t('providerNativeModelsEdit')}
++          <EGActionIcon name="edit" /> {t('providerNativeModelsEdit')}
+         </EGButton>}
+       </div>
+     </div>)}
+--- a/src/renderer/src/components/settings/ProviderList.tsx
++++ b/src/renderer/src/components/settings/ProviderList.tsx
+@@ -1,7 +1,7 @@
+ import { DisclosureSummary } from '../DisclosureSummary'
+-import { EGButton, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
+ import { useEffect, useState } from 'react'
+-import { RefreshCw, Settings2 } from 'lucide-react'
++import { Settings2 } from 'lucide-react'
+ import { useT } from '../../i18n'
+ import { useStore } from '../../store'
+ import ProviderProfileManager from './ProviderProfileManager'
+@@ -279,14 +279,16 @@
+                 : t('providerBalanceOverviewSummary', { ready: readyCount, supported: supportedCount })}
+           </span>
+         </div>
+-        <EGButton variant="ghost" size="sm" icon={<RefreshCw size={14} aria-hidden="true" className={loading ? 'provider-usage-spin' : ''} />}
++        <EGButton
++          variant="ghost"
++          size="sm"
++          icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />}
+           type="button"
+-          className="btn btn-ghost btn-icon-sm"
+           aria-label={t('providerBalanceRefresh')}
+           title={t('providerBalanceRefresh')}
+           disabled={loading || providers.length === 0}
+           onClick={() => setRefreshRevision((revision) => revision + 1)}
+-         />
++        />
+       </div>
+       {!loading && supportedCount > 0 && (
+         <div className="provider-balance-overview-items">
+--- a/src/renderer/src/components/settings/ProviderProfileManager.tsx
++++ b/src/renderer/src/components/settings/ProviderProfileManager.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
+ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+-import { FileScan, RotateCcw, Trash2, X } from 'lucide-react'
++import { FileScan, RotateCcw } from 'lucide-react'
+ import { useT } from '../../i18n'
+ import { useStore } from '../../store'
+ import ProviderImportedModelRecovery from './ProviderImportedModelRecovery'
+@@ -309,7 +309,7 @@
+             auth: preview.client === 'codex' ? preview.authPresent ? 'auth.json' : '-' : nativeCredentialLabel(preview, t)
+           })}</p>
+         </div>
+-        <EGButton variant="ghost" size="sm" icon={<X size={15} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} onClick={profile.closeNativePreview} />
++        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} type="button" title={t('cancel')} aria-label={t('cancel')} onClick={profile.closeNativePreview} />
+       </div>
+       <div className="provider-native-summary">
+         <NativeFact label={t('providerNativeCodexTarget')} value={preview.targetProviderName || t('providerNativeCodexNewProvider')} />
+@@ -522,13 +522,15 @@
+           <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(profile.busy)} onClick={() => void profile.previewBackup(backup)}>
+             {t('providerProfilePreviewVersion')}
+           </EGButton>
+-          <EGButton variant="ghost" size="sm" icon={<Trash2 size={14} aria-hidden="true" />}
+-            className="btn btn-icon btn-sm"
++          <EGButton
++            variant="ghost"
++            size="sm"
++            icon={<EGActionIcon name="remove" />}
+             aria-label={t('providerProfileBackupDelete')}
+             title={t('providerProfileBackupDelete')}
+             disabled={Boolean(profile.busy)}
+             onClick={() => void profile.deleteBackup(backup)}
+-           />
++          />
+         </div>
+       ))}
+     </section>
+@@ -551,7 +553,7 @@
+             unchanged: preview.unchangedCount
+           })}</p>
+         </div>
+-        <EGButton variant="ghost" size="sm" icon={<X size={14} aria-hidden="true" />} className="btn btn-icon btn-sm" aria-label={t('close')} onClick={profile.closeBackupPreview} />
++        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} className="btn-icon" aria-label={t('close')} onClick={profile.closeBackupPreview} />
+       </div>
+       <div className="provider-profile-version-list">
+         {preview.items.map((item) => (
+--- a/src/renderer/src/components/settings/ProviderProfileRemoteHistory.tsx
++++ b/src/renderer/src/components/settings/ProviderProfileRemoteHistory.tsx
+@@ -1,5 +1,5 @@
+-import { EGButton, EGSelect } from '../../design-system'
+-import { RotateCcw, Search, X } from 'lucide-react'
++import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
++import { RotateCcw, Search } from 'lucide-react'
+ import type {
+   ProviderProfileImportAction,
+   ProviderProfileSyncHistoryEntry,
+@@ -25,7 +25,7 @@
+   return <div className="provider-webdav-preview" data-provider-sync-history>
+     <div className="provider-webdav-preview-head">
+       <div><strong>{t('providerSyncHistoryTitle')}</strong><span>{t('providerSyncHistoryBounded')}</span></div>
+-      <EGButton variant="ghost" size="sm" icon={<X size={14} aria-hidden="true" />} className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} disabled={props.busy} onClick={props.onClose} />
++      <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} title={t('cancel')} aria-label={t('cancel')} disabled={props.busy} onClick={props.onClose} />
+     </div>
+     {!props.preview && <HistoryEntries {...props} />}
+     {props.preview && <HistoryPreview {...props} />}
+--- a/src/renderer/src/components/settings/ProviderProfileS3Panel.tsx
++++ b/src/renderer/src/components/settings/ProviderProfileS3Panel.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
+ import { useEffect, useMemo, useState } from 'react'
+-import { CloudCog, Download, History, RefreshCw, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
++import { CloudCog, Download, History, Save, ShieldCheck, Upload } from 'lucide-react'
+ import type {
+   ProviderProfileImportAction,
+   ProviderProfileImportDecision,
+@@ -170,9 +170,9 @@
+       <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => s3.setEditing(!s3.editing)}>{t(s3.editing ? 'cancel' : 'providerS3Edit')}</EGButton>
+       {config?.configured && <>
+         <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void s3.testConnection()}><ShieldCheck size={14} aria-hidden="true" /> {t(busy === 'test' ? 'providerS3Testing' : 'providerS3Test')}</EGButton>
+-        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void s3.inspect()}><RefreshCw size={14} aria-hidden="true" /> {t(busy === 'preview' ? 'providerS3Checking' : 'providerS3Check')}</EGButton>
++        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void s3.inspect()}><EGActionIcon name={busy === 'preview' ? 'loading' : 'refresh'} /> {t(busy === 'preview' ? 'providerS3Checking' : 'providerS3Check')}</EGButton>
+         <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy) || s3.history.busy} onClick={() => void s3.history.toggle()}><History size={14} aria-hidden="true" /> {t('providerSyncHistoryTitle')}</EGButton>
+-        <EGButton variant="ghost" size="sm" icon={<Trash2 size={14} aria-hidden="true" />} className="btn btn-ghost btn-icon-sm" title={t('providerS3Remove')} aria-label={t('providerS3Remove')} disabled={Boolean(busy)} onClick={() => void s3.remove()} />
++        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="remove" />} title={t('providerS3Remove')} aria-label={t('providerS3Remove')} disabled={Boolean(busy)} onClick={() => void s3.remove()} />
+       </>}
+     </div>
+   </div>
+@@ -214,7 +214,7 @@
+   if (!preview || preview.status.relation === 'in_sync') return null
+   const overwrite = preview.status.relation === 'diverged' || preview.status.relation === 'remote_ahead'
+   return <div className="provider-webdav-preview">
+-    <div className="provider-webdav-preview-head"><div><strong>{t('providerS3Preview')}</strong><span>{t(`providerSyncRelation_${preview.status.relation}`)}</span></div><EGButton variant="ghost" size="sm" icon={<X size={14} aria-hidden="true" />} className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => s3.setPreview(null)} /></div>
++    <div className="provider-webdav-preview-head"><div><strong>{t('providerS3Preview')}</strong><span>{t(`providerSyncRelation_${preview.status.relation}`)}</span></div><EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => s3.setPreview(null)} /></div>
+     {preview.requiresConflictChoice && <p className="provider-profile-warning">{t('providerS3Conflict')}</p>}
+     {preview.importPreview && <S3ImportItems preview={preview} decisions={decisions} setDecisions={s3.setDecisions} busy={Boolean(busy)} />}
+     <div className="provider-webdav-preview-actions">
+--- a/src/renderer/src/components/settings/ProviderProfileSyncPanel.tsx
++++ b/src/renderer/src/components/settings/ProviderProfileSyncPanel.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
+ import { useEffect, useMemo, useState } from 'react'
+-import { Download, FolderSync, RefreshCw, Unplug, Upload, X } from 'lucide-react'
++import { Download, FolderSync, Unplug, Upload } from 'lucide-react'
+ import type {
+   ProviderProfileImportAction,
+   ProviderProfileImportDecision,
+@@ -157,7 +157,7 @@
+       </EGButton>
+       {status?.configured && <>
+         <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void sync.inspect()}>
+-          <RefreshCw size={14} aria-hidden="true" /> {busy === 'preview' ? t('providerSyncChecking') : t('providerSyncCheck')}
++          <EGActionIcon name={busy === 'preview' ? 'loading' : 'refresh'} /> {busy === 'preview' ? t('providerSyncChecking') : t('providerSyncCheck')}
+         </EGButton>
+         <EGButton variant="ghost" size="sm" icon={<Unplug size={14} aria-hidden="true" />} className="btn btn-ghost btn-icon-sm" title={t('providerSyncDisconnect')} aria-label={t('providerSyncDisconnect')} disabled={Boolean(busy)} onClick={() => void sync.disconnect()} />
+       </>}
+@@ -181,7 +181,7 @@
+   return <div className="provider-sync-preview">
+     <div className="provider-sync-preview-head">
+       <strong>{t('providerSyncPreviewTitle')}</strong>
+-      <EGButton variant="ghost" size="sm" icon={<X size={14} aria-hidden="true" />} className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => sync.setPreview(null)} />
++      <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => sync.setPreview(null)} />
+     </div>
+     {preview.requiresConflictChoice && <p className="provider-profile-warning">{t('providerSyncConflictWarning')}</p>}
+     {preview.importPreview && <SyncImportItems preview={preview} decisions={decisions} setDecisions={sync.setDecisions} busy={Boolean(busy)} />}
+--- a/src/renderer/src/components/settings/ProviderProfileWebDavPanel.tsx
++++ b/src/renderer/src/components/settings/ProviderProfileWebDavPanel.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
+ import { useEffect, useMemo, useState } from 'react'
+-import { Cloud, Download, History, RefreshCw, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
++import { Cloud, Download, History, Save, ShieldCheck, Upload } from 'lucide-react'
+ import type {
+   ProviderProfileImportAction,
+   ProviderProfileImportDecision,
+@@ -160,9 +160,9 @@
+       <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => webdav.setEditing(!webdav.editing)}>{t(webdav.editing ? 'cancel' : 'providerWebDavEdit')}</EGButton>
+       {config?.configured && <>
+         <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.testConnection()}><ShieldCheck size={14} aria-hidden="true" /> {busy === 'test' ? t('providerWebDavTesting') : t('providerWebDavTest')}</EGButton>
+-        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.inspect()}><RefreshCw size={14} aria-hidden="true" /> {busy === 'preview' ? t('providerWebDavChecking') : t('providerWebDavCheck')}</EGButton>
++        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.inspect()}><EGActionIcon name={busy === 'preview' ? 'loading' : 'refresh'} /> {busy === 'preview' ? t('providerWebDavChecking') : t('providerWebDavCheck')}</EGButton>
+         <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy) || webdav.history.busy} onClick={() => void webdav.history.toggle()}><History size={14} aria-hidden="true" /> {t('providerSyncHistoryTitle')}</EGButton>
+-        <EGButton variant="ghost" size="sm" icon={<Trash2 size={14} aria-hidden="true" />} className="btn btn-ghost btn-icon-sm" title={t('providerWebDavRemove')} aria-label={t('providerWebDavRemove')} disabled={Boolean(busy)} onClick={() => void webdav.remove()} />
++        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="remove" />} title={t('providerWebDavRemove')} aria-label={t('providerWebDavRemove')} disabled={Boolean(busy)} onClick={() => void webdav.remove()} />
+       </>}
+     </div>
+   </div>
+@@ -199,7 +199,7 @@
+   if (!preview || preview.status.relation === 'in_sync') return null
+   const overwrite = preview.status.relation === 'diverged' || preview.status.relation === 'remote_ahead'
+   return <div className="provider-webdav-preview">
+-    <div className="provider-webdav-preview-head"><div><strong>{t('providerWebDavPreview')}</strong><span>{t(`providerSyncRelation_${preview.status.relation}`)}</span></div><EGButton variant="ghost" size="sm" icon={<X size={14} aria-hidden="true" />} className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => webdav.setPreview(null)} /></div>
++    <div className="provider-webdav-preview-head"><div><strong>{t('providerWebDavPreview')}</strong><span>{t(`providerSyncRelation_${preview.status.relation}`)}</span></div><EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => webdav.setPreview(null)} /></div>
+     {preview.requiresConflictChoice && <p className="provider-profile-warning">{t('providerWebDavConflict')}</p>}
+     {preview.importPreview && <WebDavImportItems preview={preview} decisions={decisions} setDecisions={webdav.setDecisions} busy={Boolean(busy)} />}
+     <div className="provider-webdav-preview-actions">
+--- a/src/renderer/src/components/settings/ProviderUsageDashboard.tsx
++++ b/src/renderer/src/components/settings/ProviderUsageDashboard.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
+ import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+-import { ChevronLeft, ChevronRight, Download, RefreshCw } from 'lucide-react'
++import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+ import type {
+   ProviderUsageAggregate,
+   ProviderUsageBucket,
+@@ -332,7 +332,7 @@
+           <option value={60_000}>{t('providerUsageAutoRefreshSeconds', { n: 60 })}</option>
+         </EGSelect>
+       </label>
+-      <EGButton variant="ghost" size="sm" icon={<RefreshCw size={14} aria-hidden="true" className={loading ? 'provider-usage-spin' : ''} />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageRefresh')} title={t('providerUsageRefresh')} disabled={loading} onClick={() => void onRefresh()} />
++      <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />} type="button" aria-label={t('providerUsageRefresh')} title={t('providerUsageRefresh')} disabled={loading} onClick={() => void onRefresh()} />
+       <EGButton variant="ghost" size="sm" icon={<Download size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageExport')} title={t('providerUsageExport')} disabled={exporting || loading} onClick={() => void onExport()} />
+     </div>
+   </div>
+--- a/src/renderer/src/components/settings/desktop-settings.css
++++ b/src/renderer/src/components/settings/desktop-settings.css
+@@ -35,7 +35,6 @@
+ .desktop-settings .settings-tab-group { gap: 2px; margin-bottom: 16px; }
+ .desktop-settings .settings-tab-group-label { font-size: 12px; font-weight: 500; padding: 0 8px 5px; color: var(--text-dim); text-transform: none; }
+ .desktop-settings .settings-tab { font-size: 13.5px; min-height: var(--eg-h-md); padding: 5px 9px; color: var(--text); font-weight: 400; border-radius: var(--eg-r-md); }
+-.desktop-settings .settings-tab svg { width: 16px; height: 16px; stroke-width: 1.6; }
+ .desktop-settings .settings-tab:hover { background: var(--bg-input); }
+ .desktop-settings .settings-tab.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+ .desktop-settings .settings-pane { padding: 48px 32px; }
+--- a/src/renderer/src/components/settings/settings-layout.css
++++ b/src/renderer/src/components/settings/settings-layout.css
+@@ -49,16 +49,11 @@
+   border-color: var(--eg-border-strong);
+ }
+ .desktop-settings .eg-btn--approve.btn-primary:hover:not(:disabled) { background: var(--eg-bg-hover); }
+-.desktop-settings .settings-pane .eg-btn--danger {
+-  background: var(--eg-danger-bg);
+-  border-color: var(--eg-danger-bg);
+-  color: white;
+-}
+ .desktop-settings .settings-search:focus-within {
+   border-color: var(--accent);
+   box-shadow: 0 0 0 2px var(--accent-soft);
+ }
+-.desktop-settings :is(button, input, select, textarea, summary):focus-visible {
++.desktop-settings :is(button, input, select, textarea, summary):where(:not(.eg-btn)):focus-visible {
+   outline: 2px solid var(--accent);
+   outline-offset: 2px;
+ }
+--- a/src/renderer/src/components/sidebar-navigation.css
++++ b/src/renderer/src/components/sidebar-navigation.css
+@@ -36,10 +36,14 @@
+ }
+ .sidebar.sidebar-navigation .sidebar-nav-item > svg,
+ .sidebar.sidebar-navigation .sidebar-nav-item .header-icon-glyph,
+-.sidebar.sidebar-navigation .eg-btn--icon { color: var(--sidebar-muted); }
+-.sidebar.sidebar-navigation .eg-btn--icon { flex: none; width: var(--sidebar-action-height); height: var(--sidebar-action-height); }
++.sidebar.sidebar-navigation .sidebar-header-action { color: var(--sidebar-muted); }
++.sidebar.sidebar-navigation :is(.sidebar-header-action, .sidebar-collapse-toggle) {
++  flex: none;
++  width: var(--sidebar-action-height);
++  height: var(--sidebar-action-height);
++}
+ .sidebar-navigation .eg-btn__icon { display: inline-flex; }
+-.sidebar.sidebar-navigation :is(.session-card, .sidebar-nav-item, .sidebar-personal-trigger, .eg-btn--icon):hover {
++.sidebar.sidebar-navigation :is(.session-card, .sidebar-nav-item, .sidebar-personal-trigger, .sidebar-header-action):hover {
+   background: var(--sidebar-hover);
+   color: var(--text);
+ }
+@@ -48,10 +52,9 @@
+ .sidebar.sidebar-navigation .sidebar-header-action[aria-expanded='true'] {
+   color: var(--text);
+   background: var(--sidebar-selected);
+-  box-shadow: none;
+ }
+ .sidebar.sidebar-navigation .sidebar-nav-item.is-active { font-weight: var(--eg-fw-medium); }
+-.sidebar.sidebar-navigation :is(button, summary):focus-visible {
++.sidebar.sidebar-navigation :is(button, summary):not(.eg-btn):focus-visible {
+   outline: 2px solid var(--sidebar-muted);
+   outline-offset: -2px;
+ }
+@@ -128,8 +131,8 @@
+   font-weight: var(--eg-fw-medium);
+   white-space: nowrap;
+ }
+-.sidebar-navigation :is(.history-icon, .session-card-more) { flex: none; color: var(--sidebar-muted); }
+-.sidebar-navigation .session-card-more { width: var(--eg-h-sm); height: var(--eg-h-sm); }
++.sidebar-navigation .history-icon { flex: none; color: var(--sidebar-muted); }
++.sidebar-navigation .session-card-more { flex: none; }
+ .sidebar-navigation .session-card-more[aria-expanded='true'] { opacity: 1; }
+ /* Reserve space for the actions only while they are shown. */
+ @media (hover: hover) and (pointer: fine) {
+@@ -217,5 +220,5 @@
+ .sidebar-navigation .sidebar-personal-identity small { color: var(--sidebar-muted); }
+ @media (pointer: coarse) {
+   .caogen-desktop-shell .sidebar.sidebar-navigation { --sidebar-action-height: 44px; }
+-  .sidebar-navigation .session-card-more { width: 44px; height: 44px; opacity: 1; }
+-}
++  .sidebar.sidebar-navigation .session-card-more { width: var(--sidebar-action-height); height: var(--sidebar-action-height); opacity: 1; }
++}
+--- a/src/renderer/src/components/source-panel/TaskSourcesPanel.tsx
++++ b/src/renderer/src/components/source-panel/TaskSourcesPanel.tsx
+@@ -1,6 +1,6 @@
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+-import { EGButton, EGInput } from '../../design-system'
+-import { BookOpen, ExternalLink, FileText, FolderOpen, RefreshCw } from 'lucide-react'
++import { EGActionIcon, EGButton, EGInput } from '../../design-system'
++import { BookOpen, ExternalLink, FileText, FolderOpen } from 'lucide-react'
+ import type { SessionMeta } from '../../../../shared/types'
+ import type { TaskSourceCollection, TaskSourceDetail, TaskSourceItem } from '../../../../shared/task-source-types'
+ import { useStore } from '../../store'
+@@ -75,7 +75,7 @@
+   ]
+   return <section className="task-sources-panel" aria-label={zh ? '当前任务资料' : 'Current task sources'} data-task-sources={sessionId}>
+     <header className="task-sources-heading"><h2>{zh ? '资料' : 'Sources'}</h2>
+-      <EGButton variant="text" size="sm" icon={<RefreshCw size={15} />} className="icon-btn" type="button" disabled={loading} aria-label={zh ? '刷新资料' : 'Refresh sources'} title={zh ? '刷新资料' : 'Refresh sources'} onClick={() => void refresh()} />
++      <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />} type="button" disabled={loading} aria-label={zh ? '刷新资料' : 'Refresh sources'} title={zh ? '刷新资料' : 'Refresh sources'} onClick={() => void refresh()} />
+     </header>
+     <label className="task-sources-search"><span className="sr-only">{zh ? '搜索任务资料' : 'Search task sources'}</span><EGInput bare className="input" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={zh ? '搜索资料…' : 'Search sources…'} /></label>
+     {error && <div className="notice notice-error" role="alert">{error}<EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" onClick={() => void refresh()}>{zh ? '重新加载' : 'Reload'}</EGButton></div>}
+--- a/src/renderer/src/components/studio/ActivityCenter.tsx
++++ b/src/renderer/src/components/studio/ActivityCenter.tsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useRef, useState } from 'react'
+-import { ArrowLeft, CheckCheck, Circle, ExternalLink, MailOpen, RefreshCw } from 'lucide-react'
+-import { EGButton, EGCheck } from '../../design-system'
++import { ArrowLeft, CheckCheck, Circle, ExternalLink, MailOpen } from 'lucide-react'
++import { EGActionIcon, EGButton, EGCheck } from '../../design-system'
+ import type { ActivityFilter, TaskActivityItem, TaskActivityRecord } from '../../../../shared/activity-types'
+ import { useStore } from '../../store'
+ import { useActivityStore, useActivitySubscription } from '../../store/activity-store'
+@@ -60,7 +60,7 @@
+     <header className="activity-header">
+       <div><h2 id="activity-title">{zh ? '活动' : 'Activity'}</h2><span>{snapshot?.unreadCount ?? 0} {zh ? '项未读' : 'unread'}</span></div>
+       <div className="activity-actions">
+-        <EGButton variant="ghost" size="sm" icon={<RefreshCw size={14} />} type="button" className="btn btn-ghost btn-sm" disabled={loading || Boolean(busy)} onClick={() => void refresh()} aria-label={zh ? '刷新活动' : 'Refresh Activity'} />
++        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />} type="button" className="btn btn-ghost btn-sm" disabled={loading || Boolean(busy)} onClick={() => void refresh()} aria-label={zh ? '刷新活动' : 'Refresh Activity'} />
+         <EGButton variant="ghost" size="sm" icon={<CheckCheck size={14} />} type="button" className="btn btn-ghost btn-sm" data-activity-mark-all disabled={Boolean(busy) || !visible.some(item => item.unread)} onClick={() => void markItems(visible, true)}>{zh ? '全部标为已读' : 'Mark all read'}</EGButton>
+       </div>
+     </header>
+--- a/src/renderer/src/components/welcome-simple.css
++++ b/src/renderer/src/components/welcome-simple.css
+@@ -42,18 +42,7 @@
+   min-width: 0;
+   gap: 5px;
+ }
+-.welcome-model-menu { min-width: 0; }
+-.welcome-model-menu > summary {
+-  display: inline-flex;
+-  align-items: center;
+-  gap: var(--eg-s1);
+-  max-width: 100%;
+-  min-height: var(--eg-h-md);
+-  list-style: none;
+-  cursor: pointer;
+-}
+-.welcome-model-menu > summary::-webkit-details-marker { display: none; }
+-.welcome-model-menu > summary span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
++.welcome-model-menu, .welcome-model-menu > summary span { min-width: 0; }
+ .welcome-model-options {
+   position: absolute;
+   left: 0;
+--- a/src/renderer/src/components/workbench/BrowserTabStrip.tsx
++++ b/src/renderer/src/components/workbench/BrowserTabStrip.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton } from '../../design-system'
++import { EGActionIcon, EGButton } from '../../design-system'
+ import { useEffect, useRef, useState } from 'react'
+-import { Globe2, LoaderCircle, Plus, X } from 'lucide-react'
++import { Globe2, LoaderCircle, Plus } from 'lucide-react'
+ import { browserTabTarget, type BrowserTabsSnapshot } from '../../../../shared/browser-tab-types'
+ import { useStore } from '../../store'
+ import './browser-tabs.css'
+@@ -51,16 +51,26 @@
+             {tab.loading ? <LoaderCircle size={13} className="browser-tab-loading" /> : <Globe2 size={13} />}
+             <span>{tab.title || (tab.url === 'about:blank' ? (zh ? '新标签页' : 'New tab') : tab.url)}</span>
+           </EGButton>
+-          <EGButton bare className="browser-tab-close" disabled={busy} aria-label={zh ? `关闭 ${tab.title || '标签'}` : `Close ${tab.title || 'tab'}`}
+-            onClick={() => { const target = browserTabTarget(snapshot, tab.tabId); if (target) void run(() => window.agentDesk.closeBrowserTab(target)) }}><X size={12} /></EGButton>
++          <EGButton
++            variant="text"
++            size="sm"
++            icon={<EGActionIcon name="close" />}
++            className="browser-tab-close"
++            disabled={busy}
++            aria-label={zh ? `关闭 ${tab.title || '标签'}` : `Close ${tab.title || 'tab'}`}
++            onClick={() => {
++              const target = browserTabTarget(snapshot, tab.tabId)
++              if (target) void run(() => window.agentDesk.closeBrowserTab(target))
++            }}
++          />
+         </div>)}
+       </div>
+-      <EGButton bare className="icon-btn browser-tab-add" disabled={busy || !snapshot || snapshot.tabs.length >= 20} aria-label={zh ? '新建标签' : 'New tab'} title={zh ? '新建标签' : 'New tab'}
++      <EGButton variant="text" size="sm" icon={<Plus size={14} aria-hidden="true" />} className="icon-btn browser-tab-add" disabled={busy || !snapshot || snapshot.tabs.length >= 20} aria-label={zh ? '新建标签' : 'New tab'} title={zh ? '新建标签' : 'New tab'}
+         onClick={() => void run(async () => {
+           const result = await window.agentDesk.createBrowserTab(contextId!, { contextEpoch: snapshot!.contextEpoch })
+           if (!result.ok) throw new Error(result.error)
+           return result.state
+-        })}><Plus size={15} /></EGButton>
++        })} />
+     </div>
+     {error && <div className="notice notice-error browser-tabs-error" role="alert">{error}</div>}
+   </div>
+--- a/src/renderer/src/components/workbench/DebugPanel.tsx
++++ b/src/renderer/src/components/workbench/DebugPanel.tsx
+@@ -1,9 +1,6 @@
+ import { DisclosureSummary } from '../DisclosureSummary'
+-import { EGButton, EGInput } from '../../design-system'
+-import {
+-  ArrowRight, Bug, CornerDownRight, CornerUpRight,
+-  Pause, Play, Plus, RefreshCw, Square, Trash2
+-} from 'lucide-react'
++import { EGActionIcon, EGButton, EGInput } from '../../design-system'
++import { ArrowRight, Bug, CornerDownRight, CornerUpRight, Pause, Play, Plus, Square } from 'lucide-react'
+ import { useState } from 'react'
+ import type { ProjectDebugState, ProjectDebugVariable } from '../../../../shared/types'
+ import { useT } from '../../i18n'
+@@ -31,11 +28,9 @@
+           <div className="workspace-diff-title">{t('projectDebugTitle')}</div>
+           <div className="workspace-diff-sub">{t('projectDebugSubtitle')}</div>
+         </div>
+-        <EGButton bare type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('projectDebugRefresh')}
++        <EGButton variant="ghost" size="sm" type="button" icon={<EGActionIcon name={debug.loading ? 'loading' : 'refresh'} />} aria-label={t('projectDebugRefresh')}
+           title={t('projectDebugRefresh')} disabled={!debug.activeId || debug.loading || active}
+-          onClick={() => void debug.refresh()}>
+-          <RefreshCw size={14} aria-hidden="true" />
+-        </EGButton>
++          onClick={() => void debug.refresh()} />
+       </header>
+ 
+       {debug.error && <div className="notice notice-error debug-panel-notice" role="alert">{debug.error}</div>}
+@@ -90,11 +85,9 @@
+                 <strong>{target.label}</strong>
+                 <span>{target.relativePath} · {target.runtime}</span>
+               </EGButton>
+-              <EGButton bare type="button" className="btn btn-ghost btn-icon-sm"
++              <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="run" />} type="button" className="btn btn-ghost btn-icon-sm"
+                 aria-label={`${t('projectDebugStart')}: ${target.label}`} title={t('projectDebugStart')}
+-                disabled={active || debug.pending} onClick={() => void debug.launch(target)}>
+-                <Play size={14} aria-hidden="true" />
+-              </EGButton>
++                disabled={active || debug.pending} onClick={() => void debug.launch(target)} />
+             </div>
+           ))}
+         </div>
+@@ -106,20 +99,16 @@
+             value={breakpointPath} disabled={active} onChange={(event) => onBreakpointPathChange(event.target.value)} />
+           <EGInput bare className="debug-line-input" aria-label={t('projectDebugBreakpointLine')} type="number" min="1"
+             value={breakpointLine} disabled={active} onChange={(event) => onBreakpointLineChange(event.target.value)} />
+-          <EGButton bare type="submit" className="btn btn-ghost btn-icon-sm" aria-label={t('projectDebugAddBreakpoint')}
+-            title={t('projectDebugAddBreakpoint')} disabled={active || !breakpointPath.trim()}>
+-            <Plus size={14} aria-hidden="true" />
+-          </EGButton>
++          <EGButton variant="ghost" size="sm" icon={<Plus size={14} aria-hidden="true" />} type="submit" className="btn btn-ghost btn-icon-sm" aria-label={t('projectDebugAddBreakpoint')}
++            title={t('projectDebugAddBreakpoint')} disabled={active || !breakpointPath.trim()} />
+         </form>
+         {debug.breakpoints.length === 0 && <DebugEmpty text={t('projectDebugNoBreakpoints')} />}
+         <div className="debug-breakpoint-list">
+           {debug.breakpoints.map((breakpoint, index) => (
+             <div className="debug-breakpoint-row" key={`${breakpoint.path}:${breakpoint.line}`}>
+               <span><strong>{breakpoint.path}</strong>:{breakpoint.line}</span>
+-              <EGButton bare type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('projectDebugRemoveBreakpoint')}
+-                title={t('projectDebugRemoveBreakpoint')} disabled={active} onClick={() => debug.removeBreakpoint(index)}>
+-                <Trash2 size={13} aria-hidden="true" />
+-              </EGButton>
++              <EGButton variant="ghost" size="sm" type="button" icon={<EGActionIcon name="remove" />} aria-label={t('projectDebugRemoveBreakpoint')}
++                title={t('projectDebugRemoveBreakpoint')} disabled={active} onClick={() => debug.removeBreakpoint(index)} />
+             </div>
+           ))}
+         </div>
+@@ -200,10 +189,9 @@
+       <span className="debug-target-active">{props.state.targetLabel}</span>
+       <div className="debug-control-actions">
+         {controls.map(({ action, label, icon: Icon, disabled }) => (
+-          <EGButton bare type="button" className="btn btn-ghost btn-icon-sm" key={action} aria-label={label} title={label}
+-            disabled={props.pending || disabled} onClick={() => props.onControl(action)}>
+-            <Icon size={14} aria-hidden="true" />
+-          </EGButton>
++          <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-icon-sm" key={action}
++            icon={<Icon size={14} aria-hidden="true" />} aria-label={label} title={label}
++            disabled={props.pending || disabled} onClick={() => props.onControl(action)} />
+         ))}
+       </div>
+     </div>
+--- a/src/renderer/src/components/workbench/DiffPanel.tsx
++++ b/src/renderer/src/components/workbench/DiffPanel.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGCheck, EGTextarea } from '../../design-system'
++import { EGActionIcon, EGButton, EGCheck, EGTextarea } from '../../design-system'
+ import { useEffect, useId, useMemo, useState } from 'react'
+-import { CheckCircle2, FlaskConical, LoaderCircle, Play, RotateCcw, XCircle } from 'lucide-react'
++import { CheckCircle2, FlaskConical, RotateCcw, XCircle } from 'lucide-react'
+ import { useStore } from '../../store'
+ import { useT } from '../../i18n'
+ import type { GitFileStatus, WorkspaceDiffFile, WorkspaceDiffHunk, WorkspaceDiffLine } from '../../../../shared/types'
+@@ -71,7 +71,7 @@
+ }
+ 
+ function GitTestIcon({ tests }: { tests: ProjectTests }): React.JSX.Element {
+-  if (tests.loading || tests.runningHere) return <LoaderCircle className="test-spin" size={14} />
++  if (tests.loading || tests.runningHere) return <EGActionIcon name="loading" />
+   if (gitTestEvidenceFailed(tests)) return <XCircle size={14} />
+   if (gitTestPassed(tests) || tests.commands.length === 0) return <CheckCircle2 size={14} />
+   if (tests.result && !tests.stale) return <XCircle size={14} />
+@@ -100,12 +100,16 @@
+         {pendingChanges > 0 && <span className="project-review-pending">{pendingChanges} {t('projectReviewPendingChanges')}</span>}
+       </div>
+       <div className="project-review-actions">
+-        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={!defaultTest || tests.loading || Boolean(tests.runningCommandId)} onClick={() => defaultTest && void tests.run(defaultTest)}>
+-          {tests.runningHere ? <LoaderCircle className="test-spin" size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
++        <EGButton
++          variant="ghost" size="sm" type="button"
++          icon={<EGActionIcon name={tests.runningHere ? 'loading' : 'run'} />}
++          aria-busy={tests.runningHere}
++          disabled={!defaultTest || tests.loading || Boolean(tests.runningCommandId)}
++          onClick={() => defaultTest && void tests.run(defaultTest)}
++        >
+           {t('projectReviewRunDefault')}
+         </EGButton>
+-        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" onClick={() => openLatestRewindPanel('button')}>
+-          <RotateCcw size={14} aria-hidden="true" />
++        <EGButton variant="ghost" size="sm" type="button" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={() => openLatestRewindPanel('button')}>
+           {t('projectReviewUndo')}
+         </EGButton>
+       </div>
+@@ -263,6 +267,7 @@
+   }
+ 
+   const selectedCount = selectedPaths.length
++  const refreshGitLabel = zh ? '刷新 Git' : 'Refresh Git'
+ 
+   return (
+     <section className="git-commit-box">
+@@ -278,9 +283,13 @@
+             <span>{gitStatus.untracked ?? 0} {zh ? '未跟踪' : 'untracked'}</span>
+           </span>}
+         </EGButton>
+-        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={gitLoading || gitBusy} onClick={() => void refreshGitStatus()}>
+-          {gitLoading ? t('loadingDiff') : zh ? '刷新 Git' : 'Refresh Git'}
+-        </EGButton>
++        <EGButton
++          variant="ghost" size="sm"
++          icon={<EGActionIcon name={gitLoading ? 'loading' : 'refresh'} />}
++          aria-label={refreshGitLabel} title={gitLoading ? t('loadingDiff') : refreshGitLabel}
++          aria-busy={Boolean(gitLoading)} disabled={gitLoading || gitBusy}
++          onClick={() => void refreshGitStatus()}
++        />
+       </div>
+ 
+       {gitError && <div className="notice notice-error git-commit-notice">{gitError}</div>}
+@@ -328,9 +337,8 @@
+             title={zh ? '暂存这段改动' : 'Stage this hunk'}
+             aria-label={zh ? '暂存这段改动' : 'Stage this hunk'}
+             onClick={() => void applyWorkspaceHunk(filePath, hunk.patch ?? '', hunkKey)}
+-          >
+-            {busy ? '...' : '✓'}
+-          </EGButton>
++            icon={<EGActionIcon name={busy ? 'loading' : 'check'} />}
++          />
+           <EGButton variant="ghost" size="sm"
+             className="btn btn-ghost btn-xs"
+             disabled={!canOperate}
+@@ -340,9 +348,8 @@
+               if (!window.confirm(`丢弃 ${filePath} 的这个 hunk?`)) return
+               void discardWorkspaceHunk(filePath, hunk.patch ?? '', hunkKey)
+             }}
+-          >
+-            ×
+-          </EGButton>
++            icon={<EGActionIcon name="remove" />}
++          />
+         </span>
+       )}
+     </div>
+@@ -406,9 +413,13 @@
+           </div>
+         </div>
+         <div className="workspace-diff-actions">
+-          <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={diffLoading} onClick={() => void Promise.all([refresh(), refreshGitStatus()])}>
+-            {diffLoading ? t('loadingDiff') : t('refresh')}
+-          </EGButton>
++          <EGButton
++            variant="ghost" size="sm"
++            icon={<EGActionIcon name={diffLoading ? 'loading' : 'refresh'} />}
++            aria-label={t('refresh')} title={diffLoading ? t('loadingDiff') : t('refresh')}
++            aria-busy={Boolean(diffLoading)} disabled={diffLoading}
++            onClick={() => void Promise.all([refresh(), refreshGitStatus()])}
++          />
+           <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={close}>
+             {t('close')}
+           </EGButton>
+--- a/src/renderer/src/components/workbench/FilePanel.tsx
++++ b/src/renderer/src/components/workbench/FilePanel.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGInput } from '../../design-system'
++import { EGActionIcon, EGButton, EGInput } from '../../design-system'
+ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+-import { Braces, CircleAlert, FolderTree, Info, Search, X } from 'lucide-react'
++import { Braces, CircleAlert, FolderTree, Info, Search } from 'lucide-react'
+ import { useT } from '../../i18n'
+ import { useStore } from '../../store'
+ import { isShortcutCapture, matchesDesktopShortcut } from '../../desktop-keyboard'
+@@ -663,14 +663,14 @@
+                       <span className="file-editor-tab-name">{fileName(tab.path)}</span>
+                       {tabDirty && <span className="file-editor-tab-dirty" aria-label={t('fileUnsaved')} />}
+                     </EGButton>
+-                    <EGButton variant="ghost" size="sm"
++                    <EGButton variant="text" size="sm"
+                       type="button"
+                       className="file-editor-tab-close"
+                       data-file-tab-close={tab.path}
+                       aria-label={t('closeFileTab', { name: fileName(tab.path) })}
+                       title={t('close')}
+                       disabled={fileSaving && active}
+-                      onClick={() => requestCloseTab(tab.path)} icon={<X size={13} aria-hidden="true" />} />
++                      onClick={() => requestCloseTab(tab.path)} icon={<EGActionIcon name="close" />} />
+                   </div>
+                 )
+               })}
+@@ -737,7 +737,7 @@
+                   <strong>{t('fileSemanticHover')}</strong>
+                   <span>{t('fileSemanticSource')}</span>
+                 </div>
+-                <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-icon-sm" title={t('close')} aria-label={t('close')} onClick={() => setHoverOpen(false)} icon={<X size={13} aria-hidden="true" />} />
++                <EGButton variant="text" size="sm" type="button" title={t('close')} aria-label={t('close')} onClick={() => setHoverOpen(false)} icon={<EGActionIcon name="close" />} />
+               </div>
+               {hoverLoading ? (
+                 <div className="file-symbol-empty">{t('fileSemanticLoading')}</div>
+@@ -757,7 +757,7 @@
+                   <strong>{symbolMode === 'definition' ? t('fileDefinitions') : t('fileCompletions')}</strong>
+                   <span data-file-symbol-source={symbolSource}>{symbolSource === 'typescript-lsp' ? t('fileSemanticSource') : t('fileIndexSource')}</span>
+                 </div>
+-                <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-icon-sm" title={t('close')} aria-label={t('close')} onClick={() => setSymbolMode(null)} icon={<X size={13} aria-hidden="true" />} />
++                <EGButton variant="text" size="sm" type="button" title={t('close')} aria-label={t('close')} onClick={() => setSymbolMode(null)} icon={<EGActionIcon name="close" />} />
+               </div>
+               {symbolLoading ? (
+                 <div className="workspace-diff-empty">{t('fileSymbolsLoading')}</div>
+--- a/src/renderer/src/components/workbench/PluginRegistryPanel.tsx
++++ b/src/renderer/src/components/workbench/PluginRegistryPanel.tsx
+@@ -1,4 +1,4 @@
+-import { EGButton, EGInput, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGInput, EGSelect } from '../../design-system'
+ import { useMemo, useState } from 'react'
+ import type { ReactNode } from 'react'
+ import { useT } from '../../i18n'
+@@ -389,7 +389,6 @@
+           )}
+           {onProbeMcp && stats.byKind.mcp > 0 && (
+             <EGButton variant="ghost" size="sm"
+-              className="btn btn-ghost btn-sm"
+               disabled={mcpProbing}
+               title={t('pluginRegistryProbeMcpHint')}
+               onClick={() => void onProbeMcp(items.filter((item) => item.kind === 'mcp'))}
+@@ -398,12 +397,16 @@
+             </EGButton>
+           )}
+           {onRefresh && (
+-            <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={loading} onClick={() => void onRefresh()}>
+-              {loading ? labels.loading : labels.refresh}
+-            </EGButton>
++            <EGButton
++              variant="ghost" size="sm"
++              icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />}
++              aria-label={labels.refresh} title={loading ? labels.loading : labels.refresh}
++              aria-busy={loading} disabled={loading}
++              onClick={() => void onRefresh()}
++            />
+           )}
+           {onClose && (
+-            <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={onClose}>
++            <EGButton variant="ghost" size="sm" onClick={onClose}>
+               {labels.close}
+             </EGButton>
+           )}
+@@ -576,8 +579,8 @@
+   const { onOpenItem, onRevealItem, onUseItem, onDispatchAgent } = actions
+   const executable = item.enabled && item.trust.status === 'approved'
+   return <>
+-    {onOpenItem && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={() => onOpenItem(item)}>{labels.open}</EGButton>}
+-    {onRevealItem && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={() => onRevealItem(item)}>{labels.reveal}</EGButton>}
++    {onOpenItem && <EGButton variant="ghost" size="sm" onClick={() => onOpenItem(item)}>{labels.open}</EGButton>}
++    {onRevealItem && <EGButton variant="ghost" size="sm" onClick={() => onRevealItem(item)}>{labels.reveal}</EGButton>}
+     {onUseItem && <EGButton variant="secondary" size="sm" disabled={!executable} onClick={() => void onUseItem(item)}>{labels.useWithAgent}</EGButton>}
+     {onDispatchAgent && item.kind === 'agent' && <EGButton variant="secondary" size="sm" disabled={!executable} onClick={() => void onDispatchAgent(item)}>{labels.dispatchAgent}</EGButton>}
+   </>
+@@ -587,7 +590,7 @@
+   const t = useT()
+   const { onToggleItem, onApproveItem } = actions
+   return <>
+-    {onToggleItem && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={() => void onToggleItem(item, !item.enabled)}>{item.enabled ? labels.disable : labels.enable}</EGButton>}
++    {onToggleItem && <EGButton variant="ghost" size="sm" onClick={() => void onToggleItem(item, !item.enabled)}>{item.enabled ? labels.disable : labels.enable}</EGButton>}
+     {onApproveItem && item.trust.status !== 'approved' && item.trust.status !== 'invalid' && <EGButton variant="approve" size="sm" onClick={() => void onApproveItem(item)}>{item.trust.status === 'changed' ? t('pluginRegistryReapprove') : t('pluginRegistryApprove')}</EGButton>}
+   </>
+ }
+--- a/src/renderer/src/components/workbench/RefactorPanel.tsx
++++ b/src/renderer/src/components/workbench/RefactorPanel.tsx
+@@ -1,7 +1,7 @@
+ import { DisclosureSummary } from '../DisclosureSummary'
+-import { EGButton, EGInput } from '../../design-system'
++import { EGActionIcon, EGButton, EGInput } from '../../design-system'
+ import './file-workspace-controls.css'
+-import { Check, FilePenLine, RefreshCw, RotateCcw, Search, X } from 'lucide-react'
++import { Check, FilePenLine, RotateCcw, Search } from 'lucide-react'
+ import { useEffect, useState } from 'react'
+ import { useT } from '../../i18n'
+ import { useProjectRefactor } from './useProjectRefactor'
+@@ -19,7 +19,7 @@
+         </div>
+         <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-icon-sm" title={t('projectRefactorClear')}
+           aria-label={t('projectRefactorClear')} disabled={refactor.pending}
+-          onClick={refactor.clear} icon={<RefreshCw size={14} aria-hidden="true" />} />
++          onClick={refactor.clear} icon={<EGActionIcon name="refresh" />} />
+       </header>
+ 
+       {refactor.error && <div className="notice notice-error refactor-panel-notice" role="alert">{refactor.error}</div>}
+@@ -132,8 +132,8 @@
+         <div className="refactor-result" data-project-refactor-result="rolled-back">
+           <RotateCcw size={20} aria-hidden="true" /><strong>{t('projectRefactorRolledBack')}</strong>
+           <span>{t('projectRefactorFilesRestored', { files: refactor.rolledBack.files.length })}</span>
+-          <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-icon-sm" title={t('close')} aria-label={t('close')}
+-            onClick={refactor.clear} icon={<X size={14} aria-hidden="true" />} />
++          <EGButton variant="text" size="sm" type="button" title={t('close')} aria-label={t('close')}
++            onClick={refactor.clear} icon={<EGActionIcon name="close" />} />
+         </div>
+       )}
+     </div>
+--- a/src/renderer/src/components/workbench/RoutinePanel.tsx
++++ b/src/renderer/src/components/workbench/RoutinePanel.tsx
+@@ -345,7 +345,7 @@
+             {zh ? '编辑' : 'Edit'}
+           </EGButton>
+           <EGButton variant="danger" size="sm"
+-            className="routine-panel-secondary routine-panel-secondary-danger"
++            className="routine-panel-secondary"
+             type="button"
+             disabled={disabled || !onDeleteRoutine}
+             onClick={() => onDeleteRoutine?.(routine)}
+--- a/src/renderer/src/components/workbench/SessionRawRecords.tsx
++++ b/src/renderer/src/components/workbench/SessionRawRecords.tsx
+@@ -1,7 +1,6 @@
+ import { DisclosureSummary } from '../DisclosureSummary'
+-import { EGButton, EGInput, EGSelect } from '../../design-system'
++import { EGActionIcon, EGButton, EGInput, EGSelect } from '../../design-system'
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+-import { RefreshCw } from 'lucide-react'
+ import type { SessionMeta, TranscriptEntry } from '../../../../shared/types'
+ import type { SessionState } from '../../store'
+ import { formatPermissionInput } from '../PermissionBar'
+@@ -55,7 +54,7 @@
+   return <div className="session-raw-records" data-session-raw-records={binding.id}>
+     <div className="session-raw-records-toolbar">
+       <h3>{zh ? '原始会话记录' : 'Original session records'}</h3>
+-      <EGButton type="button" variant="text" size="sm" icon={<RefreshCw size={14} />} title={refreshLabel} aria-label={refreshLabel} disabled={loading} onClick={() => void refresh()} />
++      <EGButton type="button" variant="ghost" size="sm" icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />} title={refreshLabel} aria-label={refreshLabel} disabled={loading} onClick={() => void refresh()} />
+       <EGSelect native aria-label={zh ? '记录类型' : 'Record type'} value={filter} onChange={event => { setFilter(event.target.value as RecordFilter); setVisibleCount(100) }}>
+         <option value="all">{zh ? '全部事件' : 'All events'}</option>
+         <option value="tools">{zh ? '工具与测试输出' : 'Tools and test output'}</option>
+--- a/src/renderer/src/components/workbench/SideChatPanel.tsx
++++ b/src/renderer/src/components/workbench/SideChatPanel.tsx
+@@ -1,10 +1,10 @@
+ import { useEffect, useMemo, useRef, useState } from 'react'
+-import { Check, CircleStop, MessageCircle, Plus, Send, X } from 'lucide-react'
++import { Check, CircleStop, MessageCircle, Plus, Send } from 'lucide-react'
+ import type { SideChatSendInput, SideChatView } from '../../../../shared/side-chat-types'
+ import { useStore } from '../../store'
+ import { matchesDesktopShortcut } from '../../desktop-keyboard'
+ import { appendPersistentComposerDraft } from '../../store/composer-draft-persistence'
+-import { EGButton, EGSelect, EGTextarea } from '../../design-system'
++import { EGActionIcon, EGButton, EGSelect, EGTextarea } from '../../design-system'
+ import './side-chat-panel.css'
+ 
+ export default function SideChatPanel({ sourceSessionId, active }: { sourceSessionId: string | null; active: boolean }): React.JSX.Element {
+@@ -163,7 +163,7 @@
+           <div className="side-chat-head-actions">
+             <EGButton variant="text" size="sm" icon={<Plus size={16} />} title={createLabel} aria-label={createLabel}
+               onClick={() => void create()} disabled={!sourceSessionId || busy} />
+-            <EGButton variant="text" size="sm" icon={<X size={16} />} title={closeLabel} aria-label={closeLabel}
++            <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />} title={closeLabel} aria-label={closeLabel}
+               onClick={() => void close()} disabled={busy} />
+           </div>
+         )}
+--- a/src/renderer/src/components/workbench/StudioResultPanel.tsx
++++ b/src/renderer/src/components/workbench/StudioResultPanel.tsx
+@@ -1,6 +1,6 @@
+ import { DisclosureSummary } from '../DisclosureSummary'
+-import { Download, RefreshCw, Wrench } from 'lucide-react'
+-import { EGButton, EGInput, EGSelect, EGTextarea } from '../../design-system'
++import { Download, Wrench } from 'lucide-react'
++import { EGActionIcon, EGButton, EGInput, EGSelect, EGTextarea } from '../../design-system'
+ import { StudioResultSummary, resultStatusLabel } from './StudioResultSummary'
+ import './StudioResultPanel.css'
+ import { artifactCategoryLabel, artifactVerificationStatus } from './studio-result-artifact-labels'
+@@ -116,7 +116,7 @@
+               {language === 'en' ? 'Tools' : '工具'}
+             </EGButton>
+           )}
+-          <EGButton variant="ghost" size="sm" icon={<RefreshCw size={16} />}
++          <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />}
+             aria-label={labels.refresh} title={labels.refresh} disabled={loading || !sessionId}
+             onClick={() => void refresh()} data-studio-result-refresh />
+           <EGButton variant="ghost" size="sm" icon={<Download size={16} />}
+--- a/src/renderer/src/components/workbench/TestPanel.tsx
++++ b/src/renderer/src/components/workbench/TestPanel.tsx
+@@ -1,5 +1,5 @@
+-import { EGButton } from '../../design-system'
+-import { FlaskConical, Play, RefreshCw, Square } from 'lucide-react'
++import { EGActionIcon, EGButton } from '../../design-system'
++import { FlaskConical } from 'lucide-react'
+ import type { KeyboardEvent } from 'react'
+ import type {
+   ProjectTestRunResult
+@@ -19,27 +19,25 @@
+           <div className="workspace-diff-sub">{t('projectTestsSubtitle')}</div>
+         </div>
+         <div className="workspace-diff-actions">
+-          <EGButton bare
+-            type="button"
+-            className="btn btn-ghost btn-icon-sm"
++          <EGButton
++            variant="ghost" size="sm" type="button"
++            icon={<EGActionIcon name={tests.loading ? 'loading' : 'refresh'} />}
+             aria-label={t('projectTestsRefresh')}
+-            title={t('projectTestsRefresh')}
++            title={tests.loading ? t('projectTestsLoading') : t('projectTestsRefresh')}
++            aria-busy={tests.loading}
+             disabled={!tests.activeId || tests.loading || tests.runningHere}
+             onClick={() => void tests.refresh()}
+-          >
+-            <RefreshCw size={14} aria-hidden="true" />
+-          </EGButton>
++          />
+           {tests.runningHere && (
+-            <EGButton bare
+-              type="button"
+-              className="btn btn-ghost btn-icon-sm"
++            <EGButton
++              variant="ghost" size="sm" type="button"
++              icon={<EGActionIcon name="stop" />}
+               aria-label={t('projectTestsCancel')}
+               title={t('projectTestsCancel')}
++              aria-busy={tests.cancelPending}
+               disabled={tests.cancelPending}
+               onClick={() => void tests.cancel()}
+-            >
+-              <Square size={13} aria-hidden="true" />
+-            </EGButton>
++            />
+           )}
+         </div>
+       </header>
+@@ -61,16 +59,15 @@
+                       <strong>{command.label}</strong>
+                       <span>{command.source}{command.default ? ` · ${t('projectTestsDefault')}` : ''}</span>
+                     </div>
+-                    <EGButton bare
+-                      type="button"
+-                      className="btn btn-ghost btn-icon-sm"
++                    <EGButton
++                      variant="ghost" size="sm" type="button"
++                      icon={<EGActionIcon name={running ? 'loading' : 'run'} />}
+                       aria-label={`${t('projectTestsRun')}: ${command.label}`}
+                       title={running ? t('projectTestsRunning') : t('projectTestsRun')}
++                      aria-busy={running}
+                       disabled={Boolean(tests.runningCommandId)}
+                       onClick={() => void tests.run(command)}
+-                    >
+-                      {running ? <RefreshCw className="test-spin" size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+-                    </EGButton>
++                    />
+                   </div>
+                 )
+               })}
+--- a/src/renderer/src/components/workbench/WorkbenchRoot.tsx
++++ b/src/renderer/src/components/workbench/WorkbenchRoot.tsx
+@@ -385,7 +385,7 @@
+           onOpenSession: selectSession,
+           onEditRoutine: (routine: Routine) => setRoutineEditor({ mode: 'edit', id: routine.id }),
+           onDeleteRoutine: (routine: Routine) => {
+-            if (window.confirm(`删除 Routine「${routine.name}」?`)) void deleteRoutine(routine.id)
++            if (window.confirm(zh ? `删除计划任务「${routine.name}」？` : `Delete scheduled task “${routine.name}”?`)) void deleteRoutine(routine.id)
+           },
+           onToggleRoutine: (routine: Routine, enabled: boolean) => void toggleRoutine(routine.id, enabled),
+           onRunRoutine: (routine: Routine) => void markRoutineRun(routine.id)
+--- a/src/renderer/src/components/workbench/WorkspaceBrowserPanel.tsx
++++ b/src/renderer/src/components/workbench/WorkspaceBrowserPanel.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGInput } from '../../design-system'
++import { EGActionIcon, EGButton, EGInput } from '../../design-system'
+ import { useCallback, useEffect, useRef, useState } from 'react'
+-import { ArrowLeft, ArrowRight, Globe2, RotateCw } from 'lucide-react'
++import { ArrowLeft, ArrowRight, Globe2 } from 'lucide-react'
+ import type { BrowserStateActionResult, BrowserViewState } from '../../../../shared/types'
+ import { useStore } from '../../store'
+ import BrowserTabStrip from './BrowserTabStrip'
+@@ -116,9 +116,9 @@
+   return <section className="workspace-browser-panel">
+     <BrowserTabStrip contextId={contextId} onSnapshot={updateTabs} />
+     <form className="workspace-browser-toolbar no-drag" onSubmit={(event) => { event.preventDefault(); navigate() }}>
+-      <EGButton bare type="button" className="icon-btn" disabled={busy || !state?.canGoBack} aria-label={zh ? '后退' : 'Back'} title={zh ? '后退' : 'Back'} onClick={() => void run((id, target) => window.agentDesk.browserGoBack(id, target))}><ArrowLeft size={14} /></EGButton>
+-      <EGButton bare type="button" className="icon-btn" disabled={busy || !state?.canGoForward} aria-label={zh ? '前进' : 'Forward'} title={zh ? '前进' : 'Forward'} onClick={() => void run((id, target) => window.agentDesk.browserGoForward(id, target))}><ArrowRight size={14} /></EGButton>
+-      <EGButton bare type="button" className="icon-btn" disabled={busy || !state || state.url === 'about:blank'} aria-label={zh ? '刷新' : 'Reload'} title={zh ? '刷新' : 'Reload'} onClick={() => void run((id, target) => window.agentDesk.reloadBrowser(id, target))}><RotateCw size={14} /></EGButton>
++      <EGButton variant="text" size="sm" type="button" className="icon-btn" icon={<ArrowLeft size={14} aria-hidden="true" />} disabled={busy || !state?.canGoBack} aria-label={zh ? '后退' : 'Back'} title={zh ? '后退' : 'Back'} onClick={() => void run((id, target) => window.agentDesk.browserGoBack(id, target))} />
++      <EGButton variant="text" size="sm" type="button" className="icon-btn" icon={<ArrowRight size={14} aria-hidden="true" />} disabled={busy || !state?.canGoForward} aria-label={zh ? '前进' : 'Forward'} title={zh ? '前进' : 'Forward'} onClick={() => void run((id, target) => window.agentDesk.browserGoForward(id, target))} />
++      <EGButton variant="text" size="sm" type="button" className="icon-btn" icon={<EGActionIcon name="refresh" />} disabled={busy || !state || state.url === 'about:blank'} aria-label={zh ? '刷新' : 'Reload'} title={zh ? '刷新' : 'Reload'} onClick={() => void run((id, target) => window.agentDesk.reloadBrowser(id, target))} />
+       <EGInput bare ref={input} className="input" aria-label={zh ? '网址' : 'Website address'} placeholder={zh ? '输入网址' : 'Enter a website address'} value={address} onChange={(event) => { addressDirty.current = true; addressRevision.current += 1; setAddress(event.target.value) }} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+       <EGButton type="submit" variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={busy || !state?.tabId || !address.trim()}>{zh ? '打开' : 'Go'}</EGButton>
+     </form>
+--- a/src/renderer/src/components/workbench/browser-tabs.css
++++ b/src/renderer/src/components/workbench/browser-tabs.css
+@@ -3,12 +3,12 @@
+ .browser-tabs-list { display: flex; gap: 3px; flex: 1; min-width: 0; overflow-x: auto; }
+ .browser-tab { display: flex; align-items: center; min-width: 115px; max-width: 220px; flex: 1 0 115px; border-radius: 7px 7px 0 0; border: 1px solid transparent; border-bottom: 0; color: var(--text-secondary); }
+ .browser-tab.is-active { background: var(--bg-secondary); border-color: var(--border); color: var(--text); }
+-.browser-tab > button { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 7px 6px; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 11px; flex: 1; }
+-.browser-tab > button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+-.browser-tab > button svg { flex-shrink: 0; }
+-.browser-tab > .browser-tab-close { flex: 0 0 23px; padding: 5px; border-radius: 4px; margin-right: 3px; }
+-.browser-tab-close:hover { background: var(--bg-hover); }
+-.browser-tab-add { flex: 0 0 26px; }
++.browser-tab > [role='tab'] { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 7px 6px; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 11px; flex: 1; }
++.browser-tab > [role='tab'] span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
++.browser-tab > [role='tab'] svg { flex-shrink: 0; }
++.browser-tab > .browser-tab-close { flex: none; margin-inline-end: 3px; }
++/* Keep the ring inside the scrolling tab strip, including the first and last tab. */
++.browser-tab > .browser-tab-close:focus-visible { outline: 2px solid var(--eg-focus-ring-color); outline-offset: -2px; box-shadow: none; }
+ .browser-tabs-error { margin: 4px 8px; }
+ .browser-tab-loading { animation: browser-tab-spin 1s linear infinite; }
+ @keyframes browser-tab-spin { to { transform: rotate(360deg); } }
+@@ -44,6 +44,13 @@
+   gap: var(--eg-s1);
+   padding-inline: var(--eg-s2);
+ }
++/* Keep descenders and antialiased glyph edges inside the label's ellipsis clip. */
++.browser-panel :is(.browser-toolbar, .browser-site-controls-bar) .eg-btn__label,
++.workspace-browser-panel :is(.workspace-browser-toolbar, .browser-site-controls-bar) .eg-btn__label {
++  line-height: 1.4;
++  padding-inline: 1px;
++  margin-inline: -1px;
++}
+ .browser-panel .browser-toolbar { align-items: center; }
+ .browser-panel .eg-btn--ghost, .workspace-browser-panel .eg-btn--ghost { border-color: transparent; }
+ .browser-panel .browser-annotations { overflow-y: auto; }
+--- a/src/renderer/src/components/workbench/file-workspace-controls.css
++++ b/src/renderer/src/components/workbench/file-workspace-controls.css
+@@ -18,9 +18,6 @@
+   display: inline-flex;
+   align-items: center;
+   gap: 5px;
+-}
+-:is(.file-panel, .workspace-diff, .preview-panel, .refactor-panel, .worktree-panel) .eg-btn--ghost:not(:hover) {
+-  border-color: transparent;
+ }
+ .file-panel, .workspace-diff, .refactor-panel { min-width: 0; container-type: inline-size; }
+ .file-panel { container-name: file-tools; }
+@@ -48,8 +45,13 @@
+ }
+ .file-panel .file-browser-modes button { color: var(--eg-text-dim); }
+ .file-panel .file-browser-modes button.active { color: var(--eg-text); }
+-.file-panel :is(.file-row-preview, .file-editor-tab-close) { width: 26px; padding: 0; }
++.file-panel .file-row-preview { width: 26px; padding: 0; }
+ .file-panel .file-editor-tab-close { align-self: center; }
++.file-panel .file-editor-tab-close:focus-visible {
++  outline: 2px solid var(--eg-focus-ring-color);
++  outline-offset: -2px;
++  box-shadow: none;
++}
+ .file-panel .file-row-wrap:has(.file-row-directory) { grid-template-columns: minmax(0, 1fr); }
+ .file-panel .file-tree-row { padding-left: min(24%, calc(5px + var(--file-tree-depth, 0) * 15px)); }
+ .file-panel .file-content-search { min-width: 0; align-items: center; }
+--- a/src/renderer/src/components/workbench/modern-workbench.css
++++ b/src/renderer/src/components/workbench/modern-workbench.css
+@@ -224,7 +224,6 @@
+ .modern-workbench .workspace-browser-panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+ .modern-workbench .workspace-browser-toolbar { display: flex; align-items: center; gap: 3px; padding: 9px 8px; border-bottom: 1px solid var(--border-soft); }
+ .modern-workbench .workspace-browser-toolbar > .input { flex: 1; min-width: 0; font-size: 11px; height: 30px; background: var(--bg-raised); }
+-.modern-workbench .workspace-browser-toolbar > .icon-btn { flex: 0 0 24px; width: 24px; height: 28px; }
+ .modern-workbench .workspace-browser-viewport { flex: 1; min-height: 100px; display: flex; }
+ 
+ .modern-workbench .workbench-bottom-dock { flex-direction: column; flex-basis: var(--workbench-dock-height); height: var(--workbench-dock-height); min-height: 0; background: var(--bg); max-height: none; border-top: 0; }
+--- a/src/renderer/src/components/workbench/office-revision/OfficeSlideSequenceEditor.tsx
++++ b/src/renderer/src/components/workbench/office-revision/OfficeSlideSequenceEditor.tsx
+@@ -1,6 +1,6 @@
+-import { EGButton, EGInput, EGTextarea } from '../../../design-system'
++import { EGActionIcon, EGButton, EGInput, EGTextarea } from '../../../design-system'
+ import { useState } from 'react'
+-import { ArrowDown, ArrowUp, Plus, Trash2, Undo2 } from 'lucide-react'
++import { ArrowDown, ArrowUp, Plus, Undo2 } from 'lucide-react'
+ import type { OfficeArtifactSnapshot, OfficeRevisionOperation, OfficeSlideSequenceEntry } from '../../../../../shared/office-revision-types'
+ 
+ export default function OfficeSlideSequenceEditor({ snapshot, busy, onChange, onPreview }: {
+@@ -41,7 +41,7 @@
+           <div className="office-slide-sequence-actions">
+             <EGButton variant="secondary" size="sm" className="btn btn-secondary btn-sm" type="button" title="上移页面" aria-label={`上移第 ${index + 1} 页`} disabled={disabled || index === 0} onClick={() => move(index, -1)} icon={<ArrowUp size={14} />} />
+             <EGButton variant="secondary" size="sm" className="btn btn-secondary btn-sm" type="button" title="下移页面" aria-label={`下移第 ${index + 1} 页`} disabled={disabled || index === slides.length - 1} onClick={() => move(index, 1)} icon={<ArrowDown size={14} />} />
+-            <EGButton variant="secondary" size="sm" className="btn btn-secondary btn-sm" type="button" title="移除页面" aria-label={`移除第 ${index + 1} 页`} disabled={disabled || slides.length === 1} onClick={() => update(slides.filter((_, current) => current !== index))} icon={<Trash2 size={14} />} />
++            <EGButton variant="secondary" size="sm" className="btn btn-secondary btn-sm" type="button" title="移除页面" aria-label={`移除第 ${index + 1} 页`} disabled={disabled || slides.length === 1} onClick={() => update(slides.filter((_, current) => current !== index))} icon={<EGActionIcon name="remove" />} />
+           </div>
+         </div>
+         {!('slideId' in slide) && <div className="office-slide-sequence-new">
+--- a/src/renderer/src/components/workbench/plugin-registry.css
++++ b/src/renderer/src/components/workbench/plugin-registry.css
+@@ -28,7 +28,6 @@
+ }
+ 
+ .plugin-registry-panel .plugin-registry-surfaces .eg-btn {
+-  border-color: transparent;
+   color: var(--eg-text-dim);
+ }
+ 
+@@ -64,7 +63,6 @@
+ }
+ 
+ .plugin-registry-panel .plugin-registry-summary b { color: var(--eg-text); }
+-.plugin-registry-panel .eg-btn--ghost { border-color: transparent; }
+ .plugin-registry-panel .plugin-registry-meta-label { color: var(--eg-text-dim); }
+ .plugin-registry-panel > .plugin-catalog { padding-top: var(--eg-s3); }
+ 
+@@ -132,19 +130,28 @@
+   overflow-wrap: anywhere;
+ }
+ 
+-.plugin-registry-panel .eg-btn {
++.plugin-registry-panel .eg-btn:not(.eg-btn--icon) {
++  min-width: 0;
+   max-width: 100%;
+-  min-height: var(--eg-h-sm);
++  min-height: var(--eg-h-md);
+   height: auto;
+   padding-block: var(--eg-s1);
+ }
+ 
++.plugin-registry-panel .eg-btn--sm:not(.eg-btn--icon) { min-height: var(--eg-h-sm); }
++
+ .plugin-registry-panel .eg-btn__label {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  gap: var(--eg-s1);
+   white-space: normal;
+   overflow-wrap: anywhere;
+-  line-height: 1.35;
++  line-height: 1.4;
+   text-align: center;
+ }
++
++.plugin-registry-panel .eg-btn__label svg { flex: none; }
+ 
+ @container plugin-registry (max-width: 720px) {
+   .plugin-registry-panel .plugin-registry-header {
+--- a/src/renderer/src/design-system/ComponentShowcase.tsx
++++ b/src/renderer/src/design-system/ComponentShowcase.tsx
+@@ -237,7 +237,7 @@
+       </Section>
+ 
+       {/* Agent 专用：审批（差异/删除/审批三分离 + 风险场景切换） */}
+-      <Section title="Agent 专用 · 审批卡片" subtitle="点击查看差异只展示前后内容；删除确认由独立示例触发；允许/限时/拒绝各独立事件；风险等级由调用方传入">
++      <Section title="Agent 专用 · 审批卡片" subtitle="查看差异只展示变更。限时允许、仅本次允许和拒绝同等醒目。删除确认另有独立示例。">
+         <EGApproval
+           requests={approvalRequests}
+           sessionId="showcase-20261224-A"
+@@ -256,10 +256,9 @@
+           decisions={
+             status === 'pending'
+               ? [
+-                  { id: 'view-diff', label: '查看差异', variant: 'ghost', onClick: () => setDiffOpen(true) },
+-                  { id: 'allow-limited', label: '限时允许', variant: 'approve', onClick: () => approve('限时允许') },
+-                  { id: 'allow-now', label: '仅本次允许', variant: 'approve', onClick: () => approve('仅本次') },
+-                  { id: 'reject', label: '拒绝', variant: 'danger', onClick: reject }
++                  { id: 'allow-limited', label: '限时允许', onClick: () => approve('限时允许') },
++                  { id: 'allow-now', label: '仅本次允许', onClick: () => approve('仅本次') },
++                  { id: 'reject', label: '拒绝', onClick: reject }
+                 ]
+               : []
+           }
+--- a/src/renderer/src/design-system/components.css
++++ b/src/renderer/src/design-system/components.css
+@@ -40,8 +40,12 @@
+               color var(--eg-dur) var(--eg-ease), transform 60ms var(--eg-ease), box-shadow var(--eg-dur) var(--eg-ease);
+   user-select: none;
+ }
+-.eg-btn:active { transform: translateY(1px); }
++.eg-btn:active:not(:disabled) { transform: translateY(1px); }
+ .eg-btn:focus-visible { outline: none; box-shadow: var(--eg-focus-ring); }
++/* 在系统高对比度下阴影不可见，改由系统焦点色绘制。 */
++@media (forced-colors: active) {
++  .eg-btn:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; box-shadow: none; }
++}
+ .eg-btn:disabled, .eg-btn.eg-disabled { cursor: not-allowed; opacity: .55; }
+ .eg-btn.eg-btn--loading { cursor: progress; }
+ 
+@@ -57,6 +61,9 @@
+ 
+ .eg-btn--text { background: transparent; color: var(--eg-text); padding: 0 var(--eg-s2); border: 0; }
+ .eg-btn--text:hover:not(:disabled) { background: var(--eg-accent-soft); }
++.eg-btn--text.eg-btn--icon:is(:hover, [aria-haspopup="menu"][aria-expanded="true"]):not(:disabled) {
++  background: color-mix(in srgb, var(--eg-text) 9%, transparent);
++}
+ 
+ .eg-btn--danger { background: var(--eg-danger-bg); border-color: var(--eg-danger-bg); color: #fff; }
+ .eg-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--eg-danger-bg) 90%, #000); }
+@@ -75,10 +82,14 @@
+ .eg-btn--sm { height: var(--eg-h-sm); padding: 0 var(--eg-s3); font-size: var(--eg-fs-sm); }
+ .eg-btn--lg { height: var(--eg-h-lg); padding: 0 var(--eg-s5); font-size: var(--eg-fs-lg); }
+ .eg-btn--block { width: 100%; }
+-.eg-btn--icon { width: var(--eg-h-md); padding: 0; justify-content: center; }
++.eg-btn--icon { flex-shrink: 0; width: var(--eg-h-md); padding: 0; justify-content: center; }
+ .eg-btn--sm.eg-btn--icon { width: var(--eg-h-sm); }
+ .eg-btn--lg.eg-btn--icon { width: var(--eg-h-lg); }
+ .eg-btn--loading .eg-btn__label { opacity: .85; }
++.eg-action-icon { flex: none; vertical-align: middle; }
++@media (prefers-reduced-motion: no-preference) {
++  .eg-action-icon--loading { animation: eg-spin .7s linear infinite; }
++}
+ .eg-btn__icon, .eg-btn__spinner { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+ /* DS-06：固定/受限宽度按钮内文案从末尾省略（min-width:0 让 flex 子项可收缩，避免从头截断溢出）。 */
+ .eg-btn__label {
+@@ -162,7 +173,7 @@
+ .eg-check, .eg-radio { display: inline-flex; align-items: center; gap: var(--eg-s2); cursor: pointer; user-select: none; color: var(--eg-text); font-size: var(--eg-fs-base); }
+ .eg-check input, .eg-radio input, .eg-check-native, .eg-radio-native { accent-color: var(--eg-accent); width: 16px; height: 16px; margin: 0; flex: 0 0 auto; cursor: inherit; }
+ .eg-check:has(input:disabled), .eg-radio:has(input:disabled) { color: var(--eg-text-dim); cursor: not-allowed; }
+-.eg-check-native:focus-visible, .eg-radio-native:focus-visible, .eg-check input:focus-visible, .eg-radio input:focus-visible, .eg-dialog__close:focus-visible { outline: 2px solid var(--eg-focus-ring-color); outline-offset: 2px; }
++.eg-check-native:focus-visible, .eg-radio-native:focus-visible, .eg-check input:focus-visible, .eg-radio input:focus-visible { outline: 2px solid var(--eg-focus-ring-color); outline-offset: 2px; }
+ 
+ .eg-switch { position: relative; display: inline-flex; align-items: center; width: 40px; height: 22px; border-radius: var(--eg-r-pill); background: #707078; cursor: pointer; flex: none; transition: background var(--eg-dur) var(--eg-ease); }
+ /* DS-04：原生参与控制，覆盖整轨，点中心也生效 */
+@@ -229,8 +240,7 @@
+ @keyframes eg-pop { from { transform: translateY(8px) scale(.99); opacity: 0; } }
+ .eg-dialog__head { padding: var(--eg-s4) var(--eg-s5); border-bottom: 1px solid var(--eg-border); display: flex; align-items: center; gap: 10px; }
+ .eg-dialog__title { margin: 0; font-size: var(--eg-fs-lg); font-weight: var(--eg-fw-semibold); flex: 1 1 auto; }
+-.eg-dialog__close { background: transparent; border: 0; cursor: pointer; color: var(--eg-text-dim); width: var(--eg-h-sm); height: var(--eg-h-sm); border-radius: var(--eg-r-sm); display: grid; place-items: center; flex: 0 0 auto; }
+-.eg-dialog__close:hover { background: var(--eg-bg-hover); color: var(--eg-text); }
++.eg-dialog__close { flex: none; }
+ .eg-dialog__body { padding: var(--eg-s5); color: var(--eg-text); line-height: 1.65; max-height: min(60vh, 480px); overflow-y: auto; }
+ .eg-dialog__foot { padding: var(--eg-s4) var(--eg-s5); border-top: 1px solid var(--eg-border); display: flex; justify-content: flex-end; gap: var(--eg-s3); }
+ /* DS-03：对话框获得焦点（点击正文/关闭按钮）时点亮整框，可见键盘焦点 */
+@@ -243,7 +253,18 @@
+ .eg-approval__obj b, .eg-approval__obj code { color: var(--eg-text); }
+ .eg-approval__obj code { background: var(--eg-bg-subtle); padding: 1px 6px; border-radius: 4px; font-family: var(--eg-font-mono); font-size: var(--eg-fs-sm); }
+ .eg-approval__impact { color: var(--eg-text-dim); font-size: var(--eg-fs-sm); }
+-.eg-approval__actions { display: flex; flex-wrap: wrap; gap: var(--eg-s2); margin-top: var(--eg-s3); padding-top: var(--eg-s3); border-top: 1px dashed var(--eg-border); }
++.eg-approval__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--eg-s3); padding-top: var(--eg-s3); border-top: 1px dashed var(--eg-border); }
++
++/* 所有可提交的决定同等醒目。查看差异等只读操作保留辅助按钮样式。 */
++.eg-approval__actions .eg-approval__decision {
++  height: auto; min-height: var(--eg-h-md); max-width: 100%; padding-block: var(--eg-s1);
++  background: var(--eg-decision-bg); color: var(--eg-decision-text);
++  border-color: var(--eg-decision-border); font-weight: var(--eg-fw-medium);
++}
++.eg-approval__decision .eg-btn__label { white-space: normal; overflow-wrap: anywhere; }
++.eg-approval__actions .eg-approval__decision:hover:not(:disabled) {
++  background: var(--eg-bg-hover); border-color: var(--eg-text-faint);
++}
+ 
+ /* ========================================================= 上下文用量（DS-06 显式/推断级别） */
+ .eg-ctx { display: flex; align-items: center; gap: 14px; font-size: var(--eg-fs-sm); }
+--- /dev/null
++++ b/src/renderer/src/design-system/components/ActionIcon.tsx
+@@ -0,0 +1,24 @@
++import { Check, Copy, Ellipsis, LoaderCircle, Pencil, Play, RefreshCw, Square, Trash2, X } from 'lucide-react'
++
++// 同一个动作在不同宿主上使用相同的图形与视图框。按钮负责热区和可访问名称。
++const actions = {
++  more: [Ellipsis, 16],
++  refresh: [RefreshCw, 14],
++  copy: [Copy, 14],
++  check: [Check, 14],
++  edit: [Pencil, 14],
++  run: [Play, 14],
++  stop: [Square, 14],
++  loading: [LoaderCircle, 14],
++  close: [X, 15],
++  closePanel: [X, 16],
++  remove: [Trash2, 14]
++} as const
++
++export type EGActionIconName = keyof typeof actions
++
++export function EGActionIcon({ name, className }: { name: EGActionIconName; className?: string }): React.JSX.Element {
++  const [Icon, size] = actions[name]
++  const classes = ['eg-action-icon', name === 'loading' && 'eg-action-icon--loading', className].filter(Boolean).join(' ')
++  return <Icon className={classes} size={size} strokeWidth={2} aria-hidden="true" />
++}
+--- a/src/renderer/src/design-system/components/Agent.tsx
++++ b/src/renderer/src/design-system/components/Agent.tsx
+@@ -1,6 +1,7 @@
+ import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+ import type { HTMLAttributes, MouseEvent, ReactNode } from 'react'
+ import { isTopFocusLayer, useFocusTrap } from '../../hooks/use-focus-trap'
++import { EGActionIcon } from './ActionIcon'
+ import { EGButton, type EGButtonProps } from './Button'
+ import { approvalKey, createEGApprovalRequests, type EGApprovalRequests, type EGApprovalStatus } from './approval-requests'
+ 
+@@ -13,6 +14,7 @@
+   id: EGApprovalDecisionId
+   label: ReactNode
+   onClick?: () => void
++  /** 查看和核对可自定样式。授权与拒绝始终使用同等醒目的中性按钮。 */
+   variant?: EGButtonProps['variant']
+   disabled?: boolean
+   /** 兼容旧调用者。查看差异和核对始终只读，提交决定不能通过此标志绕过互斥。 */
+@@ -155,7 +157,7 @@
+       }
+       d.onClick()
+     }
+-    return [{ decision: d, enabled, dispatch }]
++    return [{ decision: d, submit, enabled, dispatch }]
+   })
+ 
+   return (
+@@ -201,11 +203,12 @@
+         {children}
+         {(actions.some(({ enabled }) => enabled) || (inFlight && actions.length > 0)) && (
+           <div className="eg-approval__actions">
+-            {actions.map(({ decision, enabled, dispatch }) => (
++            {actions.map(({ decision, submit, enabled, dispatch }) => (
+               <EGButton
+                 key={decision.id}
+-                size="sm"
+-                variant={decision.variant ?? (decision.id === 'reject' ? 'danger' : isDecision(decision) ? 'approve' : 'ghost')}
++                className={submit ? 'eg-approval__decision' : undefined}
++                size={submit ? 'md' : 'sm'}
++                variant={submit ? (decision.id === 'reject' ? 'secondary' : 'approve') : (decision.variant ?? 'ghost')}
+                 disabled={!enabled}
+                 onClick={dispatch}
+               >
+@@ -223,6 +226,8 @@
+ export interface EGModalProps {
+   open: boolean
+   title: ReactNode
++  /** 缺省时沿用最近的 lang，包括宿主页面设置的语言。 */
++  lang?: string
+   onClose: () => void
+   children: ReactNode
+   footer?: ReactNode
+@@ -240,6 +245,7 @@
+ export const EGModal = ({
+   open,
+   title,
++  lang,
+   onClose,
+   children,
+   footer,
+@@ -251,6 +257,8 @@
+ 
+   if (!open) return null
+ 
++  const locale = lang ?? dialog?.closest('[lang]')?.getAttribute('lang') ??
++    (typeof document === 'undefined' ? 'zh' : document.documentElement.lang)
+   return (
+     <div
+       className="eg-overlay eg-overlay--open"
+@@ -263,20 +271,22 @@
+       <div
+         ref={setDialog}
+         className="eg-dialog"
++        lang={lang}
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby={containerId}
+       >
+         <div className="eg-dialog__head">
+           <h3 className="eg-dialog__title" id={containerId}>{title}</h3>
+-          <button
++          <EGButton
+             type="button"
++            variant="text"
++            size="sm"
++            icon={<EGActionIcon name="close" />}
+             className="eg-dialog__close"
+-            aria-label="关闭对话框"
++            aria-label={/^en(?:-|$)/i.test(locale) ? 'Close dialog' : '关闭对话框'}
+             onClick={onClose}
+-          >
+-            ✕
+-          </button>
++          />
+         </div>
+         <div className="eg-dialog__body" tabIndex={-1}>{children}</div>
+         {footer != null && <div className="eg-dialog__foot">{footer}</div>}
+--- a/src/renderer/src/design-system/design-tokens.css
++++ b/src/renderer/src/design-system/design-tokens.css
+@@ -39,6 +39,9 @@
+   --eg-bg-input:    #101014;
+   --eg-bg-hover:    #1a1a1e;
+   --eg-bg-pressed:  #202024;
++  --eg-decision-bg: #272727;
++  --eg-decision-border: #353535;
++  --eg-decision-text: #f4f4f4;
+   --eg-bg-subtle:   #222228;
+   --eg-border:      #2c2c33;
+   --eg-border-soft: #202026;
+@@ -58,6 +61,9 @@
+   --eg-bg-input:    #ffffff;
+   --eg-bg-hover:    #f0f0f3;
+   --eg-bg-pressed:  #e7e7ec;
++  --eg-decision-bg: #ededed;
++  --eg-decision-border: #dedede;
++  --eg-decision-text: #161616;
+   --eg-bg-subtle:   #f0f0f2;
+   --eg-border:      #e2e2e6;
+   --eg-border-soft: #efeff2;
+--- a/src/renderer/src/design-system/index.ts
++++ b/src/renderer/src/design-system/index.ts
+@@ -5,6 +5,7 @@
+ import './design-tokens.css'
+ import './components.css'
+ 
++export { EGActionIcon, type EGActionIconName } from './components/ActionIcon'
+ export { EGButton, type EGButtonProps, type EGButtonVariant, type EGButtonSize } from './components/Button'
+ export {
+   EGInput,
+--- a/src/renderer/src/styles.css
++++ b/src/renderer/src/styles.css
+@@ -1537,7 +1537,7 @@
+   display: flex;
+ }
+ 
+-.session-action {
++.session-action:where(:not(.eg-btn)) {
+   width: 22px;
+   height: 22px;
+   border: none;
+@@ -1550,7 +1550,7 @@
+   place-content: center;
+ }
+ 
+-.session-action:hover {
++.session-action:where(:not(.eg-btn)):hover {
+   background: var(--bg-input);
+   color: var(--text);
+ }
+@@ -1761,8 +1761,9 @@
+ }
+ 
+ /* ---------- 按钮 / 表单 ---------- */
+-
+-.btn {
++/* 旧按钮只给未采用 EG 完整样式的宿主提供外观。保留类名作为布局与自动化定位入口。 */
++
++.btn:where(:not(.eg-btn)) {
+   padding: 7px 14px;
+   border: 1px solid var(--border);
+   border-radius: 8px;
+@@ -1772,49 +1773,49 @@
+   white-space: nowrap;
+ }
+ 
+-.btn:hover {
++.btn:where(:not(.eg-btn)):hover {
+   border-color: var(--text-faint);
+ }
+ 
+-.btn:disabled {
++.btn:where(:not(.eg-btn)):disabled {
+   opacity: 0.5;
+   cursor: default;
+ }
+ 
+-.btn-primary {
++.btn-primary:where(:not(.eg-btn)) {
+   background: var(--accent);
+   border-color: var(--accent);
+   color: var(--accent-text);
+   font-weight: 600;
+ }
+ 
+-.btn-primary:hover:not(:disabled) {
++.btn-primary:where(:not(.eg-btn)):hover:not(:disabled) {
+   background: var(--accent-hover);
+   border-color: var(--accent-hover);
+ }
+ 
+-.btn-ghost {
++.btn-ghost:where(:not(.eg-btn)) {
+   background: transparent;
+ }
+ 
+-.btn-danger {
++.btn-danger:where(:not(.eg-btn)) {
+   background: transparent;
+   border-color: var(--red);
+   color: var(--red);
+ }
+ 
+-.btn-sm {
++.btn-sm:where(:not(.eg-btn)) {
+   padding: 3px 10px;
+   font-size: 12px;
+ }
+ 
+-.btn-xs {
++.btn-xs:where(:not(.eg-btn)) {
+   min-height: 22px;
+   padding: 1px 7px;
+   font-size: 11px;
+ }
+ 
+-.btn-lg {
++.btn-lg:where(:not(.eg-btn)) {
+   padding: 11px 24px;
+   font-size: 14.5px;
+ }
+@@ -2369,16 +2370,9 @@
+   font-size: 11.5px;
+ }
+ 
+-.task-plan-add-step,
+-.task-plan-remove-step {
+-  width: 26px;
+-  height: 26px;
+-  font-size: 16px;
+-}
+-
+ .task-plan-step {
+   display: grid;
+-  grid-template-columns: minmax(76px, 0.6fr) minmax(140px, 1.5fr) minmax(110px, 1fr) 26px;
++  grid-template-columns: minmax(76px, 0.6fr) minmax(140px, 1.5fr) minmax(110px, 1fr) var(--eg-h-sm);
+   gap: 6px;
+   margin-bottom: 7px;
+ }
+@@ -2653,7 +2647,7 @@
+ 
+ /* ---------- 聊天头图标按钮 ---------- */
+ 
+-.icon-btn {
++.icon-btn:where(:not(.eg-btn)) {
+   width: 28px;
+   height: 28px;
+   display: inline-flex;
+@@ -2668,17 +2662,17 @@
+   transition: background 0.14s, color 0.14s, border-color 0.14s;
+ }
+ 
+-.icon-btn:hover {
++.icon-btn:where(:not(.eg-btn)):hover {
+   background: var(--accent-soft);
+   color: var(--text);
+ }
+ 
+-.icon-btn-active {
++.icon-btn-active:where(:not(.eg-btn)) {
+   background: var(--accent-soft);
+   color: var(--text);
+ }
+ 
+-.icon-btn:focus-visible {
++.icon-btn:where(:not(.eg-btn)):focus-visible {
+   outline: 2px solid #569cd6;
+   outline-offset: 1px;
+ }
+@@ -2932,49 +2926,6 @@
+   opacity: 1;
+ }
+ 
+-.copy-button {
+-  display: inline-flex;
+-  align-items: center;
+-  justify-content: center;
+-  width: 26px;
+-  height: 26px;
+-  padding: 0;
+-  border: 0;
+-  border-radius: 5px;
+-  background: transparent;
+-  color: var(--text-faint);
+-  cursor: pointer;
+-}
+-
+-.message-action-button {
+-  width: 26px;
+-  height: 26px;
+-  display: inline-grid;
+-  flex: 0 0 26px;
+-  place-items: center;
+-  padding: 0;
+-  border: 0;
+-  border-radius: 5px;
+-  background: transparent;
+-  color: var(--text-faint);
+-  cursor: pointer;
+-  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease, transform 100ms ease-out;
+-}
+-
+-.message-action-button:active:not(:disabled) {
+-  transform: scale(0.97);
+-}
+-
+-.message-action-button:disabled {
+-  cursor: default;
+-  opacity: 0.45;
+-}
+-
+-.message-action-primary {
+-  background: var(--accent);
+-  color: var(--accent-text);
+-}
+-
+ .message-edit {
+   width: min(520px, 68vw);
+   max-width: 100%;
+@@ -3029,8 +2980,6 @@
+   to { transform: rotate(360deg); }
+ }
+ 
+-.copy-button:hover,
+-.copy-button:focus-visible,
+ .copy-button[data-copy-state='copied'] {
+   background: var(--bg-card);
+   color: var(--text);
+@@ -3038,20 +2987,6 @@
+ 
+ .copy-button[data-copy-state='failed'] {
+   color: var(--red);
+-}
+-
+-@media (hover: hover) and (pointer: fine) {
+-  .message-action-button:hover:not(:disabled),
+-  .message-action-button:focus-visible {
+-    background: var(--bg-card);
+-    color: var(--text);
+-  }
+-
+-  .message-action-primary:hover:not(:disabled),
+-  .message-action-primary:focus-visible {
+-    background: var(--accent-hover);
+-    color: var(--accent-text);
+-  }
+ }
+ 
+ .assistant-text {
+@@ -5168,7 +5103,7 @@
+ 
+ .file-editor-tab {
+   display: grid;
+-  grid-template-columns: minmax(0, 1fr) 26px;
++  grid-template-columns: minmax(0, 1fr) var(--eg-h-sm);
+   flex: 0 1 180px;
+   min-width: 112px;
+   height: 35px;
+@@ -5183,16 +5118,12 @@
+   box-shadow: inset 0 -2px 0 var(--accent);
+ }
+ 
+-.file-editor-tab-select,
+-.file-editor-tab-close {
++.file-editor-tab-select {
+   min-width: 0;
+   border: 0;
+   background: transparent;
+   color: inherit;
+   cursor: pointer;
+-}
+-
+-.file-editor-tab-select {
+   display: flex;
+   align-items: center;
+   gap: 7px;
+@@ -5216,27 +5147,12 @@
+   background: var(--accent);
+ }
+ 
+-.file-editor-tab-close {
+-  display: grid;
+-  place-items: center;
+-  width: 26px;
+-  height: 35px;
+-  color: var(--text-faint);
+-}
+-
+-.file-editor-tab-close:hover:not(:disabled),
+ .file-editor-tab-select:hover {
+   color: var(--text);
+   background: var(--bg-card);
+ }
+ 
+-.file-editor-tab-close:disabled {
+-  cursor: default;
+-  opacity: 0.4;
+-}
+-
+-.file-editor-tab-select:focus-visible,
+-.file-editor-tab-close:focus-visible {
++.file-editor-tab-select:focus-visible {
+   position: relative;
+   z-index: 1;
+   outline: 2px solid var(--accent);
+@@ -6439,25 +6355,6 @@
+   color: var(--text-faint);
+ }
+ 
+-.settings-search-clear {
+-  display: grid;
+-  flex: 0 0 auto;
+-  width: 20px;
+-  height: 20px;
+-  padding: 0;
+-  place-items: center;
+-  border: 0;
+-  border-radius: 4px;
+-  background: transparent;
+-  color: var(--text-faint);
+-  cursor: pointer;
+-}
+-
+-.settings-search-clear:hover {
+-  background: var(--bg-card);
+-  color: var(--text);
+-}
+-
+ .settings-tab-group {
+   display: grid;
+   gap: 3px;
+@@ -7328,7 +7225,7 @@
+   border-color: color-mix(in srgb, var(--green) 38%, var(--border-soft));
+ }
+ 
+-.btn-icon-sm {
++.btn-icon-sm:where(:not(.eg-btn)) {
+   display: inline-grid;
+   width: 30px;
+   height: 30px;
+@@ -7690,7 +7587,7 @@
+   flex: 0 0 auto;
+ }
+ 
+-.retention-toolbar span {
++.retention-toolbar > div > span {
+   color: var(--text-dim);
+   font-size: 11px;
+ }
+@@ -7985,7 +7882,7 @@
+     grid-row: 2;
+   }
+ 
+-  .retention-override-row .icon-btn {
++  .retention-override-row .eg-btn--icon {
+     grid-column: 2;
+     grid-row: 1;
+   }
+@@ -8174,10 +8071,7 @@
+ }
+ 
+ .permission-rule-delete {
+-  width: 32px;
+-  min-width: 32px;
+-  padding: 0;
+-  font-size: 18px;
++  flex: none;
+ }
+ 
+ .permission-rule-targets .field-label,
+@@ -9370,11 +9264,6 @@
+   font-variant-numeric: tabular-nums;
+ }
+ 
+-.provider-authorization-routing-identity .icon-btn {
+-  width: 28px;
+-  height: 28px;
+-}
+-
+ .provider-authorization-routing-policy {
+   display: grid;
+   grid-template-columns: repeat(3, minmax(88px, 1fr)) minmax(140px, auto);
+@@ -9445,19 +9334,8 @@
+   font-weight: 600;
+ }
+ 
+-.provider-authorization-quota-head .icon-btn {
+-  width: 28px;
+-  height: 28px;
+-}
+-
+ .provider-authorization-quota-head .spin {
+   animation: spin 0.8s linear infinite;
+-}
+-
+-.provider-quota-refresh {
+-  display: inline-block;
+-  font-size: 17px;
+-  line-height: 1;
+ }
+ 
+ .provider-authorization-quota-tiers {
+@@ -10484,7 +10362,7 @@
+   font-weight: 600;
+ }
+ 
+-.provider-sync-head span,
++.provider-sync-head > div:first-child > span,
+ .provider-sync-safety,
+ .provider-sync-state span {
+   color: var(--text-dim);
+@@ -10609,10 +10487,10 @@
+   font-weight: 600;
+ }
+ 
+-.provider-webdav-head span,
++.provider-webdav-head > div > span,
+ .provider-webdav-safety,
+ .provider-webdav-meta,
+-.provider-webdav-preview-head span {
++.provider-webdav-preview-head > div > span {
+   color: var(--text-dim);
+   font-size: 11px;
+ }
+@@ -10908,7 +10786,7 @@
+   font-size: 11px;
+ }
+ 
+-.provider-profile-backup-row span {
++.provider-profile-backup-row > div > span {
+   color: var(--text-dim);
+   font-size: 11px;
+ }
+@@ -11348,7 +11226,7 @@
+   font-size: 12px;
+ }
+ 
+-.provider-balance-overview-head span,
++.provider-balance-overview-head > div > span,
+ .provider-balance-overview-updated {
+   color: var(--text-faint);
+   font-size: 10px;
+@@ -13365,7 +13243,7 @@
+ 
+ .document-attachment-item {
+   display: grid;
+-  grid-template-columns: 32px minmax(0, 1fr) 24px;
++  grid-template-columns: 32px minmax(0, 1fr) auto;
+   align-items: center;
+   gap: 7px;
+   width: min(260px, 100%);
+@@ -13419,34 +13297,9 @@
+   font-weight: 700;
+ }
+ 
+-.document-attachment-remove {
+-  width: 24px;
+-  height: 24px;
+-  display: inline-grid;
+-  place-items: center;
+-  padding: 0;
+-  border: 1px solid transparent;
+-  border-radius: 6px;
+-  background: transparent;
+-  color: var(--text-dim);
+-  cursor: pointer;
+-}
+-
+-.document-attachment-remove:hover:not(:disabled),
+-.document-attachment-remove:focus-visible {
+-  border-color: var(--border);
+-  background: var(--accent-soft);
+-  color: var(--text);
+-}
+-
+-.document-attachment-remove:disabled {
+-  opacity: 0.45;
+-  cursor: default;
+-}
+-
+ .image-attachment-item {
+   display: grid;
+-  grid-template-columns: 42px minmax(0, 1fr) 24px;
++  grid-template-columns: 42px minmax(0, 1fr) auto;
+   align-items: center;
+   gap: 8px;
+   width: min(220px, 100%);
+@@ -13501,19 +13354,6 @@
+   white-space: nowrap;
+   font-size: 11px;
+   color: var(--text-faint);
+-}
+-
+-.image-attachment-remove {
+-  width: 24px;
+-  height: 24px;
+-  display: inline-grid;
+-  place-items: center;
+-  border: 1px solid transparent;
+-  border-radius: 6px;
+-  background: transparent;
+-  color: var(--text-dim);
+-  cursor: pointer;
+-  line-height: 1;
+ }
+ 
+ .image-attachment-ocr {
+@@ -13596,17 +13436,6 @@
+   background: rgba(229, 83, 75, 0.12);
+   border: 1px solid rgba(229, 83, 75, 0.4);
+   color: var(--red);
+-}
+-
+-.image-attachment-remove:hover:not(:disabled) {
+-  border-color: var(--border);
+-  background: var(--accent-soft);
+-  color: var(--text);
+-}
+-
+-.image-attachment-remove:disabled {
+-  opacity: 0.45;
+-  cursor: default;
+ }
+ 
+ .worktree-merge-inspector {
+@@ -14804,60 +14633,10 @@
+   text-align: right;
+ }
+ 
+-.routine-panel-run {
+-  min-height: 30px;
+-  padding: 6px 8px;
+-  border: 1px solid var(--border);
+-  border-radius: 7px;
+-  background: var(--text);
+-  color: var(--bg);
+-  cursor: pointer;
+-  font: inherit;
+-  font-size: 11.5px;
+-  font-weight: 700;
+-}
+-
+-.routine-panel-run:hover:not(:disabled) {
+-  filter: brightness(0.92);
+-}
+-
+-.routine-panel-run:disabled {
+-  opacity: 0.48;
+-  cursor: default;
+-}
+-
+ .routine-panel-row-buttons {
+   display: grid;
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+   gap: 6px;
+-}
+-
+-.routine-panel-secondary {
+-  min-height: 28px;
+-  padding: 5px 7px;
+-  border: 1px solid var(--border);
+-  border-radius: 7px;
+-  background: var(--bg-input);
+-  color: var(--text-dim);
+-  cursor: pointer;
+-  font: inherit;
+-  font-size: 11px;
+-  font-weight: 700;
+-}
+-
+-.routine-panel-secondary:hover:not(:disabled) {
+-  border-color: rgba(86, 156, 214, 0.5);
+-  color: var(--text);
+-}
+-
+-.routine-panel-secondary-danger:hover:not(:disabled) {
+-  border-color: rgba(229, 83, 75, 0.5);
+-  color: var(--red);
+-}
+-
+-.routine-panel-secondary:disabled {
+-  opacity: 0.48;
+-  cursor: default;
+ }
+ 
+ @media (max-width: 720px) {
+@@ -15352,7 +15131,7 @@
+   padding: 8px 0 0;
+ }
+ 
+-.btn,
++.btn:where(:not(.eg-btn)),
+ .session-card,
+ .project-chip,
+ .settings-tab,
+@@ -15364,7 +15143,7 @@
+   transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.1s;
+ }
+ 
+-.btn-primary:active:not(:disabled) {
++.btn-primary:where(:not(.eg-btn)):active:not(:disabled) {
+   transform: scale(0.98);
+ }
+ 
+@@ -15587,7 +15366,7 @@
+   }
+ 
+   .task-plan-step {
+-    grid-template-columns: minmax(64px, 0.7fr) minmax(120px, 1.5fr) 26px;
++    grid-template-columns: minmax(64px, 0.7fr) minmax(120px, 1.5fr) var(--eg-h-sm);
+   }
+ 
+   .task-plan-step > input:nth-child(1) {
+--- a/src/renderer/src/theme.ts
++++ b/src/renderer/src/theme.ts
+@@ -39,6 +39,10 @@
+  */
+ export function useThemeEffect(): void {
+   const theme = useStore((s) => s.settings.theme)
++  const language = useStore((s) => s.settings.language)
++  useEffect(() => {
++    document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN'
++  }, [language])
+   const density = useStore((s) => s.settings.layout.chatDensity)
+   useEffect(() => {
+     document.documentElement.dataset.density = density

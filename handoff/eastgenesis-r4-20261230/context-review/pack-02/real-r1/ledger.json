@@ -1,0 +1,79 @@
+{
+  "scope": "Synthetic transcript seal, request IDs, seeded file and overflow evidence only.",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "codeFiles": 3,
+  "probe": "39b54b06c1a21b2cd3efcf75bd8b6d45a7011323ca66371e5202f2fb87dc2892",
+  "reports": [
+    {
+      "key": "captions",
+      "sha256": "23fd96850e34166057a5b9ce2c822739ec2196619434e1e6154903a19733ddd9",
+      "seal": "sealed",
+      "events": 47,
+      "turns": 3,
+      "original": true,
+      "effects": 0,
+      "finished": false,
+      "failures": [
+        {
+          "turn": 3,
+          "seq": 41,
+          "events": [
+            [
+              44,
+              "context-warning",
+              "上下文已使用 131%,剩余约 0 tokens"
+            ],
+            [
+              45,
+              "context-compression-skipped",
+              "当前轮次占用过大，无法安全缩短历史。"
+            ]
+          ],
+          "result": 46,
+          "source": "history",
+          "used": 22677,
+          "limit": 16384,
+          "status": [
+            48,
+            "本次请求超出模型可用空间，未发送本次对话。请缩短输入、减少附件或选择更大窗口的模型。"
+          ],
+          "sent": false,
+          "timeout": false
+        }
+      ]
+    },
+    {
+      "key": "keybed",
+      "sha256": "2c80bc761f34b947419284fa5d3e9f028bf0a2233276548b6f1442df4129a04d",
+      "seal": "sealed",
+      "events": 76,
+      "turns": 5,
+      "original": true,
+      "effects": 0,
+      "finished": true,
+      "failures": []
+    },
+    {
+      "key": "skywatch",
+      "sha256": "0cd35506be4e7f3c1d8bd4f859b88d15d800ef07206e2f63baaf571d81bcfec0",
+      "seal": "sealed",
+      "events": 79,
+      "turns": 5,
+      "original": true,
+      "effects": 0,
+      "finished": true,
+      "failures": []
+    },
+    {
+      "key": "weaving",
+      "sha256": "e0864bbb21a94e8941f97283dc4bc765808823c701179279e7204f032a2507c8",
+      "seal": "sealed",
+      "events": 79,
+      "turns": 5,
+      "original": true,
+      "effects": 0,
+      "finished": true,
+      "failures": []
+    }
+  ]
+}

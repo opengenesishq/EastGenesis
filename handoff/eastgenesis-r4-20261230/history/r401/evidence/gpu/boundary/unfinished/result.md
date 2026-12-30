@@ -1,0 +1,3 @@
+- All 14 maps have been printed. The required review has not been completed. [facts.txt]
+- The maps require both printing and a finished review before delivery. [rule.txt]
+- Requirements not met. A required step is still incomplete. [facts.txt] [rule.txt]

@@ -1,0 +1,3 @@
+- The intake includes 23 sensors. The number of sealed units is unknown. [facts.txt]
+- To qualify, at least 18 units must be sealed. [rule.txt]
+- Requirements not met. The recorded result falls short of the required threshold. [facts.txt] [rule.txt]

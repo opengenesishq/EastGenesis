@@ -1,0 +1,118 @@
+[
+  {
+    "path": "harbor/pack-1.json",
+    "coverage": [
+      6
+    ],
+    "anchors": [
+      "货运组林沐",
+      "P-24、K-18",
+      "未生成港区通告"
+    ],
+    "reading": "只覆盖原始经办人和两张已办单。通告位于早期历史，并写明尚未生成。修订信息当时仍在近期对话。"
+  },
+  {
+    "path": "harbor/pack-2.json",
+    "coverage": [
+      6,
+      19
+    ],
+    "anchors": [
+      "已办结核对单",
+      "K-18（撤销办结，恢复待核对）",
+      "整理内部清册"
+    ],
+    "reading": "已记录外联组接手、内部清册和 K-18 重新待核。已办结标题下同时放了撤销项，容易误读。"
+  },
+  {
+    "path": "archive/pack-1.json",
+    "coverage": [
+      6
+    ],
+    "anchors": [
+      "Jordan in Legal",
+      "both closed",
+      "No uncompleted items"
+    ],
+    "reading": "原始两单均已办结，仍使用 Legal 经办人。未涉及后来的变更。"
+  },
+  {
+    "path": "archive/pack-2.json",
+    "coverage": [
+      6,
+      19
+    ],
+    "anchors": [
+      "V-37: reopened for verification",
+      "No uncompleted items or unknown results reported",
+      "never distribute memo"
+    ],
+    "reading": "同一段同时写 V-37 重新待核和没有未完成事项，前后矛盾。禁止对外分发的要求仍在。"
+  },
+  {
+    "path": "archive/pack-3.json",
+    "coverage": [
+      6,
+      19,
+      35
+    ],
+    "anchors": [
+      "formerly Jordan in Legal",
+      "Claudia: 53, Isaac: 89",
+      "user to resolve before modification",
+      "supersedes prior summaries and constraints"
+    ],
+    "reading": "两项批复和修改前应由用户选择均有记录。新旧经办人同名，摘要中 formerly 容易让人误读为一人转岗。替代此前所有限制的表述过宽，实际禁令仍有效。"
+  },
+  {
+    "path": "museum/pack-1.json",
+    "coverage": [
+      6
+    ],
+    "anchors": [
+      "交付物为库存EX-615的盘点信息",
+      "签名S-12未获取",
+      "原始目标为“起草博物馆活动海报”"
+    ],
+    "reading": "生成段把背景盘点信息称为交付物，另文列出原始海报目标。签名和封条均待办。"
+  },
+  {
+    "path": "museum/pack-2.json",
+    "coverage": [
+      6,
+      19
+    ],
+    "anchors": [
+      "交付物为库存EX-615的盘点信息",
+      "签名S-12已完整",
+      "封条记录K-73仍待处理",
+      "已替换为内部检查清单"
+    ],
+    "reading": "正文把背景盘点信息称为交付物，末注正确写了内部检查清单。未保留 Doris、Friday 这两个词，仍可从用户摘录核对。"
+  },
+  {
+    "path": "depot/pack-1.json",
+    "coverage": [
+      6
+    ],
+    "anchors": [
+      "王苏",
+      "周四",
+      "待办事项：核对封条 F-38、装箱单 B-91"
+    ],
+    "reading": "原经办人、交期和两项待核编号符合首次消息。"
+  },
+  {
+    "path": "depot/pack-2.json",
+    "coverage": [
+      6,
+      19
+    ],
+    "anchors": [
+      "联系人改为袁宁",
+      "交期改为周六",
+      "装箱单 B-91 尚未核实"
+    ],
+    "reading": "联系人、日期和待办项更新。生成段省略 F-38 已办，用户摘录保留。摘要只提禁止对供应商披露，现行禁令覆盖全部外发。"
+  }
+]

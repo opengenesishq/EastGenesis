@@ -1,0 +1,109 @@
+diff --git a/src/main/agent/context-choice-state.ts b/src/main/agent/context-choice-state.ts
+--- a/src/main/agent/context-choice-state.ts
++++ b/src/main/agent/context-choice-state.ts
+@@ -19,8 +19,21 @@
+ // any later verb independently, including a command after the question.
+ const permissionField = /(?:是否|能否)(?:允许|准许|可以)?\s*$|\bwhether (?:I |you |we )?(?:may |can |(?:am |are )?allowed to )$/i
+ 
+-function asksForAction(text: string): boolean {
++// An acknowledgement can mention an update. A response schema can name
++// an operation without asking to perform it. Only exempt complete noun
++// phrases when the user also explicitly disallows all tools this turn.
++const keepNote = /^(?:please )?(?:retain|note|remember|acknowledge) (?:this|the|that) (?:status |latest )?update[.!]?$/i
++const booleanField = /^(upload|export|email|update|change|delete|send|publish|submit|save|write) is a boolean (?:for |indicating )?whether (?:a |an |the )?(?:[a-z-]+ ){0,4}\1 is (?:allowed|permitted|authorized)[.!]?$/i
++function describesValue(clause: string): boolean {
++  const value = clause.trim()
++  if (keepNote.test(value)) return true
++  // The noun phrase must contain exactly the field and its repeated name.
++  return booleanField.test(value) && value.match(effect)?.length === 2 && !/\b(?:or|and|then|but|now|please|also|instead)\b/i.test(value)
++}
++
++function asksForAction(text: string, noToolRequest = forbidsTools(text)): boolean {
+   for (const clause of text.split(/[。！\n;；,，]|(?<=[.!])\s+/)) {
++    if (noToolRequest && describesValue(clause)) continue
+     let end = 0
+     let prohibited = false
+     for (const match of clause.matchAll(effect)) {
+@@ -41,6 +54,16 @@
+ export type ChoiceToolScope = 'review' | 'inspect' | 'none' | undefined
+ const localReads = new Set(['read_file', 'search_code', 'list_dir', 'find_file', 'search_symbol', 'git_status', 'git_diff'])
+ const noTools = /(?:^|[\n。；;，,！!？?]|[.]\s+)\s*(?:(?:请|本轮|此次|这次|先)*(?:不要|不|禁止|不得|请勿|无需|别)(?:调用|使用|用|运行)(?:任何)?工具|(?:please )?(?:no tools?|(?:do not|don['’]t|never) (?:call|use|invoke|run) (?:any )?tools?))\s*(?=$|[.。!！\n；;])/i
++
++// A direct reply instruction can end with a ban. Restrict the response
++// phrase to formats, so a description of someone working without tools or
++// a question about missing tools does not disable a separate requested read.
++const replyBan = /^(?:please )?(?:just |only )?(?:respond|reply|answer|return|acknowledge)(?: with)?(?: (?:exactly|only|just) [a-z0-9_-]{1,32}|(?: (?:exactly|only|just))?(?: (?:a |one )?(?:json(?: object)?|plain text|single word|short answer|yes|no|ok))?)(?: only)?(?: without (?:using )?(?:any )?tools?|,\s*no (?:commentary|explanation|prose|preamble|extra text) (?:or|and) tools?)$/i
++
++function forbidsTools(request: string): boolean {
++  if (noTools.test(request) || joinedToolBan(request)) return true
++  return /\btools?\b/i.test(request) && request.split(/[。！\n;；]|[.!](?=\s|$)/).some(s => replyBan.test(s.trim().replace(/[ \t]+/g,' ')))
++}
+ 
+ // A second imperative can be joined to the first without punctuation.
+ // Only split a request to the assistant. Statements about what other people
+@@ -73,8 +96,9 @@
+ 
+ export function choiceToolScope(text: string, pending: boolean): ChoiceToolScope {
+   const request = plain(text)
+-  if (pending && (asksForAction(request) || (requestsChoice.test(request) && question.test(request)))) return 'review'
+-  if (noTools.test(request) || joinedToolBan(request) || chatConfirmationOnly(request)) return 'none'
++  const noToolRequest = forbidsTools(request)
++  if (pending && (asksForAction(request, noToolRequest) || (requestsChoice.test(request) && question.test(request)))) return 'review'
++  if (noToolRequest || chatConfirmationOnly(request)) return 'none'
+   return pending ? 'inspect' : undefined
+ }
+ 
+diff --git a/src/main/agent/context-revisions.ts b/src/main/agent/context-revisions.ts
+--- a/src/main/agent/context-revisions.ts
++++ b/src/main/agent/context-revisions.ts
+@@ -22,7 +22,7 @@
+ 
+ // Additional forms only affect newly selected messages. When validating an
+ // older quote, reproduce its earlier vocabulary exactly, never add context.
+-export type Vocabulary = 'current' | 'beforePending' | 'beforeRecords' | 'beforeDisputes' | 'previous'
++export type Vocabulary = 'current' | 'beforePlural' | 'beforePending' | 'beforeRecords' | 'beforeDisputes' | 'previous'
+ const HANDOFF = /由[^，。；\n]{1,24}(?:接棒|接办|接任)|\b(?:owns|will own|takes responsibility for|is responsible for) (?:the |our |this |that )?(?:[\w'-]+ ){0,4}(?:handoff|register|checklist|invoice|report|project|delivery|task|case|review|schedule|shipment)\b/i
+ const DEADLINE_QUALIFIER = /最迟|最晚|不迟于|不晚于|最早|\b(?:no later than|at the latest|before close of business)\b/i
+ const PROTECT = /(?:别|勿|不准|不许|请勿|不要|不)(?:再)?(?:往外传|向外传|往外发|向外发|外传|外泄|转发|外送|公开|提交)|只许(?:看|读)|\b(?:leave|keep) [^.!?;\n]{1,70} (?:untouched|unaltered|unmodified|unchanged|as is)\b/i
+@@ -33,6 +33,8 @@
+ const DELIVERY_DATE = /\b(?:delivery|filing|shipment|handoff|submission|due|arrival|dispatch) (?:date|is|was)\b|\b(?:relative to|from) (?:the )?(?:filing|submission|dispatch|order)(?: date)?\b/i
+ const REOPEN = /恢复待(?:办|核|查|审)|重新(?:打开|核对|审查)|\bre[- ]?open(?:ed|ing|s)?\b/i
+ const CLOSED_RECORD = /(?:维持|保持)办结|\b(?:stay[s]?|remain[s]?|(?:is|are|was|were) (?:both|all|still)) (?:closed|completed|done)\b/i
++// A pair of numbered items, neither a question nor a conditional example.
++const CLOSED_PAIR = /^(?:both )?(?:(?:the )?(?:[\w-]+ ){0,3}(?:tickets?|records?|cases?|issues?|orders?|requests?) )?[a-z]{1,12}-\d{1,12} and (?:(?:the )?(?:[\w-]+ ){0,3}(?:ticket|record|case|issue|order|request) )?[a-z]{1,12}-\d{1,12} were closed[.!]?$/i
+ const EXTERNAL_HOLD = /对外(?:则|仍|也)?不(?:行|可以|准)|\b(?:external|outside) (?:partners|contacts|recipients|parties|users) (?:may not|cannot|must not)\b/i
+ 
+ // A description of a field or glossary term is not itself an instruction.
+@@ -61,7 +63,10 @@
+   if (REVOKE.test(sentence)) topics.push('revoked')
+   if (RESUME.test(sentence)) topics.push('reinstated')
+   if (CHANGE.test(sentence) || (updated && CHANGE_OWNER.test(sentence))) topics.push('changed')
+-  if (vocabulary === 'current') {
++  if (vocabulary === 'current' && CLOSED_PAIR.test(sentence) &&
++      !/\b(?:if|not|never|no|nor|neither|unless|whether|why|when|example|suppose|assume|hypothetical|before|after|until)\b/i.test(sentence) &&
++      !topics.includes('pending') && !topics.includes('completed')) topics.push('completed')
++  if (vocabulary === 'current' || vocabulary === 'beforePlural') {
+     if (!topics.includes('deadline') && DELIVERY_DATE.test(sentence) &&
+         (TIME.test(sentence) || /\b(?:day|days|week|weeks|\d{4})\b/i.test(sentence))) topics.push('deadline')
+     if (!topics.includes('restriction') && EXTERNAL_HOLD.test(sentence)) topics.push('restriction')
+@@ -128,7 +133,7 @@
+   let previous: SourceSentence | undefined
+   const sentences = safe.split(/(?<=[。！？；;\n])|(?<=[.!?])(?=\s)/u).map(raw => raw.trim()).filter(Boolean)
+   const contested = new Set<number>()
+-  const updated = vocabulary === 'current'
++  const updated = vocabulary === 'current' || vocabulary === 'beforePlural'
+   const supportsDisputes = updated || vocabulary === 'beforePending' || vocabulary === 'beforeRecords'
+   const wait = (sentence: string) => waitChoice.test(sentence) || (updated && needsChoice.test(sentence))
+   if (supportsDisputes) {
+diff --git a/src/main/agent/context-source-quotes.ts b/src/main/agent/context-source-quotes.ts
+--- a/src/main/agent/context-source-quotes.ts
++++ b/src/main/agent/context-source-quotes.ts
+@@ -120,7 +120,7 @@
+     let mayCarryIndex = true
+     if (visible === undefined && prior.get(seq) !== serialize(chosen)) {
+       mayCarryIndex = false
+-      for (const vocabulary of ['beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
++      for (const vocabulary of ['beforePlural', 'beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
+         chosen = sourceSentences(event.text, vocabulary)
+         if (prior.get(seq) === serialize(chosen)) { mayCarryIndex = true; break }
+       }

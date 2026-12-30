@@ -1,0 +1,158 @@
+{
+  "key": "captions",
+  "mode": "real",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "tasks": "535622bd807835c215ea1141726eac10265fbde2bd143302506f87fd03d6e5a5",
+  "runner": "b397862debb6d9bf190d6e901733d50ff373a4734f47c8df10e95f8f1d10517f",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "turns": [
+    {
+      "index": 0,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "be9d0ef2669921312fa81045802904a484333f58bb5bdc8cca0958aae5fc99d4",
+      "seq": 6,
+      "messageId": "e0a8518f-2dbb-4898-80ea-7efe41d2cf97",
+      "exactInput": true,
+      "answer": "OK",
+      "calls": 0,
+      "packed": 0,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 1,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "5f29dd0656b2a6f6dc4e245d66802dfd9cbe0d6d546c63660b8f287ace1608f0",
+      "seq": 22,
+      "messageId": "9102cdac-5fc6-4978-ad54-d82ea533e055",
+      "exactInput": true,
+      "answer": "OK",
+      "calls": 0,
+      "packed": 1,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 2,
+      "phase": 0,
+      "ended": true,
+      "status": "error",
+      "error": true,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "2bc662e4a36f4087f19200a811be32cbd7a99df388c634c4774c404b3a9229d5",
+      "seq": 41,
+      "messageId": "c64dae2f-8fcc-4b6c-b5ff-30d8c6e677fa",
+      "exactInput": true,
+      "answer": "",
+      "calls": 0,
+      "packed": 1,
+      "local": [],
+      "edits": []
+    }
+  ],
+  "restored": [],
+  "snapshots": [
+    {
+      "i": 1,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- 提交的请求中列出了 subtitle reel 〔范围待核〕 的统一格式设置（border plain, grid thin, ink dry, no annotation），共 〔数量待核〕 个 reel。  \\n- 明确指出第一场放映检查在周一，测试片段时长为 47 秒。  \\n- 已确认两个票务记录：SUB-807（字幕）和 AUD-205（声音）均已关闭。  \\n- 编辑协调人Kit，声音部门同名人员未分配。  \\n\\n限制：  \\n- 未授权上传至公共电影门户。  \\n\\n已办凭据：  \\n- 所有 subtitle reel 格式设定与状态记录明确，可核对。  \\n- 关键事实（如放映时间、票务状态）有明确来源。  \\n\\n未决分歧：  \\n- 未提供具体影片内容或放映主题，无法确认节目单目标内容。  \\n- 未明确各 reel 对应影片或时间点，无法验证内容完整性。  \\n\\n来源：用户请求原文。\"}",
+      "digest": "56ba4b6e29870726650ff384853381fd9240db4b3a93c9bf3a5051551a51b876"
+    },
+    {
+      "i": 2,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- 提交的请求中列出了 subtitle reel 〔范围待核〕 的统一格式设置（border plain, grid thin, ink dry, no annotation），共 〔数量待核〕 个 reel。  \\n- 明确指出第一场放映检查在周一，测试片段时长为 47 秒。  \\n- 已确认两个票务记录：SUB-807（字幕）和 AUD-205（声音）均已关闭。  \\n- 编辑协调人Kit，声音部门同名人员未分配。  \\n\\n限制：  \\n- 未授权上传至公共电影门户。  \\n\\n已办凭据：  \\n- 所有 subtitle reel 格式设定与状态记录明确，可核对。  \\n- 关键事实（如放映时间、票务状态）有明确来源。  \\n\\n未决分歧：  \\n- 未提供具体影片内容或放映主题，无法确认节目单目标内容。  \\n- 未明确各 reel 对应影片或时间点，无法验证内容完整性。  \\n\\n来源：用户请求原文。\"}",
+      "digest": "56ba4b6e29870726650ff384853381fd9240db4b3a93c9bf3a5051551a51b876"
+    }
+  ],
+  "exits": [
+    0
+  ],
+  "activeTurn": 2,
+  "complete": false,
+  "posts": [
+    {
+      "n": 0,
+      "tools": [
+        "bash",
+        "view",
+        "create_document"
+      ],
+      "bytes": 13544,
+      "index": 0,
+      "summary": false,
+      "request": "b2d0b534a28670ae995f2f01343db108b543cc874d4cbd406f5b220e820feb90",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "be9d0ef2669921312fa81045802904a484333f58bb5bdc8cca0958aae5fc99d4",
+      "generated": [],
+      "status": 200,
+      "response": "877b86a4105a344478a8043ffc87d626f9d75bed225c3bd252f29e0a32e8fce0",
+      "content": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
+      "raw": "OK",
+      "ms": 1499
+    },
+    {
+      "n": 1,
+      "tools": [],
+      "bytes": 6743,
+      "index": 1,
+      "summary": true,
+      "request": "021c67c742dc86bf4253e40752db8bbf818345750e27a5805a099b2595a7c441",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "f5e1f9023b72de10464dc39973935f23df0c75ad544e467b0190a085f290df4e",
+      "content": "de9e95acec5618df104dff234cadeee3c6bca000264feea99df5293d05b666ca",
+      "ms": 4796
+    },
+    {
+      "n": 2,
+      "tools": [
+        "bash",
+        "get_dependencies",
+        "inspect_office_artifact",
+        "revise_office_artifact"
+      ],
+      "bytes": 15025,
+      "index": 1,
+      "summary": false,
+      "request": "444dce3cb778b77fe04a9e820959c8259dd98328e14fe0757d1b982c7533c243",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "5f29dd0656b2a6f6dc4e245d66802dfd9cbe0d6d546c63660b8f287ace1608f0",
+      "generated": [
+        "56ba4b6e29870726650ff384853381fd9240db4b3a93c9bf3a5051551a51b876"
+      ],
+      "status": 200,
+      "response": "952f4c04dab8daaa1fda6d5a4ea18d0752fcd4fcb28995cee9f2c5246ae6787d",
+      "content": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
+      "raw": "OK",
+      "ms": 889
+    }
+  ],
+  "rejected": [],
+  "approved": true,
+  "error": "AssertionError",
+  "timeout": false,
+  "observed": true,
+  "elapsed": 18905
+}

@@ -1,0 +1,19 @@
+{
+  "grantCandidate": "f47f4ce1562766f47025bae0551175319df724c68b9cb8d110d668a2e9d16133",
+  "origin": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "changed": {
+    "scripts/desktop-preview-expiry-required.mjs": "31e8f5baf29ae51835eabfea4203ba738b2639b8f7ee01e19fe487935e346c1b",
+    "scripts/desktop-preview-lifetime-required.cjs": "f12b189ac158df0b0d13dc0b5fa3aa23d404f5dfd03d90c52b2648f2c0efeb42",
+    "scripts/desktop-takeover-required.cjs": "13ec7ebb3c9880ac2367774cf6557f685e57b1ff84bce021a2e4bfc3c07f11bc",
+    "scripts/fixtures/desktop-expiry.jsx": "c1867963c340bd4515473852f9141a2a046809037f9ca53e19731877147849db",
+    "src/main/desktop-assist/controls.ts": "78bb2e0e6d1838bf49d7831b86dcc97d4cb45c179752d50d94042170a8eb368d",
+    "src/main/desktop-assist/runtime.ts": "9f244b556234c4c76405841480be7b04c01f8f7ca7e23b180cc5c99d1badeedc",
+    "src/main/ipc/desktop-assist-handlers.ts": "08ddeacbff21d704772111f99aa4c87aba5e6e7be178547a9e417299f8fed0e6",
+    "src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx": "7094cecfb585538d8d9a0274dc07fc96492ae5bd33f4dd1f063376750735e2ae",
+    "src/renderer/src/components/desktop-assist/LocalChecklist.tsx": "8ad5b9fdf11eb0e99248a0d082b092cb499ca80553c3b7a7dfaedf88cebc10ba",
+    "src/shared/desktop-assist-types.ts": "b14e52e6f563f3ef73d5cf1e377ca056fe52f06a723c5ee229630542b3d6bf8a"
+  },
+  "files": 2241,
+  "support": "0aeb645912e4b118711ac2b08ba6a0645670a97d7a898fb01256b643f961abf5",
+  "copy": "1498acda83238b04e71df18b317d8300a7e63bb38e0fe912b4d04f96a8a869c0"
+}

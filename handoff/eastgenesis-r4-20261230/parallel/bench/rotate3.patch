@@ -1,0 +1,177 @@
+diff --git a/src/main/agent/agent-capacity-coordinator.ts b/src/main/agent/agent-capacity-coordinator.ts
+--- a/src/main/agent/agent-capacity-coordinator.ts
++++ b/src/main/agent/agent-capacity-coordinator.ts
+@@ -28,8 +28,9 @@
+ interface AgentCapacitySnapshot {
+   total: number
+   byParent: Map<string, number>
+   ready: Set<string>
++  owners: ReadonlyMap<string, string>
+ }
+ 
+ interface ParentDrain {
+   requested: boolean
+@@ -44,8 +45,10 @@
+   private readonly drains = new Map<string, ParentDrain>()
+   private readonly waitingParents = new Set<string>()
+   private readonly filledParents = new Set<string>()
+   private yieldingParent?: string
++  private refillsWhileYielding = 0
++  private childrenAtYield = new Set<string>()
+   private generation = 0
+ 
+   constructor(private readonly dependencies: AgentCapacityDependencies) {}
+ 
+@@ -80,28 +83,59 @@
+       const previous = this.yieldingParent
+       if (previous && !capacity.byParent.has(previous) && capacity.ready.has(previous)) {
+         this.waitingParents.add(previous)
+       }
+-      this.yieldingParent = undefined
++      this.resetYield()
+       if (active) return true
+       // Vacant primary slots go to the oldest runnable parents. Others may
+       // still use any remaining slots, including after simultaneous exits.
+       const index = [...this.waitingParents].indexOf(parent)
+       return (index < 0 ? this.waitingParents.size : index) < vacant
+     }
+     // Drain just one previously full parent. Never cancel work or withhold
+     // the second child from a parent filling its initial pair.
+-    if (!this.yieldingParent && this.filledParents.has(parent)) {
+-      if (reserve) this.yieldingParent = parent
++    if (this.yieldingParent === parent) return false
++    // If a sibling stays busy, allow every outside slot one refill before
++    // rotating. Only switch to a pair whose original children have finished.
++    // A readiness query or failed reservation never advances the counter.
++    if (this.filledParents.has(parent) &&
++        (!this.yieldingParent || this.canRotateTo(capacity, parent))) {
++      if (reserve) {
++        const previous = this.yieldingParent
++        this.yieldingParent = parent
++        this.refillsWhileYielding = 0
++        this.childrenAtYield = new Set(capacity.owners.keys())
++        if (previous && capacity.ready.has(previous)) {
++          // It may already have been scanned before this turn changed.
++          void this.wakeParent(previous).catch(error =>
++            console.error('[caogen] queued DAG refill failed:', error))
++        }
++      }
+       return false
+     }
+-    return this.yieldingParent !== parent
++    return true
++  }
++
++  private canRotateTo(capacity: AgentCapacitySnapshot, parent: string): boolean {
++    if (this.refillsWhileYielding < MAX_ACTIVE_CHILD_AGENTS - MAX_ACTIVE_CHILD_AGENTS_PER_PRIMARY) return false
++    // A full set of primaries and a free child slot leave this parent
++    // exactly one sibling. A direct lease without a child ID is inconclusive.
++    for (const [child, owner] of capacity.owners) {
++      if (owner === parent) return !this.childrenAtYield.has(child)
++    }
++    return false
++  }
++
++  private resetYield(): void {
++    this.yieldingParent = undefined
++    this.refillsWhileYielding = 0
++    this.childrenAtYield.clear()
+   }
+ 
+   private resetTurns(): void {
+     this.waitingParents.clear()
+     this.filledParents.clear()
+-    this.yieldingParent = undefined
++    this.resetYield()
+   }
+ 
+   tryReserve(parentSessionId: string, count = 1): AgentCapacityRelease | undefined {
+     if (!Number.isSafeInteger(count) || count <= 0) return undefined
+@@ -120,8 +154,9 @@
+       (capacity.byParent.get(parentSessionId) ?? 0) + count >= MAX_ACTIVE_CHILD_AGENTS_PER_PRIMARY) {
+       this.filledParents.add(parentSessionId)
+     }
+     const generation = this.generation
++    if (this.yieldingParent) this.refillsWhileYielding += count
+     this.directReservations.set(parentSessionId, (this.directReservations.get(parentSessionId) ?? 0) + count)
+     let remaining = count
+     return (requested = remaining): void => {
+       if (generation !== this.generation || !Number.isSafeInteger(requested) || requested <= 0) return
+@@ -253,7 +288,7 @@
+     for (const [parentSessionId, count] of this.directReservations) {
+       total += count
+       byParent.set(parentSessionId, (byParent.get(parentSessionId) ?? 0) + count)
+     }
+-    return { total, byParent, ready }
+-  }
+-}
++    return { total, byParent, ready, owners }
++  }
++}
+diff --git a/scripts/team-capacity-required.cjs b/scripts/team-capacity-required.cjs
+--- a/scripts/team-capacity-required.cjs
++++ b/scripts/team-capacity-required.cjs
+@@ -470,8 +470,63 @@
+   h.registry.splice(0,1)
+   leases.forEach(release=>release())
+   await h.finishAll()
+ })
++test('rotate the yielding parent when one sibling is slow, even with reordered scans',async()=>{
++  for (const reverse of [false,true])for(const slow of 'abc'){
++    const h=admissionHarness(), fast=[...'abc'].filter(p=>p!==slow)
++    for(const i of [0,1])for(const p of 'abc')await h.enqueue(p,p+i)
++    await h.enqueue('d','d')
++    await h.enqueue('e','e')
++    for(const i of [2,3,4,5])for(const p of 'abc')await h.enqueue(p,p+i)
++    if(reverse)h.registry.reverse()
++    await h.finish(slow+'0-0')
++    assert.equal(h.active.size,5)
++    // A readiness query, a failed direct attempt or a spurious notification
++    // cannot count as progress by other parents.
++    for(let i=0;i<8;i++){
++      assert(!h.c.has(slow))
++      assert.equal(h.c.tryReserve('new'),undefined)
++      await h.c.scheduleDrain()
++      assert.equal(h.active.size,5)
++    }
++    for(let j=0;j<7&&!h.active.has('d-0');j++){
++      const id=[...h.active.keys()].find(id=>id[0]===fast[j%2])
++      assert(id,'one active child of the selected fast parent')
++      await h.finish(id)
++    }
++    assert(h.active.has(slow+'1-0'))
++    assert(h.active.has('d-0'),'queued parent must not wait for the slow child')
++    assert(!h.active.has('e-0'))
++    await h.finish('d-0')
++    assert(h.active.has('e-0'))
++    assert.equal(await h.finishAll(),6)
++    assert.equal(h.starts.length,20)
++  }
++})
++
++test('three held siblings never preempt or admit a fourth parent before a vacancy',async()=>{
++  const h=admissionHarness()
++  for(const i of [0,1])for(const p of 'abc')await h.enqueue(p,p+i)
++  await h.enqueue('d','d')
++  for(let i=2;i<=12;i++)for(const p of 'abc')await h.enqueue(p,p+i)
++  for(let i=0;i<16;i++){
++    const id=[...h.active.keys()].find(id=>id.slice(1)!=='0-0')
++    assert(id,'one non-held child must remain runnable')
++    await h.finish(id)
++    assert(!h.active.has('d-0'))
++    for(const p of 'abc')assert(h.active.has(p+'0-0'))
++    assert.equal(h.active.size,5)
++  }
++  // Release the sole child of the currently yielding parent.
++  const owner=[...'abc'].find(p=>[...h.active.keys()].filter(id=>id[0]===p).length===1)
++  assert(owner)
++  await h.finish(owner+'0-0')
++  assert(h.active.has('d-0'))
++  assert.equal(await h.finishAll(),6)
++  assert.equal(h.starts.length,40)
++})
++
+ async function main(){
+   let passed=0
+   for(const [name,run] of cases) {
+     try{await run();passed++;console.log('PASS',name)}

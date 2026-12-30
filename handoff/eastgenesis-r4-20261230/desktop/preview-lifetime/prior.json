@@ -1,0 +1,215 @@
+{
+  "scope": "IPC and turn runtime with fake Electron, UIA and send queue",
+  "passed": 52,
+  "total": 52,
+  "rows": [
+    {
+      "name": "first Chrome document becomes ready on the same target",
+      "passed": true
+    },
+    {
+      "name": "cold document retries are bounded and one shot",
+      "passed": true
+    },
+    {
+      "name": "a ready retry uses the original reader",
+      "passed": true
+    },
+    {
+      "name": "a fresh reader can recover a provider stuck without a document",
+      "passed": true
+    },
+    {
+      "name": "window changes during the second wait prevent a fresh reader",
+      "passed": true
+    },
+    {
+      "name": "no rebind after a second read rejects a changed document",
+      "passed": true
+    },
+    {
+      "name": "startup failure closes the prior reader and expires the picker",
+      "passed": true
+    },
+    {
+      "name": "ignore late fresh-reader data after blur",
+      "passed": true
+    },
+    {
+      "name": "ignore late fresh-reader data after revoke",
+      "passed": true
+    },
+    {
+      "name": "ignore late fresh-reader data after release",
+      "passed": true
+    },
+    {
+      "name": "ignore late fresh-reader data after navigation",
+      "passed": true
+    },
+    {
+      "name": "ignore late fresh-reader data after hidden",
+      "passed": true
+    },
+    {
+      "name": "ignore late fresh-reader data after change",
+      "passed": true
+    },
+    {
+      "name": "fresh reader does not restart the retry clock",
+      "passed": true
+    },
+    {
+      "name": "no retry after unsupported",
+      "passed": true
+    },
+    {
+      "name": "no retry after changed",
+      "passed": true
+    },
+    {
+      "name": "no retry after target",
+      "passed": true
+    },
+    {
+      "name": "no retry after unavailable",
+      "passed": true
+    },
+    {
+      "name": "no retry after unconfirmed",
+      "passed": true
+    },
+    {
+      "name": "no retry after timeout",
+      "passed": true
+    },
+    {
+      "name": "another application cannot trigger browser warm-up",
+      "passed": true
+    },
+    {
+      "name": "a background owner has no retry",
+      "passed": true
+    },
+    {
+      "name": "cancel warm-up on blur",
+      "passed": true
+    },
+    {
+      "name": "cancel warm-up on hide",
+      "passed": true
+    },
+    {
+      "name": "cancel warm-up on minimize",
+      "passed": true
+    },
+    {
+      "name": "cancel warm-up on release",
+      "passed": true
+    },
+    {
+      "name": "cancel warm-up on revoke",
+      "passed": true
+    },
+    {
+      "name": "cancel warm-up on refresh",
+      "passed": true
+    },
+    {
+      "name": "cancel warm-up on navigation",
+      "passed": true
+    },
+    {
+      "name": "no retry when hwnd changes",
+      "passed": true
+    },
+    {
+      "name": "no retry when pid changes",
+      "passed": true
+    },
+    {
+      "name": "no retry when stamp changes",
+      "passed": true
+    },
+    {
+      "name": "no retry when title changes",
+      "passed": true
+    },
+    {
+      "name": "no retry when app changes",
+      "passed": true
+    },
+    {
+      "name": "ignore a late preview after blur during re-read",
+      "passed": true
+    },
+    {
+      "name": "no retry on follow-up polling",
+      "passed": true
+    },
+    {
+      "name": "close while send is queued",
+      "passed": true
+    },
+    {
+      "name": "ignore unrelated release while queued",
+      "passed": true
+    },
+    {
+      "name": "step review invalidated on hide",
+      "passed": true
+    },
+    {
+      "name": "step review invalidated on minimize",
+      "passed": true
+    },
+    {
+      "name": "missing takeover strip revokes control",
+      "passed": true
+    },
+    {
+      "name": "approval arriving after takeover",
+      "passed": true
+    },
+    {
+      "name": "late write after takeover",
+      "passed": true
+    },
+    {
+      "name": "late write after final receipt",
+      "passed": true
+    },
+    {
+      "name": "changing mode invalidates pending action",
+      "passed": true
+    },
+    {
+      "name": "changing mode invalidates provider destination",
+      "passed": true
+    },
+    {
+      "name": "revoke blocks delayed approval and reopening",
+      "passed": true
+    },
+    {
+      "name": "fresh preview, no old action or replay",
+      "passed": true
+    },
+    {
+      "name": "duplicate action, wrong run and stale reference",
+      "passed": true
+    },
+    {
+      "name": "normal one-step review accepted",
+      "passed": true
+    },
+    {
+      "name": "engine shutdown while native write is outstanding",
+      "passed": true
+    },
+    {
+      "name": "permission revoked after completing a turn",
+      "passed": true
+    }
+  ]
+}

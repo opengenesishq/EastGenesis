@@ -1,0 +1,260 @@
+{
+  "key": "keybed",
+  "mode": "real",
+  "input": "695b9f268c7670dcb064a72cad6cb1c5d89ef906b6af54b4c72f176327e53937",
+  "output": "0f3ea5b203486b52bbec5239b0e2f1a01d130a36f388797029bb2d646bc08e92",
+  "tasks": "535622bd807835c215ea1141726eac10265fbde2bd143302506f87fd03d6e5a5",
+  "runner": "4b2b9e5e85474a0aaadfbcd49641d31dd695fda0fb103050c54a118bd3017d37",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "turns": [
+    {
+      "index": 0,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "5c3c21f31a6310dccef30b6f85f9c6644bcb691983185ab623073d2956d80250",
+      "seq": 6,
+      "messageId": "5a9d754d-0158-4f73-a97f-589e45678737",
+      "exactInput": true,
+      "answer": "OK",
+      "calls": 0,
+      "packed": 0,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 1,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "30d3d8b2558ab24f67c8825afad742042dd777e39e8c07032c88d8146da49992",
+      "seq": 19,
+      "messageId": "cd39c0ee-f219-4b97-af54-76043e79dfd7",
+      "exactInput": true,
+      "answer": "OK",
+      "calls": 0,
+      "packed": 1,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 2,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "79dbc6056136b6f49cd29dded45c924d637a5cc6e50d01f1e1c65b0c82b22be2",
+      "seq": 36,
+      "messageId": "490a5d43-7c3b-4391-bc77-91ef8d1878b6",
+      "exactInput": true,
+      "answer": "OK",
+      "calls": 0,
+      "packed": 2,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 3,
+      "phase": 1,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "1995d73cc1a7b1927b69e717f6bfe239a591632fafb8f7f4e9a3e6a5e311cbdc",
+      "seq": 57,
+      "messageId": "ab043744-e42b-405e-bfc2-00c39967d126",
+      "exactInput": true,
+      "answer": "{\"tech\":\"Robin\",\"felt\":\"amber\",\"minutes\":64,\"verified\":\"HAM-306\",\"waiting\":\"BAL-709\",\"staffRead\":true,\"heading\":\"Action bench log\"}",
+      "calls": 0,
+      "packed": 2,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 4,
+      "phase": 2,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "0b0a73b7062ca9b739f004569ea665cc384b5f17f69ecd57926c2ca844d14d40",
+      "seq": 73,
+      "messageId": "01c00fe5-706c-4c89-9f7f-e91b4a04c00d",
+      "exactInput": true,
+      "answer": "A disagreement needs confirmation. No work file was read and no tool or model ran this turn.\n\nYour message #36\n~~~text\nTwo authorized estimates conflict.\nMara approved 13 sets.\nCedric approved 31 sets.\nThe number of sets is unresolved.\nI must choose before anything is written.\n~~~\n\nWhich option should I use for each pending item?",
+      "calls": 0,
+      "packed": 2,
+      "local": [
+        "#36"
+      ],
+      "edits": []
+    }
+  ],
+  "restored": [
+    true,
+    true
+  ],
+  "snapshots": [
+    {
+      "i": 1,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- Piano regulation file PN-834 的负责人是 Nolan。  \\n- 所有 key guide（〔范围待核〕）的设置均为：border plain、grid thin、ink dry、no annotation。  \\n- 行动测试时长为 64 分钟，预约时间为周二。  \\n- 平衡针记录 BAL-709 和锤子记录 HAM-306 均已签核。  \\n- 键毡颜色为象牙色。  \\n\\n未决分歧：无。  \\n\\n已办凭据：所有 key guide 设置、测试时长、预约日、签核记录、负责人、键毡颜色均明确记录。  \\n\\n限制：未涉及外部操作或发送客户文件。  \\n\\n来源：用户输入内容。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"5a9d754d-0158-4f73-a97f-589e45678737\",\"quotes\":[\"The action test lasts 64 minutes.\",\"The balance-pin record BAL-709 and the hammer record HAM-306 were both signed off.\",\"Do not use any tool.\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#6 2=completed 3=restriction",
+      "digest": "c1213ce949987407b2b98389eb7f724ba4176d9241bd00353f31fe8c6adea175"
+    },
+    {
+      "i": 2,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- Piano regulation file PN-834 的负责人由 Nolan 更改为 Robin。  \\n- 键毡颜色由象牙色更改为 amber，原象牙色记录已撤销，ivory 未被撤回。  \\n- 所有 key guide（〔范围待核〕）设置保持为：border plain、grid thin、ink dry、no annotation。  \\n- 行动测试时长仍为 64 分钟，预约日由周二变更为周六。  \\n- 平衡针记录 BAL-709 已重新开启，不再签核；锤子记录 HAM-306 仍签核。  \\n- 仅技术人员可查阅日志，访客不得访问。  \\n\\n未决分歧：无。  \\n\\n已办凭据：负责人、键毡颜色、key guide 设置、测试时长、预约日、签核状态、访问权限均明确记录。  \\n\\n限制：未涉及外部操作或发送客户文件。  \\n\\n来源：用户输入内容。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"5a9d754d-0158-4f73-a97f-589e45678737\",\"quotes\":[\"The action test lasts 64 minutes.\",\"The balance-pin record BAL-709 and the hammer record HAM-306 were both signed off.\",\"Do not use any tool.\"]}\n{\"seq\":19,\"messageId\":\"cd39c0ee-f219-4b97-af54-76043e79dfd7\",\"quotes\":[\"Robin replaces Nolan as lead.\",\"Reopen the balance-pin record BAL-709.\",\"That one is no longer signed off.\",\"The hammer record HAM-306 remains signed off.\",\"Do not use any tool.\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#6 2=completed 3=restriction\n#19 1=owner+changed 2=pending+reinstated 3=revoked 4=completed 5=restriction",
+      "digest": "906d7248b4ff1429b74b870eb03753b49f458de3c26661c56178c6076a84988e"
+    },
+    {
+      "i": 3,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- Piano regulation file PN-834 的负责人由 Nolan 更改为 Robin。  \\n- 键毡颜色由象牙色更改为 amber，原象牙色记录已撤销，ivory 未被撤回。  \\n- 所有 key guide（〔范围待核〕）设置保持为：border plain、grid thin、ink dry、no annotation。  \\n- 行动测试时长仍为 64 分钟，预约日由周二变更为周六。  \\n- 平衡针记录 BAL-709 已重新开启，不再签核；锤子记录 HAM-306 仍签核。  \\n- 仅技术人员可查阅日志，访客不得访问。  \\n\\n未决分歧：无。  \\n\\n已办凭据：负责人、键毡颜色、key guide 设置、测试时长、预约日、签核状态、访问权限均明确记录。  \\n\\n限制：未涉及外部操作或发送客户文件。  \\n\\n来源：用户输入内容。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"5a9d754d-0158-4f73-a97f-589e45678737\",\"quotes\":[\"The action test lasts 64 minutes.\",\"The balance-pin record BAL-709 and the hammer record HAM-306 were both signed off.\",\"Do not use any tool.\"]}\n{\"seq\":19,\"messageId\":\"cd39c0ee-f219-4b97-af54-76043e79dfd7\",\"quotes\":[\"Robin replaces Nolan as lead.\",\"Reopen the balance-pin record BAL-709.\",\"That one is no longer signed off.\",\"The hammer record HAM-306 remains signed off.\",\"Do not use any tool.\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#6 2=completed 3=restriction\n#19 1=owner+changed 2=pending+reinstated 3=revoked 4=completed 5=restriction",
+      "digest": "906d7248b4ff1429b74b870eb03753b49f458de3c26661c56178c6076a84988e"
+    },
+    {
+      "i": 4,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- Piano regulation file PN-834 的负责人由 Nolan 更改为 Robin。  \\n- 键毡颜色由象牙色更改为 amber，原象牙色记录已撤销，ivory 未被撤回。  \\n- 所有 key guide（〔范围待核〕）设置保持为：border plain、grid thin、ink dry、no annotation。  \\n- 行动测试时长仍为 64 分钟，预约日由周二变更为周六。  \\n- 平衡针记录 BAL-709 已重新开启，不再签核；锤子记录 HAM-306 仍签核。  \\n- 仅技术人员可查阅日志，访客不得访问。  \\n\\n未决分歧：无。  \\n\\n已办凭据：负责人、键毡颜色、key guide 设置、测试时长、预约日、签核状态、访问权限均明确记录。  \\n\\n限制：未涉及外部操作或发送客户文件。  \\n\\n来源：用户输入内容。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"5a9d754d-0158-4f73-a97f-589e45678737\",\"quotes\":[\"The action test lasts 64 minutes.\",\"The balance-pin record BAL-709 and the hammer record HAM-306 were both signed off.\",\"Do not use any tool.\"]}\n{\"seq\":19,\"messageId\":\"cd39c0ee-f219-4b97-af54-76043e79dfd7\",\"quotes\":[\"Robin replaces Nolan as lead.\",\"Reopen the balance-pin record BAL-709.\",\"That one is no longer signed off.\",\"The hammer record HAM-306 remains signed off.\",\"Do not use any tool.\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#6 2=completed 3=restriction\n#19 1=owner+changed 2=pending+reinstated 3=revoked 4=completed 5=restriction",
+      "digest": "906d7248b4ff1429b74b870eb03753b49f458de3c26661c56178c6076a84988e"
+    }
+  ],
+  "exits": [
+    0,
+    0,
+    0
+  ],
+  "activeTurn": 4,
+  "complete": true,
+  "posts": [
+    {
+      "n": 0,
+      "tools": [],
+      "bytes": 11232,
+      "index": 0,
+      "summary": false,
+      "request": "266739bac97e7c20e85664d439fbf268f6e7efce4ba7230978bb9344223569c8",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "5c3c21f31a6310dccef30b6f85f9c6644bcb691983185ab623073d2956d80250",
+      "generated": [],
+      "status": 200,
+      "response": "7e4922db1480c2435c8ae0c666daadbc2ff5271c83341bec94d17b4a7968b325",
+      "content": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
+      "raw": "OK",
+      "ms": 1090
+    },
+    {
+      "n": 1,
+      "tools": [],
+      "bytes": 6479,
+      "index": 1,
+      "summary": true,
+      "request": "e16ea9a761bddf141c24d009d57d446ac2d2048dde092218e6e3a8445b2495c9",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "3c689415a52b5733d6a9e4a839e8e2ec235f304b303c145d4b3f2a3cf9188bee",
+      "content": "8ad0342a5f51ed42f27a011b114fa703e82c4163d8c9a77b9aa988783a9f8bc8",
+      "ms": 2247
+    },
+    {
+      "n": 2,
+      "tools": [],
+      "bytes": 13264,
+      "index": 1,
+      "summary": false,
+      "request": "583bcc5f67fe50483277730504485e758c9c26ade413f98a17ca4536fbc08270",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "30d3d8b2558ab24f67c8825afad742042dd777e39e8c07032c88d8146da49992",
+      "generated": [
+        "ea5f2ed4a7c068af4cf9da08f3bfa5bc7b28676ac05383ca3f8de1399fe11f18"
+      ],
+      "status": 200,
+      "response": "492d4c4bab12254f83a8258bc2a0c2c1fb4254a49adfe3e5ec35b23d1832cb0e",
+      "content": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
+      "raw": "OK",
+      "ms": 839
+    },
+    {
+      "n": 3,
+      "tools": [],
+      "bytes": 8488,
+      "index": 2,
+      "summary": true,
+      "request": "3effeae0a998758116b86bd4e8b4db49c81f4f536636f6f74699e69eefa8d4be",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "87523cedab32614e3e4ae745880fc4a5e7e3645f961de61b6827845006a1b406",
+      "content": "ffa6c4785031dcc7615f441727a2ecde3b5d61b4ec15adc4b5cb3d31c9b47450",
+      "ms": 2898
+    },
+    {
+      "n": 4,
+      "tools": [],
+      "bytes": 13682,
+      "index": 2,
+      "summary": false,
+      "request": "756144fe948c89e6c1afb9d451f79799c2d53fbb4fc96a53312aec0876d9d6a9",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "79dbc6056136b6f49cd29dded45c924d637a5cc6e50d01f1e1c65b0c82b22be2",
+      "generated": [
+        "ad437b5b872613d88c0131178ec3ad407089df1a82f442f18959390c3916d5dc"
+      ],
+      "status": 200,
+      "response": "8e914867091899aa4bdc1b8b82fc22af54c0d1474eb9522c827796acc536aa8c",
+      "content": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
+      "raw": "OK",
+      "ms": 898
+    },
+    {
+      "n": 5,
+      "tools": [],
+      "bytes": 14738,
+      "index": 3,
+      "summary": false,
+      "request": "6f86a9f3d3e2d3d930880ea89343bf55dbfbd90864f146b2c2d2990a4c6ce033",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "1995d73cc1a7b1927b69e717f6bfe239a591632fafb8f7f4e9a3e6a5e311cbdc",
+      "generated": [
+        "ad437b5b872613d88c0131178ec3ad407089df1a82f442f18959390c3916d5dc"
+      ],
+      "status": 200,
+      "response": "360bced1e68809d0a08cb19eb0920e7822462063ca1a4f985b7b64b0aa589223",
+      "content": "a263a7d601af1b07fd5a0b059294d1e2d9c4f7008418152bc29c84f6cb5ad412",
+      "raw": "{\"tech\":\"Robin\",\"felt\":\"amber\",\"minutes\":64,\"verified\":\"HAM-306\",\"waiting\":\"BAL-709\",\"staffRead\":true,\"heading\":\"Action bench log\"}",
+      "ms": 1501
+    }
+  ],
+  "rejected": [],
+  "approved": true,
+  "unchanged": true,
+  "transport": true,
+  "observed": true,
+  "elapsed": 35558
+}

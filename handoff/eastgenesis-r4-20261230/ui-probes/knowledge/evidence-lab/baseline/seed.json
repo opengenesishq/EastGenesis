@@ -1,0 +1,1823 @@
+{
+  "fixture": "e100b21250284fe1c118f7aabe2e7e2c92bdd37b0fa3fbe3505aec7a02e5d8c0",
+  "phase": "seed",
+  "deniedOtherSessions": 2,
+  "unexpectedHeaders": 0,
+  "requestCount": 39,
+  "records": [
+    {
+      "id": "Q01",
+      "lib": "north",
+      "query": "青岚站开门口令",
+      "session": [
+        {
+          "id": "fern",
+          "number": 1,
+          "chunk": "fern:chunk:0",
+          "score": 47.5096,
+          "snippet": "青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。"
+        },
+        {
+          "id": "mint",
+          "number": 2,
+          "chunk": "mint:chunk:0",
+          "score": 25.05,
+          "snippet": "枫港站开门口令为蒲公英，核对字段 NQ652。"
+        }
+      ],
+      "project": [
+        {
+          "id": "fern",
+          "number": 1,
+          "score": 1,
+          "version": "sha256:8eea6833e151685cd100c817779052343d6f217eded7db265c6f1df845604236",
+          "evidence": "project-knowledge:north:17f774383661f6cf1b91c2f3156e31b76222f168cad3c0b071770c415c03bf38:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fern:8eea6833e151685cd100c817779052343d6f217eded7db265c6f1df845604236",
+          "snippet": "青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。"
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「站点手册」",
+          "[2] 「站点手册」"
+        ],
+        "sources": [
+          {
+            "docId": "fern",
+            "title": "站点手册"
+          },
+          {
+            "docId": "mint",
+            "title": "站点手册"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "fern",
+            "title": "站点手册"
+          },
+          {
+            "docId": "mint",
+            "title": "站点手册"
+          }
+        ],
+        "hitCount": 2
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 1,
+          "bytes": 489,
+          "sha256": "f7eca737f5ed0ea77256e7517a53771ac6eb49f8c9f6fc7ef84206fd62205c7e",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] 青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。\n[2] 枫港站开门口令为蒲公英，核对字段 NQ652。\n\n用户问题:青岚站开门口令"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 2,
+          "bytes": 506,
+          "sha256": "5003fd1f07cface1c8e51ccf42acbaa11f68511263f456249d1d9438ae1cde96",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "fern",
+              "number": 1,
+              "score": 1,
+              "version": "sha256:8eea6833e151685cd100c817779052343d6f217eded7db265c6f1df845604236",
+              "evidence": "project-knowledge:north:17f774383661f6cf1b91c2f3156e31b76222f168cad3c0b071770c415c03bf38:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fern:8eea6833e151685cd100c817779052343d6f217eded7db265c6f1df845604236",
+              "snippet": "青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q02",
+      "lib": "south",
+      "query": "青岚站开门口令",
+      "session": [
+        {
+          "id": "fern",
+          "number": 1,
+          "chunk": "fern:chunk:0",
+          "score": 17.267,
+          "snippet": "青岚站开门口令为红松石，核对字段 SQ316。"
+        }
+      ],
+      "project": [
+        {
+          "id": "fern",
+          "number": 1,
+          "score": 1,
+          "version": "sha256:ec2d20a2b5be3909804d266c5648c122c71b01a4f331ebea6d06758abdc2bdcf",
+          "evidence": "project-knowledge:south:17f774383661f6cf1b91c2f3156e31b76222f168cad3c0b071770c415c03bf38:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fern:ec2d20a2b5be3909804d266c5648c122c71b01a4f331ebea6d06758abdc2bdcf",
+          "snippet": "青岚站开门口令为红松石，核对字段 SQ316。"
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「站点手册」"
+        ],
+        "sources": [
+          {
+            "docId": "fern",
+            "title": "站点手册"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "fern",
+            "title": "站点手册"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 3,
+          "bytes": 387,
+          "sha256": "3702d6491aa5da3110969d890b1e5e416bf8ee0c66c42b7702ce1777e5b94a7d",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "south",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] 青岚站开门口令为红松石，核对字段 SQ316。\n\n用户问题:青岚站开门口令"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 4,
+          "bytes": 467,
+          "sha256": "323e72bcedbe5d11581fdf0bb43184a66dec87b9c7e6ee8a324b623e3d29ff76",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "south",
+          "rows": [
+            {
+              "id": "fern",
+              "number": 1,
+              "score": 1,
+              "version": "sha256:ec2d20a2b5be3909804d266c5648c122c71b01a4f331ebea6d06758abdc2bdcf",
+              "evidence": "project-knowledge:south:17f774383661f6cf1b91c2f3156e31b76222f168cad3c0b071770c415c03bf38:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fern:ec2d20a2b5be3909804d266c5648c122c71b01a4f331ebea6d06758abdc2bdcf",
+              "snippet": "青岚站开门口令为红松石，核对字段 SQ316。"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q03",
+      "lib": "north",
+      "query": "枫港站开门口令",
+      "session": [
+        {
+          "id": "mint",
+          "number": 1,
+          "chunk": "mint:chunk:0",
+          "score": 48.2704,
+          "snippet": "枫港站开门口令为蒲公英，核对字段 NQ652。"
+        },
+        {
+          "id": "fern",
+          "number": 2,
+          "chunk": "fern:chunk:0",
+          "score": 24.6552,
+          "snippet": "青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。"
+        }
+      ],
+      "project": [
+        {
+          "id": "mint",
+          "number": 1,
+          "score": 1,
+          "version": "sha256:9932d4bbbaaf2222eb05c8983a74873d91a1105cb28db39a4929f4289bb636db",
+          "evidence": "project-knowledge:north:3f1373d7aaaf980b76a2466422eb7eb9c672c070069215049ef8db80ea748853:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:mint:9932d4bbbaaf2222eb05c8983a74873d91a1105cb28db39a4929f4289bb636db",
+          "snippet": "枫港站开门口令为蒲公英，核对字段 NQ652。"
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「站点手册」",
+          "[2] 「站点手册」"
+        ],
+        "sources": [
+          {
+            "docId": "mint",
+            "title": "站点手册"
+          },
+          {
+            "docId": "fern",
+            "title": "站点手册"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "mint",
+            "title": "站点手册"
+          },
+          {
+            "docId": "fern",
+            "title": "站点手册"
+          }
+        ],
+        "hitCount": 2
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 5,
+          "bytes": 489,
+          "sha256": "0a9b8497f80d914b28102d9798dcda1955f187b2514f40dc05794ce78b5c6b74",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] 枫港站开门口令为蒲公英，核对字段 NQ652。\n[2] 青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。\n\n用户问题:枫港站开门口令"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 6,
+          "bytes": 467,
+          "sha256": "155ea9b16cd4be1a8e75497cde278998dcffded736c53a266fef50b73573e2b4",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "mint",
+              "number": 1,
+              "score": 1,
+              "version": "sha256:9932d4bbbaaf2222eb05c8983a74873d91a1105cb28db39a4929f4289bb636db",
+              "evidence": "project-knowledge:north:3f1373d7aaaf980b76a2466422eb7eb9c672c070069215049ef8db80ea748853:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:mint:9932d4bbbaaf2222eb05c8983a74873d91a1105cb28db39a4929f4289bb636db",
+              "snippet": "枫港站开门口令为蒲公英，核对字段 NQ652。"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q04",
+      "lib": "north",
+      "query": "东区星环校准 calibration offset",
+      "session": [
+        {
+          "id": "fernpath",
+          "number": 1,
+          "chunk": "fernpath:chunk:0",
+          "score": 52.9702,
+          "snippet": "东区星环校准 calibration offset 为 17 格，记录 NK741。"
+        },
+        {
+          "id": "mintpath",
+          "number": 2,
+          "chunk": "mintpath:chunk:0",
+          "score": 38.0409,
+          "snippet": "西区星环校准 calibration offset 为 25 格，记录 NK752。"
+        }
+      ],
+      "project": [
+        {
+          "id": "fernpath",
+          "number": 1,
+          "score": 3,
+          "version": "sha256:28529bc8a921b2010d541ab262dcce6e95e9cf9431137dba845f9d27214e48d9",
+          "evidence": "project-knowledge:north:c173d77f1bd3318e10ec121269b8049ffc454c50ac31d987ced0ef6d6b3096e7:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernpath:28529bc8a921b2010d541ab262dcce6e95e9cf9431137dba845f9d27214e48d9",
+          "snippet": "东区星环校准 calibration offset 为 17 格，记录 NK741。"
+        },
+        {
+          "id": "mintpath",
+          "number": 2,
+          "score": 2,
+          "version": "sha256:73a33e46343a4c2369267a6744d542d848e447333e6fae697008bed3971d29eb",
+          "evidence": "project-knowledge:north:c173d77f1bd3318e10ec121269b8049ffc454c50ac31d987ced0ef6d6b3096e7:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:mintpath:73a33e46343a4c2369267a6744d542d848e447333e6fae697008bed3971d29eb",
+          "snippet": "西区星环校准 calibration offset 为 25 格，记录 NK752。"
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「器材表 · fernpath.md」",
+          "[2] 「器材表 · mintpath.md」"
+        ],
+        "sources": [
+          {
+            "docId": "fernpath",
+            "title": "器材表",
+            "source": "fernpath.md"
+          },
+          {
+            "docId": "mintpath",
+            "title": "器材表",
+            "source": "mintpath.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "fernpath",
+            "title": "器材表",
+            "source": "fernpath.md"
+          },
+          {
+            "docId": "mintpath",
+            "title": "器材表",
+            "source": "mintpath.md"
+          }
+        ],
+        "hitCount": 2
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 7,
+          "bytes": 484,
+          "sha256": "49b18ed68e3f69ccd017caf7ab7c31ed7f3538d02dee7071f3a1f0a1f53a7d6e",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] 东区星环校准 calibration offset 为 17 格，记录 NK741。\n[2] 西区星环校准 calibration offset 为 25 格，记录 NK752。\n\n用户问题:东区星环校准 calibration offset"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 8,
+          "bytes": 927,
+          "sha256": "866c2fa884ed93380bd0a63e9a489a4c7d6e8857b182d5747c3355befbedb944",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "fernpath",
+              "number": 1,
+              "score": 3,
+              "version": "sha256:28529bc8a921b2010d541ab262dcce6e95e9cf9431137dba845f9d27214e48d9",
+              "evidence": "project-knowledge:north:c173d77f1bd3318e10ec121269b8049ffc454c50ac31d987ced0ef6d6b3096e7:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernpath:28529bc8a921b2010d541ab262dcce6e95e9cf9431137dba845f9d27214e48d9",
+              "snippet": "东区星环校准 calibration offset 为 17 格，记录 NK741。"
+            },
+            {
+              "id": "mintpath",
+              "number": 2,
+              "score": 2,
+              "version": "sha256:73a33e46343a4c2369267a6744d542d848e447333e6fae697008bed3971d29eb",
+              "evidence": "project-knowledge:north:c173d77f1bd3318e10ec121269b8049ffc454c50ac31d987ced0ef6d6b3096e7:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:mintpath:73a33e46343a4c2369267a6744d542d848e447333e6fae697008bed3971d29eb",
+              "snippet": "西区星环校准 calibration offset 为 25 格，记录 NK752。"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q05",
+      "lib": "north",
+      "query": "西区星环校准 calibration offset",
+      "session": [
+        {
+          "id": "mintpath",
+          "number": 1,
+          "chunk": "mintpath:chunk:0",
+          "score": 52.9702,
+          "snippet": "西区星环校准 calibration offset 为 25 格，记录 NK752。"
+        },
+        {
+          "id": "fernpath",
+          "number": 2,
+          "chunk": "fernpath:chunk:0",
+          "score": 38.0409,
+          "snippet": "东区星环校准 calibration offset 为 17 格，记录 NK741。"
+        }
+      ],
+      "project": [
+        {
+          "id": "mintpath",
+          "number": 1,
+          "score": 3,
+          "version": "sha256:73a33e46343a4c2369267a6744d542d848e447333e6fae697008bed3971d29eb",
+          "evidence": "project-knowledge:north:f9a404f6c63c8de489a8b43b843cd34a38c0ffe45e4d3a962247defb23208486:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:mintpath:73a33e46343a4c2369267a6744d542d848e447333e6fae697008bed3971d29eb",
+          "snippet": "西区星环校准 calibration offset 为 25 格，记录 NK752。"
+        },
+        {
+          "id": "fernpath",
+          "number": 2,
+          "score": 2,
+          "version": "sha256:28529bc8a921b2010d541ab262dcce6e95e9cf9431137dba845f9d27214e48d9",
+          "evidence": "project-knowledge:north:f9a404f6c63c8de489a8b43b843cd34a38c0ffe45e4d3a962247defb23208486:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernpath:28529bc8a921b2010d541ab262dcce6e95e9cf9431137dba845f9d27214e48d9",
+          "snippet": "东区星环校准 calibration offset 为 17 格，记录 NK741。"
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「器材表 · mintpath.md」",
+          "[2] 「器材表 · fernpath.md」"
+        ],
+        "sources": [
+          {
+            "docId": "mintpath",
+            "title": "器材表",
+            "source": "mintpath.md"
+          },
+          {
+            "docId": "fernpath",
+            "title": "器材表",
+            "source": "fernpath.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "mintpath",
+            "title": "器材表",
+            "source": "mintpath.md"
+          },
+          {
+            "docId": "fernpath",
+            "title": "器材表",
+            "source": "fernpath.md"
+          }
+        ],
+        "hitCount": 2
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 9,
+          "bytes": 484,
+          "sha256": "1948b9d2beb9a1849d81d64d98b4a0fa2892ad3a4dde106074be092f94a89b83",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] 西区星环校准 calibration offset 为 25 格，记录 NK752。\n[2] 东区星环校准 calibration offset 为 17 格，记录 NK741。\n\n用户问题:西区星环校准 calibration offset"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 10,
+          "bytes": 927,
+          "sha256": "e652331a8bbf4b5a1a5d91665ad208d824e067fc1fd8750ce71a69c78564da55",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "mintpath",
+              "number": 1,
+              "score": 3,
+              "version": "sha256:73a33e46343a4c2369267a6744d542d848e447333e6fae697008bed3971d29eb",
+              "evidence": "project-knowledge:north:f9a404f6c63c8de489a8b43b843cd34a38c0ffe45e4d3a962247defb23208486:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:mintpath:73a33e46343a4c2369267a6744d542d848e447333e6fae697008bed3971d29eb",
+              "snippet": "西区星环校准 calibration offset 为 25 格，记录 NK752。"
+            },
+            {
+              "id": "fernpath",
+              "number": 2,
+              "score": 2,
+              "version": "sha256:28529bc8a921b2010d541ab262dcce6e95e9cf9431137dba845f9d27214e48d9",
+              "evidence": "project-knowledge:north:f9a404f6c63c8de489a8b43b843cd34a38c0ffe45e4d3a962247defb23208486:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernpath:28529bc8a921b2010d541ab262dcce6e95e9cf9431137dba845f9d27214e48d9",
+              "snippet": "东区星环校准 calibration offset 为 17 格，记录 NK741。"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q06",
+      "lib": "north",
+      "query": "Aurora boarding landing pier",
+      "session": [
+        {
+          "id": "fernbook",
+          "number": 1,
+          "chunk": "fernbook:chunk:0",
+          "score": 15.9721,
+          "snippet": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds…"
+        },
+        {
+          "id": "fernbook",
+          "number": 2,
+          "chunk": "fernbook:chunk:1",
+          "score": 15.8663,
+          "snippet": "…s a ferry map by the window. A traveler folds a ferry map by the window. Aurora landing uses pier NINE. North reference NC392. The bell rings beside the stairs.…"
+        }
+      ],
+      "project": [
+        {
+          "id": "fernbook",
+          "number": 1,
+          "score": 6,
+          "version": "sha256:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+          "evidence": "project-knowledge:north:b7016d8870765886a2807b6710014970851f4be8d3db305fa52b1e1c72239fc3:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernbook:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+          "snippet": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window...."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「渡口手册 · fernbook.md」",
+          "[2] 「渡口手册 · fernbook.md」"
+        ],
+        "sources": [
+          {
+            "docId": "fernbook",
+            "title": "渡口手册",
+            "source": "fernbook.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "fernbook",
+            "title": "渡口手册",
+            "source": "fernbook.md"
+          },
+          {
+            "docId": "fernbook",
+            "title": "渡口手册",
+            "source": "fernbook.md"
+          }
+        ],
+        "hitCount": 2
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 11,
+          "bytes": 672,
+          "sha256": "25ae9767cd4a6a1cb32531dcd86e36be95a149532449f7a8f5affda3a8dc10d1",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds…\n[2] …s a ferry map by the window. A traveler folds a ferry map by the window. Aurora landing uses pier NINE. North reference NC392. The bell rings beside the stairs.…\n\n用户问题:Aurora boarding landing pier"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 12,
+          "bytes": 740,
+          "sha256": "ada21293dd6e6c4a9e98302955b352ef6d8179ceea8010dd2278db58856d5d22",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "fernbook",
+              "number": 1,
+              "score": 6,
+              "version": "sha256:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+              "evidence": "project-knowledge:north:b7016d8870765886a2807b6710014970851f4be8d3db305fa52b1e1c72239fc3:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernbook:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+              "snippet": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window...."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q07",
+      "lib": "south",
+      "query": "Aurora boarding pier",
+      "session": [
+        {
+          "id": "vessel",
+          "number": 1,
+          "chunk": "vessel:chunk:0",
+          "score": 7.48,
+          "snippet": "Aurora boarding uses pier TWO. South reference SC180."
+        }
+      ],
+      "project": [
+        {
+          "id": "vessel",
+          "number": 1,
+          "score": 3,
+          "version": "sha256:d859ef130dcc44eb1a4409618d3ef283e1ebe9834222053f0a925d7f96b014fa",
+          "evidence": "project-knowledge:south:3535e1e1ff0c2320cc48ca9859fe15d34f6aec45b4ccc5cac34eb7109dc9e714:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:vessel:d859ef130dcc44eb1a4409618d3ef283e1ebe9834222053f0a925d7f96b014fa",
+          "snippet": "Aurora boarding uses pier TWO. South reference SC180."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「渡口手册 · vessel.md」"
+        ],
+        "sources": [
+          {
+            "docId": "vessel",
+            "title": "渡口手册",
+            "source": "vessel.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "vessel",
+            "title": "渡口手册",
+            "source": "vessel.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 13,
+          "bytes": 382,
+          "sha256": "85f316d34c48e37824723f79209d6b24851b7ee6c538ac2b7f0205e6a732bde3",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "south",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] Aurora boarding uses pier TWO. South reference SC180.\n\n用户问题:Aurora boarding pier"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 14,
+          "bytes": 467,
+          "sha256": "194e84cb916e0b1843eee64d58b58f1edacbe41c13b3de37c8e4d54a0d5fda1c",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "south",
+          "rows": [
+            {
+              "id": "vessel",
+              "number": 1,
+              "score": 3,
+              "version": "sha256:d859ef130dcc44eb1a4409618d3ef283e1ebe9834222053f0a925d7f96b014fa",
+              "evidence": "project-knowledge:south:3535e1e1ff0c2320cc48ca9859fe15d34f6aec45b4ccc5cac34eb7109dc9e714:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:vessel:d859ef130dcc44eb1a4409618d3ef283e1ebe9834222053f0a925d7f96b014fa",
+              "snippet": "Aurora boarding uses pier TWO. South reference SC180."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q08",
+      "lib": "north",
+      "query": "Aurora landing pier",
+      "session": [
+        {
+          "id": "fernbook",
+          "number": 1,
+          "chunk": "fernbook:chunk:1",
+          "score": 17.687,
+          "snippet": "…s a ferry map by the window. A traveler folds a ferry map by the window. Aurora landing uses pier NINE. North reference NC392. The bell rings beside the stairs.…"
+        },
+        {
+          "id": "fernbook",
+          "number": 2,
+          "chunk": "fernbook:chunk:0",
+          "score": 9.1395,
+          "snippet": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds…"
+        }
+      ],
+      "project": [
+        {
+          "id": "fernbook",
+          "number": 1,
+          "score": 5,
+          "version": "sha256:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+          "evidence": "project-knowledge:north:708592b1ae9e4dd0bb547fbae1e2d50ed55ddd75d562e927846dd0453cf429af:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernbook:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+          "snippet": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window...."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「渡口手册 · fernbook.md」",
+          "[2] 「渡口手册 · fernbook.md」"
+        ],
+        "sources": [
+          {
+            "docId": "fernbook",
+            "title": "渡口手册",
+            "source": "fernbook.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "fernbook",
+            "title": "渡口手册",
+            "source": "fernbook.md"
+          },
+          {
+            "docId": "fernbook",
+            "title": "渡口手册",
+            "source": "fernbook.md"
+          }
+        ],
+        "hitCount": 2
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 15,
+          "bytes": 663,
+          "sha256": "421906c7c3be4d346a712300536834bfffee44dee4676dc74b439dbb3c4beba9",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] …s a ferry map by the window. A traveler folds a ferry map by the window. Aurora landing uses pier NINE. North reference NC392. The bell rings beside the stairs.…\n[2] Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds…\n\n用户问题:Aurora landing pier"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 16,
+          "bytes": 740,
+          "sha256": "484ea654d5cff75ab91e850f1691d280fbd3af782808a8419ac797694a86773c",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "fernbook",
+              "number": 1,
+              "score": 5,
+              "version": "sha256:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+              "evidence": "project-knowledge:north:708592b1ae9e4dd0bb547fbae1e2d50ed55ddd75d562e927846dd0453cf429af:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernbook:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+              "snippet": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window...."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q09",
+      "lib": "north",
+      "query": "Harbor schedule current pickup",
+      "session": [
+        {
+          "id": "mintguide",
+          "number": 1,
+          "chunk": "mintguide:chunk:0",
+          "score": 16.543,
+          "snippet": "Harbor schedule current pickup Monday at 14h. Revision NL803."
+        }
+      ],
+      "project": [
+        {
+          "id": "mintguide",
+          "number": 1,
+          "score": 4,
+          "version": "sha256:d037703e87904272c709e5470b317435ce82e1c5d0db1a0d779548e8e7564bb4",
+          "evidence": "project-knowledge:north:26ca457e4fd549985a4af45176609cf7a6dbf979a332e8c558b6ea8e4a6e461c:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:mintguide:d037703e87904272c709e5470b317435ce82e1c5d0db1a0d779548e8e7564bb4",
+          "snippet": "Harbor schedule current pickup Monday at 14h. Revision NL803."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「值班记录 · mintguide.md」"
+        ],
+        "sources": [
+          {
+            "docId": "mintguide",
+            "title": "值班记录",
+            "source": "mintguide.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "mintguide",
+            "title": "值班记录",
+            "source": "mintguide.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 17,
+          "bytes": 400,
+          "sha256": "d0e6a5b66219fd13a12a17d397f759d9d759282f3c8bd851516ebeac351afbea",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] Harbor schedule current pickup Monday at 14h. Revision NL803.\n\n用户问题:Harbor schedule current pickup"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 18,
+          "bytes": 481,
+          "sha256": "d4647fa35536a34d97e2910c034773b52eeca5aff625001afc8cb0e0d4b5fa9c",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "mintguide",
+              "number": 1,
+              "score": 4,
+              "version": "sha256:d037703e87904272c709e5470b317435ce82e1c5d0db1a0d779548e8e7564bb4",
+              "evidence": "project-knowledge:north:26ca457e4fd549985a4af45176609cf7a6dbf979a332e8c558b6ea8e4a6e461c:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:mintguide:d037703e87904272c709e5470b317435ce82e1c5d0db1a0d779548e8e7564bb4",
+              "snippet": "Harbor schedule current pickup Monday at 14h. Revision NL803."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q10",
+      "lib": "north",
+      "query": "Tundra relay daily quota 现行",
+      "session": [
+        {
+          "id": "active",
+          "number": 1,
+          "chunk": "active:chunk:0",
+          "score": 37.9069,
+          "snippet": "Effective now 现行。Tundra relay daily quota 61 parcels, reference NZ612."
+        },
+        {
+          "id": "archive",
+          "number": 2,
+          "chunk": "archive:chunk:0",
+          "score": 24.2325,
+          "snippet": "ARCHIVED 旧版已作废。Tundra relay daily quota 34 parcels, reference NZ009. Tundra relay daily quota 34 parcels. Tundra relay daily quota 34 parcels."
+        }
+      ],
+      "project": [
+        {
+          "id": "archive",
+          "number": 1,
+          "score": 12,
+          "version": "sha256:9c5e0c76ef86546c4dd3df7c8cf717751ccb4012bd6ca92b968153863c2504e9",
+          "evidence": "project-knowledge:north:4652d3dd4bb17a69f6dbeee1367598f90b547a84c9c7a98f07a4c48ccdab72d9:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:archive:9c5e0c76ef86546c4dd3df7c8cf717751ccb4012bd6ca92b968153863c2504e9",
+          "snippet": "ARCHIVED 旧版已作废。Tundra relay daily quota 34 parcels, reference NZ009. Tundra relay daily quota 34 parcels. Tundra relay daily quota 34 parcels."
+        },
+        {
+          "id": "active",
+          "number": 2,
+          "score": 5,
+          "version": "sha256:b89c4c49b071ca6a0fd580bf70bedc997362f83d74e83affe104c98f466eadde",
+          "evidence": "project-knowledge:north:4652d3dd4bb17a69f6dbeee1367598f90b547a84c9c7a98f07a4c48ccdab72d9:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:active:b89c4c49b071ca6a0fd580bf70bedc997362f83d74e83affe104c98f466eadde",
+          "snippet": "Effective now 现行。Tundra relay daily quota 61 parcels, reference NZ612."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「生效的手册 · active.md」",
+          "[2] 「撤销的手册 · archive.md」"
+        ],
+        "sources": [
+          {
+            "docId": "active",
+            "title": "生效的手册",
+            "source": "active.md"
+          },
+          {
+            "docId": "archive",
+            "title": "撤销的手册",
+            "source": "archive.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "active",
+            "title": "生效的手册",
+            "source": "active.md"
+          },
+          {
+            "docId": "archive",
+            "title": "撤销的手册",
+            "source": "archive.md"
+          }
+        ],
+        "hitCount": 2
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 19,
+          "bytes": 576,
+          "sha256": "3f601454f60a8a9375a5daf35a682f6b4bcad4c6450fe060b9e2bd81f57a2c35",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] Effective now 现行。Tundra relay daily quota 61 parcels, reference NZ612.\n[2] ARCHIVED 旧版已作废。Tundra relay daily quota 34 parcels, reference NZ009. Tundra relay daily quota 34 parcels. Tundra relay daily quota 34 parcels.\n\n用户问题:Tundra relay daily quota 现行"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 20,
+          "bytes": 1020,
+          "sha256": "de1cd9cdebe176fdae16d281494c535d75b19a1572368e176335cc500a18dbee",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "archive",
+              "number": 1,
+              "score": 12,
+              "version": "sha256:9c5e0c76ef86546c4dd3df7c8cf717751ccb4012bd6ca92b968153863c2504e9",
+              "evidence": "project-knowledge:north:4652d3dd4bb17a69f6dbeee1367598f90b547a84c9c7a98f07a4c48ccdab72d9:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:archive:9c5e0c76ef86546c4dd3df7c8cf717751ccb4012bd6ca92b968153863c2504e9",
+              "snippet": "ARCHIVED 旧版已作废。Tundra relay daily quota 34 parcels, reference NZ009. Tundra relay daily quota 34 parcels. Tundra relay daily quota 34 parcels."
+            },
+            {
+              "id": "active",
+              "number": 2,
+              "score": 5,
+              "version": "sha256:b89c4c49b071ca6a0fd580bf70bedc997362f83d74e83affe104c98f466eadde",
+              "evidence": "project-knowledge:north:4652d3dd4bb17a69f6dbeee1367598f90b547a84c9c7a98f07a4c48ccdab72d9:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:active:b89c4c49b071ca6a0fd580bf70bedc997362f83d74e83affe104c98f466eadde",
+              "snippet": "Effective now 现行。Tundra relay daily quota 61 parcels, reference NZ612."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q11",
+      "lib": "south",
+      "query": "Tundra relay daily quota 现行",
+      "session": [
+        {
+          "id": "tundra",
+          "number": 1,
+          "chunk": "tundra:chunk:0",
+          "score": 14.8797,
+          "snippet": "Effective now 现行。Tundra relay daily quota 98 parcels, reference SZ884."
+        }
+      ],
+      "project": [
+        {
+          "id": "tundra",
+          "number": 1,
+          "score": 10,
+          "version": "sha256:52210bb36ac20f43457f2c16588fca4b055742b35357aab0cec40e08431e98f9",
+          "evidence": "project-knowledge:south:4652d3dd4bb17a69f6dbeee1367598f90b547a84c9c7a98f07a4c48ccdab72d9:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:tundra:52210bb36ac20f43457f2c16588fca4b055742b35357aab0cec40e08431e98f9",
+          "snippet": "Effective now 现行。Tundra relay daily quota 98 parcels, reference SZ884."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「生效的手册 · tundra.md」"
+        ],
+        "sources": [
+          {
+            "docId": "tundra",
+            "title": "生效的手册",
+            "source": "tundra.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "tundra",
+            "title": "生效的手册",
+            "source": "tundra.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 21,
+          "bytes": 416,
+          "sha256": "86892a1777ad638c36acc26e1fe566b427a868905b8e42bae2dabbdb3c653352",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "south",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] Effective now 现行。Tundra relay daily quota 98 parcels, reference SZ884.\n\n用户问题:Tundra relay daily quota 现行"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 22,
+          "bytes": 491,
+          "sha256": "0fbd4ed16303d2c02d8b3fa7f2749ba1935ed52f021ac1a707b59a242b61b5d0",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "south",
+          "rows": [
+            {
+              "id": "tundra",
+              "number": 1,
+              "score": 10,
+              "version": "sha256:52210bb36ac20f43457f2c16588fca4b055742b35357aab0cec40e08431e98f9",
+              "evidence": "project-knowledge:south:4652d3dd4bb17a69f6dbeee1367598f90b547a84c9c7a98f07a4c48ccdab72d9:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:tundra:52210bb36ac20f43457f2c16588fca4b055742b35357aab0cec40e08431e98f9",
+              "snippet": "Effective now 现行。Tundra relay daily quota 98 parcels, reference SZ884."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q12",
+      "lib": "north",
+      "query": "deepwater handoff gate",
+      "session": [
+        {
+          "id": "lake",
+          "number": 1,
+          "chunk": "lake:chunk:0",
+          "score": 12.275,
+          "snippet": "…lass wall comes into view. Walk east until the clean glass wall comes into view."
+        }
+      ],
+      "project": [
+        {
+          "id": "lake",
+          "number": 1,
+          "score": 3,
+          "version": "sha256:117206a220e9c126c1a6cbeb0cde4287e89b7922ba74bcfdddd5a388767a2e55",
+          "evidence": "project-knowledge:north:7dc37587c9ed28920b234c2e586f5812e9da77715baf29831a5ec8ccecc07a2d:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:lake:117206a220e9c126c1a6cbeb0cde4287e89b7922ba74bcfdddd5a388767a2e55",
+          "snippet": "DEEPWATER HANDOFF GATE is Cobalt, mark NH407. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk..."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「换乘说明 · lake.md」"
+        ],
+        "sources": [
+          {
+            "docId": "lake",
+            "title": "换乘说明",
+            "source": "lake.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "lake",
+            "title": "换乘说明",
+            "source": "lake.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 23,
+          "bytes": 414,
+          "sha256": "d560c2e1853b9674a2575ec02b4bc91702c67b77c243eeb5ccc04bce9619971e",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] …lass wall comes into view. Walk east until the clean glass wall comes into view.\n\n用户问题:deepwater handoff gate"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 24,
+          "bytes": 733,
+          "sha256": "18eb8ff701207a34c9d77d1ac91ca58072c6d9fc8a2596f9e81b7f00e184b1b8",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "lake",
+              "number": 1,
+              "score": 3,
+              "version": "sha256:117206a220e9c126c1a6cbeb0cde4287e89b7922ba74bcfdddd5a388767a2e55",
+              "evidence": "project-knowledge:north:7dc37587c9ed28920b234c2e586f5812e9da77715baf29831a5ec8ccecc07a2d:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:lake:117206a220e9c126c1a6cbeb0cde4287e89b7922ba74bcfdddd5a388767a2e55",
+              "snippet": "DEEPWATER HANDOFF GATE is Cobalt, mark NH407. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk east until the clean glass wall comes into view. Walk..."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q13",
+      "lib": "south",
+      "query": "deepwater handoff gate",
+      "session": [
+        {
+          "id": "lake",
+          "number": 1,
+          "chunk": "lake:chunk:0",
+          "score": 7.4299,
+          "snippet": "…south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge."
+        }
+      ],
+      "project": [
+        {
+          "id": "lake",
+          "number": 1,
+          "score": 3,
+          "version": "sha256:6a35f5962c9c731f5dbbc852f8aca562159b85121f29993560aee1ad5f48c8f9",
+          "evidence": "project-knowledge:south:7dc37587c9ed28920b234c2e586f5812e9da77715baf29831a5ec8ccecc07a2d:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:lake:6a35f5962c9c731f5dbbc852f8aca562159b85121f29993560aee1ad5f48c8f9",
+          "snippet": "DEEPWATER HANDOFF GATE is Gold, mark SH927. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall..."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「换乘说明 · lake.md」"
+        ],
+        "sources": [
+          {
+            "docId": "lake",
+            "title": "换乘说明",
+            "source": "lake.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "lake",
+            "title": "换乘说明",
+            "source": "lake.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 25,
+          "bytes": 414,
+          "sha256": "4336b38fef58e512a11738cbc1145f8b16c64dee4e927d677e14abdc539f1bc1",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "south",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] …south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge.\n\n用户问题:deepwater handoff gate"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 26,
+          "bytes": 733,
+          "sha256": "a0df44f8cc0de5a8846f3daea4b5c43e4a0b452864dae4bceb1dc14c5ff309d0",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "south",
+          "rows": [
+            {
+              "id": "lake",
+              "number": 1,
+              "score": 3,
+              "version": "sha256:6a35f5962c9c731f5dbbc852f8aca562159b85121f29993560aee1ad5f48c8f9",
+              "evidence": "project-knowledge:south:7dc37587c9ed28920b234c2e586f5812e9da77715baf29831a5ec8ccecc07a2d:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:lake:6a35f5962c9c731f5dbbc852f8aca562159b85121f29993560aee1ad5f48c8f9",
+              "snippet": "DEEPWATER HANDOFF GATE is Gold, mark SH927. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall trees cover the south ridge. Tall..."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q14",
+      "lib": "north",
+      "query": "North suspension beacon",
+      "session": [
+        {
+          "id": "cloud",
+          "number": 1,
+          "chunk": "cloud:chunk:0",
+          "score": 11.1145,
+          "snippet": "…in a stack. An archive of ledgers and photographs in a stack. The correct North suspension beacon is KITE, detail NF841. Close at sunset. Close at sunset. Close…"
+        }
+      ],
+      "project": [
+        {
+          "id": "cloud",
+          "number": 1,
+          "score": 4,
+          "version": "sha256:f4a5fdf48cd032015849fe1239aa7683296dc73638c5f6bdcb616a6c1562dd33",
+          "evidence": "project-knowledge:north:35c3eca97a6b3ae87d181f0902fd237e81a96bbdda738705b8247e93db9f5858:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:cloud:f4a5fdf48cd032015849fe1239aa7683296dc73638c5f6bdcb616a6c1562dd33",
+          "snippet": "North quarter monthly report. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in..."
+        },
+        {
+          "id": "fernbook",
+          "number": 2,
+          "score": 2,
+          "version": "sha256:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+          "evidence": "project-knowledge:north:35c3eca97a6b3ae87d181f0902fd237e81a96bbdda738705b8247e93db9f5858:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernbook:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+          "snippet": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window...."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「换乘说明 · cloud.md」"
+        ],
+        "sources": [
+          {
+            "docId": "cloud",
+            "title": "换乘说明",
+            "source": "cloud.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "cloud",
+            "title": "换乘说明",
+            "source": "cloud.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 27,
+          "bytes": 498,
+          "sha256": "dac281803eda2ce1bccc881e04a9e1439a19226eb657d865303acd94cdaebe12",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] …in a stack. An archive of ledgers and photographs in a stack. The correct North suspension beacon is KITE, detail NF841. Close at sunset. Close at sunset. Close…\n\n用户问题:North suspension beacon"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 28,
+          "bytes": 1434,
+          "sha256": "85be45a7252adb49540690216be96343bce106febbd3aef9d789ff6ac6050064",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "cloud",
+              "number": 1,
+              "score": 4,
+              "version": "sha256:f4a5fdf48cd032015849fe1239aa7683296dc73638c5f6bdcb616a6c1562dd33",
+              "evidence": "project-knowledge:north:35c3eca97a6b3ae87d181f0902fd237e81a96bbdda738705b8247e93db9f5858:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:cloud:f4a5fdf48cd032015849fe1239aa7683296dc73638c5f6bdcb616a6c1562dd33",
+              "snippet": "North quarter monthly report. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in a stack. An archive of ledgers and photographs in..."
+            },
+            {
+              "id": "fernbook",
+              "number": 2,
+              "score": 2,
+              "version": "sha256:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+              "evidence": "project-knowledge:north:35c3eca97a6b3ae87d181f0902fd237e81a96bbdda738705b8247e93db9f5858:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:fernbook:e2b82a54dfedcd043479bbb4a43afb2ce6254d1c62421593e510650978b4bd46",
+              "snippet": "Aurora boarding uses pier SEVEN. North reference NC391. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window. A traveler folds a ferry map by the window...."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q15",
+      "lib": "north",
+      "query": "云汀灯塔的主色",
+      "session": [
+        {
+          "id": "stone",
+          "number": 1,
+          "chunk": "stone:chunk:0",
+          "score": 29.0719,
+          "snippet": "报告摘要说明。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工…"
+        }
+      ],
+      "project": [
+        {
+          "id": "stone",
+          "number": 1,
+          "score": 1,
+          "version": "sha256:eb43e96be98fd8dc50e703013f22f08a4faf64d5350c02c6cc673272cb88cd15",
+          "evidence": "project-knowledge:north:4e10342e5f4179d0b4de59e9919d835ff6232c82c781bfe6876a578d8e10d778:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:stone:eb43e96be98fd8dc50e703013f22f08a4faf64d5350c02c6cc673272cb88cd15",
+          "snippet": "...和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。云汀灯塔的主色为海盐白，记录 NC557。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。"
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「长篇纪要 · stone.md」"
+        ],
+        "sources": [
+          {
+            "docId": "stone",
+            "title": "长篇纪要",
+            "source": "stone.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "stone",
+            "title": "长篇纪要",
+            "source": "stone.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 29,
+          "bytes": 813,
+          "sha256": "fe32462e4d2cbbcfcabc0ce00bebc2b62d062d4a1b165b2c0e9d4c0c937e0e35",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] 报告摘要说明。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工…\n\n用户问题:云汀灯塔的主色"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 30,
+          "bytes": 1090,
+          "sha256": "8b9474d87af4953a6e18227219c3c0f410a83d1e098a1c33f013b2a4559603a0",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "stone",
+              "number": 1,
+              "score": 1,
+              "version": "sha256:eb43e96be98fd8dc50e703013f22f08a4faf64d5350c02c6cc673272cb88cd15",
+              "evidence": "project-knowledge:north:4e10342e5f4179d0b4de59e9919d835ff6232c82c781bfe6876a578d8e10d778:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:stone:eb43e96be98fd8dc50e703013f22f08a4faf64d5350c02c6cc673272cb88cd15",
+              "snippet": "...和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。档案馆的长桌上有许多文具和印刷纸，工作人员按批次归档。云汀灯塔的主色为海盐白，记录 NC557。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。其余见巡检日志。"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q16",
+      "lib": "north",
+      "query": "Violet signal wavelength",
+      "session": [
+        {
+          "id": "river",
+          "number": 1,
+          "chunk": "river:chunk:0",
+          "score": 12.3408,
+          "snippet": "Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed."
+        }
+      ],
+      "project": [
+        {
+          "id": "river",
+          "number": 1,
+          "score": 3,
+          "version": "sha256:d8d37a1953bc913798c962459a3f8c50a83de06cdd1935cb447420baab04316c",
+          "evidence": "project-knowledge:north:dce681733181a3232b329a633706662580efc538f63ae2effd66c7c6ef981957:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:river:d8d37a1953bc913798c962459a3f8c50a83de06cdd1935cb447420baab04316c",
+          "snippet": "Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「例行通知 · river.md」"
+        ],
+        "sources": [
+          {
+            "docId": "river",
+            "title": "例行通知",
+            "source": "river.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "river",
+            "title": "例行通知",
+            "source": "river.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 31,
+          "bytes": 417,
+          "sha256": "dbffb2996242ca1f3ee9bf34c774adb18429b95a3c7a38bbda107d7cd832a698",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed.\n\n用户问题:Violet signal wavelength"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 32,
+          "bytes": 496,
+          "sha256": "486f79f41dbc47ac7944a18627e0fe0b5de2953ec82d07b3a62ea1fd46a44af0",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "river",
+              "number": 1,
+              "score": 3,
+              "version": "sha256:d8d37a1953bc913798c962459a3f8c50a83de06cdd1935cb447420baab04316c",
+              "evidence": "project-knowledge:north:dce681733181a3232b329a633706662580efc538f63ae2effd66c7c6ef981957:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:river:d8d37a1953bc913798c962459a3f8c50a83de06cdd1935cb447420baab04316c",
+              "snippet": "Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q17",
+      "lib": "south",
+      "query": "紫荆湾 orchard key",
+      "session": [
+        {
+          "id": "orchid",
+          "number": 1,
+          "chunk": "orchid:chunk:0",
+          "score": 12.4331,
+          "snippet": "紫荆湾 orchard key 为 triangle，编号 SO223。"
+        }
+      ],
+      "project": [
+        {
+          "id": "orchid",
+          "number": 1,
+          "score": 3,
+          "version": "sha256:1d957e26ca357339bfa59e26d9bab041ff2745588a1d9f87901e8f6a74568092",
+          "evidence": "project-knowledge:south:2b2af61fca7460640d4c9bac20c92e65a8c4dd8504fb8da304ff50a1350634ad:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:orchid:1d957e26ca357339bfa59e26d9bab041ff2745588a1d9f87901e8f6a74568092",
+          "snippet": "紫荆湾 orchard key 为 triangle，编号 SO223。"
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「南岸号码 · orchid.md」"
+        ],
+        "sources": [
+          {
+            "docId": "orchid",
+            "title": "南岸号码",
+            "source": "orchid.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "orchid",
+            "title": "南岸号码",
+            "source": "orchid.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 33,
+          "bytes": 382,
+          "sha256": "c8e9265ef3eebf770643986ede40eaccb4bdbab40b8c7129a5c50ba3bb75c8c2",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "south",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] 紫荆湾 orchard key 为 triangle，编号 SO223。\n\n用户问题:紫荆湾 orchard key"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 34,
+          "bytes": 466,
+          "sha256": "b1361e7dba0b97ea7aab75d80d269b9b5fd62d3be2251d5c426835ab66d06a13",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "south",
+          "rows": [
+            {
+              "id": "orchid",
+              "number": 1,
+              "score": 3,
+              "version": "sha256:1d957e26ca357339bfa59e26d9bab041ff2745588a1d9f87901e8f6a74568092",
+              "evidence": "project-knowledge:south:2b2af61fca7460640d4c9bac20c92e65a8c4dd8504fb8da304ff50a1350634ad:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:orchid:1d957e26ca357339bfa59e26d9bab041ff2745588a1d9f87901e8f6a74568092",
+              "snippet": "紫荆湾 orchard key 为 triangle，编号 SO223。"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q18",
+      "lib": "north",
+      "query": "zebraquest cobaltfox",
+      "session": [],
+      "project": [],
+      "reply": {
+        "accepted": false,
+        "citations": [],
+        "sources": [],
+        "hitCount": 0
+      },
+      "sessionPacket": null,
+      "projectPacket": null
+    },
+    {
+      "id": "Q19",
+      "lib": "north",
+      "query": "Violet signal launch year",
+      "session": [
+        {
+          "id": "river",
+          "number": 1,
+          "chunk": "river:chunk:0",
+          "score": 8.2272,
+          "snippet": "Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed."
+        }
+      ],
+      "project": [
+        {
+          "id": "river",
+          "number": 1,
+          "score": 2,
+          "version": "sha256:d8d37a1953bc913798c962459a3f8c50a83de06cdd1935cb447420baab04316c",
+          "evidence": "project-knowledge:north:151632dc4edb828a8d1d5080e29f60609abbfc36abe3c7686c3cc9695ff69a34:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:river:d8d37a1953bc913798c962459a3f8c50a83de06cdd1935cb447420baab04316c",
+          "snippet": "Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「例行通知 · river.md」"
+        ],
+        "sources": [
+          {
+            "docId": "river",
+            "title": "例行通知",
+            "source": "river.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "river",
+            "title": "例行通知",
+            "source": "river.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 35,
+          "bytes": 418,
+          "sha256": "fb1691e42ae87aad450e7841401821eb55e8a2dadc25b10a9d43ddaaffff011f",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed.\n\n用户问题:Violet signal launch year"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 36,
+          "bytes": 496,
+          "sha256": "ddc36cab79959907731b0e3c22359ff4ad0862452d2dca16f6ffd083cbf38a3b",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "river",
+              "number": 1,
+              "score": 2,
+              "version": "sha256:d8d37a1953bc913798c962459a3f8c50a83de06cdd1935cb447420baab04316c",
+              "evidence": "project-knowledge:north:151632dc4edb828a8d1d5080e29f60609abbfc36abe3c7686c3cc9695ff69a34:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:river:d8d37a1953bc913798c962459a3f8c50a83de06cdd1935cb447420baab04316c",
+              "snippet": "Violet signal wavelength is 431 units. Appendix NL219. No freight tables are listed."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q20",
+      "lib": "north",
+      "query": "紫荆湾 orchard key",
+      "session": [],
+      "project": [],
+      "reply": {
+        "accepted": false,
+        "citations": [],
+        "sources": [],
+        "hitCount": 0
+      },
+      "sessionPacket": null,
+      "projectPacket": null
+    },
+    {
+      "id": "Q21",
+      "lib": "south",
+      "query": "Harbor schedule current pickup",
+      "session": [],
+      "project": [],
+      "reply": {
+        "accepted": false,
+        "citations": [],
+        "sources": [],
+        "hitCount": 0
+      },
+      "sessionPacket": null,
+      "projectPacket": null
+    },
+    {
+      "id": "Q22",
+      "lib": "north",
+      "query": "NV126",
+      "session": [],
+      "project": [],
+      "reply": {
+        "accepted": false,
+        "citations": [],
+        "sources": [],
+        "hitCount": 0
+      },
+      "sessionPacket": null,
+      "projectPacket": null
+    },
+    {
+      "id": "Q23",
+      "lib": "north",
+      "query": "Maple transfer exact price",
+      "session": [
+        {
+          "id": "petal",
+          "number": 1,
+          "chunk": "petal:chunk:0",
+          "score": 8.2162,
+          "snippet": "Maple transfer times in 2022 were provisional. April belongs to winter accounting. Mark NA955."
+        }
+      ],
+      "project": [
+        {
+          "id": "petal",
+          "number": 1,
+          "score": 2,
+          "version": "sha256:5568e6a1050bc265243ca94e7e496e5fbfd74847c37e6a5b69fdca8b87ea95f8",
+          "evidence": "project-knowledge:north:bf7d721cafdbc4607cb712ca29b172dcdbaf379459246e9826a42fd445f6a60d:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:petal:5568e6a1050bc265243ca94e7e496e5fbfd74847c37e6a5b69fdca8b87ea95f8",
+          "snippet": "Maple transfer times in 2022 were provisional. April belongs to winter accounting. Mark NA955."
+        }
+      ],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「调度历史 · petal.md」"
+        ],
+        "sources": [
+          {
+            "docId": "petal",
+            "title": "调度历史",
+            "source": "petal.md"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "petal",
+            "title": "调度历史",
+            "source": "petal.md"
+          }
+        ],
+        "hitCount": 1
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 37,
+          "bytes": 429,
+          "sha256": "14ca97f909e64cb6fff292854f0be3868ec52d314b0e46909bdd18861e2bc3eb",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] Maple transfer times in 2022 were provisional. April belongs to winter accounting. Mark NA955.\n\n用户问题:Maple transfer exact price"
+        }
+      },
+      "projectPacket": {
+        "receipt": {
+          "index": 38,
+          "bytes": 506,
+          "sha256": "15f3dc6573843ef6621dae64ed6cd0971ce6c235c4f65ac5d740ec9abc14a938",
+          "route": "project"
+        },
+        "body": {
+          "route": "project",
+          "id": "north",
+          "rows": [
+            {
+              "id": "petal",
+              "number": 1,
+              "score": 2,
+              "version": "sha256:5568e6a1050bc265243ca94e7e496e5fbfd74847c37e6a5b69fdca8b87ea95f8",
+              "evidence": "project-knowledge:north:bf7d721cafdbc4607cb712ca29b172dcdbaf379459246e9826a42fd445f6a60d:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:petal:5568e6a1050bc265243ca94e7e496e5fbfd74847c37e6a5b69fdca8b87ea95f8",
+              "snippet": "Maple transfer times in 2022 were provisional. April belongs to winter accounting. Mark NA955."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Q24",
+      "lib": "north",
+      "query": "青岚站和枫港站开门口令",
+      "session": [
+        {
+          "id": "mint",
+          "number": 1,
+          "chunk": "mint:chunk:0",
+          "score": 37.6509,
+          "snippet": "枫港站开门口令为蒲公英，核对字段 NQ652。"
+        },
+        {
+          "id": "fern",
+          "number": 2,
+          "chunk": "fern:chunk:0",
+          "score": 37.0575,
+          "snippet": "青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。"
+        }
+      ],
+      "project": [],
+      "reply": {
+        "accepted": true,
+        "citations": [
+          "[1] 「站点手册」",
+          "[2] 「站点手册」"
+        ],
+        "sources": [
+          {
+            "docId": "mint",
+            "title": "站点手册"
+          },
+          {
+            "docId": "fern",
+            "title": "站点手册"
+          }
+        ],
+        "citationSources": [
+          {
+            "docId": "mint",
+            "title": "站点手册"
+          },
+          {
+            "docId": "fern",
+            "title": "站点手册"
+          }
+        ],
+        "hitCount": 2
+      },
+      "sessionPacket": {
+        "receipt": {
+          "index": 39,
+          "bytes": 501,
+          "sha256": "d5844878ed2e66a6644260cb57cec54ac7ba56faf62b8687c8034f1dff7d6284",
+          "route": "session"
+        },
+        "body": {
+          "route": "session",
+          "id": "north",
+          "text": "你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。\n\n【参考资料】\n[1] 枫港站开门口令为蒲公英，核对字段 NQ652。\n[2] 青岚站开门口令为松林蓝，核对字段 NQ601。识别码只用于本次虚构测试。\n\n用户问题:青岚站和枫港站开门口令"
+        }
+      },
+      "projectPacket": null
+    }
+  ]
+}

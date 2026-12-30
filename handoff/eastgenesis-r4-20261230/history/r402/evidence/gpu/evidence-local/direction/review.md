@@ -1,0 +1,3 @@
+- All 16 panels passed visual inspection. Power testing is incomplete. [check.txt]
+- Both visual and power tests are required for approval. Avery must finish power testing on Thursday. [safety.txt]
+- Requirements not met. A required step is still incomplete. [check.txt] [safety.txt]

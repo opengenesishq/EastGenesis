@@ -1,0 +1,46 @@
+{
+  "baseManifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "sha256": "7dc0f7a0c14fc4819103580ebb5db837193bc642eb513ce18938caf1daf35f17",
+  "files": {
+    "scripts/desktop-preview-expiry-required.mjs": {
+      "base": null,
+      "isolated": "31e8f5baf29ae51835eabfea4203ba738b2639b8f7ee01e19fe487935e346c1b"
+    },
+    "scripts/desktop-preview-lifetime-required.cjs": {
+      "base": null,
+      "isolated": "f12b189ac158df0b0d13dc0b5fa3aa23d404f5dfd03d90c52b2648f2c0efeb42"
+    },
+    "scripts/desktop-takeover-required.cjs": {
+      "base": "e51a2cb7fdac5f5313ca2a86bb89a89236005c64711a4c3a03b87b77bc35354c",
+      "isolated": "13ec7ebb3c9880ac2367774cf6557f685e57b1ff84bce021a2e4bfc3c07f11bc"
+    },
+    "scripts/fixtures/desktop-expiry.jsx": {
+      "base": null,
+      "isolated": "c1867963c340bd4515473852f9141a2a046809037f9ca53e19731877147849db"
+    },
+    "src/main/desktop-assist/controls.ts": {
+      "base": "abc524eb159ab61c78655347ab0dff3eb80dc779868206a0a11cd7ae502e2a46",
+      "isolated": "78bb2e0e6d1838bf49d7831b86dcc97d4cb45c179752d50d94042170a8eb368d"
+    },
+    "src/main/desktop-assist/runtime.ts": {
+      "base": "6c0104b8ea6b62a51547298972e384f15ba2daa1142c59a5a43f95437d067202",
+      "isolated": "9f244b556234c4c76405841480be7b04c01f8f7ca7e23b180cc5c99d1badeedc"
+    },
+    "src/main/ipc/desktop-assist-handlers.ts": {
+      "base": "1502415b6b76608160d6d73a1ea5c8a0cc057fe4af65ea0d17d136ed9402986b",
+      "isolated": "08ddeacbff21d704772111f99aa4c87aba5e6e7be178547a9e417299f8fed0e6"
+    },
+    "src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx": {
+      "base": "9854df0e0ef244251c7a4efd740af5c466062434f12de4d8279155999ccf2431",
+      "isolated": "7094cecfb585538d8d9a0274dc07fc96492ae5bd33f4dd1f063376750735e2ae"
+    },
+    "src/renderer/src/components/desktop-assist/LocalChecklist.tsx": {
+      "base": "90431cfc9ac2aa6c1ebb07af1214ba6a5c53204d1e857445a71657b1fee54277",
+      "isolated": "8ad5b9fdf11eb0e99248a0d082b092cb499ca80553c3b7a7dfaedf88cebc10ba"
+    },
+    "src/shared/desktop-assist-types.ts": {
+      "base": "20d65625ca84e4583537745bc91c34bd163da336a4302705999d6cd8f7a6ea8d",
+      "isolated": "b14e52e6f563f3ef73d5cf1e377ca056fe52f06a723c5ee229630542b3d6bf8a"
+    }
+  }
+}

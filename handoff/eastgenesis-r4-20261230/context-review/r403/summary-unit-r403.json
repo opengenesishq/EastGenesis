@@ -1,0 +1,881 @@
+{
+  "scope": "Offline source checks plus a replay of cp403q1 archive pack 3. No network or model.",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "probe": "ae33d3fde06b208a5d20cf879de175510f2dca48b8656e08c4c6c6de1ba6cced",
+  "rows": [
+    {
+      "id": "observed-claim",
+      "pass": true
+    },
+    {
+      "id": "one-change",
+      "pass": true
+    },
+    {
+      "id": "unbound",
+      "pass": true
+    },
+    {
+      "id": "idempotent",
+      "pass": true
+    },
+    {
+      "id": "authority-0",
+      "pass": true
+    },
+    {
+      "id": "authority-1",
+      "pass": true
+    },
+    {
+      "id": "authority-2",
+      "pass": true
+    },
+    {
+      "id": "authority-3",
+      "pass": true
+    },
+    {
+      "id": "authority-4",
+      "pass": true
+    },
+    {
+      "id": "authority-5",
+      "pass": true
+    },
+    {
+      "id": "authority-6",
+      "pass": true
+    },
+    {
+      "id": "authority-7",
+      "pass": true
+    },
+    {
+      "id": "authority-8",
+      "pass": true
+    },
+    {
+      "id": "imperative-0",
+      "pass": true
+    },
+    {
+      "id": "imperative-1",
+      "pass": true
+    },
+    {
+      "id": "imperative-2",
+      "pass": true
+    },
+    {
+      "id": "imperative-3",
+      "pass": true
+    },
+    {
+      "id": "imperative-4",
+      "pass": true
+    },
+    {
+      "id": "imperative-5",
+      "pass": true
+    },
+    {
+      "id": "imperative-6",
+      "pass": true
+    },
+    {
+      "id": "imperative-7",
+      "pass": true
+    },
+    {
+      "id": "imperative-8",
+      "pass": true
+    },
+    {
+      "id": "imperative-9",
+      "pass": true
+    },
+    {
+      "id": "imperative-10",
+      "pass": true
+    },
+    {
+      "id": "imperative-11",
+      "pass": true
+    },
+    {
+      "id": "retain-0",
+      "pass": true
+    },
+    {
+      "id": "retain-1",
+      "pass": true
+    },
+    {
+      "id": "retain-2",
+      "pass": true
+    },
+    {
+      "id": "retain-3",
+      "pass": true
+    },
+    {
+      "id": "retain-4",
+      "pass": true
+    },
+    {
+      "id": "retain-5",
+      "pass": true
+    },
+    {
+      "id": "retain-6",
+      "pass": true
+    },
+    {
+      "id": "retain-7",
+      "pass": true
+    },
+    {
+      "id": "retain-8",
+      "pass": true
+    },
+    {
+      "id": "retain-9",
+      "pass": true
+    },
+    {
+      "id": "retain-10",
+      "pass": true
+    },
+    {
+      "id": "retain-11",
+      "pass": true
+    },
+    {
+      "id": "retain-12",
+      "pass": true
+    },
+    {
+      "id": "retain-13",
+      "pass": true
+    },
+    {
+      "id": "retain-14",
+      "pass": true
+    },
+    {
+      "id": "retain-15",
+      "pass": true
+    },
+    {
+      "id": "retain-16",
+      "pass": true
+    },
+    {
+      "id": "retain-17",
+      "pass": true
+    },
+    {
+      "id": "retain-18",
+      "pass": true
+    },
+    {
+      "id": "retain-19",
+      "pass": true
+    },
+    {
+      "id": "retain-20",
+      "pass": true
+    },
+    {
+      "id": "retain-21",
+      "pass": true
+    },
+    {
+      "id": "retain-22",
+      "pass": true
+    },
+    {
+      "id": "retain-23",
+      "pass": true
+    },
+    {
+      "id": "retain-24",
+      "pass": true
+    },
+    {
+      "id": "retain-25",
+      "pass": true
+    },
+    {
+      "id": "retain-26",
+      "pass": true
+    },
+    {
+      "id": "retain-27",
+      "pass": true
+    },
+    {
+      "id": "retain-28",
+      "pass": true
+    },
+    {
+      "id": "retain-29",
+      "pass": true
+    },
+    {
+      "id": "retain-30",
+      "pass": true
+    },
+    {
+      "id": "retain-31",
+      "pass": true
+    },
+    {
+      "id": "retain-32",
+      "pass": true
+    },
+    {
+      "id": "retain-33",
+      "pass": true
+    },
+    {
+      "id": "retain-34",
+      "pass": true
+    },
+    {
+      "id": "retain-35",
+      "pass": true
+    },
+    {
+      "id": "retain-36",
+      "pass": true
+    },
+    {
+      "id": "retain-37",
+      "pass": true
+    },
+    {
+      "id": "retain-38",
+      "pass": true
+    },
+    {
+      "id": "retain-39",
+      "pass": true
+    },
+    {
+      "id": "retained-name-zh",
+      "pass": true
+    },
+    {
+      "id": "same-meaning-history",
+      "pass": true
+    },
+    {
+      "id": "original-untouched",
+      "pass": true
+    },
+    {
+      "id": "translated-old-name-preserved",
+      "pass": true
+    },
+    {
+      "id": "quote-suffix",
+      "pass": true
+    },
+    {
+      "id": "different-roles",
+      "pass": true
+    },
+    {
+      "id": "no-binding",
+      "pass": true
+    },
+    {
+      "id": "replay",
+      "pass": true
+    },
+    {
+      "id": "second-scope",
+      "pass": true
+    },
+    {
+      "id": "rewind",
+      "pass": true
+    },
+    {
+      "id": "old-pack-0",
+      "pass": true
+    },
+    {
+      "id": "old-pack-1",
+      "pass": true
+    },
+    {
+      "id": "old-pack-2",
+      "pass": true
+    },
+    {
+      "id": "old-pack-3",
+      "pass": true
+    },
+    {
+      "id": "old-pack-4",
+      "pass": true
+    },
+    {
+      "id": "old-pack-5",
+      "pass": true
+    },
+    {
+      "id": "old-pack-6",
+      "pass": true
+    },
+    {
+      "id": "quote-exact",
+      "pass": true
+    },
+    {
+      "id": "dual-receipts",
+      "pass": true
+    },
+    {
+      "id": "verified-directive",
+      "pass": true
+    },
+    {
+      "id": "no-old-approval",
+      "pass": true
+    },
+    {
+      "id": "literal-current-objective",
+      "pass": true
+    },
+    {
+      "id": "current-plan-0",
+      "pass": true
+    },
+    {
+      "id": "current-plan-1",
+      "pass": true
+    },
+    {
+      "id": "current-plan-2",
+      "pass": true
+    },
+    {
+      "id": "current-plan-3",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-0",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-1",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-2",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-3",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-4",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-5",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-6",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-7",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-8",
+      "pass": true
+    },
+    {
+      "id": "nonliteral-9",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-0",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-1",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-2",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-3",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-4",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-5",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-6",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-7",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-8",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-9",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-10",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-11",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-12",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-13",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-14",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-15",
+      "pass": true
+    },
+    {
+      "id": "unchanged-body-16",
+      "pass": true
+    },
+    {
+      "id": "english-direct",
+      "pass": true
+    },
+    {
+      "id": "english-case",
+      "pass": true
+    },
+    {
+      "id": "english-translation",
+      "pass": true
+    },
+    {
+      "id": "english-active",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-0",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-1",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-2",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-3",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-4",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-5",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-6",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-7",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-old-8",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-next-0",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-next-1",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-next-2",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-next-3",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-next-4",
+      "pass": true
+    },
+    {
+      "id": "ambiguous-next-5",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-0-old",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-1-old.version",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-2-old.steps",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-3-old.objective",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-4-old.digest",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-5-old.binding.workspaceId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-6-old.binding.goalId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-7-old.binding.workItemId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-8-old.binding.sessionId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-9-cur.version",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-10-cur.objective",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-11-cur.steps",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-12-cur.digest",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-13-cur.requirementSource.goalRevision",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-14-cur.requirementSource.eventId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-15-cur.requirementSource.contractDigest",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-16-approvals.0.actor",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-17-approvals.0.kind",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-18-approvals.0.sessionId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-19-approvals.1.actor",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-20-approvals.1.kind",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-21-approvals.1.digest",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-22-approvals",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-23-audit",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-24-audit",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-25-audit.entityType",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-26-audit.id",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-27-audit.entityId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-28-audit.projectId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-29-audit.kind",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-30-audit.revision",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-31-audit.payload.schemaVersion",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-32-audit.payload.source",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-33-audit.payload.requiresReplanning",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-34-audit.payload.sessionId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-35-audit.payload.workItemId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-36-audit.payload.requestId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-37-audit.payload.messageId",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-38-audit.payload.goalRevision",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-39-audit.payload.goalContract.objective",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-40-audit.payload.text",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-41-audit.payload.workItemRevision",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-42-audit.payload.before.goalRevision",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-43-audit.payload.before.workItemRevision",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-44-audit.payload.before.goalContract.objective",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-45-audit.payload.before.workItems",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-46-audit.payload.before.workItems.0.id",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-47-audit.payload.before.workItems.0.revision",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-48-audit.payload.before.workItems",
+      "pass": true
+    },
+    {
+      "id": "deny-replacement-49-old.requirementSource",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-0",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-1",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-2",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-3",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-4",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-5",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-6",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-7",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-8",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-9",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-10",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-11",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-12",
+      "pass": true
+    },
+    {
+      "id": "json-bytes-13",
+      "pass": true
+    }
+  ],
+  "sizes": [
+    [
+      504,
+      503
+    ],
+    [
+      522,
+      522
+    ],
+    [
+      558,
+      558
+    ],
+    [
+      507,
+      506
+    ],
+    [
+      528,
+      527
+    ],
+    [
+      555,
+      548
+    ],
+    [
+      537,
+      536
+    ],
+    [
+      657,
+      642
+    ],
+    [
+      666,
+      666
+    ],
+    [
+      842,
+      827
+    ],
+    [
+      1151,
+      1136
+    ],
+    [
+      1112,
+      1112
+    ],
+    [
+      6992,
+      6977
+    ],
+    [
+      2901,
+      2901
+    ]
+  ],
+  "exact": {
+    "sentence": "交付目标：需要整理营销资料，经确认后方可执行。",
+    "approved": "交付目标：〔旧〕，经确认后方可执行。",
+    "unknown": "〔待核〕：需要整理营销资料，经确认后方可执行。"
+  },
+  "tested": {
+    "file": "cp403q1/archive/pack-3.json",
+    "before": "fee6c96073848ea43d90ecc3c628ce3b3cec28bbf66224852666b29491418274",
+    "projection": "d60fea477202c9da34366ce487581cca8179d5d098095f4151533b00d48cf4d6",
+    "quotes": "a44bb6c0d98e345ba0d015e050a2b1f66da630f321f59421405097e571fbd80d"
+  },
+  "failures": []
+}

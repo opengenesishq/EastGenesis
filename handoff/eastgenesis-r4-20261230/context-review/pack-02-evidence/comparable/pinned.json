@@ -1,0 +1,13 @@
+{
+  "scope": "Post-registration diagnostic on a separate build. Only the two build digests vary. No changes to scoring or prompts.",
+  "files": {
+    "collect.cjs": "4b2b9e5e85474a0aaadfbcd49641d31dd695fda0fb103050c54a118bd3017d37",
+    "score.cjs": "ee8c7fba00c560903546b1bd5188b285d0bc7835f3a45a6accf9bb0b91f1e8d1",
+    "tasks.json": "535622bd807835c215ea1141726eac10265fbde2bd143302506f87fd03d6e5a5",
+    "truth.json": "e48295c78a93ee10463e92bd56853324d8380ea7224fefa7cb7ea68bcea9be0e"
+  },
+  "registration": "a907a4eb825eaafaa72582a89bdd95aa131093ea1aa6e5354c5b4c3d063d75c1",
+  "runner": "05e7e668bc159324aada3a4d4e39e81b0f1aac2b7fb4827e755eddb70aacd685",
+  "build": "695b9f268c7670dcb064a72cad6cb1c5d89ef906b6af54b4c72f176327e53937",
+  "output": "0f3ea5b203486b52bbec5239b0e2f1a01d130a36f388797029bb2d646bc08e92"
+}

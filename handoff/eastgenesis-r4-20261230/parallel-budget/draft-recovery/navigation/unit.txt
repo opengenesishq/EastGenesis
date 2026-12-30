@@ -1,0 +1,1 @@
+Syntax: 14 TS/TSX files. In-memory ownership, navigation selection and routing classification passed.

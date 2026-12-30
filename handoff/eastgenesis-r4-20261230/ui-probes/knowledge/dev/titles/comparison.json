@@ -1,0 +1,41 @@
+{
+  "preview": true,
+  "releaseClaim": false,
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "test": "864e5229f3705258b07f85fbb08f2753f8776167d7374c91b0e5762921a457cd",
+  "patch": "7c6379fd23e4cf07bff5cf2e16ffb932e1bd46e48a274b5d59bd9211291aac44",
+  "controls": {
+    "before": {
+      "code": 1,
+      "panel": "fe16d0d68da89936b0fc669abb2441e7edf16ccdf228737aa0f1c62e72e26c13",
+      "misses": [
+        "collision",
+        "legacy",
+        "collision",
+        "legacy"
+      ],
+      "outputs": {
+        "collision-en-1080.png": "d0df079f51cde4a0e51502a2b8a691e368522513c7146db599e5c272a1f5d480",
+        "collision-zh-360.png": "9f4fad85df60fa48d2cb7b00720afc3db94ac6468186827dcea25d3dcd7edcca",
+        "failed.png": "d0df079f51cde4a0e51502a2b8a691e368522513c7146db599e5c272a1f5d480",
+        "repeated-en-1080.png": "d0df079f51cde4a0e51502a2b8a691e368522513c7146db599e5c272a1f5d480",
+        "repeated-zh-360.png": "9f4fad85df60fa48d2cb7b00720afc3db94ac6468186827dcea25d3dcd7edcca",
+        "results.json": "f1f3873353caf356e62bc68c4dbe1a669f0cb72bee4d83da143233539277d332"
+      }
+    },
+    "after": {
+      "code": 0,
+      "panel": "119dcbb521772e45efaad2ce8d860bcc276aec9e049362c7b3ba0c2a35f6f1bf",
+      "misses": [],
+      "outputs": {
+        "collision-en-1080.png": "f3e441645725806b3436066f886d45290305598b345af4b138d95455d2265e6e",
+        "collision-zh-360.png": "9d1a34a7af486c8b6f4638fa4feb978f40bc288ffaa58e84af0880eb0691be79",
+        "repeated-en-1080.png": "d0df079f51cde4a0e51502a2b8a691e368522513c7146db599e5c272a1f5d480",
+        "repeated-zh-360.png": "9f4fad85df60fa48d2cb7b00720afc3db94ac6468186827dcea25d3dcd7edcca",
+        "results.json": "9f0dc195f6f0fbad46a85e4fc9ba283ff95de7451b9a8872a9d4ededf631e06b"
+      }
+    }
+  },
+  "typecheck": 0,
+  "existing": 0
+}

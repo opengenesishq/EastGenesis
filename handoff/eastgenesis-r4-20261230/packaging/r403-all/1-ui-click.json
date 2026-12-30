@@ -1,0 +1,16 @@
+{
+  "kind": "ui-click",
+  "round": 1,
+  "status": "passed",
+  "testSha256": "adeb5ecf2417a25fd72f5de8cf73515a36dd5e1f32234b7bc0b4cbf904458939",
+  "exit": 0,
+  "logAudit": {
+    "bytesScanned": 3346,
+    "sensitiveMatches": 0,
+    "networkBlockMessages": 0,
+    "localeWarnings": 0
+  },
+  "loopbackGuard": true,
+  "checksPassed": 14,
+  "ms": 8766
+}

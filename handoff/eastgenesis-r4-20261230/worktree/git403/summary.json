@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "tag": "git403",
+  "origin": "r403",
+  "git": "git version 2.56.1.windows.2",
+  "generatedAt": "2026-12-30T05:54:48.664008+00:00",
+  "identity": {
+    "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+    "inputs": 2238,
+    "outputs": 184,
+    "support": 75,
+    "inputGroupDigest": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+    "outputGroupDigest": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+    "supportDigest": "0aeb645912e4b118711ac2b08ba6a0645670a97d7a898fb01256b643f961abf5",
+    "hashes": {
+      "scripts/workspace-handoff-required.mjs": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+      "src/main/git/workspace-handoff-files.ts": "8d0bca2ccb2b11f3b74f88bf66e3f91ee4d3b9554cb4c48d3c8c7c680ecfabeb",
+      "src/main/workspace-handoff.ts": "09526b4e1b7ac4113781da69dbb3a6505152d6c53e91aedc568d2cb9b03c99ea",
+      "src/main/workspace-handoff-operation.ts": "199788693e5b709c26e393d9a682da618ad0c0cf8716dd244b04c3a71eb192f5",
+      "src/main/managed-worktree-lifecycle.ts": "f80e1be701f71cc454a0cbb9b712519b8687bf77d8155005a2d45631f605df09"
+    },
+    "normalizedEntry": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+    "tools": {
+      "run.py": "ec427e6958699de2a41c787bb9aa9731fec56468c7e7524879676abffe24d409",
+      "matrix.py": "8997efdf830a65f64168f02f04856a5fbe086d72cf90d0b4ec3f44633b5bdc6a",
+      "isolate.py": "dc8263d97f3fe80365e92cfc931b47274f90608b6990266f7c4382be6051ff87",
+      "verify.cjs": "abbf0d2d5b74a682a92fe951724ea1625b60390f1755a4a0d190b3e4d7770ea4",
+      "file-link-check.cjs": "9f93f56910619e60e1ead8d0181180866efecc7b95a520764307914ce8d57bd9",
+      "git-states.cjs": "15e8287d4563df638de4ff981193dcebf294d4350aa6043bc7dbc9131d190611"
+    }
+  },
+  "jobs": {
+    "regular": {
+      "exit": 2,
+      "ms": 90297,
+      "sha256": "4d3fa0d993472952e1872676d136d7e2bcaf3769af3e20add73e0ed1dc57e96d"
+    },
+    "file-link": {
+      "exit": 2,
+      "ms": 43938,
+      "sha256": "b119c8e9449a7c7a164da3bb15edc7e5ed8799e019275774505780df36eb26b0"
+    },
+    "git-states": {
+      "exit": 0,
+      "ms": 66422,
+      "sha256": "062709b657dd5b480888974af1d8e216a2dcf7e484b8228e15fb89d91f724f70"
+    }
+  },
+  "scope": "One isolated build copy, three concurrent wrappers, separate disposable Git repositories. Original entry run twice. No system settings changed or external service exercised.",
+  "result": {
+    "status": "file-symlink-unverified",
+    "exit": 2,
+    "node": "v24.21.0",
+    "original": {
+      "exits": [
+        1,
+        1
+      ],
+      "passed": false,
+      "error": "EPERM: operation not permitted, symlink a.txt -> link, workspace-handoff-required.mjs:42"
+    },
+    "supplemental": {
+      "regular": 8,
+      "junctionAndIndexLock": 4,
+      "gitPointerText": 6,
+      "gitStates": 20,
+      "nativeFileLink": 0
+    },
+    "probes": [
+      {
+        "tool": "Node fs.symlinkSync",
+        "exit": 1,
+        "reason": "EPERM",
+        "native": false,
+        "regular": false
+      },
+      {
+        "tool": "Python os.symlink",
+        "exit": 1,
+        "reason": "WinError 1314",
+        "native": false,
+        "regular": false
+      },
+      {
+        "tool": "PowerShell New-Item",
+        "exit": 1,
+        "reason": "HRESULT -2147024891",
+        "native": false,
+        "regular": false
+      },
+      {
+        "tool": "Git checkout core.symlinks=true",
+        "exit": 1,
+        "reason": "link denied",
+        "native": false,
+        "regular": false
+      }
+    ]
+  }
+}

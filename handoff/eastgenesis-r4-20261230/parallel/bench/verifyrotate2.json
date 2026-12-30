@@ -1,0 +1,69 @@
+{
+  "status": "passed",
+  "generatedAt": "2026-12-30T06:23:28.011957+00:00",
+  "scope": "Isolated branch test only, no main checkout or foreground window. Negative control uses the new test file with original R403 sources.",
+  "patch": {
+    "base": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+    "manifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+    "patch": "ee03428ddbe4deb33d9e6b926b635a42d76ca397d15c9af24198f52e00cc116c",
+    "changed": [
+      {
+        "file": "src/main/agent/agent-capacity-coordinator.ts",
+        "before": "e63fcacc8518552e60f422f6dc35b57eb22f0c12ffede1d9ebc000b8c35c2f86",
+        "after": "0a563267c8c43721f4f4fadf949c2c8a147f85284452da411939e25f8fbf88ac"
+      },
+      {
+        "file": "scripts/team-capacity-required.cjs",
+        "before": "4ccac37f2fbbb6c73cf86e98a7d7e0558720f4e358ef7860ad20471cc46d47c8",
+        "after": "1bb936a7b599e1d5392d5dddb350565308cf2d921302bb597ce6348569462a1a"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "name": "apply-check",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    },
+    {
+      "name": "test-only",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    },
+    {
+      "name": "r403-with-new-tests",
+      "code": 1,
+      "passed": 29,
+      "failed": [
+        "FAIL rotate the yielding parent when one sibling is slow, even with reordered scans queued parent must not wait for the slow child"
+      ]
+    },
+    {
+      "name": "apply-source",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    },
+    {
+      "name": "capacity",
+      "code": 0,
+      "passed": 30,
+      "failed": []
+    },
+    {
+      "name": "dag",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    },
+    {
+      "name": "node-types",
+      "code": 0,
+      "passed": 0,
+      "failed": []
+    }
+  ],
+  "scriptSha256": "33d89dacb1a9b9a39500f7a86fc357e39a835450f3c70dd0f4165374ddb11671"
+}

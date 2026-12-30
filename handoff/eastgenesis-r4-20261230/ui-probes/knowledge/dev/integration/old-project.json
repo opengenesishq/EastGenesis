@@ -1,0 +1,19 @@
+{
+  "case": "old-project",
+  "command": [
+    "node",
+    "scripts/knowledge-evidence-required.mjs"
+  ],
+  "exit": 1,
+  "inputs": {
+    "scripts/knowledge-evidence-required.mjs": "ada1d12842195886455c6c4352a36023009b73c5132d5e7a31e4c77f9a34fe48",
+    "src/main/ipc/knowledge-handlers.ts": "dae26ece80e046a1f30d7a23656c7b0ef0774a4dd554cb4bdcfad1177ecb7207",
+    "src/main/project-workspace/connector-resource.ts": "1b5341910e3f25731544b07a3715d154372e3b9d2d68ddd9d1090151e2374c85",
+    "src/main/project-workspace/project-connector-lifecycle.ts": "0b3839c7cc5ecc1a8152fea7751f9e92113cadb8f5c9e6f0e601b4b4b40c7b46",
+    "src/main/project-workspace/project-knowledge-search.ts": "b7607cbfbf044d3dd56a3dc909441548d128ff525a2af8a21becf51e304f5295",
+    "src/renderer/src/components/knowledge/KnowledgePanel.tsx": "7249144e58c43822c1b5a4812228cb92b08128c8dbf4ab13949f8bffd8cf8ad4",
+    "src/shared/knowledge-corpus.ts": "b83bf69db27ca71b2e932fe1f28e9a372aa5f36014916cfd61a88196eeb5ffa2",
+    "src/shared/knowledge-types.ts": "77a2d6a82b2bf8414d8c2c4ad27b99d152ce25e3844b72199836cc7130585786"
+  },
+  "output": "<work>\\src\\main\\task\\workflow-evidence-store.ts:693\r\n    throw new WorkflowLedgerCorruptionError('workflow evidence contentDigest must be 64 hexadecimal characters')\r\n          ^\r\n\r\nWorkflowLedgerCorruptionError: Workflow ledger corruption: workflow evidence contentDigest must be 64 hexadecimal characters\r\n    at contentDigest (<work>\\src\\main\\task\\workflow-evidence-store.ts:693:11)\r\n    at normalizeEvidenceInput (<work>\\src\\main\\task\\workflow-evidence-store.ts:279:20)\r\n    at appendWorkflowEvidence (<work>\\src\\main\\task\\workflow-evidence-store.ts:152:22)\r\n    at recordWorkflowEvidence (<work>\\src\\main\\task\\workflow-ledger-api.ts:635:18)\r\n    at <anonymous> (<work>\\src\\main\\task\\workflow-ledger-api.ts:620:54)\r\n    at <anonymous> (<work>\\src\\main\\task\\task-snapshot.ts:474:28) {\r\n  code: 'WORKFLOW_LEDGER_CORRUPTION',\r\n  seq: undefined\r\n}\r\n\r\nNode.js v24.21.0\r\nnode:internal/errors:986\r\n  const err = new Error(message);\r\n              ^\r\n\r\nError: Command failed: C:\\Program Files\\nodejs\\node.exe --import tsx <work>\\scripts\\knowledge-evidence-required.mjs --knowledge-child seed <work>\\tmp\\knowledge-fixture-5ZESux\r\n<work>\\src\\main\\task\\workflow-evidence-store.ts:693\r\r\n    throw new WorkflowLedgerCorruptionError('workflow evidence contentDigest must be 64 hexadecimal characters')\r\r\n          ^\r\r\n\r\r\nWorkflowLedgerCorruptionError: Workflow ledger corruption: workflow evidence contentDigest must be 64 hexadecimal characters\r\r\n    at contentDigest (<work>\\src\\main\\task\\workflow-evidence-store.ts:693:11)\r\r\n    at normalizeEvidenceInput (<"
+}

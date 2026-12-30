@@ -1,0 +1,68 @@
+--- a/src/main/project-workspace/project-knowledge-search.ts
++++ b/src/main/project-workspace/project-knowledge-search.ts
+@@ -7,7 +7,7 @@
+   ProjectKnowledgeSearchCitation,
+   ProjectWorkspace
+ } from '../../shared/project-workspace-types'
+-import { connectorAuthorizationDigest, connectorResourceAvailability, connectorSupportsRead } from './connector-resource'
++import { connectorAuthorizationDigest, connectorEvidenceDigest, connectorResourceAvailability, connectorSupportsRead } from './connector-resource'
+ import {
+   discoverProjectKnowledgeSources,
+   projectResourceEgressPolicy,
+@@ -171,7 +171,7 @@
+         kind: 'research_source',
+         title: 'Project connector search source',
+         summary: 'An authorized Project connector source matched a bounded query.',
+-        contentDigest: read.citation.contentDigest,
++        contentDigest: connectorEvidenceDigest(read.citation.contentDigest),
+         mediaType: 'text/plain',
+         metadata: {
+           resourceId: resource.id,
+--- a/src/main/project-workspace/project-connector-lifecycle.ts
++++ b/src/main/project-workspace/project-connector-lifecycle.ts
+@@ -8,7 +8,7 @@
+   ProjectWorkspace,
+   MutationOptions
+ } from '../../shared/project-workspace-types'
+-import { connectorAuthorizationDigest, connectorResourceAvailability, projectConnectorResource } from './connector-resource'
++import { connectorAuthorizationDigest, connectorEvidenceDigest, connectorResourceAvailability, projectConnectorResource } from './connector-resource'
+ import { assertProjectConnectorReadEgressAllowed } from './resource-context'
+ import { openProjectWorkspaceStore } from './store'
+ import { readProjectConnector } from './project-connector-read-adapter'
+@@ -93,7 +93,7 @@
+       kind: 'research_source',
+       title: 'Project connector refresh source',
+       summary: 'An authorized Project connector returned a bounded source version.',
+-      contentDigest: citation.contentDigest,
++      contentDigest: connectorEvidenceDigest(citation.contentDigest),
+       mediaType: 'text/plain',
+       metadata: {
+         resourceId,
+--- a/src/main/project-workspace/connector-resource.ts
++++ b/src/main/project-workspace/connector-resource.ts
+@@ -49,7 +49,10 @@
+   const version = requiredText(input.version, 'connector source version')
+   const retrievedAt = input.retrievedAt ?? Date.now()
+   if (!Number.isFinite(retrievedAt) || retrievedAt < 0) throw new Error('connector retrievedAt is invalid')
+-  const contentDigest = input.contentDigest ?? digestData(input.data)
++  // The cache persists text as unquoted UTF-8. Structured inputs retain canonical JSON.
++  const contentDigest = input.contentDigest ?? (typeof input.data === 'string'
++    ? `sha256:${createHash('sha256').update(input.data, 'utf8').digest('hex')}`
++    : digestData(input.data))
+   if (!/^sha256:[a-f0-9]{64}$/.test(contentDigest)) throw new Error('connector contentDigest is invalid')
+   return {
+     data: input.data,
+@@ -62,6 +65,13 @@
+       contentDigest
+     }
+   }
++}
++
++/** Cache and citation references are prefixed. The Evidence ledger accepts only the hex payload. */
++export function connectorEvidenceDigest(value: string): string {
++  const match = /^sha256:([a-f0-9]{64})$/.exec(value)
++  if (!match) throw new Error('connector contentDigest is invalid')
++  return match[1]
+ }
+ 
+ export function assertConnectorWriteExecution(

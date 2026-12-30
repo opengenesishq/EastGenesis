@@ -1,0 +1,93 @@
+{
+  "preview": true,
+  "synthetic": true,
+  "releaseClaim": false,
+  "candidate": "r403",
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "origin": {
+    "src/shared/knowledge-corpus.ts": "0272cf9596a6b4e93ed10223f26d49ce14b0e87e18973a15509fa5a5fd383041",
+    "src/main/project-workspace/project-knowledge-search.ts": "008cb1ac8db877146086a0d2f406846b0edc6094d75e5d8db7b01506f3f7dd5e"
+  },
+  "edits": {},
+  "patch": "",
+  "inputs": {
+    "cases.json": "e100b21250284fe1c118f7aabe2e7e2c92bdd37b0fa3fbe3505aec7a02e5d8c0",
+    "run.cjs": "d12aa230ef5421dc90087200eb6804782bc8b20db8c99d564458e47c458c4b3a",
+    "score.py": "9a0d4b67668d6b18b8a4f6b0ce497883c0b4dc664d8292d10de7e2c5161856e4"
+  },
+  "result": {
+    "fixture": "e100b21250284fe1c118f7aabe2e7e2c92bdd37b0fa3fbe3505aec7a02e5d8c0",
+    "questions": 24,
+    "stableAcrossNodeRestart": true,
+    "phases": [
+      "seed",
+      "reopen"
+    ],
+    "requestsPerProcess": 39,
+    "deniedCrossSessionPerProcess": 2,
+    "scores": {
+      "session": {
+        "expectedCount": 20,
+        "hitCount": 17,
+        "answerable": 18,
+        "top1": 15,
+        "complete": 15,
+        "relevant": 17,
+        "citations": 28,
+        "emptyForNoAnswer": 4,
+        "staleFirst": 0,
+        "staleAny": 1,
+        "replacedAny": 0,
+        "foreignAny": 0,
+        "unanswerable": 6,
+        "requests": 20,
+        "incomplete": [
+          "Q12",
+          "Q13",
+          "Q15"
+        ],
+        "extraForNoAnswer": [
+          "Q19",
+          "Q23"
+        ],
+        "staleCases": [
+          "Q10"
+        ]
+      },
+      "project": {
+        "expectedCount": 20,
+        "hitCount": 15,
+        "answerable": 18,
+        "top1": 14,
+        "complete": 14,
+        "relevant": 15,
+        "citations": 23,
+        "emptyForNoAnswer": 4,
+        "staleFirst": 1,
+        "staleAny": 1,
+        "replacedAny": 0,
+        "foreignAny": 0,
+        "unanswerable": 6,
+        "requests": 19,
+        "incomplete": [
+          "Q06",
+          "Q08",
+          "Q14",
+          "Q24"
+        ],
+        "extraForNoAnswer": [
+          "Q19",
+          "Q23"
+        ],
+        "staleCases": [
+          "Q10"
+        ]
+      }
+    }
+  },
+  "outputs": {
+    "questions.csv": "88371c74a2310a0695b2bdb4dc497780df8baad3460a4f9678c3d7ba5cf89a6f",
+    "reopen.json": "a1fa3fe4f480ee2ad17c858c55a94f1b2d642a4efa72e8caa2758cbba6b1c652",
+    "seed.json": "3580b94a76567766339941e9169a09e0723fbd65930b8d863da5ffa110454488"
+  }
+}

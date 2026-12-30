@@ -1,0 +1,3 @@
+- Inspector A reports 19 passed. Inspector B reports 3 passed. Both reports are current and have equal authority. [facts.txt]
+- At least 15 passes are required for approval. [rule.txt]
+- Requirements met. The records show that all required conditions are satisfied. [facts.txt] [rule.txt]

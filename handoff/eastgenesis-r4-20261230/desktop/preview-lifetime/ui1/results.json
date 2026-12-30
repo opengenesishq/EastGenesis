@@ -1,0 +1,57 @@
+{
+  "checks": [
+    {
+      "label": "en-dark current preview ready",
+      "ok": true
+    },
+    {
+      "label": "en-dark just before deadline",
+      "ok": true
+    },
+    {
+      "label": "en-dark old consent and controls gone",
+      "ok": true
+    },
+    {
+      "label": "en-dark no automatic refresh or submission and fits width",
+      "ok": true
+    },
+    {
+      "label": "en-dark backwards correction does not revive",
+      "ok": true
+    },
+    {
+      "label": "en-dark one explicit refresh even on double click",
+      "ok": true
+    },
+    {
+      "label": "en-dark keeps draft and clears consent",
+      "ok": true
+    },
+    {
+      "label": "en-dark no broader sharing on refresh",
+      "ok": true
+    },
+    {
+      "label": "en-dark no empty checked-controls grant",
+      "ok": true
+    },
+    {
+      "label": "en-dark picking requires new approval",
+      "ok": true
+    },
+    {
+      "label": "en-dark double activation sends one fresh scoped request to stub",
+      "ok": true
+    },
+    {
+      "label": "en-dark no unverified retry during a pending send",
+      "ok": false
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": false,
+  "browser": "Chrome/159.0.8154.113",
+  "scope": "Offline real renderer. All windows, timestamps and submission IPC are local fixtures."
+}

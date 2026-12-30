@@ -1,0 +1,2 @@
+- Ticket NQ-084, Site 149: bent casing defect, owner Arlo, deadline not specified, dispatch status blocked, second review required before dispatch [walk.txt].
+- For ticket NQ-084, casing replacement due Wednesday, dispatch still requires a second review [fix.txt].

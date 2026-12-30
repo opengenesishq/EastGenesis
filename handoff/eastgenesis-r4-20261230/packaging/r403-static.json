@@ -1,0 +1,65 @@
+{
+  "status": "static-passed",
+  "scope": "Static checks only. No application, installer or UI runs.",
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "installer": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+  "manifestSHA256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "packageResultSHA256": "163675cfbd22e862543a36d211892e7c924b5001daaf70dae26d91bf0620a39d",
+  "scriptSHA256": {
+    "static-check.py": "a21ff06586fd447475a3ae10aa8881210014e94e79c7e6093ae62a0156277dc2",
+    "verify.py": "f578f7bda7b8d585a123ae77dae37318c855528b90ed04b0ee71927ad3bd92a8",
+    "journeys.py": "d98f463960440e6363f7777182a6e609d2ee34df08e7129f4991995644a594c6",
+    "verify-asar.cjs": "c8460595ff238afbf16a4c53da4e76a10abceba05b537dedd7c7417a4a8879f1"
+  },
+  "fileCount": 437,
+  "payloadGroupDigest": "9294cecc1e9a9dd2368476808eaebf9e8f86f21e9548492542783626811546ff",
+  "locales": [
+    "locales/en-GB.pak",
+    "locales/en-US.pak",
+    "locales/zh-CN.pak",
+    "locales/zh-TW.pak"
+  ],
+  "payloadOffset": 213838,
+  "archiveSize": 146083360,
+  "payloadSHA256": "80022680961878fddd43b40706c123572083875d0eeeaa5c58e05f752cb99d32",
+  "trailingBytes": 426752,
+  "extractExit": 0,
+  "pe": [
+    {
+      "product": "EastGenesis",
+      "version": "0.1.9",
+      "fileVersion": "0.1.9",
+      "signature": "NotSigned",
+      "signer": false,
+      "timestamp": false,
+      "file": "setup",
+      "machine": "0x14c"
+    },
+    {
+      "product": "EastGenesis",
+      "version": "0.1.9.0",
+      "fileVersion": "0.1.9",
+      "signature": "NotSigned",
+      "signer": false,
+      "timestamp": false,
+      "file": "unpacked",
+      "machine": "0x8664"
+    },
+    {
+      "product": "EastGenesis",
+      "version": "0.1.9.0",
+      "fileVersion": "0.1.9",
+      "signature": "NotSigned",
+      "signer": false,
+      "timestamp": false,
+      "file": "extracted",
+      "machine": "0x8664"
+    }
+  ],
+  "asar": {
+    "matchedOutputs": 184,
+    "main": "out/main/index.js",
+    "version": "0.1.9"
+  }
+}

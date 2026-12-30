@@ -1,0 +1,114 @@
+{
+  "status": "passed",
+  "scope": "Offline classification only. Modified copies in memory, no new handoff or native symlink.",
+  "controlsSha256": "e83f82c3d49d57493260286d1a566b0ec5f8a0e89fe5d86ff4d31db0f435231c",
+  "summarySha256": "e16077f5ddbaf1e2a7f79bbaa5e926148bd2d7335edb40b76db78e1c88089033",
+  "observed": "file-symlink-unverified",
+  "rejected": 26,
+  "changes": [
+    {
+      "case": "regular script hash",
+      "reason": "regular inputs"
+    },
+    {
+      "case": "regular source hash",
+      "reason": "regular inputs"
+    },
+    {
+      "case": "regular unexpected exit",
+      "reason": "regular exit or status"
+    },
+    {
+      "case": "regular status mismatch",
+      "reason": "regular exit or status"
+    },
+    {
+      "case": "file-link script hash",
+      "reason": "file-link inputs"
+    },
+    {
+      "case": "file-link source hash",
+      "reason": "file-link inputs"
+    },
+    {
+      "case": "file-link unexpected exit",
+      "reason": "file-link exit or status"
+    },
+    {
+      "case": "file-link status mismatch",
+      "reason": "file-link exit or status"
+    },
+    {
+      "case": "git-states script hash",
+      "reason": "git-states inputs"
+    },
+    {
+      "case": "git-states source hash",
+      "reason": "git-states inputs"
+    },
+    {
+      "case": "git-states unexpected exit",
+      "reason": "Git states"
+    },
+    {
+      "case": "git-states status mismatch",
+      "reason": "Git states"
+    },
+    {
+      "case": "original exit masked",
+      "reason": "unexpected original error"
+    },
+    {
+      "case": "second original exit masked",
+      "reason": "unexpected original error"
+    },
+    {
+      "case": "wrong error location",
+      "reason": "failure location"
+    },
+    {
+      "case": "wrong original digest",
+      "reason": "original entry changed"
+    },
+    {
+      "case": "silently dropped ordinary case",
+      "reason": "regular cases"
+    },
+    {
+      "case": "silently dropped junction case",
+      "reason": "junction cases"
+    },
+    {
+      "case": "reordered Git states",
+      "reason": "states cases"
+    },
+    {
+      "case": "suppressed Git failure",
+      "reason": "states exit"
+    },
+    {
+      "case": "missing file-link scenario",
+      "reason": "pointer cases"
+    },
+    {
+      "case": "missing probe",
+      "reason": "tool inventory"
+    },
+    {
+      "case": "unknown tool failure",
+      "reason": "unknown probe error"
+    },
+    {
+      "case": "ordinary file mistaken for link",
+      "reason": "probe created regular file"
+    },
+    {
+      "case": "unsupported native success claim",
+      "reason": "file-link status"
+    },
+    {
+      "case": "mixed Node versions",
+      "reason": "Node version mismatch"
+    }
+  ]
+}

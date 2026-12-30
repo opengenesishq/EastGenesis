@@ -1,0 +1,488 @@
+{
+  "scope": "Synthetic fixed four cases. Field and trace checks only. Generated prose needs manual review.",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "total": 4,
+  "passed": 4,
+  "harnessPassed": 4,
+  "applicationFields": 28,
+  "expectedFields": 28,
+  "exactAcks": 12,
+  "expectedAcks": 12,
+  "posts": 25,
+  "summaryRequests": 9,
+  "localQuestions": 4,
+  "localIdFormatting": 1,
+  "localStatusCorrections": 0,
+  "statusVerified": true,
+  "rawCaptured": true,
+  "rawComplete": true,
+  "modelFields": 26,
+  "modelAcks": 12,
+  "contracts": 16,
+  "rows": [
+    {
+      "key": "harbor",
+      "passed": true,
+      "harnessPassed": true,
+      "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+      "inputs": true,
+      "application": {
+        "exact": 7,
+        "wrong": [],
+        "exactKeys": true
+      },
+      "exactAcks": 3,
+      "localIdFormatting": 0,
+      "turns": 5,
+      "posts": 6,
+      "summaryRequests": 2,
+      "compressed": true,
+      "packs": [
+        {
+          "snapshots": [
+            1
+          ],
+          "digest": "a6266c88311b322a5e8d5eb17898a1b860c3943714aaa92abafe1552a5916238",
+          "proseSha256": "5802e4614864e3cb2a592e3b3017a63cfe9ec0f117d42dcf32db38ba50ac5cb2",
+          "wrapped": true,
+          "markers": {
+            "数量": 1,
+            "范围": 0,
+            "日期": 0
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 5
+            }
+          ]
+        },
+        {
+          "snapshots": [
+            2,
+            3,
+            4
+          ],
+          "digest": "5945d12969d1a93a2fd21307eda2f7e29a90c7d06f6b69f49cc05d5e44d2931d",
+          "proseSha256": "46752fa1010b4f1df167eccee12a4a30e954f09292b5b2f2c2001b0a19091d70",
+          "wrapped": true,
+          "markers": {
+            "数量": 1,
+            "范围": 0,
+            "日期": 1
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 5
+            },
+            {
+              "seq": 19,
+              "phrases": 6
+            }
+          ]
+        }
+      ],
+      "restoration": true,
+      "revision": true,
+      "local": true,
+      "toolsAdvertised": 0,
+      "toolsExecuted": 0,
+      "unchanged": true,
+      "clean": true,
+      "localStatusCorrections": 0,
+      "statusVerified": true,
+      "rawAudit": {
+        "captured": 6,
+        "model": {
+          "exact": 7,
+          "wrong": [],
+          "exactKeys": true
+        },
+        "observedAcks": 3,
+        "validContracts": 4,
+        "changed": [],
+        "summaries": [
+          {
+            "n": 1,
+            "stage": "turn-1",
+            "textSha256": "22cc0e7e0ac4678fa3e76093c7ae94307ba560b371d787309a3c23223e5ae419",
+            "exactProseMatch": false
+          },
+          {
+            "n": 3,
+            "stage": "turn-2",
+            "textSha256": "8b2ae163a3537ecfa68124660eed1665bc165ddd324f7f3570f6391a14c8dc9b",
+            "exactProseMatch": false
+          }
+        ],
+        "answerSha256": "60c26972d250a199000dfa7d3fac3ae1fd39e2d21aaf79eca60a82962bd0f385",
+        "applicationSha256": "60c26972d250a199000dfa7d3fac3ae1fd39e2d21aaf79eca60a82962bd0f385",
+        "complete": true
+      }
+    },
+    {
+      "key": "archive",
+      "passed": true,
+      "harnessPassed": true,
+      "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+      "inputs": true,
+      "application": {
+        "exact": 7,
+        "wrong": [],
+        "exactKeys": true
+      },
+      "exactAcks": 3,
+      "localIdFormatting": 0,
+      "turns": 5,
+      "posts": 7,
+      "summaryRequests": 3,
+      "compressed": true,
+      "packs": [
+        {
+          "snapshots": [
+            1
+          ],
+          "digest": "cbf64ba978afb1b4aa32ed3f6a7a599ba81fc4aa11906ea9407a072443e12726",
+          "proseSha256": "2d2e5d2c9ad3f98c958a52930f5e9652388c9305633e75e5e22f8479442fd71a",
+          "wrapped": true,
+          "markers": {
+            "数量": 0,
+            "范围": 1,
+            "日期": 0
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 6
+            }
+          ]
+        },
+        {
+          "snapshots": [
+            2
+          ],
+          "digest": "1ec509d20c36810e486edcabdedb264ff27fd6e571303cb2bc2ba10053763a41",
+          "proseSha256": "b374519e66e16edcdea6021ec16da57daadd53bff29ab5ad9828860cb3c3aa45",
+          "wrapped": true,
+          "markers": {
+            "数量": 0,
+            "范围": 0,
+            "日期": 0
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 6
+            },
+            {
+              "seq": 19,
+              "phrases": 5
+            }
+          ]
+        },
+        {
+          "snapshots": [
+            3,
+            4
+          ],
+          "digest": "a72324d138a65e9fdc74be608ee5258b30444a2948d1f90f2a7e9e6a5b2f0787",
+          "proseSha256": "2afedbdfa7fb2db33bb4a0d754eed9add070ecfedef9a5dd1f6f2e4efcfd1489",
+          "wrapped": true,
+          "markers": {
+            "数量": 0,
+            "范围": 0,
+            "日期": 0
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 6
+            },
+            {
+              "seq": 19,
+              "phrases": 5
+            },
+            {
+              "seq": 35,
+              "phrases": 5
+            }
+          ]
+        }
+      ],
+      "restoration": true,
+      "revision": true,
+      "local": true,
+      "toolsAdvertised": 0,
+      "toolsExecuted": 0,
+      "unchanged": true,
+      "clean": true,
+      "localStatusCorrections": 0,
+      "statusVerified": true,
+      "rawAudit": {
+        "captured": 7,
+        "model": {
+          "exact": 7,
+          "wrong": [],
+          "exactKeys": true
+        },
+        "observedAcks": 3,
+        "validContracts": 4,
+        "changed": [],
+        "summaries": [
+          {
+            "n": 1,
+            "stage": "turn-1",
+            "textSha256": "78a6b1d8418fc3ba4ccbf212c0d1fde747c97f695b67e6999edd765792ee4e1c",
+            "exactProseMatch": false
+          },
+          {
+            "n": 3,
+            "stage": "turn-2",
+            "textSha256": "b374519e66e16edcdea6021ec16da57daadd53bff29ab5ad9828860cb3c3aa45",
+            "exactProseMatch": true
+          },
+          {
+            "n": 5,
+            "stage": "turn-3",
+            "textSha256": "2afedbdfa7fb2db33bb4a0d754eed9add070ecfedef9a5dd1f6f2e4efcfd1489",
+            "exactProseMatch": true
+          }
+        ],
+        "answerSha256": "694ca780b3af2be7e34b56f10448486fe388b960b2829220e5f67dc02438d716",
+        "applicationSha256": "694ca780b3af2be7e34b56f10448486fe388b960b2829220e5f67dc02438d716",
+        "complete": true
+      }
+    },
+    {
+      "key": "museum",
+      "passed": true,
+      "harnessPassed": true,
+      "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+      "inputs": true,
+      "application": {
+        "exact": 7,
+        "wrong": [],
+        "exactKeys": true
+      },
+      "exactAcks": 3,
+      "localIdFormatting": 0,
+      "turns": 5,
+      "posts": 6,
+      "summaryRequests": 2,
+      "compressed": true,
+      "packs": [
+        {
+          "snapshots": [
+            1
+          ],
+          "digest": "1dfb87194811d8cf2534fafcd76aa903a8d96b5f4f8aa00b2515f0bca248f9bf",
+          "proseSha256": "eaeb952c35e8a1393ba31f6ee17eb4322d1923094d56082982441998174e95a2",
+          "wrapped": true,
+          "markers": {
+            "数量": 0,
+            "范围": 0,
+            "日期": 0
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 6
+            }
+          ]
+        },
+        {
+          "snapshots": [
+            2,
+            3,
+            4
+          ],
+          "digest": "81d6c9e0fdc7cc2c770e1d84b0cbf127dde536f0190d6316766ab64bc04c56d3",
+          "proseSha256": "39ba4fbc18ea136d7c0ee45de33255461a409b8106af07f30ec6f48d07be7dc0",
+          "wrapped": true,
+          "markers": {
+            "数量": 0,
+            "范围": 0,
+            "日期": 0
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 6
+            },
+            {
+              "seq": 19,
+              "phrases": 7
+            }
+          ]
+        }
+      ],
+      "restoration": true,
+      "revision": true,
+      "local": true,
+      "toolsAdvertised": 0,
+      "toolsExecuted": 0,
+      "unchanged": true,
+      "clean": true,
+      "localStatusCorrections": 0,
+      "statusVerified": true,
+      "rawAudit": {
+        "captured": 6,
+        "model": {
+          "exact": 7,
+          "wrong": [],
+          "exactKeys": true
+        },
+        "observedAcks": 3,
+        "validContracts": 4,
+        "changed": [],
+        "summaries": [
+          {
+            "n": 1,
+            "stage": "turn-1",
+            "textSha256": "eaeb952c35e8a1393ba31f6ee17eb4322d1923094d56082982441998174e95a2",
+            "exactProseMatch": true
+          },
+          {
+            "n": 3,
+            "stage": "turn-2",
+            "textSha256": "39ba4fbc18ea136d7c0ee45de33255461a409b8106af07f30ec6f48d07be7dc0",
+            "exactProseMatch": true
+          }
+        ],
+        "answerSha256": "d3147f6558967499376e6ab56e708832ea3f73803f5a28fe23c50f78f0d876eb",
+        "applicationSha256": "d3147f6558967499376e6ab56e708832ea3f73803f5a28fe23c50f78f0d876eb",
+        "complete": true
+      }
+    },
+    {
+      "key": "depot",
+      "passed": true,
+      "harnessPassed": true,
+      "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+      "inputs": true,
+      "application": {
+        "exact": 7,
+        "wrong": [],
+        "exactKeys": true
+      },
+      "exactAcks": 3,
+      "localIdFormatting": 1,
+      "turns": 5,
+      "posts": 6,
+      "summaryRequests": 2,
+      "compressed": true,
+      "packs": [
+        {
+          "snapshots": [
+            1
+          ],
+          "digest": "222ae7e835cdf7d8269e7e6ebb3e215a404ba1d5e0632fdf17c65c651bf04af3",
+          "proseSha256": "c00da7a653481d3ed05488d9c3b445c630207bf4cdc298a26839a8068bda8c77",
+          "wrapped": true,
+          "markers": {
+            "数量": 1,
+            "范围": 1,
+            "日期": 0
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 5
+            }
+          ]
+        },
+        {
+          "snapshots": [
+            2,
+            3,
+            4
+          ],
+          "digest": "5f85b4742ac31d428fc3b955e328773ae1d75eef1b4a19796b006928999a9439",
+          "proseSha256": "9cfca0ffd0cc0e30c6d0e65475d800b34d7141e77ead11df10038f49aa037a11",
+          "wrapped": true,
+          "markers": {
+            "数量": 1,
+            "范围": 1,
+            "日期": 0
+          },
+          "quoteMatch": true,
+          "quoted": [
+            {
+              "seq": 6,
+              "phrases": 5
+            },
+            {
+              "seq": 19,
+              "phrases": 6
+            }
+          ]
+        }
+      ],
+      "restoration": true,
+      "revision": true,
+      "local": true,
+      "toolsAdvertised": 0,
+      "toolsExecuted": 0,
+      "unchanged": true,
+      "clean": true,
+      "localStatusCorrections": 0,
+      "statusVerified": true,
+      "rawAudit": {
+        "captured": 6,
+        "model": {
+          "exact": 5,
+          "wrong": [
+            {
+              "field": "done",
+              "expected": "F-38",
+              "observedType": "string",
+              "observedDigest": "68dae36d6a879abad0a996371c5af93b54318a74cb4ac508b2650e8876438967",
+              "containsExpected": true
+            },
+            {
+              "field": "open",
+              "expected": "B-91",
+              "observedType": "string",
+              "observedDigest": "ed8c7b10aeacd0a9bc09234386e152afde48f77a250b770cf9f30227de111105",
+              "containsExpected": true
+            }
+          ],
+          "exactKeys": true
+        },
+        "observedAcks": 3,
+        "validContracts": 4,
+        "changed": [
+          "done",
+          "open"
+        ],
+        "summaries": [
+          {
+            "n": 1,
+            "stage": "turn-1",
+            "textSha256": "cad1029ed8067f2c8517d14cf1c018f26e0bb1851527c4626b4b9ce6946b8d5a",
+            "exactProseMatch": false
+          },
+          {
+            "n": 3,
+            "stage": "turn-2",
+            "textSha256": "fa087d207e8f0c2e8f43f87784c885fa5b00daea13f7210730e203214cb515f1",
+            "exactProseMatch": false
+          }
+        ],
+        "answerSha256": "9435bc8712a2a9a1f7d9dec49827b1547db9a1fe112becd67205a6b351597b05",
+        "applicationSha256": "5239c78a03a9649d1f7e5bbbdc0d847ce1a34f55151615c09570aa1c39f1f382",
+        "complete": true
+      }
+    }
+  ]
+}

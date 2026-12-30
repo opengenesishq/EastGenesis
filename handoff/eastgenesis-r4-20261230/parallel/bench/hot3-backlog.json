@@ -1,0 +1,1438 @@
+{
+  "status": "passed",
+  "kind": "backlog",
+  "generatedAt": "2026-12-30T05:46:56.648Z",
+  "identity": {
+    "node": "v24.21.0",
+    "script": "d5b7fef2030a6c801785a449a162ce66111e82f1c91cd34bc8ce8cd013d24804",
+    "workload": "1f4514322fd9868362fcca6db23c0b427171d2224525ab2fa893ddd5c093fddd",
+    "first": {
+      "files": {
+        "src/main/agent/agent-capacity-coordinator.ts": "f47986eb7edee69d7b066654398158dce289b49774a35226ce51f1582ea2b95d",
+        "src/main/agent/dag-scheduler.ts": "a2149e6170fc56a6d4c423acdf32570b54d32ad29c149b2bf2ec377df3d3f794",
+        "scripts/team-capacity-required.cjs": "b328ad8e2699f7a6b10b8fa9fe637cc9f16a142d72d69d54aef4a7c698736753",
+        "src/shared/agent-capacity-policy.ts": "44254fc83431f39afb2bee12fe367cf817291c1483d616e143b4eb5f6c91e394"
+      },
+      "compiler": "0.25.12"
+    },
+    "second": {
+      "files": {
+        "src/main/agent/agent-capacity-coordinator.ts": "e63fcacc8518552e60f422f6dc35b57eb22f0c12ffede1d9ebc000b8c35c2f86",
+        "src/main/agent/dag-scheduler.ts": "64681ecbeecb9dacab50e0500f9a0bb677a5f1d7bea3f56420641cc6be5d79b7",
+        "scripts/team-capacity-required.cjs": "4ccac37f2fbbb6c73cf86e98a7d7e0558720f4e358ef7860ad20471cc46d47c8",
+        "src/shared/agent-capacity-policy.ts": "44254fc83431f39afb2bee12fe367cf817291c1483d616e143b4eb5f6c91e394"
+      },
+      "compiler": "0.25.12"
+    }
+  },
+  "rows": [
+    {
+      "n": 4,
+      "reversed": false,
+      "first": [
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 74,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 5.533,
+          "elapsedMs": 6.43,
+          "maxCompletionMs": 0.745
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 74,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.247,
+          "elapsedMs": 0.46,
+          "maxCompletionMs": 0.119
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 74,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.183,
+          "elapsedMs": 0.379,
+          "maxCompletionMs": 0.093
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 74,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.169,
+          "elapsedMs": 0.344,
+          "maxCompletionMs": 0.107
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 74,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.121,
+          "elapsedMs": 0.776,
+          "maxCompletionMs": 0.54
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 74,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.082,
+          "elapsedMs": 0.21,
+          "maxCompletionMs": 0.079
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 74,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.075,
+          "elapsedMs": 0.178,
+          "maxCompletionMs": 0.056
+        }
+      ],
+      "second": [
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 1.719,
+          "elapsedMs": 2.567,
+          "maxCompletionMs": 0.717
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.272,
+          "elapsedMs": 0.483,
+          "maxCompletionMs": 0.107
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.197,
+          "elapsedMs": 0.405,
+          "maxCompletionMs": 0.092
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.137,
+          "elapsedMs": 0.288,
+          "maxCompletionMs": 0.085
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.118,
+          "elapsedMs": 0.23,
+          "maxCompletionMs": 0.048
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.068,
+          "elapsedMs": 0.173,
+          "maxCompletionMs": 0.058
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.077,
+          "elapsedMs": 0.173,
+          "maxCompletionMs": 0.053
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "reversed": true,
+      "first": [
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 72,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.166,
+          "elapsedMs": 0.28,
+          "maxCompletionMs": 0.065
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 72,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.079,
+          "elapsedMs": 0.176,
+          "maxCompletionMs": 0.051
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 72,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.063,
+          "elapsedMs": 0.881,
+          "maxCompletionMs": 0.715
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 72,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.156,
+          "elapsedMs": 0.376,
+          "maxCompletionMs": 0.112
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 72,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.122,
+          "elapsedMs": 0.277,
+          "maxCompletionMs": 0.078
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 72,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.206,
+          "elapsedMs": 0.471,
+          "maxCompletionMs": 0.136
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 72,
+          "probes": 2,
+          "scans": 30,
+          "queuedMs": 0.189,
+          "elapsedMs": 0.459,
+          "maxCompletionMs": 0.141
+        }
+      ],
+      "second": [
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.08,
+          "elapsedMs": 0.167,
+          "maxCompletionMs": 0.044
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.071,
+          "elapsedMs": 0.188,
+          "maxCompletionMs": 0.048
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.176,
+          "elapsedMs": 0.36,
+          "maxCompletionMs": 0.096
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.125,
+          "elapsedMs": 0.361,
+          "maxCompletionMs": 0.082
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.197,
+          "elapsedMs": 0.499,
+          "maxCompletionMs": 0.162
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.149,
+          "elapsedMs": 0.303,
+          "maxCompletionMs": 0.082
+        },
+        {
+          "peak": 3,
+          "total": 4,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 47,
+          "probes": 5,
+          "scans": 28,
+          "queuedMs": 0.219,
+          "elapsedMs": 0.477,
+          "maxCompletionMs": 0.126
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "reversed": false,
+      "first": [
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2146,
+          "probes": 90,
+          "scans": 358,
+          "queuedMs": 1.355,
+          "elapsedMs": 4.716,
+          "maxCompletionMs": 0.766
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2146,
+          "probes": 90,
+          "scans": 358,
+          "queuedMs": 0.317,
+          "elapsedMs": 3.064,
+          "maxCompletionMs": 0.815
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2146,
+          "probes": 90,
+          "scans": 358,
+          "queuedMs": 0.199,
+          "elapsedMs": 2.056,
+          "maxCompletionMs": 0.312
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2146,
+          "probes": 90,
+          "scans": 358,
+          "queuedMs": 0.318,
+          "elapsedMs": 2.647,
+          "maxCompletionMs": 1.286
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2146,
+          "probes": 90,
+          "scans": 358,
+          "queuedMs": 0.203,
+          "elapsedMs": 3.581,
+          "maxCompletionMs": 1.105
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2146,
+          "probes": 90,
+          "scans": 358,
+          "queuedMs": 0.185,
+          "elapsedMs": 1.584,
+          "maxCompletionMs": 0.299
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2146,
+          "probes": 90,
+          "scans": 358,
+          "queuedMs": 0.262,
+          "elapsedMs": 2.199,
+          "maxCompletionMs": 0.576
+        }
+      ],
+      "second": [
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.329,
+          "elapsedMs": 2.455,
+          "maxCompletionMs": 0.449
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.356,
+          "elapsedMs": 2.426,
+          "maxCompletionMs": 0.421
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.32,
+          "elapsedMs": 1.985,
+          "maxCompletionMs": 0.743
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.169,
+          "elapsedMs": 1.371,
+          "maxCompletionMs": 0.233
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.173,
+          "elapsedMs": 0.961,
+          "maxCompletionMs": 0.172
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.141,
+          "elapsedMs": 1.378,
+          "maxCompletionMs": 0.351
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.177,
+          "elapsedMs": 1.387,
+          "maxCompletionMs": 0.225
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "reversed": true,
+      "first": [
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2938,
+          "probes": 330,
+          "scans": 598,
+          "queuedMs": 0.211,
+          "elapsedMs": 3.586,
+          "maxCompletionMs": 1.101
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2938,
+          "probes": 330,
+          "scans": 598,
+          "queuedMs": 0.306,
+          "elapsedMs": 2.786,
+          "maxCompletionMs": 0.95
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2938,
+          "probes": 330,
+          "scans": 598,
+          "queuedMs": 0.161,
+          "elapsedMs": 2.136,
+          "maxCompletionMs": 0.554
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2938,
+          "probes": 330,
+          "scans": 598,
+          "queuedMs": 0.156,
+          "elapsedMs": 1.769,
+          "maxCompletionMs": 0.398
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2938,
+          "probes": 330,
+          "scans": 598,
+          "queuedMs": 0.145,
+          "elapsedMs": 2.403,
+          "maxCompletionMs": 0.64
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2938,
+          "probes": 330,
+          "scans": 598,
+          "queuedMs": 0.312,
+          "elapsedMs": 2.891,
+          "maxCompletionMs": 0.63
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2938,
+          "probes": 330,
+          "scans": 598,
+          "queuedMs": 0.211,
+          "elapsedMs": 1.363,
+          "maxCompletionMs": 0.299
+        }
+      ],
+      "second": [
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.293,
+          "elapsedMs": 2.327,
+          "maxCompletionMs": 0.706
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.371,
+          "elapsedMs": 1.721,
+          "maxCompletionMs": 0.285
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.287,
+          "elapsedMs": 1.97,
+          "maxCompletionMs": 0.336
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.258,
+          "elapsedMs": 2.023,
+          "maxCompletionMs": 0.398
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.28,
+          "elapsedMs": 2.313,
+          "maxCompletionMs": 0.498
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.803,
+          "elapsedMs": 2.453,
+          "maxCompletionMs": 0.372
+        },
+        {
+          "peak": 3,
+          "total": 12,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 1019,
+          "probes": 297,
+          "scans": 268,
+          "queuedMs": 0.477,
+          "elapsedMs": 1.645,
+          "maxCompletionMs": 0.283
+        }
+      ]
+    },
+    {
+      "n": 33,
+      "reversed": false,
+      "first": [
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 46764,
+          "probes": 930,
+          "scans": 3046,
+          "queuedMs": 1.24,
+          "elapsedMs": 21.096,
+          "maxCompletionMs": 3.087
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 46764,
+          "probes": 930,
+          "scans": 3046,
+          "queuedMs": 0.624,
+          "elapsedMs": 20.607,
+          "maxCompletionMs": 1.815
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 46764,
+          "probes": 930,
+          "scans": 3046,
+          "queuedMs": 0.768,
+          "elapsedMs": 22.855,
+          "maxCompletionMs": 2.387
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 46764,
+          "probes": 930,
+          "scans": 3046,
+          "queuedMs": 0.468,
+          "elapsedMs": 21.404,
+          "maxCompletionMs": 1.78
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 46764,
+          "probes": 930,
+          "scans": 3046,
+          "queuedMs": 0.499,
+          "elapsedMs": 21.648,
+          "maxCompletionMs": 3.337
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 46764,
+          "probes": 930,
+          "scans": 3046,
+          "queuedMs": 0.53,
+          "elapsedMs": 20.485,
+          "maxCompletionMs": 3.002
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 46764,
+          "probes": 930,
+          "scans": 3046,
+          "queuedMs": 0.473,
+          "elapsedMs": 20.261,
+          "maxCompletionMs": 2.172
+        }
+      ],
+      "second": [
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.523,
+          "elapsedMs": 15.116,
+          "maxCompletionMs": 1.595
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.698,
+          "elapsedMs": 12.917,
+          "maxCompletionMs": 1.374
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.455,
+          "elapsedMs": 14.288,
+          "maxCompletionMs": 1.363
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.412,
+          "elapsedMs": 10.568,
+          "maxCompletionMs": 0.939
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.558,
+          "elapsedMs": 26.257,
+          "maxCompletionMs": 2.578
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 1.041,
+          "elapsedMs": 17.804,
+          "maxCompletionMs": 1.613
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.482,
+          "elapsedMs": 15.065,
+          "maxCompletionMs": 2.878
+        }
+      ]
+    },
+    {
+      "n": 33,
+      "reversed": true,
+      "first": [
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 152409,
+          "probes": 9920,
+          "scans": 12036,
+          "queuedMs": 0.494,
+          "elapsedMs": 51.192,
+          "maxCompletionMs": 6.527
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 152409,
+          "probes": 9920,
+          "scans": 12036,
+          "queuedMs": 0.787,
+          "elapsedMs": 49.191,
+          "maxCompletionMs": 6.87
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 152409,
+          "probes": 9920,
+          "scans": 12036,
+          "queuedMs": 0.443,
+          "elapsedMs": 63.962,
+          "maxCompletionMs": 8.469
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 152409,
+          "probes": 9920,
+          "scans": 12036,
+          "queuedMs": 1.825,
+          "elapsedMs": 60.718,
+          "maxCompletionMs": 8.381
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 152409,
+          "probes": 9920,
+          "scans": 12036,
+          "queuedMs": 0.505,
+          "elapsedMs": 61.072,
+          "maxCompletionMs": 10.014
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 152409,
+          "probes": 9920,
+          "scans": 12036,
+          "queuedMs": 0.516,
+          "elapsedMs": 49.546,
+          "maxCompletionMs": 8.245
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 152409,
+          "probes": 9920,
+          "scans": 12036,
+          "queuedMs": 0.439,
+          "elapsedMs": 54.814,
+          "maxCompletionMs": 6.37
+        }
+      ],
+      "second": [
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.402,
+          "elapsedMs": 18.418,
+          "maxCompletionMs": 1.41
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.49,
+          "elapsedMs": 11.583,
+          "maxCompletionMs": 1.036
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.459,
+          "elapsedMs": 11.186,
+          "maxCompletionMs": 1.363
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.51,
+          "elapsedMs": 10.505,
+          "maxCompletionMs": 1.037
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.73,
+          "elapsedMs": 15.661,
+          "maxCompletionMs": 3.185
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.366,
+          "elapsedMs": 10.958,
+          "maxCompletionMs": 1.183
+        },
+        {
+          "peak": 3,
+          "total": 33,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 22551,
+          "probes": 9488,
+          "scans": 2116,
+          "queuedMs": 0.391,
+          "elapsedMs": 9.788,
+          "maxCompletionMs": 0.959
+        }
+      ]
+    },
+    {
+      "n": 64,
+      "reversed": false,
+      "first": [
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 345294,
+          "probes": 3782,
+          "scans": 11850,
+          "queuedMs": 1.721,
+          "elapsedMs": 127.491,
+          "maxCompletionMs": 8.564
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 345294,
+          "probes": 3782,
+          "scans": 11850,
+          "queuedMs": 1.391,
+          "elapsedMs": 116.436,
+          "maxCompletionMs": 8.625
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 345294,
+          "probes": 3782,
+          "scans": 11850,
+          "queuedMs": 1.329,
+          "elapsedMs": 112.137,
+          "maxCompletionMs": 9.557
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 345294,
+          "probes": 3782,
+          "scans": 11850,
+          "queuedMs": 1.335,
+          "elapsedMs": 110.802,
+          "maxCompletionMs": 8.958
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 345294,
+          "probes": 3782,
+          "scans": 11850,
+          "queuedMs": 1.313,
+          "elapsedMs": 107.646,
+          "maxCompletionMs": 9.11
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 345294,
+          "probes": 3782,
+          "scans": 11850,
+          "queuedMs": 1.619,
+          "elapsedMs": 109.2,
+          "maxCompletionMs": 9.795
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 345294,
+          "probes": 3782,
+          "scans": 11850,
+          "queuedMs": 1.305,
+          "elapsedMs": 133.031,
+          "maxCompletionMs": 8.053
+        }
+      ],
+      "second": [
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.435,
+          "elapsedMs": 93.079,
+          "maxCompletionMs": 6.501
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.061,
+          "elapsedMs": 88.282,
+          "maxCompletionMs": 7.996
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.082,
+          "elapsedMs": 75.3,
+          "maxCompletionMs": 7.499
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.062,
+          "elapsedMs": 70.136,
+          "maxCompletionMs": 3.049
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.063,
+          "elapsedMs": 97.484,
+          "maxCompletionMs": 8.754
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 2.811,
+          "elapsedMs": 74.579,
+          "maxCompletionMs": 3.263
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 5.168,
+          "elapsedMs": 102.444,
+          "maxCompletionMs": 6.613
+        }
+      ]
+    },
+    {
+      "n": 64,
+      "reversed": true,
+      "first": [
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2123017,
+          "probes": 79422,
+          "scans": 87490,
+          "queuedMs": 1.387,
+          "elapsedMs": 597.453,
+          "maxCompletionMs": 40.324
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2123017,
+          "probes": 79422,
+          "scans": 87490,
+          "queuedMs": 1.323,
+          "elapsedMs": 619.134,
+          "maxCompletionMs": 44.501
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2123017,
+          "probes": 79422,
+          "scans": 87490,
+          "queuedMs": 1.836,
+          "elapsedMs": 598.144,
+          "maxCompletionMs": 42.026
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2123017,
+          "probes": 79422,
+          "scans": 87490,
+          "queuedMs": 1.324,
+          "elapsedMs": 609.049,
+          "maxCompletionMs": 53.543
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2123017,
+          "probes": 79422,
+          "scans": 87490,
+          "queuedMs": 1.32,
+          "elapsedMs": 568.492,
+          "maxCompletionMs": 43.414
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2123017,
+          "probes": 79422,
+          "scans": 87490,
+          "queuedMs": 1.279,
+          "elapsedMs": 592.453,
+          "maxCompletionMs": 42.063
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 2123017,
+          "probes": 79422,
+          "scans": 87490,
+          "queuedMs": 1.284,
+          "elapsedMs": 571.101,
+          "maxCompletionMs": 38.394
+        }
+      ],
+      "second": [
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.18,
+          "elapsedMs": 74.634,
+          "maxCompletionMs": 5.441
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.058,
+          "elapsedMs": 88.894,
+          "maxCompletionMs": 9.32
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.081,
+          "elapsedMs": 68.982,
+          "maxCompletionMs": 5.056
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.084,
+          "elapsedMs": 69.299,
+          "maxCompletionMs": 6.358
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.488,
+          "elapsedMs": 70.006,
+          "maxCompletionMs": 6.273
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.078,
+          "elapsedMs": 71.557,
+          "maxCompletionMs": 4.867
+        },
+        {
+          "peak": 3,
+          "total": 64,
+          "orderPreserved": true,
+          "lastOriginal": 4,
+          "viewCalls": 169057,
+          "probes": 77595,
+          "scans": 8068,
+          "queuedMs": 1.076,
+          "elapsedMs": 68.2,
+          "maxCompletionMs": 4.521
+        }
+      ]
+    }
+  ]
+}

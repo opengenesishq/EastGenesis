@@ -1,0 +1,55 @@
+{
+  "scope": "Original script, no wrapper transforms, isolated data and temp roots",
+  "platform": "win32",
+  "candidate": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "origin": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "entry": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+  "status": "file-symlink-unverified",
+  "jobs": [
+    {
+      "index": 1,
+      "command": [
+        "node",
+        "scripts/workspace-handoff-required.mjs"
+      ],
+      "start": "2026-12-30T06:29:49.187138+00:00",
+      "end": "2026-12-30T06:29:50.502476+00:00",
+      "exit": 1,
+      "passed": 0,
+      "denied": true,
+      "stage": "file-link-creation-line-42"
+    },
+    {
+      "index": 2,
+      "command": [
+        "node",
+        "scripts/workspace-handoff-required.mjs"
+      ],
+      "start": "2026-12-30T06:29:49.187138+00:00",
+      "end": "2026-12-30T06:29:50.526860+00:00",
+      "exit": 1,
+      "passed": 0,
+      "denied": true,
+      "stage": "file-link-creation-line-42"
+    }
+  ],
+  "linux": {
+    "wsl": true,
+    "docker": false,
+    "podman": false,
+    "nerdctl": false,
+    "qemu-system-x86_64": false,
+    "wsl_status": {
+      "code": 50,
+      "usage": false,
+      "available": false
+    },
+    "wsl_list": {
+      "code": 1,
+      "usage": true,
+      "available": false
+    }
+  },
+  "priorEvidence": "e16077f5ddbaf1e2a7f79bbaa5e926148bd2d7335edb40b76db78e1c88089033",
+  "unchanged": true
+}

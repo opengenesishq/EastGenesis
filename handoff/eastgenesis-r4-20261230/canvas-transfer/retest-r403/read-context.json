@@ -1,0 +1,125 @@
+{
+  "script": "d2103d8913cf2f61cd4a4a4476856ac6b0193b72f0e2ac39936a4cce4df71bc5",
+  "result": "0800214cee70a1b86c6a1cc87be78469464df8bb465cb575e95498e13262de34",
+  "monitor": "3a5cc1ee4d9f81ea78a13805045674bcef0037cfbf25a79bbef3362a63265a5c",
+  "scope": "Only synthetic app events and loopback digests. Neither model attention nor exact field inclusion in each body follows from matching digests.",
+  "transcript": "f7922babaeb3e9ed224dcfb21b765aabb7d0c387adcf3a80b1788095c20bbf97",
+  "reads": [
+    {
+      "step": 1,
+      "file": "offset.js",
+      "initial": true,
+      "full": true,
+      "match": true,
+      "signatureCount": 3
+    },
+    {
+      "step": 3,
+      "file": "offset.js",
+      "initial": false,
+      "full": true,
+      "match": true,
+      "signatureCount": 0
+    },
+    {
+      "step": 4,
+      "file": "orient.js",
+      "initial": true,
+      "full": true,
+      "match": true,
+      "signatureCount": 2
+    },
+    {
+      "step": 6,
+      "file": "orient.js",
+      "initial": false,
+      "full": true,
+      "match": true,
+      "signatureCount": 0
+    },
+    {
+      "step": 7,
+      "file": "project.js",
+      "initial": true,
+      "full": true,
+      "match": true,
+      "signatureCount": 2
+    }
+  ],
+  "traffic": [
+    {
+      "bytes": 3905,
+      "match": true,
+      "input": 995,
+      "output": 21,
+      "cap": 1400
+    },
+    {
+      "bytes": 6031,
+      "match": true,
+      "input": 1500,
+      "output": 53,
+      "cap": 1400
+    },
+    {
+      "bytes": 6183,
+      "match": true,
+      "input": 1660,
+      "output": 21,
+      "cap": 1400
+    },
+    {
+      "bytes": 6948,
+      "match": true,
+      "input": 1807,
+      "output": 21,
+      "cap": 1400
+    },
+    {
+      "bytes": 9064,
+      "match": true,
+      "input": 2307,
+      "output": 50,
+      "cap": 1400
+    },
+    {
+      "bytes": 9183,
+      "match": true,
+      "input": 2452,
+      "output": 21,
+      "cap": 1400
+    },
+    {
+      "bytes": 9954,
+      "match": true,
+      "input": 2597,
+      "output": 21,
+      "cap": 1400
+    },
+    {
+      "bytes": 12068,
+      "match": true,
+      "input": 3095,
+      "output": 59,
+      "cap": 1400
+    },
+    {
+      "bytes": 12667,
+      "match": true,
+      "input": 3214,
+      "output": 55,
+      "cap": 1400
+    },
+    {
+      "bytes": 11340,
+      "match": true,
+      "input": 2753,
+      "output": 141,
+      "cap": 1400
+    }
+  ],
+  "compressed": 0,
+  "peakInput": 3214,
+  "peakBytesPlusCap": 14067,
+  "usageMatches": true
+}

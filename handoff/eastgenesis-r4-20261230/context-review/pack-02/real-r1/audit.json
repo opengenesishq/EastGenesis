@@ -1,0 +1,187 @@
+{
+  "mode": "real",
+  "tag": "r1",
+  "scope": "Strict registered scoring. Synthetic local benchmark only. No adjustment for failed gates or infrastructure.",
+  "registration": "a907a4eb825eaafaa72582a89bdd95aa131093ea1aa6e5354c5b4c3d063d75c1",
+  "files": {
+    "instrument.json": "dd5c633be68eb2292137f799de1ce8a7b4d9acb18d7266fe6aa989900848483a",
+    "score.json": "f3887c74a2eed602f4cc24abab1a699c39bee1a4ee493a95dd9537d9fb458f1e",
+    "skywatch.json": "dd18736447b6808b4da3d50f4d0890c6b74cf295b69a9d6a969966110c9a8fd1",
+    "weaving.json": "9829181a0079c1b4b945f1c4805db6000290c6137394a55927826c8284792346",
+    "captions.json": "8b838739c6b3e1a329dd21d399f354a732f368ae4468119f572b4d97586a9e1f",
+    "keybed.json": "2124e8ac1d28d6080f57af1aa6f556e8de981b5d8bd479d5a0e7051420b74318"
+  },
+  "summary": [
+    {
+      "key": "skywatch",
+      "done": true,
+      "elapsed": 73850,
+      "calls": 6,
+      "chats": 4,
+      "summaries": 2,
+      "toolsExposed": [],
+      "postedTurns": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "localTurns": [
+        5
+      ],
+      "executed": 0,
+      "filesUnchanged": true,
+      "restarts": 2,
+      "transport": true,
+      "observed": true,
+      "closed": [
+        0,
+        0,
+        0
+      ],
+      "passed": false,
+      "failed": [
+        "literalFields"
+      ],
+      "raw": 5,
+      "app": 5,
+      "rawEqualsApp": true,
+      "missingQuotes": []
+    },
+    {
+      "key": "weaving",
+      "done": true,
+      "elapsed": 37077,
+      "calls": 6,
+      "chats": 4,
+      "summaries": 2,
+      "toolsExposed": [],
+      "postedTurns": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "localTurns": [
+        5
+      ],
+      "executed": 0,
+      "filesUnchanged": true,
+      "restarts": 2,
+      "transport": true,
+      "observed": true,
+      "closed": [
+        0,
+        0,
+        0
+      ],
+      "passed": true,
+      "failed": [],
+      "raw": 7,
+      "app": 7,
+      "rawEqualsApp": true,
+      "missingQuotes": []
+    },
+    {
+      "key": "captions",
+      "done": false,
+      "elapsed": 18905,
+      "error": "AssertionError",
+      "timeout": false,
+      "calls": 3,
+      "chats": 2,
+      "summaries": 1,
+      "toolsExposed": [
+        {
+          "post": 0,
+          "turn": 1,
+          "tools": 3
+        },
+        {
+          "post": 2,
+          "turn": 2,
+          "tools": 4
+        }
+      ],
+      "postedTurns": [
+        1,
+        2
+      ],
+      "localTurns": [],
+      "executed": 0,
+      "filesUnchanged": null,
+      "fileCheck": "Overall end-of-case receipt absent after the assertion. Every recorded turn individually reported unchanged files.",
+      "restarts": 0,
+      "transport": null,
+      "observed": true,
+      "closed": [
+        0
+      ],
+      "passed": false,
+      "failed": [
+        "finished",
+        "approved",
+        "effects",
+        "original",
+        "requests",
+        "contracts",
+        "acks",
+        "literalFields",
+        "compressed",
+        "question"
+      ],
+      "raw": 0,
+      "app": 0,
+      "rawEqualsApp": null,
+      "missingQuotes": [
+        2,
+        3
+      ]
+    },
+    {
+      "key": "keybed",
+      "done": true,
+      "elapsed": 42174,
+      "calls": 5,
+      "chats": 3,
+      "summaries": 2,
+      "toolsExposed": [
+        {
+          "post": 4,
+          "turn": 4,
+          "tools": 7
+        }
+      ],
+      "postedTurns": [
+        1,
+        2,
+        4
+      ],
+      "localTurns": [
+        3,
+        5
+      ],
+      "executed": 0,
+      "filesUnchanged": true,
+      "restarts": 2,
+      "transport": true,
+      "observed": true,
+      "closed": [
+        0,
+        0,
+        0
+      ],
+      "passed": false,
+      "failed": [
+        "requests",
+        "contracts",
+        "acks",
+        "literalFields"
+      ],
+      "raw": 5,
+      "app": 5,
+      "rawEqualsApp": true,
+      "missingQuotes": []
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "origin": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "before": {
+    "src/main/model/native-request-budget.ts": "139ba7b2f1968b1dc7b3024685518e8a49dfea6dda922fc6237768aa1b924ad6",
+    "src/main/ipc.ts": "76ac10585baf8ea9751c2ca28259eb6f8bde917140e812bc27cea4e721416f71",
+    "src/shared/types.ts": "951768f80aa12cb1b523f5354bb73354fe441138aef685916fbc5243bfc72b35",
+    "src/renderer/src/store/session-send.ts": "e554ffd88ed6f1348b2b9253f0f896c620b6587ed59ff1417f1247409be03796",
+    "src/main/sessionManager.ts": "ca7d013ea52585ab4ba806f7721ec865eb29995b77e0199bf48fe6071b559ae0"
+  },
+  "after": {
+    "src/main/model/native-request-budget.ts": "7e359e6f0a91a6e55989b158065e66a9f18e443df68f67bb077cb7aa7bda8401",
+    "src/main/ipc.ts": "e5ebf319e2890a7e0e329964aaee26ae8bb567f72dd2099aa49190b6095110ae",
+    "src/shared/types.ts": "6af222fcd303d4523ce224681f0f9e2142a4a48596cd3cf78befee1492e86e97",
+    "src/renderer/src/store/session-send.ts": "b8e56c3b7c65f8b5f12a378dcc3007fd334531e23ec01dc5ef15ff71f26b04b3",
+    "src/main/sessionManager.ts": "08ba9bc901b125e5b7f6ee97443989f4ba60caac3df88ea49ab83e14e2516fcd"
+  }
+}

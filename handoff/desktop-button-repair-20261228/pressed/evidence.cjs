@@ -1,0 +1,43 @@
+'use strict'
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict')
+const read=f=>fs.readFileSync(path.join(__dirname,f)),sha=b=>crypto.createHash('sha256').update(b).digest('hex')
+const r=JSON.parse(read('results/report.json'))
+assert.equal(r.total,23)
+assert.equal(r.passed,r.total)
+assert.ok(r.checks.every(c=>c.pass))
+assert.deepEqual([r.errors,r.warnings,r.unexpected,r.requests,r.deleteAttempts],[[],[],[],[],[]])
+assert.equal(r.observations.length,4)
+assert.equal(r.dialogs.length,4)
+assert.equal(r.clicks.length,4)
+assert.ok(r.clicks.every(c=>c.trusted&&c.origin==='pointer'))
+assert.ok(r.dialogs.every(d=>d.type==='confirm'&&d.dismissed))
+assert.ok(Object.values(r.mockDock).every(n=>n===0))
+assert.ok(!r.bridge.some(n=>/delete|remove|start|send|update/i.test(n)))
+assert.equal(r.renders.length,379)
+if(process.argv.includes('--source'))for(const s of r.renders){
+  assert.ok(s.file.startsWith('src/renderer/src/')&&!s.file.includes('..'))
+  assert.equal(sha(fs.readFileSync(s.file)),s.sha256,s.file)
+}
+const files=['fixture.tsx','pressed.cjs','README.md','evidence.cjs','results/report.json','results/surface.html']
+for(const o of r.observations){
+  assert.ok(o.safe.simulated&&o.sample.active&&o.sample.hover&&o.sample.visible)
+  assert.equal(o.dialogs[0].message,o.lang==='zh'?'删除计划任务「示例计划」？':'Delete scheduled task “示例计划”?')
+  assert.equal(o.sample.label.fg,'rgb(255, 255, 255)')
+  assert.equal(o.sample.button.opacity,'1')
+  const channels=/^color\(srgb ([\d. ]+)\)$/.exec(o.sample.button.bg)[1].split(/\s+/).map(Number)
+  const lum=channels.map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,b,i)=>a+b*[.2126,.7152,.0722][i],0)
+  const ratio=1.05/(lum+.05)
+  assert.ok(Math.abs(o.ratio-ratio)<1e-8&&o.ratio>=4.5)
+  assert.ok(o.dialogs.length===1&&o.dialogs[0].dismissed&&o.after.retained)
+  assert.deepEqual(o.after.ids,['demo'])
+  assert.deepEqual(o.after.attempts,[])
+  const f='results/'+o.name+'-pressed.png',img=read(f)
+  assert.equal(img.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+  assert.equal(img.readUInt32BE(16),1320)
+  assert.equal(img.readUInt32BE(20),820)
+  files.push(f)
+}
+const manifest=JSON.stringify({files:files.map(f=>({path:f,sha256:sha(read(f))}))},null,2)+'\n'
+if(process.argv.includes('--verify'))assert.equal(read('manifest.json').toString(),manifest)
+else fs.writeFileSync(path.join(__dirname,'manifest.json'),manifest)
+console.log(JSON.stringify({checks:r.passed,pressed:r.observations.map(o=>[o.name,o.ratio]),dismissed:r.dialogs.length,deleted:r.deleteAttempts.length,sources:r.renders.length,files:files.length}))

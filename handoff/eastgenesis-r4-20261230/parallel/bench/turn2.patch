@@ -1,0 +1,295 @@
+--- a/src/main/agent/agent-capacity-coordinator.ts
++++ b/src/main/agent/agent-capacity-coordinator.ts
+@@ -9,8 +9,9 @@
+ interface CapacityScheduler {
+   view(): TaskDagExecutionView
+   resume(): Promise<unknown>
+   wakeForCapacity?(): Promise<void>
++  canClaimCapacity?(): boolean
+ }
+ 
+ interface CapacityOrchestrationState {
+   parentSessionId: string
+@@ -38,23 +39,93 @@
+ /** Owns the desktop 3-primary + 6-child admission boundary across every DAG and direct dispatch. */
+ export class AgentCapacityCoordinator {
+   private readonly directReservations = new Map<string, number>()
+   private readonly drains = new Map<string, ParentDrain>()
++  private readonly waitingParents = new Set<string>()
++  private readonly filledParents = new Set<string>()
++  private yieldingParent?: string
+   private generation = 0
+ 
+   constructor(private readonly dependencies: AgentCapacityDependencies) {}
+ 
+   has(parentSessionId: string, count = 1): boolean {
+     if (!Number.isSafeInteger(count) || count <= 0) return false
++    return this.canAdmit(this.snapshot(), parentSessionId, count)
++  }
++
++  private ready(parent: string): boolean {
++    for (const scheduler of this.dependencies.schedulers()) {
++      if (scheduler.view().parentSessionId === parent && scheduler.canClaimCapacity?.()) return true
++    }
++    return false
++  }
++
++  private hasSlots(capacity: AgentCapacitySnapshot, parent: string, count: number): boolean {
++    const active = capacity.byParent.get(parent) ?? 0
++    return (active > 0 || capacity.byParent.size < MAX_ACTIVE_PRIMARY_AGENTS) &&
++      capacity.total + count <= MAX_ACTIVE_CHILD_AGENTS &&
++      active + count <= MAX_ACTIVE_CHILD_AGENTS_PER_PRIMARY
++  }
++
++  private canAdmit(capacity: AgentCapacitySnapshot, parent: string, count: number, reserve = false): boolean {
++    if (!this.hasSlots(capacity, parent, count)) return false
++    if (!this.waitingParents.size) return true
++    const active = capacity.byParent.get(parent) ?? 0
++    const vacant = MAX_ACTIVE_PRIMARY_AGENTS - capacity.byParent.size
++    for (const id of this.filledParents) {
++      if (!capacity.byParent.has(id)) this.filledParents.delete(id)
++    }
++    for (const id of this.waitingParents) {
++      if (capacity.byParent.has(id) || !this.ready(id)) this.waitingParents.delete(id)
++    }
++    if (!this.waitingParents.size) {
++      this.resetTurns()
++      return true
++    }
++    if (vacant > 0) {
++      const previous = this.yieldingParent
++      if (previous && !capacity.byParent.has(previous) && this.ready(previous)) {
++        this.waitingParents.add(previous)
++      }
++      this.yieldingParent = undefined
++      if (active) return true
++      // Vacant primary slots go to the oldest runnable parents. Others may
++      // still use any remaining slots, including after simultaneous exits.
++      const index = [...this.waitingParents].indexOf(parent)
++      return (index < 0 ? this.waitingParents.size : index) < vacant
++    }
++    // Drain just one previously full parent. Never cancel work or withhold
++    // the second child from a parent filling its initial pair.
++    if (!this.yieldingParent && this.filledParents.has(parent)) {
++      if (reserve) this.yieldingParent = parent
++      return false
++    }
++    return this.yieldingParent !== parent
++  }
++
++  private resetTurns(): void {
++    this.waitingParents.clear()
++    this.filledParents.clear()
++    this.yieldingParent = undefined
++  }
++
++  tryReserve(parentSessionId: string, count = 1): AgentCapacityRelease | undefined {
++    if (!Number.isSafeInteger(count) || count <= 0) return undefined
+     const capacity = this.snapshot()
+-    const parentActive = (capacity.byParent.get(parentSessionId) ?? 0) > 0
+-    return (parentActive || capacity.byParent.size < MAX_ACTIVE_PRIMARY_AGENTS) &&
+-      capacity.total + count <= MAX_ACTIVE_CHILD_AGENTS &&
+-      (capacity.byParent.get(parentSessionId) ?? 0) + count <= MAX_ACTIVE_CHILD_AGENTS_PER_PRIMARY
+-  }
+-
+-  tryReserve(parentSessionId: string, count = 1): AgentCapacityRelease | undefined {
+-    if (!this.has(parentSessionId, count)) return undefined
++    if (!this.canAdmit(capacity, parentSessionId, count, true)) {
++      if (count === 1 && !capacity.byParent.has(parentSessionId) && this.ready(parentSessionId)) {
++        this.waitingParents.add(parentSessionId)
++        for (const [id, n] of capacity.byParent) {
++          if (n >= MAX_ACTIVE_CHILD_AGENTS_PER_PRIMARY) this.filledParents.add(id)
++        }
++      }
++      return undefined
++    }
++    if (this.waitingParents.delete(parentSessionId) && !this.waitingParents.size) this.resetTurns()
++    else if (this.waitingParents.size &&
++      (capacity.byParent.get(parentSessionId) ?? 0) + count >= MAX_ACTIVE_CHILD_AGENTS_PER_PRIMARY) {
++      this.filledParents.add(parentSessionId)
++    }
+     const generation = this.generation
+     this.directReservations.set(parentSessionId, (this.directReservations.get(parentSessionId) ?? 0) + count)
+     let remaining = count
+     return (requested = remaining): void => {
+@@ -117,9 +188,11 @@
+           // Re-read membership after every await. A scheduler can be removed by
+           // completion, recovery, or closing its parent during the previous resume.
+           const group = [...this.dependencies.schedulers()].filter((s) => s.view().parentSessionId === parent)
+           for (const scheduler of group) {
+-            if (this.drains.get(parent) !== scan || !this.has(parent)) break
++            // A readiness probe must not designate a yielding parent. Only
++            // an actual attempt to refill a child slot may start that turn.
++            if (this.drains.get(parent) !== scan || !this.hasSlots(this.snapshot(), parent, 1)) break
+             if (![...this.dependencies.schedulers()].includes(scheduler)) continue
+             try {
+               if (scheduler.wakeForCapacity) await scheduler.wakeForCapacity()
+               else await scheduler.resume()
+@@ -138,8 +211,9 @@
+   clear(): void {
+     this.generation++
+     this.directReservations.clear()
+     this.drains.clear()
++    this.resetTurns()
+   }
+ 
+   private snapshot(): AgentCapacitySnapshot {
+     const owners = new Map<string, string>()
+--- a/src/main/agent/dag-scheduler.ts
++++ b/src/main/agent/dag-scheduler.ts
+@@ -285,8 +285,16 @@
+     this.emitUpdate()
+     await this.scheduleReadyTasks()
+     await this.notifyCompletionOnce()
+     return this.newDispatchItemsSince(before)
++  }
++
++  /** Only a live, ready node can hold a place in the parent admission queue.
++   * Do not turn a recovery barrier or an unmet dependency into a reservation. */
++  canClaimCapacity(): boolean {
++    return !this.deferCompletionNotification && !this.recoveryBlockedError && !this.completed &&
++      [...this.states.values()].some((state) => state.status === 'waiting' &&
++        !state.runningSessionId && this.dependenciesComplete(state.task))
+   }
+ 
+   /** A slot becoming free does not authorize a restored graph to resume.
+    * Only explicit recovery can release the reconciliation barrier. */
+--- a/scripts/team-capacity-required.cjs
++++ b/scripts/team-capacity-required.cjs
+@@ -298,8 +298,136 @@
+   held.release()
+   await pending
+   assert.equal(x.hasPendingChild('id','replacement'),true)
+ })
++
++// Manually controlled completions. No model, user workspace or clock needed.
++function admissionHarness() {
++  const registry=[], active=new Map(), starts=[], finished=[]
++  const c=capacity(registry)
++  let peak=0
++  async function enqueue(parent,id,count=1) {
++    const tasks=Array.from({length:count},(_,i)=>({id:id+'-'+i,title:id,prompt:id,
++      dependencies:i?[id+'-'+(i-1)]:[]}))
++    let scheduler
++    scheduler=new TaskDagScheduler(parent,{dag:{id,createdAt:1,tasks},maxRetries:0,taskTimeoutMs:0},{
++      reserveTaskCapacity:()=>c.tryReserve(parent),
++      runTask(task) {
++        const sessionId=task.id
++        return {sessionId,dispatchItem:{meta:{id:sessionId}},start() {
++          assert(!starts.includes(sessionId))
++          starts.push(sessionId)
++          active.set(sessionId,{scheduler,parent})
++          const owners=[...active.values()].map(v=>v.parent)
++          peak=Math.max(peak,owners.length)
++          assert(owners.length<=6 && new Set(owners).size<=3)
++          assert(owners.filter(p=>p===parent).length<=2)
++        }}
++      },
++      onUpdate(){},onComplete(){finished.push(id)}
++    })
++    registry.push(scheduler)
++    await scheduler.start()
++    return scheduler
++  }
++  async function finish(id) {
++    const {scheduler}=active.get(id)
++    active.delete(id)
++    await scheduler.completeSession(id,{ok:true}).finally(()=>c.scheduleDrain())
++  }
++  async function finishAll() {
++    while(active.size) await finish(active.keys().next().value)
++    assert.equal(finished.length,registry.length)
++    assert.equal(new Set(finished).size,finished.length)
++    assert(registry.every(g=>g.view().tasks.every(t=>t.status==='success'&&t.attempts===1)))
++    return peak
++  }
++  return {registry,c,active,starts,enqueue,finish,finishAll}
++}
++
++test('a fourth ready parent gets the next primary vacancy before a 33-step chain refills',async()=>{
++  const h=admissionHarness()
++  for(const p of ['a','b','c'])await h.enqueue(p,p,33)
++  const fourth=await h.enqueue('d','d')
++  assert.equal(fourth.view().tasks[0].attempts,0)
++  await h.finish('a-0')
++  assert.deepEqual(h.starts,['a-0','b-0','c-0','d-0'])
++  await h.finishAll()
++  assert.equal(h.starts.length,100)
++})
++
++test('under rolling arrivals one parent yields and the other two may refill',async()=>{
++  const h=admissionHarness()
++  for(const i of [0,1]) for(const p of ['a','b','c'])await h.enqueue(p,p+i)
++  assert.equal(h.active.size,6)
++  await h.enqueue('d','d')
++  for(let i=0;i<36;i++){
++    const p='abc'[i%3]
++    await h.enqueue(p,p+(i+2))
++    await h.finish(h.active.keys().next().value)
++    if(i===0)assert.equal(h.active.size,5)
++    if(i===2)assert.deepEqual(h.starts.slice(6),['b3-0','c4-0'])
++    if(i===3)assert(h.active.has('d-0'))
++  }
++  assert.equal(await h.finishAll(),6)
++  assert.equal(h.starts.length,43)
++  assert.equal(h.starts.indexOf('d-0'),8)
++})
++
++test('older queued parents survive reordered scans and a new arrival',async()=>{
++  const h=admissionHarness()
++  const leases=['a','b','c'].map(p=>h.c.reserveDirect(p,2))
++  await h.enqueue('d','d')
++  await h.enqueue('e','e')
++  h.registry.reverse()
++  leases[0]()
++  assert.equal(h.c.tryReserve('new'),undefined)
++  await h.enqueue('f','f')
++  await h.c.scheduleDrain()
++  assert.deepEqual(h.starts,['d-0'])
++  await h.finish('d-0')
++  assert.deepEqual(h.starts,['d-0','e-0'])
++  await h.finish('e-0')
++  assert.deepEqual(h.starts,['d-0','e-0','f-0'])
++  leases.forEach(release=>release())
++  await h.finishAll()
++})
++
++test('removed graphs and blocked recovery do not hold primary vacancies',async()=>{
++  const h=admissionHarness()
++  const leases=['a','b','c'].map(p=>h.c.reserveDirect(p,2))
++  const queued=await h.enqueue('d','d')
++  const restored=TaskDagScheduler.fromRuntimeSnapshot(queued.runtimeSnapshot(),queued.view(),{
++    runTask(){throw Error('unexpected dispatch')},onUpdate(){}
++  })
++  h.registry.splice(0,1,restored)
++  leases[0]()
++  const fresh=h.c.reserveDirect('new',2)
++  await h.c.scheduleDrain()
++  assert.equal(restored.view().tasks[0].attempts,0)
++  assert(!h.c.has('new'))
++  fresh()
++  leases.forEach(release=>release())
++  assert(h.c.has('new',2))
++})
++
++test('failed direct attempts do not reserve a turn and clear resets queued admission',async()=>{
++  const h=admissionHarness()
++  const old=['a','b','c'].map(p=>h.c.reserveDirect(p,2))
++  assert.equal(h.c.tryReserve('outside'),undefined)
++  old[0](1)
++  const refill=h.c.reserveDirect('a',1)
++  await h.enqueue('d','d')
++  h.c.clear()
++  assert(h.c.has('x',2))
++  const next=['x','y','z'].map(p=>h.c.reserveDirect(p,2))
++  refill()
++  old.forEach(release=>release())
++  assert(!h.c.has('x'))
++  next.forEach(release=>release())
++  await h.c.scheduleDrain()
++  await h.finishAll()
++})
+ async function main(){
+   let passed=0
+   for(const [name,run] of cases) {
+     try{await run();passed++;console.log('PASS',name)}

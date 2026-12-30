@@ -1,0 +1,75 @@
+{
+  "nodeTypes": {
+    "command": [
+      "node",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit",
+      "--project",
+      "tsconfig.node.json",
+      "--composite",
+      "false"
+    ],
+    "code": 0
+  },
+  "product": {
+    "command": [
+      "node",
+      "scripts/knowledge-evidence-required.mjs",
+      "regression"
+    ],
+    "code": 0,
+    "passed": 9
+  },
+  "corpus": {
+    "command": [
+      "node",
+      "--import",
+      "./scripts/run-spec.mjs",
+      "scripts/knowledge-corpus.spec.ts"
+    ],
+    "code": 0,
+    "passed": 36
+  },
+  "merge": {
+    "command": [
+      "node",
+      "--import",
+      "./scripts/run-spec.mjs",
+      "scripts/knowledge-merge.spec.ts"
+    ],
+    "code": 0,
+    "passed": 29
+  },
+  "qa": {
+    "command": [
+      "node",
+      "--import",
+      "./scripts/run-spec.mjs",
+      "scripts/knowledge-qa.spec.ts"
+    ],
+    "code": 0,
+    "passed": 17
+  },
+  "rerank": {
+    "command": [
+      "node",
+      "--import",
+      "./scripts/run-spec.mjs",
+      "scripts/knowledge-rerank.spec.ts"
+    ],
+    "code": 0,
+    "passed": 15
+  },
+  "webTypes": {
+    "command": [
+      "node",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit",
+      "--project",
+      "tsconfig.web.json",
+      "--composite",
+      "false"
+    ],
+    "code": 0
+  }
+}

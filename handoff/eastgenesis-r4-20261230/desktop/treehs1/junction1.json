@@ -1,0 +1,29 @@
+{
+  "status": "passed",
+  "scope": "Windows supplemental directory junction and denied file-link write",
+  "entry": "34720aedcd39bc140105735694ebf7c79597a42c8849f7a61018102114b9d2ee",
+  "candidate": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "fragment": "b65307e993f4d3307586f9aed821b29b99a958c301de46d12013c8c1116106a6",
+  "code": "e0508e4c58c414b6362b73cbe4ed6f7273ad59b060ec7665eb0cb643cc1b51f9",
+  "runner": "c3be20e4eca39b7be15219f5948d587e4c9f138261c5ffd196b933423d1eda42",
+  "labels": [
+    "Controlled directory junction captured as link data with no outside content",
+    "Native creation denied during transfer. Prefix written, lock released, index and external marker unchanged",
+    "Retry is denied without duplication or Git index mutation",
+    "Changed destination prefix is not overwritten on retry"
+  ],
+  "proof": [
+    {
+      "checks": 4,
+      "symlinkCreation": "denied",
+      "junctionOnly": true,
+      "externalContentImported": false,
+      "prefixWritten": true,
+      "headAndIndexUnchanged": true,
+      "lockReleased": true,
+      "concurrentEditPreserved": true
+    }
+  ],
+  "exit": 0,
+  "unchanged": true
+}

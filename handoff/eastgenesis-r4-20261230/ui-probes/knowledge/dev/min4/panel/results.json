@@ -1,0 +1,106 @@
+{
+  "checks": [
+    {
+      "label": "north changed session drops old draft and citations",
+      "ok": true
+    },
+    {
+      "label": "south changed session drops old draft and citations",
+      "ok": true
+    },
+    {
+      "label": "multi changed session drops old draft and citations",
+      "ok": true
+    },
+    {
+      "label": "two keyboard requests and one click reach the correct sessions",
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": true,
+  "browser": "Chrome/159.0.8154.113",
+  "scope": "Real renderer with recorded replies from the session probe. Offline. No model generation.",
+  "observed": [
+    {
+      "id": "north",
+      "rows": [
+        [
+          "[1]",
+          "Exact"
+        ],
+        [
+          "[2]",
+          "Scattered"
+        ]
+      ],
+      "wanted": [
+        [
+          "[1]",
+          "Exact"
+        ],
+        [
+          "[2]",
+          "Scattered"
+        ]
+      ],
+      "aligned": true
+    },
+    {
+      "id": "south",
+      "rows": [
+        [
+          "[1]",
+          "Secondary"
+        ]
+      ],
+      "wanted": [
+        [
+          "[1]",
+          "Secondary"
+        ]
+      ],
+      "aligned": true
+    },
+    {
+      "id": "multi",
+      "rows": [
+        [
+          "[1]",
+          "Two passages"
+        ],
+        [
+          "[2]",
+          "Two passages"
+        ]
+      ],
+      "wanted": [
+        [
+          "[1]",
+          "Two passages"
+        ],
+        [
+          "[2]",
+          "Two passages"
+        ]
+      ],
+      "aligned": true
+    }
+  ],
+  "calls": [
+    {
+      "id": "north",
+      "query": "alpha beta gamma"
+    },
+    {
+      "id": "south",
+      "query": "alpha beta gamma"
+    },
+    {
+      "id": "multi",
+      "query": "canary"
+    }
+  ],
+  "forbidden": []
+}

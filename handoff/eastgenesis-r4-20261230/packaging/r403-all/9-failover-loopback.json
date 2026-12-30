@@ -1,0 +1,29 @@
+{
+  "kind": "failover-loopback",
+  "round": 9,
+  "status": "passed",
+  "testSha256": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a",
+  "exit": 0,
+  "logAudit": {
+    "bytesScanned": 2364,
+    "sensitiveMatches": 0,
+    "networkBlockMessages": 1,
+    "localeWarnings": 0
+  },
+  "loopbackGuard": true,
+  "checksPassed": 6,
+  "requestPaths": {
+    "primary": [
+      "GET /v1/models",
+      "POST /v1/chat/completions"
+    ],
+    "fallback": [
+      "GET /v1/models",
+      "POST /v1/chat/completions"
+    ]
+  },
+  "profileHelperSHA256": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+  "cleanupAttempts": 1,
+  "profileRemoved": true,
+  "ms": 12375
+}

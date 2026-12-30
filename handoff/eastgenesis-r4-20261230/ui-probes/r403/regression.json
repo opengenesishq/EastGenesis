@@ -1,0 +1,36 @@
+{
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "csvSha256": "5064bd372a5801465b343dc728c38c0ff02395dd5dd7c360cd132f6b70d2f582",
+  "lanes": {
+    "full": {
+      "entry": "test",
+      "groups": 67,
+      "starts": 70,
+      "expanded": 90,
+      "code": 0,
+      "signal": null,
+      "packageSha256": "9f5d405fe266f50d4a12df121e5a52b2c6788a77ab5d7c76238ba3627b724af2",
+      "checkedSha256": "1b305bc2007579774052b52abadf58bd36c480ba01932db355f90e914546fc5d",
+      "traceSha256": "69465e5f453c346e53de592637b013f3d6f9e1b00721dd3f619dcb88532aa79d",
+      "rawLogSha256": "f0761b260c5626f9347e917210e6492ca9015bc2d9b72719d08cb00c0e895d9d"
+    },
+    "core": {
+      "entry": "test:agent-core:required",
+      "groups": 21,
+      "starts": 23,
+      "expanded": 54,
+      "code": 0,
+      "signal": null,
+      "packageSha256": "9f5d405fe266f50d4a12df121e5a52b2c6788a77ab5d7c76238ba3627b724af2",
+      "checkedSha256": "2257963923faaba1c17ffba8cd64fc27a8d889ba8b46b0a6c98ece93a2fba394",
+      "traceSha256": "48aa88961af3edc79fb95fb8bb17e2919fc0e3c0d36917c9940ef0aed0fb838b",
+      "rawLogSha256": "1548f20d7cbc6cafbc19f8d028e4b3af42767b93b38725236dfc08d44ad6cbc7"
+    }
+  },
+  "groups": 88,
+  "distinctGroups": 87,
+  "expanded": 144,
+  "distinctExpanded": 137,
+  "passed": true,
+  "scope": "父入口按顺序串联，逐条核对 npm 启动和命令正文。底层命令没有独立退出记录。尚未逐条映射旧版用例及失败反例，QA-01 仍为部分验证。"
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>桌面协作一页图解 · EastGenesis</title>
+<style>
+:root { --ink:#192a2c; --sub:#415658; --line:#dbe2df; --brand:#0b604e; --warn:#a32825; --paper:#fff }
+*{box-sizing:border-box}
+body{margin:0;background:#eef1ed;color:var(--ink);font:16px/1.66 'Segoe UI','Microsoft YaHei UI','PingFang SC',sans-serif;font-variant-numeric:tabular-nums}
+main{margin:22px auto;max-width:900px;background:var(--paper);padding:28px 42px 22px;box-shadow:0 4px 25px #132c2520;border-top:5px solid var(--brand)}
+.top,footer,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.top{color:var(--brand);font-weight:700}
+.top span{color:var(--sub);font-size:13px;font-weight:500}
+.word{display:inline-flex;align-items:center;gap:8px;font-size:18px}
+.word img{width:23px;height:23px}
+h1,h2,p{margin:0}
+h1{font-size:34px;line-height:1.32;margin-top:13px;letter-spacing:-.035em}
+header p{margin:7px 0 16px;color:var(--sub)}
+a{color:var(--brand);font-weight:700;text-underline-offset:4px}
+a:hover{color:#992926}
+a:focus-visible{outline:3px solid #265ed8;outline-offset:4px}
+section{border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) 366px;gap:28px;align-items:center;padding:16px 0}
+h2{font-size:20px;line-height:1.36;margin-bottom:7px}
+h2 span{font:700 15px 'Segoe UI',sans-serif;color:var(--brand);display:inline-block;vertical-align:3px;letter-spacing:.04em;margin-right:11px}
+section p{font-size:15px;color:var(--sub)}
+section p+p {margin-top:6px}
+b,strong{color:var(--ink)}
+aside{max-width:100%;display:grid;gap:6px;align-content:center;justify-items:center}
+figure{margin:0;display:block;max-width:100%;position:relative;line-height:0;overflow:hidden}
+figure img{display:block;max-width:100%;height:auto}
+.card{border:1px solid var(--line);border-radius:10px}
+.entry::after,.help::after{content:'';position:absolute;border-radius:9px;box-sizing:border-box;border:2px solid var(--brand);pointer-events:none}
+.entry::after{left:54.4%;top:49.6%;width:10%;height:31.2%}
+.help::after{left:1.2%;top:53.4%;width:25.2%;height:19.5%}
+.start{display:inline-block;color:#fff;background:var(--brand);padding:6px 12px;border-radius:7px;font-size:14px;text-decoration:none;margin-top:10px}
+.start:hover{color:#fff;background:#0b4b41}
+em{font-style:normal;color:var(--warn);font-weight:700}
+.together{white-space:nowrap}
+kbd{font:600 .92em 'Segoe UI',sans-serif;border:1px solid #cfd7d3;border-radius:4px;padding:1px 4px;background:#f4f6f5}
+nav{justify-content:flex-start;margin-top:8px;gap:6px 18px;font-size:14px}
+footer{border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--sub)}
+footer a{font-size:14px}
+@media screen and (max-width:820px){
+ main{margin:0 auto;padding:20px 24px}
+ section{grid-template-columns:minmax(0,1fr) minmax(245px,45%);gap:15px}
+}
+@media screen and (max-width:680px){
+ main{padding:18px}
+ h1{font-size:27px;text-wrap:balance}
+ h2{font-size:19px}
+ .word{font-size:16px}
+ section{grid-template-columns:1fr;gap:13px;padding:20px 0}
+ header p{font-size:15px}
+}
+@page{size:A4 portrait;margin:9mm}
+@media print{
+ html,body{background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ main{margin:0;width:900px;box-shadow:none;padding:18px 19px 13px;zoom:.79}
+ section{break-inside:avoid;padding:12px 0}
+}
+</style>
+<body>
+<main>
+<header>
+<div class="top"><div class="word">@@logo@@ EastGenesis</div><span>Windows 桌面协作　/　一页图解</span></div>
+<h1>先自己试两步，卡住了再请它帮忙</h1>
+<p>用两个开关熟悉桌面协作。自己练习时，无需连接模型或打开麦克风。</p>
+</header>
+<section>
+<div>
+<h2><span>01</span>找到桌面协作</h2>
+<p>用 Chrome 单独打开练习窗口。回到 EastGenesis 的「新任务」，点输入框下方、麦克风左侧的<b>显示器图标</b>，选中「双开关练习」。</p>
+<a class="start" href="上手/双开关练习.html" target="_blank" rel="noopener">打开双开关练习页 ↗</a>
+</div>
+<aside><figure class="entry card">@@entry@@</figure></aside>
+</section>
+<section>
+<div>
+<h2><span>02</span>自己做，看到 2 / 2</h2>
+<p>点「自己做」，勾选两个目标。首次使用按提示启用桌面协作，再点「开始核对」。</p>
+<p>切回<b>原来的练习窗口</b>，勾上 <span class="together">Offline copy</span>，取消勾选 <span class="together">Show grid</span>。回到应用查看两个目标是否都「已核对」。</p>
+</div>
+<aside><figure class="card">@@done@@</figure></aside>
+</section>
+<section>
+<div>
+<h2><span>03</span>只请它教当前这一步</h2>
+<p>想试教学，先点练习页的「恢复初始」，再重新选窗练习。目标还没完成时，点「教我这一步」看提示。点「帮我这一步」，批准后最多代做一次。</p>
+<p>进入复核后练习会停下。先看<b>目标控件和接收模型</b>，同意后再发出。只分享已核对的内容。</p>
+</div>
+<aside><figure class="help card">@@help@@</figure></aside>
+</section>
+<section>
+<div>
+<h2><span>04</span>随时接管，核对已做的事</h2>
+<p>练习时点浮条的「停止」，协作时点「接管」。也可按 <span class="together"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>.</kbd></span>（英文句号）。点浮条左侧可回到原审批。</p>
+<p><em>接管不会撤销已完成的操作。</em>重开后到「最近会话」展开「桌面操作记录」。遇到「待核对」，先看原窗口，避免重复提交。</p>
+</div>
+<aside><figure>@@stop@@</figure><figure>@@takeover@@</figure><figure class="card">@@receipt@@</figure></aside>
+</section>
+<section>
+<div>
+<h2><span>05</span>查验收进度和下一步</h2>
+<p>打开离线验收看板，在「逐项复验」下搜 <b>DS-04</b> 看系统确认和业务审批。搜 <b>E2E-02</b> 看实体输入和无障碍。点结果展开，换条件前可先重置。</p>
+<nav aria-label="查看同一条验收项"><a href="../board.html#DS-04">打开验收看板 ↗</a><a href="../tasks.html#task-DS-04">查看下一步任务 ↗</a></nav>
+</div>
+<aside><figure>@@board@@</figure></aside>
+</section>
+<footer><span>应用截图取自 R402 隔离测试，绿框为位置提示。看板链接需要本地项目目录。</span><a href="上手/桌面协作上手.html">查看完整图文指南 ↗</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,32 @@
+--- a/src/main/ipc/desktop-assist-handlers.ts
++++ b/src/main/ipc/desktop-assist-handlers.ts
+@@ -259,21 +259,21 @@
+         clearTimeout(deadline)
+         deadline = setTimeout(cancel, Math.max(0, expiresAt - now))
+       }
+-      if (delay) {
+-        try { await pause(delay, undefined, {signal:token.signal}) }
+-        catch { throw new DesktopBridgeError('cancelled') }
+-      }
+-      check(delay !== 0)
+       if (attempt === 2) {
+-        // Two document-less reads on the same selected Chrome window. Rebind
+-        // UIA once without listing windows again or carrying any control map.
+-        // No other result can enter this path, including a changed document.
++        // After two empty documents, start only the replacement UIA process
++        // during the existing wait. Read after the delay and fresh checks.
++        check(true)
+         const previous = picker.bridge
+         try { picker.bridge = new WindowsAssistBridge() }
+         catch (error) { cancel(); throw error }
+         previous.close()
+         check(true)
+       }
++      if (delay) {
++        try { await pause(delay, undefined, {signal:token.signal}) }
++        catch { throw new DesktopBridgeError('cancelled') }
++      }
++      check(delay !== 0)
+       try {
+         const view = await picker.bridge.observe(target, true)
+         check(delay !== 0)

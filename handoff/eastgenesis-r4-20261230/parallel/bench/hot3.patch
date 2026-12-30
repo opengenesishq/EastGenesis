@@ -1,0 +1,210 @@
+--- a/src/main/agent/agent-capacity-coordinator.ts
++++ b/src/main/agent/agent-capacity-coordinator.ts
+@@ -6,8 +6,9 @@
+   MAX_ACTIVE_PRIMARY_AGENTS
+ } from '../../shared/agent-capacity-policy'
+ 
+ interface CapacityScheduler {
++  readonly parentSessionId?: string
+   view(): TaskDagExecutionView
+   resume(): Promise<unknown>
+   wakeForCapacity?(): Promise<void>
+   canClaimCapacity?(): boolean
+@@ -26,8 +27,9 @@
+ 
+ interface AgentCapacitySnapshot {
+   total: number
+   byParent: Map<string, number>
++  ready: Set<string>
+ }
+ 
+ interface ParentDrain {
+   requested: boolean
+@@ -48,16 +50,9 @@
+   constructor(private readonly dependencies: AgentCapacityDependencies) {}
+ 
+   has(parentSessionId: string, count = 1): boolean {
+     if (!Number.isSafeInteger(count) || count <= 0) return false
+-    return this.canAdmit(this.snapshot(), parentSessionId, count)
+-  }
+-
+-  private ready(parent: string): boolean {
+-    for (const scheduler of this.dependencies.schedulers()) {
+-      if (scheduler.view().parentSessionId === parent && scheduler.canClaimCapacity?.()) return true
+-    }
+-    return false
++    return this.canAdmit(this.snapshot(parentSessionId), parentSessionId, count)
+   }
+ 
+   private hasSlots(capacity: AgentCapacitySnapshot, parent: string, count: number): boolean {
+     const active = capacity.byParent.get(parent) ?? 0
+@@ -74,17 +69,17 @@
+     for (const id of this.filledParents) {
+       if (!capacity.byParent.has(id)) this.filledParents.delete(id)
+     }
+     for (const id of this.waitingParents) {
+-      if (capacity.byParent.has(id) || !this.ready(id)) this.waitingParents.delete(id)
++      if (capacity.byParent.has(id) || !capacity.ready.has(id)) this.waitingParents.delete(id)
+     }
+     if (!this.waitingParents.size) {
+       this.resetTurns()
+       return true
+     }
+     if (vacant > 0) {
+       const previous = this.yieldingParent
+-      if (previous && !capacity.byParent.has(previous) && this.ready(previous)) {
++      if (previous && !capacity.byParent.has(previous) && capacity.ready.has(previous)) {
+         this.waitingParents.add(previous)
+       }
+       this.yieldingParent = undefined
+       if (active) return true
+@@ -109,11 +104,11 @@
+   }
+ 
+   tryReserve(parentSessionId: string, count = 1): AgentCapacityRelease | undefined {
+     if (!Number.isSafeInteger(count) || count <= 0) return undefined
+-    const capacity = this.snapshot()
++    const capacity = this.snapshot(parentSessionId)
+     if (!this.canAdmit(capacity, parentSessionId, count, true)) {
+-      if (count === 1 && !capacity.byParent.has(parentSessionId) && this.ready(parentSessionId)) {
++      if (count === 1 && !capacity.byParent.has(parentSessionId) && capacity.ready.has(parentSessionId)) {
+         this.waitingParents.add(parentSessionId)
+         for (const [id, n] of capacity.byParent) {
+           if (n >= MAX_ACTIVE_CHILD_AGENTS_PER_PRIMARY) this.filledParents.add(id)
+         }
+@@ -162,11 +157,15 @@
+   async scheduleDrain(): Promise<void> {
+     try {
+       const parents = new Set<string>()
+       for (const scheduler of this.dependencies.schedulers()) {
+-        parents.add(scheduler.view().parentSessionId)
+-      }
+-      await Promise.all([...parents].map((parent) => this.wakeParent(parent)))
++        parents.add(scheduler.parentSessionId ?? scheduler.view().parentSessionId)
++      }
++      // Probe the oldest queued parents first, even after registry reordering.
++      // This is only a wake order. Every reservation rechecks live capacity.
++      const ordered = new Set([...this.waitingParents].filter(id => parents.has(id)))
++      for (const parent of parents) ordered.add(parent)
++      await Promise.all([...ordered].map((parent) => this.wakeParent(parent)))
+     } catch (error) {
+       // Status notifications are fire-and-forget. Never infer spare capacity
+       // from an incomplete snapshot. The next event starts a fresh scan.
+       console.error('[caogen] queued DAG capacity snapshot failed:', error)
+@@ -186,9 +185,11 @@
+         while (scan.requested && this.drains.get(parent) === scan) {
+           scan.requested = false
+           // Re-read membership after every await. A scheduler can be removed by
+           // completion, recovery, or closing its parent during the previous resume.
+-          const group = [...this.dependencies.schedulers()].filter((s) => s.view().parentSessionId === parent)
++          const group = [...this.dependencies.schedulers()].filter(
++            (s) => (s.parentSessionId ?? s.view().parentSessionId) === parent
++          )
+           for (const scheduler of group) {
+             // A readiness probe must not designate a yielding parent. Only
+             // an actual attempt to refill a child slot may start that turn.
+             if (this.drains.get(parent) !== scan || !this.hasSlots(this.snapshot(), parent, 1)) break
+@@ -214,16 +215,23 @@
+     this.drains.clear()
+     this.resetTurns()
+   }
+ 
+-  private snapshot(): AgentCapacitySnapshot {
++  private snapshot(admissionFor?: string): AgentCapacitySnapshot {
+     const owners = new Map<string, string>()
++    const ready = new Set<string>()
+     const add = (key: string, parentSessionId: string): void => {
+       if (!owners.has(key)) owners.set(key, parentSessionId)
+     }
+ 
+     for (const scheduler of this.dependencies.schedulers()) {
+       const execution = scheduler.view()
++      // Read all relevant parents in this synchronous pass. Never carry the
++      // readiness result across an await or treat a blocked sibling as a veto.
++      const parent = execution.parentSessionId
++      if (admissionFor !== undefined && !ready.has(parent) &&
++        (parent === admissionFor || parent === this.yieldingParent || this.waitingParents.has(parent)) &&
++        scheduler.canClaimCapacity?.()) ready.add(parent)
+       for (const task of execution.tasks) {
+         if (task.status !== 'running') continue
+         const sessionId = task.sessionIds[task.sessionIds.length - 1]
+         add(sessionId ? `session:${sessionId}` : `dag:${execution.id}:${task.task.id}`, execution.parentSessionId)
+@@ -245,7 +253,7 @@
+     for (const [parentSessionId, count] of this.directReservations) {
+       total += count
+       byParent.set(parentSessionId, (byParent.get(parentSessionId) ?? 0) + count)
+     }
+-    return { total, byParent }
+-  }
+-}
++    return { total, byParent, ready }
++  }
++}
+--- a/src/main/agent/dag-scheduler.ts
++++ b/src/main/agent/dag-scheduler.ts
+@@ -210,9 +210,9 @@
+   private scheduling: Promise<void> | null = null
+   private scheduleRequested = false
+ 
+   constructor(
+-    private readonly parentSessionId: string,
++    readonly parentSessionId: string,
+     private readonly input: TaskDagDispatchInput,
+     private readonly callbacks: TaskDagSchedulerCallbacks
+   ) {
+     const validation = validateTaskDag(input.dag)
+--- a/scripts/team-capacity-required.cjs
++++ b/scripts/team-capacity-required.cjs
+@@ -426,8 +426,52 @@
+   next.forEach(release=>release())
+   await h.c.scheduleDrain()
+   await h.finishAll()
+ })
++test('64 reversed parents retain admission order without a full scan per waiting parent',async()=>{
++  const h=admissionHarness(), n=64
++  const leases=['a','b','c'].map(p=>h.c.reserveDirect(p,2))
++  for(let i=0;i<n;i++) await h.enqueue('p'+i,'p'+i)
++  h.registry.reverse()
++  let views=0
++  for(const g of h.registry){
++    const view=g.view.bind(g)
++    g.view=()=>{ views++; return view() }
++  }
++  leases[0]()
++  assert(!h.c.has('new'))
++  assert(views<=2*n,'one admission probe must scan each scheduler at most twice on average')
++  views=0
++  await h.c.scheduleDrain()
++  assert.deepEqual(h.starts,['p0-0'])
++  // Each scheduler can check physical capacity and then reserve. Allow its own update views as well.
++  assert(views<=n*(2*n+3),'a wake must not scan the entire registry once for each waiting parent per reservation')
++  leases.forEach(release=>release())
++  await h.finishAll()
++  assert.deepEqual(h.starts,Array.from({length:n},(_,i)=>'p'+i+'-0'))
++})
++
++test('a blocked sibling cannot hide another runnable graph owned by the same parent',async()=>{
++  const h=admissionHarness()
++  const leases=['a','b','c'].map(p=>h.c.reserveDirect(p,2))
++  const first=await h.enqueue('d','initial')
++  const restored=TaskDagScheduler.fromRuntimeSnapshot(first.runtimeSnapshot(),first.view(),{
++    runTask(){throw Error('unexpected dispatch')},onUpdate(){}
++  })
++  h.registry.splice(0,1,restored)
++  await h.enqueue('d','live')
++  await h.enqueue('e','next')
++  leases[0]()
++  assert(!h.c.has('new'))
++  await h.c.scheduleDrain()
++  assert.deepEqual(h.starts,['live-0'])
++  await h.finish('live-0')
++  assert.deepEqual(h.starts,['live-0','next-0'])
++  assert.equal(restored.view().tasks[0].attempts,0)
++  h.registry.splice(0,1)
++  leases.forEach(release=>release())
++  await h.finishAll()
++})
+ async function main(){
+   let passed=0
+   for(const [name,run] of cases) {
+     try{await run();passed++;console.log('PASS',name)}

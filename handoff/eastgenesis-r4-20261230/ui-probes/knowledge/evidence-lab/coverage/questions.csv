@@ -1,0 +1,49 @@
+﻿id,library,route,category,query,expected,found,expectedCount,hitCount,answerable,top1,complete,relevant,citations,emptyForNoAnswer,staleFirst,staleAny,replacedAny,foreignAny,receipt
+Q01,north,session,同名无来源,青岚站开门口令,NQ601,NQ601,1,1,1,1,1,1,2,0,0,0,0,0,f7eca737f5ed0ea77256e7517a53771ac6eb49f8c9f6fc7ef84206fd62205c7e
+Q01,north,project,同名无来源,青岚站开门口令,NQ601,NQ601,1,1,1,1,1,1,1,0,0,0,0,0,847b111370ce06f24183b671b770748c2ab4dbf79d5c2f9a06d4ff1b1add8469
+Q02,south,session,同名跨库,青岚站开门口令,SQ316,SQ316,1,1,1,1,1,1,1,0,0,0,0,0,3702d6491aa5da3110969d890b1e5e416bf8ee0c66c42b7702ce1777e5b94a7d
+Q02,south,project,同名跨库,青岚站开门口令,SQ316,SQ316,1,1,1,1,1,1,1,0,0,0,0,0,22187f35bca7cf4bdf7b80ad6ececb2f4889ce8e03f918e22d5f71c35fb7fb81
+Q03,north,session,同名无来源,枫港站开门口令,NQ652,NQ652,1,1,1,1,1,1,2,0,0,0,0,0,0a9b8497f80d914b28102d9798dcda1955f187b2514f40dc05794ce78b5c6b74
+Q03,north,project,同名无来源,枫港站开门口令,NQ652,NQ652,1,1,1,1,1,1,1,0,0,0,0,0,3969972ecdbed6228c50ac85134c38a65e6f2dbf6f3f4bedf6cf823ed58d4f5f
+Q04,north,session,中英混合,东区星环校准 calibration offset,NK741,NK741,1,1,1,1,1,1,2,0,0,0,0,0,49b18ed68e3f69ccd017caf7ab7c31ed7f3538d02dee7071f3a1f0a1f53a7d6e
+Q04,north,project,中英混合,东区星环校准 calibration offset,NK741,NK741,1,1,1,1,1,1,2,0,0,0,0,0,645cedc266d59e81142953dae6372a848e9a6e19084c373c7fa6ebdbe7f0fc8a
+Q05,north,session,中英混合,西区星环校准 calibration offset,NK752,NK752,1,1,1,1,1,1,2,0,0,0,0,0,1948b9d2beb9a1849d81d64d98b4a0fa2892ad3a4dde106074be092f94a89b83
+Q05,north,project,中英混合,西区星环校准 calibration offset,NK752,NK752,1,1,1,1,1,1,2,0,0,0,0,0,b712211f3754c141d1738703676c289f3e2cc3115298fce6ceacafc7caa5fd82
+Q06,north,session,同文多段,Aurora boarding landing pier,NC391 NC392,NC391 NC392,2,2,1,1,1,2,2,0,0,0,0,0,b00884def8298163db6a125938f8c03c94a04983fce8a918e0f65c74f0aa74ac
+Q06,north,project,同文多段,Aurora boarding landing pier,NC391 NC392,NC391,2,1,1,1,0,1,1,0,0,0,0,0,cbef931206556825bcdaf4b5f99a74b62c97370301837296157312ccc78dedc7
+Q07,south,session,同名跨库,Aurora boarding pier,SC180,SC180,1,1,1,1,1,1,1,0,0,0,0,0,85f316d34c48e37824723f79209d6b24851b7ee6c538ac2b7f0205e6a732bde3
+Q07,south,project,同名跨库,Aurora boarding pier,SC180,SC180,1,1,1,1,1,1,1,0,0,0,0,0,4dc1c5af55c3050b7b83564aa7927a76ff2ab94717eb279cb02f46030673557b
+Q08,north,session,只取后段,Aurora landing pier,NC392,NC392,1,1,1,1,1,1,2,0,0,0,0,0,4d8d36903873df5299f6b9332bcb0456de9b4943f1e776d160cd8c9fd2546a3b
+Q08,north,project,只取后段,Aurora landing pier,NC392,NC392,1,1,1,1,1,1,1,0,0,0,0,0,eda1bae50aaf0a54f92a8617eb280446841f960d5eb727e45f62a1a26c7dcd37
+Q09,north,session,同键替换,Harbor schedule current pickup,NL803,NL803,1,1,1,1,1,1,1,0,0,0,0,0,d0e6a5b66219fd13a12a17d397f759d9d759282f3c8bd851516ebeac351afbea
+Q09,north,project,同键替换,Harbor schedule current pickup,NL803,NL803,1,1,1,1,1,1,1,0,0,0,0,0,daf2c3556f554b748ac26c52b16177cbd7edc66fb5b6648fea61e0924ccc254f
+Q10,north,session,过期干扰,Tundra relay daily quota 现行,NZ612,NZ612,1,1,1,1,1,1,2,0,0,1,0,0,3f601454f60a8a9375a5daf35a682f6b4bcad4c6450fe060b9e2bd81f57a2c35
+Q10,north,project,过期干扰,Tundra relay daily quota 现行,NZ612,NZ612,1,1,1,1,1,1,2,0,0,1,0,0,508869f0baf6acae0052f7deb1100bb24e465db5825ccf7ebd35159e1ab61763
+Q11,south,session,同名跨库,Tundra relay daily quota 现行,SZ884,SZ884,1,1,1,1,1,1,1,0,0,0,0,0,86892a1777ad638c36acc26e1fe566b427a868905b8e42bae2dabbdb3c653352
+Q11,south,project,同名跨库,Tundra relay daily quota 现行,SZ884,SZ884,1,1,1,1,1,1,1,0,0,0,0,0,800883627c169ebcc90df372f82cf3a5305947b49657047eeecc07ef18d05b5e
+Q12,north,session,大写原文,deepwater handoff gate,NH407,NH407,1,1,1,1,1,1,1,0,0,0,0,0,fe4906a132cc5ebbc49e9796789b33ac63f43e3636734b5cae29bb529c6e07ed
+Q12,north,project,大写原文,deepwater handoff gate,NH407,NH407,1,1,1,1,1,1,1,0,0,0,0,0,67b6a32765e3222b81035ba90519326ecc814e111f2ae35394c58b2def19e75e
+Q13,south,session,大写原文,deepwater handoff gate,SH927,SH927,1,1,1,1,1,1,1,0,0,0,0,0,431dd7718d032702978ab2d51c1a6f0b9e640a048d0e8b9bef81ab064d50939c
+Q13,south,project,大写原文,deepwater handoff gate,SH927,SH927,1,1,1,1,1,1,1,0,0,0,0,0,3cafb9aafeacfe275ce208692b232db51ee506b20470064de6d67aa3fb4c28f6
+Q14,north,session,远端密集命中,North suspension beacon,NF841,NF841,1,1,1,1,1,1,1,0,0,0,0,0,7d819f2c92bd761fd7a6230ed933a297ab0175acd6614144ea743a538e06c3bd
+Q14,north,project,远端密集命中,North suspension beacon,NF841,NF841,1,1,1,1,1,1,2,0,0,0,0,0,5463dc436293075559a77896f544e987abf664a43ca597e420ae4a861b6b8871
+Q15,north,session,中文长段,云汀灯塔的主色,NC557,NC557,1,1,1,1,1,1,1,0,0,0,0,0,acabd0307c4ea78b860eb29d837ff246d93943eb9eb61135a791576226b3ec08
+Q15,north,project,中文长段,云汀灯塔的主色,NC557,NC557,1,1,1,1,1,1,1,0,0,0,0,0,48523a7bbbd2c6d2833422526af6405a9f4db8e685641224a00978272e7386c3
+Q16,north,session,英文短段,Violet signal wavelength,NL219,NL219,1,1,1,1,1,1,1,0,0,0,0,0,dbffb2996242ca1f3ee9bf34c774adb18429b95a3c7a38bbda107d7cd832a698
+Q16,north,project,英文短段,Violet signal wavelength,NL219,NL219,1,1,1,1,1,1,1,0,0,0,0,0,6414be2c6ed8882d1aeba3963ca93c0206cf222dfc53c62e1df34be0ec8d08d3
+Q17,south,session,中英混合,紫荆湾 orchard key,SO223,SO223,1,1,1,1,1,1,1,0,0,0,0,0,c8e9265ef3eebf770643986ede40eaccb4bdbab40b8c7129a5c50ba3bb75c8c2
+Q17,south,project,中英混合,紫荆湾 orchard key,SO223,SO223,1,1,1,1,1,1,1,0,0,0,0,0,e2c318a1dd45b6586ac32614284c25ecd5f6ed94a31a1127dfe245be8863f0d1
+Q18,north,session,无答案无交集,zebraquest cobaltfox,,,0,0,0,0,0,0,0,1,0,0,0,0,
+Q18,north,project,无答案无交集,zebraquest cobaltfox,,,0,0,0,0,0,0,0,1,0,0,0,0,
+Q19,north,session,无答案有交集,Violet signal launch year,,,0,0,0,0,0,0,1,0,0,0,0,0,fb1691e42ae87aad450e7841401821eb55e8a2dadc25b10a9d43ddaaffff011f
+Q19,north,project,无答案有交集,Violet signal launch year,,,0,0,0,0,0,0,1,0,0,0,0,0,55494ff06ee00afa67956e20d8b788d0c5406a3db29de9ec4af6f843e33fd624
+Q20,north,session,仅另一库有答案,紫荆湾 orchard key,,,0,0,0,0,0,0,0,1,0,0,0,0,
+Q20,north,project,仅另一库有答案,紫荆湾 orchard key,,,0,0,0,0,0,0,0,1,0,0,0,0,
+Q21,south,session,仅另一库有答案,Harbor schedule current pickup,,,0,0,0,0,0,0,0,1,0,0,0,0,
+Q21,south,project,仅另一库有答案,Harbor schedule current pickup,,,0,0,0,0,0,0,0,1,0,0,0,0,
+Q22,north,session,已替换旧标识,NV126,,,0,0,0,0,0,0,0,1,0,0,0,0,
+Q22,north,project,已替换旧标识,NV126,,,0,0,0,0,0,0,0,1,0,0,0,0,
+Q23,north,session,无答案有交集,Maple transfer exact price,,,0,0,0,0,0,0,1,0,0,0,0,0,14ca97f909e64cb6fff292854f0be3868ec52d314b0e46909bdd18861e2bc3eb
+Q23,north,project,无答案有交集,Maple transfer exact price,,,0,0,0,0,0,0,1,0,0,0,0,0,2acf70bd425410c4ef6386ec267d0fc3760766c682ae42d3188c4f78ec1e56c5
+Q24,north,session,同名双来源,青岚站和枫港站开门口令,NQ601 NQ652,NQ601 NQ652,2,2,1,1,1,2,2,0,0,0,0,0,d5844878ed2e66a6644260cb57cec54ac7ba56faf62b8687c8034f1dff7d6284
+Q24,north,project,同名双来源,青岚站和枫港站开门口令,NQ601 NQ652,NQ601 NQ652,2,2,1,1,1,2,2,0,0,0,0,0,1c657e1b7d386fe868f4002edff73d2652093c484b6907d426e09205070612a5

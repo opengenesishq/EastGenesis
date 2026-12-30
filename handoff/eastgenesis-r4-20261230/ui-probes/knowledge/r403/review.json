@@ -1,0 +1,137 @@
+{
+  "candidate": "r403",
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "preview": false,
+  "releaseClaim": false,
+  "passed": true,
+  "references": {
+    "session-proof.cjs": "3fe10492467f7a9cdbdc783f9e6c58e1ebc252748a51688895b6f543a5773f55",
+    "project-proof.ts": "96932bedbc990c54894576034fd8f79b93b36f465f265d51161ae74c599a5f31",
+    "panel-proof.mjs": "12379f08e9935ea2751df39b0c996395d21e1ab0f08d6cf197931b6502e643ba",
+    "probe.py": "8ca3f64c850e197d67f940b249fbd2c0187ce72d9a815cec93dcbada20b6409e"
+  },
+  "inputs": {
+    "src/main/project-workspace/project-knowledge-search.ts": "008cb1ac8db877146086a0d2f406846b0edc6094d75e5d8db7b01506f3f7dd5e",
+    "src/main/ipc/knowledge-handlers.ts": "284de81f3acdfef84ba99ada30f5e09489ce8ba2f4e0866fc3299d31ab97c3c0",
+    "src/renderer/src/components/knowledge/KnowledgePanel.tsx": "fe16d0d68da89936b0fc669abb2441e7edf16ccdf228737aa0f1c62e72e26c13",
+    "src/shared/knowledge-corpus.ts": "0272cf9596a6b4e93ed10223f26d49ce14b0e87e18973a15509fa5a5fd383041",
+    "src/shared/knowledge-types.ts": "ee33e1770414318bb542356b32472e8afcc2d46c661e409c42ad38d9e0311d1b"
+  },
+  "specs": [
+    {
+      "name": "corpus",
+      "passed": 36,
+      "command": [
+        "node",
+        "--import",
+        "./scripts/run-spec.mjs",
+        "scripts/knowledge-corpus.spec.ts"
+      ],
+      "code": 0
+    },
+    {
+      "name": "merge",
+      "passed": 29,
+      "command": [
+        "node",
+        "--import",
+        "./scripts/run-spec.mjs",
+        "scripts/knowledge-merge.spec.ts"
+      ],
+      "code": 0
+    },
+    {
+      "name": "qa",
+      "passed": 17,
+      "command": [
+        "node",
+        "--import",
+        "./scripts/run-spec.mjs",
+        "scripts/knowledge-qa.spec.ts"
+      ],
+      "code": 0
+    },
+    {
+      "name": "rerank",
+      "passed": 15,
+      "command": [
+        "node",
+        "--import",
+        "./scripts/run-spec.mjs",
+        "scripts/knowledge-rerank.spec.ts"
+      ],
+      "code": 0
+    }
+  ],
+  "checks": 97,
+  "project": {
+    "passed": true,
+    "runs": [
+      {
+        "phase": "seed",
+        "records": [
+          {
+            "id": "alpha",
+            "marker": "ALPHA42",
+            "source": "alpha-resource",
+            "evidenceId": "project-knowledge:alpha:b70d5247a651c928b0a0aefd29091d8566c77ab6cfe26f0e0ca004718fd72603:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:alpha-resource:b1b48ed4835eb7a492d5d3e96bcc795cb3243eaad976eecdb39e3924a2583d19",
+            "version": "sha256:b1b48ed4835eb7a492d5d3e96bcc795cb3243eaad976eecdb39e3924a2583d19",
+            "otherHits": 0
+          },
+          {
+            "id": "beta",
+            "marker": "BETA57",
+            "source": "beta-resource",
+            "evidenceId": "project-knowledge:beta:b70d5247a651c928b0a0aefd29091d8566c77ab6cfe26f0e0ca004718fd72603:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:beta-resource:44bc821ccc76f9e72186ecb779fef92e9f06db7c5b303d9602f4f2fa7f604987",
+            "version": "sha256:44bc821ccc76f9e72186ecb779fef92e9f06db7c5b303d9602f4f2fa7f604987",
+            "otherHits": 0
+          }
+        ]
+      },
+      {
+        "phase": "reopen",
+        "records": [
+          {
+            "id": "alpha",
+            "marker": "ALPHA42",
+            "source": "alpha-resource",
+            "evidenceId": "project-knowledge:alpha:b70d5247a651c928b0a0aefd29091d8566c77ab6cfe26f0e0ca004718fd72603:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:alpha-resource:b1b48ed4835eb7a492d5d3e96bcc795cb3243eaad976eecdb39e3924a2583d19",
+            "version": "sha256:b1b48ed4835eb7a492d5d3e96bcc795cb3243eaad976eecdb39e3924a2583d19",
+            "otherHits": 0
+          },
+          {
+            "id": "beta",
+            "marker": "BETA57",
+            "source": "beta-resource",
+            "evidenceId": "project-knowledge:beta:b70d5247a651c928b0a0aefd29091d8566c77ab6cfe26f0e0ca004718fd72603:96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7:beta-resource:44bc821ccc76f9e72186ecb779fef92e9f06db7c5b303d9602f4f2fa7f604987",
+            "version": "sha256:44bc821ccc76f9e72186ecb779fef92e9f06db7c5b303d9602f4f2fa7f604987",
+            "otherHits": 0
+          }
+        ]
+      }
+    ]
+  },
+  "session": {
+    "stableAcrossRestart": true,
+    "dispatchesPerProcess": 3,
+    "zeroMatchDispatches": 0,
+    "orderedSources": [
+      "p",
+      "s"
+    ],
+    "exactFirst": true,
+    "numbering": {
+      "north": true,
+      "south": true,
+      "multi": true
+    }
+  },
+  "output": {
+    "panel/multi.png": "cbeea714a69c55c0de21de5e9bed5e86e43e6718e8101982e68149de415a7613",
+    "panel/north.png": "b17df21b36688e50d69efaf1c79c642d4f7ea7c8370b58cf812b3e1d5ff66353",
+    "panel/results.json": "03b47972bcd51e0f0b669c9d50ccf4ca5ec02b8ae963797ab9d9f8aba2927da7",
+    "panel/south.png": "b56e669fea5f05c42691ac9786b469b19a772a418fcddcd772131a3e0a1b9624",
+    "session-replay.json": "3362716bc325ce31a6e9a32460af9c0d54f225555906620b6c50209c5037ba10"
+  },
+  "scope": "Two isolated project stores in one local runtime root. Actual local search and workflow evidence. Real session IPC and files, simulated window and send service. React panel replays captured results. Fresh Node processes, no full app restart. No vector search, cross-library UI or model quality claim."
+}

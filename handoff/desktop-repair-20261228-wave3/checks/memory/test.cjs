@@ -1,0 +1,85 @@
+const fs=require('fs'),p=require('path'),assert=require('node:assert/strict')
+const req=require('node:module').createRequire(p.join(process.cwd(),'package.json'))
+const root=__dirname, out=p.join(root,process.argv[2]||'r1')
+fs.mkdirSync(out)
+const report={errors:[],views:[],checks:{},network:[]}
+async function run(){
+ await req('esbuild').build({stdin:{loader:'tsx',resolveDir:process.cwd(),contents:fs.readFileSync(p.join(root,'fixture.tsx'),'utf8')},loader:{'.png':'dataurl','.svg':'dataurl','.webp':'dataurl','.jpg':'dataurl','.woff2':'dataurl','.ttf':'dataurl','.gif':'dataurl'},bundle:true,jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"development"','import.meta.env':'{}'},outfile:p.join(out,'app.js')})
+ const browser=await req('puppeteer-core').launch({channel:'chrome',headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run']})
+ try{
+ const page=await browser.newPage()
+ page.on('pageerror',e=>{report.errors.push(e.message);console.log(e.message)})
+ page.on('console',m=>{if(['error','warning','warn'].includes(m.type())){report.errors.push(m.text());console.log(m.text().slice(0,275))}})
+ page.on('request',r=>{if(/^https?:/.test(r.url()))report.network.push('blocked')})
+ page.setDefaultTimeout(1800)
+ await page.setOfflineMode(true)
+ await page.setContent('<!doctype html><html><body><div id="root" style="width:100%;height:100vh"></div></body></html>')
+ await page.addStyleTag({path:p.join(out,'app.css')})
+ await page.addScriptTag({path:p.join(out,'app.js')})
+ const wait=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+ const mount=async(...a)=>{await page.evaluate(a=>window.mount(...a),a);await wait()}
+ const check=async (key,fn)=>{await wait();const result=await page.evaluate(fn);report.checks[key]=result;if(!result)console.log('FAIL '+key)}
+ const click=async s=>{await page.click(s);await wait()}
+ const shot=async name=>page.screenshot({path:p.join(out,name+'.png')})
+ for(const [lang,theme] of [['zh','light'],['en','dark']])for(const key of ['memory','sources','knowledge','editor','plans']){
+  await mount(key,lang,theme)
+  for(const width of [1040,600,360,304]){
+   await page.setViewport({width,height:760});await wait()
+   const sample=await page.evaluate(()=>{
+    const query=s=>[...document.querySelectorAll(s)]
+    const over=query('#root,.routine-panel,.routine-editor-modal,.routine-editor-body,.routine-panel-list,.memory-panel,.task-sources-panel,.knowledge,.routine-run-inbox,.routine-panel-item,.routine-panel-actions').filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>[e.className,e.scrollWidth-e.clientWidth])
+    const unnamed=query('input,select,textarea').filter(e=>!e.labels?.length&&!e.hasAttribute('aria-label')&&!e.hasAttribute('aria-labelledby')).map(e=>e.className)
+    const bad=query('label[for]').filter(e=>!e.control).length
+    return {over,unnamed,bad}
+   })
+   report.views.push({lang,theme,key,width,...sample})
+   if(sample.over.length||sample.unnamed.length||sample.bad)console.log(key,lang,width,sample)
+   if(width===360||width===1040)await shot([key,lang,width].join('-'))
+  }
+ }
+ await page.setViewport({width:360,height:760})
+ await mount('memory')
+ await check('draftVisible',()=>!!document.querySelector('[data-learning-record]')&&document.querySelectorAll('.memory-tools:not([open])').length===3)
+ await check('sharingOff',()=>document.querySelector('[data-learning-record] button').disabled)
+ await click('.memory-panel-actions button')
+ await check('newMemory',()=>document.activeElement.dataset.memoryFormField==='title'&&document.querySelector('[data-memory-form-field=scope] option[value=project]').disabled)
+ await click('.memory-panel-actions button')
+ await click('.memory-tools:nth-of-type(2) summary')
+ await click('[data-memory-retention] button')
+ await page.type('[aria-label="记忆保留天数"]','12')
+ await click('[data-memory-retention] .memory-form button')
+ await check('preview',()=>document.querySelector('[data-memory-retention-preview]')?.innerText.includes('清理 2 条')||false)
+ await page.type('[aria-label="记忆保留天数"]','0')
+ await check('previewInvalidated',()=>!document.querySelector('[data-memory-retention-preview]'))
+ await mount('sources');await click('.task-source-row')
+ await check('previewSource',()=>!!document.querySelector('.task-source-detail')&&!!document.querySelector('.task-source-row>svg'))
+ await page.type('.task-sources-search input','unknown')
+ await check('oneEmpty',()=>document.querySelectorAll('.task-sources-empty').length===1&&!document.querySelector('.task-source-detail'))
+ await mount('knowledge');await page.type('.knowledge-input','hello')
+ await page.$eval('.knowledge-input',e=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true,isComposing:true,bubbles:true})))
+ await check('ime',()=>window.calls.every(([name])=>name!=='knowledgeAsk'))
+ await page.keyboard.down('Control');await page.keyboard.press('Enter');await page.keyboard.up('Control')
+ await check('askOnce',()=>window.calls.filter(([name])=>name==='knowledgeAsk').length===1&&document.querySelector('.knowledge-input').value==='hello')
+ await click('.knowledge-docs .link-btn')
+ await check('manage',()=>document.querySelector('.knowledge-doc-content').maxLength===4000)
+ await mount('editor');await page.select('select[id$="-template"]','t')
+ await check('applyTemplate',()=>document.querySelector('[id$="-name"]').value==='模拟例程')
+ await page.select('select[id$="-mode"]','continue')
+ await check('continue',()=>!!document.querySelector('select[id$="-target"]')&&!document.querySelector('[id$="-permission"]'))
+ await page.select('select[id$="-mode"]','new')
+ await click('.routine-advanced-settings summary')
+ await check('advanced',()=>[...document.querySelectorAll('label[for]')].every(e=>!!e.control)&&!!document.querySelector('select[id$="-permission"]'))
+ await check('modalLayout',()=>document.querySelector('.routine-editor-body').getBoundingClientRect().bottom<=document.querySelector('.modal-actions').getBoundingClientRect().top && document.querySelector('.routine-editor-body').scrollHeight > document.querySelector('.routine-editor-body').clientHeight);await mount('plans');await click('.routine-panel-main-button')
+ await click('.routine-panel-switch .eg-switch')
+ await check('toggleExactlyOnce',()=>JSON.stringify(window.pressed)==='["selected",false]'&&!document.querySelector('.routine-panel-switch-input').checked)
+ await page.keyboard.press('Space');await check('keyboardSwitch',()=>JSON.stringify(window.pressed)==='["selected",false,true]')
+ await page.select('.routine-plan-filters select','enabled')
+ await check('filter',()=>document.querySelectorAll('.routine-panel-item').length===1)
+ await check('inbox',()=>!document.querySelector('.routine-run-inbox-actions button').disabled&&!!document.querySelector('.routine-run-inbox-open>strong'))
+ await check('noMutation',()=>window.calls.every(([name])=>/^(list|read|preview|knowledgeAsk)/.test(name)))
+ report.browser=await browser.version()
+ report.observed=await page.evaluate(()=>[...new Set(window.calls.map(([name])=>name))])
+ console.log(JSON.stringify({n:report.views.length,checks:report.checks,errors:report.errors,requests:report.network}))
+ }finally{fs.writeFileSync(p.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

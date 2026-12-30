@@ -1,0 +1,44 @@
+{
+  "script": "222262483ff822908cf614b82e06a09d187d3b7bded89dd87eb8d3c9a3269467",
+  "result": "0800214cee70a1b86c6a1cc87be78469464df8bb465cb575e95498e13262de34",
+  "context": "a479d9f81882403183539a9e7d2453d022d4617c7df3f9fd68e7cdd8476ccabd",
+  "checks": [
+    {
+      "step": 1,
+      "file": "offset.js",
+      "progress": {
+        "current": 1,
+        "total": 3,
+        "verified": 0
+      }
+    },
+    {
+      "step": 3,
+      "file": "offset.js",
+      "progress": null
+    },
+    {
+      "step": 4,
+      "file": "orient.js",
+      "progress": {
+        "current": 2,
+        "total": 3,
+        "verified": 1
+      }
+    },
+    {
+      "step": 6,
+      "file": "orient.js",
+      "progress": null
+    },
+    {
+      "step": 7,
+      "file": "project.js",
+      "progress": {
+        "current": 3,
+        "total": 3,
+        "verified": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+- The verified temperature was 13 degrees. [facts.txt]
+- A temperature of no more than 10 degrees is required. [rule.txt]
+- Requirements not met. The recorded result is outside the required limit. [facts.txt] [rule.txt]

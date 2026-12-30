@@ -1,0 +1,17 @@
+{
+  "candidate": "R403",
+  "product": "EastGenesis",
+  "version": "0.1.9",
+  "target": "Windows x64",
+  "file": "EastGenesis Setup 0.1.9.exe",
+  "byteLength": 146723950,
+  "sha256": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+  "manifestSha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "signed": false,
+  "installerExecuted": false,
+  "releaseAccepted": false,
+  "fileCount": 437,
+  "matchedOutputs": 184
+}

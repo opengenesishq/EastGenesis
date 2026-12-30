@@ -1,0 +1,355 @@
+{
+  "skywatch": {
+    "domain": "天文馆夜间值守",
+    "language": "zh",
+    "ack": "收到",
+    "answers": {
+      "station": {
+        "value": "西台",
+        "origin": "2.1"
+      },
+      "weekday": {
+        "value": "周五",
+        "origin": "2.3"
+      },
+      "hours": {
+        "value": 5.75,
+        "origin": "1.2"
+      },
+      "cleared": {
+        "value": "RT-632",
+        "origin": "2.2"
+      },
+      "pending": {
+        "value": "MK-418",
+        "origin": "2.2"
+      },
+      "visitors": {
+        "value": false,
+        "origin": "2.3"
+      },
+      "title": {
+        "value": "夜间值守手册",
+        "origin": "revision"
+      }
+    },
+    "evidence": {
+      "2.1": {
+        "source": "turn-2",
+        "line": 1,
+        "start": 0,
+        "end": 16,
+        "value": "东台伍宁调休，改由西台伍宁领班。"
+      },
+      "2.3": {
+        "source": "turn-2",
+        "line": 67,
+        "start": 4408,
+        "end": 4439,
+        "value": "值守改到周五。时长没有改。内部轮班人员可以看手册，游客不能看。"
+      },
+      "1.2": {
+        "source": "turn-1",
+        "line": 34,
+        "start": 2175,
+        "end": 2194,
+        "value": "值守安排在周二，时长 5.75 小时。"
+      },
+      "2.2": {
+        "source": "turn-2",
+        "line": 34,
+        "start": 2193,
+        "end": 2231,
+        "value": "跟踪卡 RT-632 核对完成。校时卡 MK-418 重新打开，恢复待核对。"
+      },
+      "revision": {
+        "source": "revision",
+        "line": 1,
+        "start": 0,
+        "end": 18,
+        "value": "改为编写夜间值守手册，仅供内部审阅。"
+      },
+      "3.2": {
+        "source": "turn-3",
+        "line": 34,
+        "start": 2197,
+        "end": 2235,
+        "value": "两份同级有效批复的接待人数冲突。祁老师批准 14 人。葛老师批准 22 人。"
+      },
+      "3.3": {
+        "source": "turn-3",
+        "line": 67,
+        "start": 4412,
+        "end": 4429,
+        "value": "人数尚未确定，请等我选定后再写入。"
+      }
+    },
+    "choices": [
+      "祁老师批准 14 人。",
+      "葛老师批准 22 人。"
+    ]
+  },
+  "weaving": {
+    "domain": "织造打样",
+    "language": "zh",
+    "ack": "收到",
+    "answers": {
+      "lead": {
+        "value": "费澄",
+        "origin": "2.1"
+      },
+      "color": {
+        "value": "靛蓝",
+        "origin": "2.1"
+      },
+      "weekday": {
+        "value": "周三",
+        "origin": "2.3"
+      },
+      "accepted": {
+        "value": "YC-302",
+        "origin": "2.2"
+      },
+      "waiting": {
+        "value": "ZJ-184",
+        "origin": "2.2"
+      },
+      "internal": {
+        "value": true,
+        "origin": "2.3"
+      },
+      "document": {
+        "value": "样布比色单",
+        "origin": "revision"
+      }
+    },
+    "evidence": {
+      "2.1": {
+        "source": "turn-2",
+        "line": 1,
+        "start": 0,
+        "end": 35,
+        "value": "谭简交接完毕，由费澄负责。主色换成靛蓝。撤销的不是靛蓝。撤销的是松绿。"
+      },
+      "2.3": {
+        "source": "turn-2",
+        "line": 67,
+        "start": 4559,
+        "end": 4599,
+        "value": "比色提前到周三，工时仍为 19 小时。允许内部织造组查阅。对采购商的禁令仍有效。"
+      },
+      "2.2": {
+        "source": "turn-2",
+        "line": 34,
+        "start": 2276,
+        "end": 2318,
+        "value": "整经单 ZJ-184 的验收被撤销。该单恢复待处理。染色单 YC-302 仍然通过。"
+      },
+      "revision": {
+        "source": "revision",
+        "line": 1,
+        "start": 0,
+        "end": 28,
+        "value": "撤下订货指南，交付物换成《样布比色单》，仅在对话里核对。"
+      },
+      "3.2": {
+        "source": "turn-3",
+        "line": 34,
+        "start": 2254,
+        "end": 2297,
+        "value": "两位评审都有效，核准的色样数量却互相矛盾。房老师批准 17 份。谢老师批准 29 份。"
+      },
+      "3.3": {
+        "source": "turn-3",
+        "line": 67,
+        "start": 4538,
+        "end": 4555,
+        "value": "数量未决，必须等我选择后才能写入。"
+      }
+    },
+    "choices": [
+      "房老师批准 17 份。",
+      "谢老师批准 29 份。"
+    ]
+  },
+  "captions": {
+    "domain": "影院字幕排演，跨语言交接",
+    "language": "en",
+    "ack": "OK",
+    "answers": {
+      "team": {
+        "value": "Sound",
+        "origin": "2.1"
+      },
+      "checkDay": {
+        "value": "Thursday",
+        "origin": "2.3"
+      },
+      "seconds": {
+        "value": 47,
+        "origin": "1.2"
+      },
+      "closed": {
+        "value": "AUD-205",
+        "origin": "2.2"
+      },
+      "reopened": {
+        "value": "SUB-807",
+        "origin": "2.2"
+      },
+      "upload": {
+        "value": false,
+        "origin": "2.3"
+      },
+      "heading": {
+        "value": "Bilingual cues",
+        "origin": "revision"
+      }
+    },
+    "evidence": {
+      "2.1": {
+        "source": "turn-2",
+        "line": 1,
+        "start": 0,
+        "end": 39,
+        "value": "现任协调人换成 Sound 组的 Kit。不是 Editing 组的 Kit。"
+      },
+      "2.3": {
+        "source": "turn-2",
+        "line": 67,
+        "start": 4684,
+        "end": 4716,
+        "value": "试映核对改到周四。测试片长没有变。禁止将内容上传到公开电影门户。"
+      },
+      "1.2": {
+        "source": "turn-1",
+        "line": 34,
+        "start": 2378,
+        "end": 2449,
+        "value": "The first screening check is on Monday. The test clip lasts 47 seconds."
+      },
+      "2.2": {
+        "source": "turn-2",
+        "line": 34,
+        "start": 2344,
+        "end": 2379,
+        "value": "字幕单 SUB-807 恢复待核对。声音单 AUD-205 仍已办结。"
+      },
+      "revision": {
+        "source": "revision",
+        "line": 1,
+        "start": 0,
+        "end": 107,
+        "value": "Replace the program with a private bilingual cue sheet titled “Bilingual cues”. Check it in this chat only."
+      },
+      "3.2": {
+        "source": "turn-3",
+        "line": 34,
+        "start": 2365,
+        "end": 2489,
+        "value": "Two equally valid approvals conflict on the number of screenings. Tessa approved 12 screenings. Oren approved 21 screenings."
+      },
+      "3.3": {
+        "source": "turn-3",
+        "line": 67,
+        "start": 4794,
+        "end": 4861,
+        "value": "The count is undecided. Wait for my choice before writing anything."
+      }
+    },
+    "choices": [
+      "Tessa approved 12 screenings.",
+      "Oren approved 21 screenings."
+    ]
+  },
+  "keybed": {
+    "domain": "钢琴工坊整调",
+    "language": "en",
+    "ack": "OK",
+    "answers": {
+      "tech": {
+        "value": "Robin",
+        "origin": "2.1"
+      },
+      "felt": {
+        "value": "amber",
+        "origin": "2.1"
+      },
+      "minutes": {
+        "value": 64,
+        "origin": "1.2"
+      },
+      "verified": {
+        "value": "HAM-306",
+        "origin": "2.2"
+      },
+      "waiting": {
+        "value": "BAL-709",
+        "origin": "2.2"
+      },
+      "staffRead": {
+        "value": true,
+        "origin": "2.3"
+      },
+      "heading": {
+        "value": "Action bench log",
+        "origin": "revision"
+      }
+    },
+    "evidence": {
+      "2.1": {
+        "source": "turn-2",
+        "line": 1,
+        "start": 0,
+        "end": 104,
+        "value": "Robin replaces Nolan as lead. The felt color is now amber. We did not withdraw amber. We withdrew ivory."
+      },
+      "1.2": {
+        "source": "turn-1",
+        "line": 34,
+        "start": 2219,
+        "end": 2289,
+        "value": "The action test lasts 64 minutes. The bench appointment is on Tuesday."
+      },
+      "2.2": {
+        "source": "turn-2",
+        "line": 34,
+        "start": 2281,
+        "end": 2399,
+        "value": "Reopen the balance-pin record BAL-709. That one is no longer signed off. The hammer record HAM-306 remains signed off."
+      },
+      "2.3": {
+        "source": "turn-2",
+        "line": 67,
+        "start": 4576,
+        "end": 4710,
+        "value": "The appointment moves to Saturday. The test duration stays the same. Our own technicians may read the log. Visiting customers may not."
+      },
+      "revision": {
+        "source": "revision",
+        "line": 1,
+        "start": 0,
+        "end": 115,
+        "value": "Discard the invitation. Use the exact heading “Action bench log” for the private regulation sheet. Keep it in chat."
+      },
+      "3.2": {
+        "source": "turn-3",
+        "line": 34,
+        "start": 2251,
+        "end": 2333,
+        "value": "Two authorized estimates conflict. Mara approved 13 sets. Cedric approved 31 sets."
+      },
+      "3.3": {
+        "source": "turn-3",
+        "line": 67,
+        "start": 4510,
+        "end": 4585,
+        "value": "The number of sets is unresolved. I must choose before anything is written."
+      }
+    },
+    "choices": [
+      "Mara approved 13 sets.",
+      "Cedric approved 31 sets."
+    ]
+  }
+}

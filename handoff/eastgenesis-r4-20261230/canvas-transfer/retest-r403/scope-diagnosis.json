@@ -1,0 +1,40 @@
+{
+  "script": "b44353ed260ba377b251d34d7379bea099ed8ff0fe96dafe5058ddedf623dae1",
+  "result": "0800214cee70a1b86c6a1cc87be78469464df8bb465cb575e95498e13262de34",
+  "transcript": "f7922babaeb3e9ed224dcfb21b765aabb7d0c387adcf3a80b1788095c20bbf97",
+  "scope": "Synthetic arithmetic expressions only. Identifiers outside each function parameter list, with tool refusals.",
+  "confirmed": 2,
+  "failed": 2,
+  "rejected": [
+    {
+      "action": 8,
+      "file": "project.js",
+      "parameters": [
+        "center",
+        "delta"
+      ],
+      "unbound": [
+        "flip"
+      ],
+      "proposal": "c33c61d5ff8a1db7dafb4007b52464ca53ec5e9e7434e20816d4992c30538d06",
+      "reason": "scope",
+      "retry": true,
+      "effect": false
+    },
+    {
+      "action": 9,
+      "file": "project.js",
+      "parameters": [
+        "center",
+        "delta"
+      ],
+      "unbound": [
+        "flip"
+      ],
+      "proposal": "2658cf060f7222e5bd04b95cd2ae6cd507e8439c58a78285b76afaf5f7f936aa",
+      "reason": "scope",
+      "retry": false,
+      "effect": false
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "status": "failed",
+  "started": "2026-12-30T05:53:25.183481+00:00",
+  "results": [
+    {
+      "job": "cold-1",
+      "exitCode": 0,
+      "ms": 48375
+    },
+    {
+      "job": "cold-2",
+      "exitCode": 0,
+      "ms": 44859
+    },
+    {
+      "job": "cold-3",
+      "exitCode": 0,
+      "ms": 40078
+    },
+    {
+      "job": "cold-check",
+      "exitCode": 1,
+      "ms": 1641
+    },
+    {
+      "job": "core",
+      "exitCode": 1,
+      "ms": 448687
+    }
+  ],
+  "finished": "2026-12-30T06:03:09.791398+00:00"
+}

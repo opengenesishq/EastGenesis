@@ -1,0 +1,630 @@
+{
+  "status": "passed",
+  "stage": "complete",
+  "system": "win32",
+  "passed": 12,
+  "samples": [
+    {
+      "mode": "empty",
+      "scale": 1,
+      "iteration": 1,
+      "stage": "complete",
+      "debugReadyMs": 1308,
+      "firstRunReadyMs": 1645,
+      "layout": {
+        "width": 1298,
+        "height": 778,
+        "dpr": 1,
+        "paint": [
+          [
+            "first-paint",
+            172
+          ],
+          [
+            "first-contentful-paint",
+            196
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 88,
+      "observed": "offline plan",
+      "mainRssMiB": 226,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 318,
+      "exitMs": 78,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "empty",
+      "scale": 1.25,
+      "iteration": 2,
+      "stage": "complete",
+      "debugReadyMs": 1063,
+      "firstRunReadyMs": 1445,
+      "layout": {
+        "width": 1303,
+        "height": 790,
+        "dpr": 1.25,
+        "paint": [
+          [
+            "first-paint",
+            216
+          ],
+          [
+            "first-contentful-paint",
+            216
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 105,
+      "observed": "offline plan",
+      "mainRssMiB": 224,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 317,
+      "exitMs": 90,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "empty",
+      "scale": 1.5,
+      "iteration": 3,
+      "stage": "complete",
+      "debugReadyMs": 1125,
+      "firstRunReadyMs": 1495,
+      "layout": {
+        "width": 1306,
+        "height": 797,
+        "dpr": 1.5,
+        "paint": [
+          [
+            "first-paint",
+            172
+          ],
+          [
+            "first-contentful-paint",
+            204
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 87,
+      "observed": "offline plan",
+      "mainRssMiB": 223,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 319,
+      "exitMs": 85,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "empty",
+      "scale": 2,
+      "iteration": 4,
+      "stage": "complete",
+      "debugReadyMs": 1181,
+      "firstRunReadyMs": 1561,
+      "layout": {
+        "width": 1309,
+        "height": 806,
+        "dpr": 2,
+        "paint": [
+          [
+            "first-paint",
+            212
+          ],
+          [
+            "first-contentful-paint",
+            244
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 112,
+      "observed": "offline plan",
+      "mainRssMiB": 226,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 322,
+      "exitMs": 109,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "provider",
+      "scale": 1,
+      "iteration": 1,
+      "stage": "complete",
+      "debugReadyMs": 1096,
+      "firstRunReadyMs": 1471,
+      "layout": {
+        "width": 1298,
+        "height": 778,
+        "dpr": 1,
+        "paint": [
+          [
+            "first-paint",
+            208
+          ],
+          [
+            "first-contentful-paint",
+            208
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 113,
+      "observed": "provider",
+      "windowMs": 347,
+      "independent": {
+        "correctTask": true,
+        "dpr": 1,
+        "width": 1078,
+        "height": 738,
+        "overflow": 0
+      },
+      "mainRssMiB": 217,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 315,
+      "exitMs": 102,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "provider",
+      "scale": 1.25,
+      "iteration": 2,
+      "stage": "complete",
+      "debugReadyMs": 1266,
+      "firstRunReadyMs": 1657,
+      "layout": {
+        "width": 1303,
+        "height": 790,
+        "dpr": 1.25,
+        "paint": [
+          [
+            "first-paint",
+            180
+          ],
+          [
+            "first-contentful-paint",
+            204
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 101,
+      "observed": "provider",
+      "windowMs": 333,
+      "independent": {
+        "correctTask": true,
+        "dpr": 1.25,
+        "width": 1084,
+        "height": 750,
+        "overflow": 0
+      },
+      "mainRssMiB": 238,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 333,
+      "exitMs": 111,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "provider",
+      "scale": 1.5,
+      "iteration": 3,
+      "stage": "complete",
+      "debugReadyMs": 1107,
+      "firstRunReadyMs": 1461,
+      "layout": {
+        "width": 1306,
+        "height": 797,
+        "dpr": 1.5,
+        "paint": [
+          [
+            "first-paint",
+            172
+          ],
+          [
+            "first-contentful-paint",
+            196
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 106,
+      "observed": "provider",
+      "windowMs": 364,
+      "independent": {
+        "correctTask": true,
+        "dpr": 1.5,
+        "width": 1086,
+        "height": 757,
+        "overflow": 0
+      },
+      "mainRssMiB": 238,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 339,
+      "exitMs": 107,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "provider",
+      "scale": 2,
+      "iteration": 4,
+      "stage": "complete",
+      "debugReadyMs": 1088,
+      "firstRunReadyMs": 1515,
+      "layout": {
+        "width": 1309,
+        "height": 806,
+        "dpr": 2,
+        "paint": [
+          [
+            "first-paint",
+            188
+          ],
+          [
+            "first-contentful-paint",
+            220
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 89,
+      "observed": "provider",
+      "windowMs": 400,
+      "independent": {
+        "correctTask": true,
+        "dpr": 2,
+        "width": 1089,
+        "height": 766,
+        "overflow": 0
+      },
+      "mainRssMiB": 237,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 331,
+      "exitMs": 134,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "global",
+      "scale": 1,
+      "iteration": 1,
+      "stage": "complete",
+      "debugReadyMs": 1156,
+      "firstRunReadyMs": 1510,
+      "layout": {
+        "width": 1298,
+        "height": 778,
+        "dpr": 1,
+        "paint": [
+          [
+            "first-paint",
+            192
+          ],
+          [
+            "first-contentful-paint",
+            224
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 98,
+      "observed": "global",
+      "windowMs": 354,
+      "independent": {
+        "correctTask": true,
+        "dpr": 1,
+        "width": 1078,
+        "height": 738,
+        "overflow": 0
+      },
+      "mainRssMiB": 222,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 315,
+      "exitMs": 125,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "global",
+      "scale": 1.25,
+      "iteration": 2,
+      "stage": "complete",
+      "debugReadyMs": 1125,
+      "firstRunReadyMs": 1476,
+      "layout": {
+        "width": 1303,
+        "height": 790,
+        "dpr": 1.25,
+        "paint": [
+          [
+            "first-paint",
+            168
+          ],
+          [
+            "first-contentful-paint",
+            204
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 99,
+      "observed": "global",
+      "windowMs": 327,
+      "independent": {
+        "correctTask": true,
+        "dpr": 1.25,
+        "width": 1084,
+        "height": 750,
+        "overflow": 0
+      },
+      "mainRssMiB": 218,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 314,
+      "exitMs": 110,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "global",
+      "scale": 1.5,
+      "iteration": 3,
+      "stage": "complete",
+      "debugReadyMs": 1124,
+      "firstRunReadyMs": 1489,
+      "layout": {
+        "width": 1306,
+        "height": 797,
+        "dpr": 1.5,
+        "paint": [
+          [
+            "first-paint",
+            180
+          ],
+          [
+            "first-contentful-paint",
+            212
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 107,
+      "observed": "global",
+      "windowMs": 364,
+      "independent": {
+        "correctTask": true,
+        "dpr": 1.5,
+        "width": 1086,
+        "height": 757,
+        "overflow": 0
+      },
+      "mainRssMiB": 220,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 315,
+      "exitMs": 204,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    },
+    {
+      "mode": "global",
+      "scale": 2,
+      "iteration": 4,
+      "stage": "complete",
+      "debugReadyMs": 1208,
+      "firstRunReadyMs": 1576,
+      "layout": {
+        "width": 1309,
+        "height": 806,
+        "dpr": 2,
+        "paint": [
+          [
+            "first-paint",
+            200
+          ],
+          [
+            "first-contentful-paint",
+            224
+          ]
+        ],
+        "overflow": 0
+      },
+      "fresh": true,
+      "settingsMs": 101,
+      "observed": "global",
+      "windowMs": 415,
+      "independent": {
+        "correctTask": true,
+        "dpr": 2,
+        "width": 1089,
+        "height": 766,
+        "overflow": 0
+      },
+      "mainRssMiB": 219,
+      "sameExeProcesses": 4,
+      "sameExePrivateMiB": 312,
+      "exitMs": 126,
+      "code": 0,
+      "workerExit": 0,
+      "logAudit": {
+        "bytesScanned": 190,
+        "sensitiveMatches": 0,
+        "networkBlockMessages": 0,
+        "localeWarnings": 0
+      }
+    }
+  ],
+  "scope": "Sequential isolated profiles on a verified local unpacked copy. Forced Chromium DPR. GPU disabled. OS cache retained. Main PID working set and same-executable private bytes sampled once before close. No installation, external provider task, or release acceptance.",
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "installer": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+  "version": "0.1.9",
+  "manifestSHA256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "fileCount": 437,
+  "artifacts": {
+    "dist/EastGenesis Setup 0.1.9.exe": {
+      "size": 146723950,
+      "sha256": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd"
+    },
+    "dist/win-unpacked/EastGenesis.exe": {
+      "size": 246045184,
+      "sha256": "5b776673945009069534132729909493db84ccc20242d8248c06452370b48a44"
+    },
+    "dist/win-unpacked/resources/app.asar": {
+      "size": 165706995,
+      "sha256": "3caa1184c841e02dbb2b8a3104e8ebde375c402cf3941db3ffe3753c950dcfb5"
+    }
+  },
+  "payloadGroupDigest": "9294cecc1e9a9dd2368476808eaebf9e8f86f21e9548492542783626811546ff",
+  "unpackedSha256": "5b776673945009069534132729909493db84ccc20242d8248c06452370b48a44",
+  "profileHelperSHA256": "b845df40e9c51014ac63cac0d4053a384e3be5944a9c6645955133901c638593",
+  "scriptSHA256": {
+    "measure.py": "ca3afa68fc1d5af806d82d1914a8ceaafc01f5d3826be7fffe4ff22724e0fa42",
+    "measure.cjs": "65f40176c0015531fe7452cc808dfad2532bdfe7f00a3a7029708fa6b902138f",
+    "journeys.py": "d98f463960440e6363f7777182a6e609d2ee34df08e7129f4991995644a594c6",
+    "verify.py": "f578f7bda7b8d585a123ae77dae37318c855528b90ed04b0ee71927ad3bd92a8",
+    "series.py": "d3b8020c7f43c9f4e3d13cd80d2f1b32bc5c4a20c3c7dca119f5e230b3e11be1"
+  },
+  "verifiedSegment": {
+    "start": 1,
+    "rounds": 12,
+    "summarySHA256": "e46a374bcafbe1a394e0d856123c9734dfae54aa59ea6680d6fcf6ffc0533bde",
+    "verificationSHA256": "ca84bee0abee17663cc2083ecce019cab9dfeb2a7173e72b492081df4df24d57"
+  },
+  "metrics": {
+    "debugReadyMs": {
+      "count": 12,
+      "min": 1063,
+      "median": 1125.0,
+      "max": 1308
+    },
+    "firstRunReadyMs": {
+      "count": 12,
+      "min": 1445,
+      "median": 1502.5,
+      "max": 1657
+    },
+    "settingsMs": {
+      "count": 12,
+      "min": 87,
+      "median": 101.0,
+      "max": 113
+    },
+    "windowMs": {
+      "count": 8,
+      "min": 327,
+      "median": 359.0,
+      "max": 415
+    },
+    "mainRssMiB": {
+      "count": 12,
+      "min": 217,
+      "median": 223.5,
+      "max": 238
+    },
+    "exitMs": {
+      "count": 12,
+      "min": 78,
+      "median": 109.5,
+      "max": 204
+    },
+    "sameExeProcesses": {
+      "count": 12,
+      "min": 4,
+      "median": 4.0,
+      "max": 4
+    },
+    "sameExePrivateMiB": {
+      "count": 12,
+      "min": 312,
+      "median": 317.5,
+      "max": 339
+    }
+  },
+  "taskWindows": 8,
+  "unchanged": true,
+  "ms": 58000
+}

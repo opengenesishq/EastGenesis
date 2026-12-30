@@ -1,0 +1,1983 @@
+--- a/src/renderer/src/components/ChatHeaderIcons.tsx
++++ b/src/renderer/src/components/ChatHeaderIcons.tsx
+@@ -7,6 +7,7 @@
+   Coins,
+   Film,
+   FileSearch,
++  FileText,
+   Files,
+   FolderKanban,
+   GitBranch,
+@@ -15,11 +16,14 @@
+   LayoutGrid,
+   Lightbulb,
+   ListTree,
++  Mic,
+   Network,
++  Plus,
+   Puzzle,
+   RotateCcw,
+   Search,
+   Settings,
++  ShieldCheck,
+   SlidersHorizontal,
+   SquarePen,
+   SquareTerminal,
+@@ -38,6 +42,10 @@
+   usage: Coins,
+   status: Activity,
+   modelSettings: SlidersHorizontal,
++  attach: Plus,
++  permissions: ShieldCheck,
++  context: FileText,
++  dictate: Mic,
+   project: FolderKanban,
+   video: Film,
+   office: Building2,
+--- a/src/renderer/src/components/ChatView.tsx
++++ b/src/renderer/src/components/ChatView.tsx
+@@ -16,7 +16,7 @@
+ import type { ProviderView } from '../../../shared/types'
+ import type { ChatItem, ToolResultInfo } from '../store'
+ import ChatStatusBar from './experience/ChatStatusBar'
+-import { DisclosureSummary } from './DisclosureSummary'
++import { moveMenuFocus } from './menu-navigation'
+ import TaskPlanWorkbench from './experience/TaskPlanWorkbench'
+ import { useExperienceProjection } from './experience/ExperienceProjection'
+ import SessionModelPicker from './composer/SessionModelPicker'
+@@ -84,6 +84,9 @@
+   const find = useConversationFind(activeId, session?.items ?? [], chatRoot, () => { stickToBottom.current = false })
+   const scrollFrame = useRef<number | null>(null)
+   const [scrollSnapshot, setScrollSnapshot] = useState<ScrollSnapshot>({ top: 0, height: 0 })
++  const [runtimeOpen, setRuntimeOpen] = useState(false)
++  const runtimeRef = useRef<HTMLDivElement>(null)
++  const menuEdge = useRef<'first' | 'last'>('first')
+   const [moreOpen, setMoreOpen] = useState(false)
+   const [modelPickerSessionId, setModelPickerSessionId] = useState<string | null>(null)
+   const moreRef = useRef<HTMLDivElement>(null)
+@@ -92,10 +95,23 @@
+   useLayoutEffect(() => {
+     if (find.open || (activeId && modelPickerSessionId === activeId)) onShowConversation()
+   }, [find.open, activeId, modelPickerSessionId, onShowConversation])
+-  useKeyLayer({ active: moreOpen, onEsc: () => {
++  const closeToTrigger = (): void => {
+     setMoreOpen(false)
+-    find.openerRef.current?.focus()
+-  } })
++    find.openerRef.current?.focus({ preventScroll: true })
++  }
++  useKeyLayer({ active: moreOpen, onEsc: closeToTrigger, onTab: closeToTrigger })
++  useLayoutEffect(() => {
++    if (!moreOpen) return
++    const items = moreRef.current?.querySelectorAll<HTMLButtonElement>('[role="menu"] button:enabled')
++    if (items?.length) items[menuEdge.current === 'last' ? items.length - 1 : 0].focus()
++  }, [moreOpen])
++  useLayoutEffect(() => {
++    setMoreOpen(false)
++    setRuntimeOpen(false)
++  }, [activeId])
++  useLayoutEffect(() => {
++    if (runtimeOpen) runtimeRef.current?.focus({ preventScroll: true })
++  }, [runtimeOpen])
+ 
+   const updateScrollSnapshot = useCallback((): void => {
+     const el = scrollRef.current
+@@ -132,13 +148,15 @@
+ 
+   useEffect(() => {
+     if (!moreOpen) return
+-    const onPointerDown = (event: MouseEvent): void => {
++    const onPointerDown = (event: Event): void => {
+       if (moreRef.current?.contains(event.target as Node)) return
+       setMoreOpen(false)
+     }
+-    document.addEventListener('mousedown', onPointerDown, true)
++    document.addEventListener('pointerdown', onPointerDown, true)
++    document.addEventListener('focusin', onPointerDown)
+     return () => {
+-      document.removeEventListener('mousedown', onPointerDown, true)
++      document.removeEventListener('pointerdown', onPointerDown, true)
++      document.removeEventListener('focusin', onPointerDown)
+     }
+   }, [moreOpen])
+ 
+@@ -166,10 +184,6 @@
+       if (scrollFrame.current !== null) window.cancelAnimationFrame(scrollFrame.current)
+     }
+   }, [activeId, updateScrollSnapshot])
+-
+-  useEffect(() => {
+-    setMoreOpen(false)
+-  }, [activeId])
+ 
+   useEffect(() => {
+     const matchesRewind = createRewindShortcutMatcher()
+@@ -251,16 +265,28 @@
+             aria-haspopup="menu"
+             aria-expanded={moreOpen}
+             title={t('moreActions')}
+-            onClick={() => setMoreOpen((v) => !v)}
++            onKeyDown={event => {
++              if (event.nativeEvent.isComposing || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
++              event.preventDefault()
++              menuEdge.current = event.key === 'ArrowUp' ? 'last' : 'first'
++              setMoreOpen(true)
++            }}
++            onClick={() => { menuEdge.current = 'first'; setMoreOpen(v => !v) }}
+           />
+           {moreOpen && (
+-            <div className="header-more-menu" role="menu">
++            <div className="header-more-menu" role="menu" aria-label={t('moreActions')} onKeyDown={moveMenuFocus}>
+               <MenuItem action="find-conversation" icon="review" label={zh ? '查找当前对话' : 'Find in conversation'}
+                 onSelect={() => { setMoreOpen(false); find.show() }} />
+               <EGButton bare type="button" className="header-more-item" role="menuitem" data-session-routing-open
+-                onClick={() => { setMoreOpen(false); setModelPickerSessionId(modelPickerSessionId === activeId ? null : activeId) }}>
++                onClick={() => { closeToTrigger(); setModelPickerSessionId(modelPickerSessionId === activeId ? null : activeId) }}>
+                 <HeaderIcon name="tools" /><span>{t('switchModel')}</span><small>{sessionRoutingLabel(meta, zh)}</small>
+               </EGButton>
++              <MenuItem action="runtime" icon="status" label={zh ? '运行信息' : 'Runtime details'} checked={runtimeOpen}
++                onSelect={() => {
++                  closeToTrigger()
++                  if (!runtimeOpen) onShowConversation()
++                  setRuntimeOpen(!runtimeOpen)
++                }} />
+               <MenuItem action="files" icon="files" label={t('filesShort')} checked={activePanelId === 'files' || activePanelId === 'preview'}
+                 onSelect={() => { setMoreOpen(false); activePanelId === 'files' || activePanelId === 'preview' ? closePanel() : void openFilesPanel() }} />
+               <MenuItem action="diff" icon="review" label={zh ? '代码差异' : 'Review changes'} checked={activePanelId === 'diff' || activePanelId === 'worktree'}
+@@ -323,7 +349,7 @@
+                 }}
+               />
+               <div className="header-more-separator" role="separator" />
+-              <EGButton bare type="button" className="header-more-item" role="menuitem"
++              <EGButton bare type="button" className="header-more-item" role="menuitem" data-header-action="close-session"
+                 onClick={() => { setMoreOpen(false); void closeSession(activeId) }}>
+                 <EGActionIcon name="close" /><span>{t('closeSession')}</span>
+               </EGButton>
+@@ -402,13 +428,25 @@
+           </EGButton>
+         </div>
+       )}
+-      <details className="workbench-runtime-info">
+-        <DisclosureSummary>{zh ? '运行信息' : 'Runtime details'}</DisclosureSummary>
+-        <ChatStatusBar meta={meta} providerName={providerName} session={session} />
+-      </details>
++      {runtimeOpen && (
++        <div className="workbench-runtime-info" role="region" ref={runtimeRef} tabIndex={-1}
++          aria-label={zh ? '运行信息' : 'Runtime details'}
++          onKeyDown={event => {
++            if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
++            event.preventDefault()
++            event.stopPropagation()
++            setRuntimeOpen(false)
++            closeToTrigger()
++          }}>
++          <ChatStatusBar meta={meta} providerName={providerName} session={session} />
++          <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />}
++            aria-label={zh ? '关闭运行信息' : 'Close runtime details'}
++            onClick={() => { setRuntimeOpen(false); closeToTrigger() }} />
++        </div>
++      )}
+       {modelPickerSessionId === activeId && <SessionModelPicker key={activeId} sessionId={activeId} onClose={() => setModelPickerSessionId(null)} />}
+       {projection !== 'assistant' && <TaskGoalBar key={activeId} meta={meta} />}
+-      <Composer running={running} onModelRequest={setModelPickerSessionId} />
++      <Composer running={running} onModelRequest={setModelPickerSessionId} modelOpen={modelPickerSessionId === activeId} />
+       <RewindPanel />
+     </div>
+   )
+@@ -425,8 +463,32 @@
+   running: boolean
+   onRevise: (revision: MessageRevision, text: string) => Promise<boolean>
+   onFork: (fork: MessageFork) => void
+-  reveal?: { itemId: string; revision: number }
++  reveal?: { itemId: string; revision: number; match: string }
+   onReveal: () => void
++}
++
++type ReadingPosition = { activeId: string; itemId: string; top: number }
++type PositionRef = React.MutableRefObject<ReadingPosition | null>
++
++// Read the visible row once, while the non-virtual rows are still mounted.
++function PlainMessageRows({ children, activeId, scrollRef, stickToBottom, position }: React.PropsWithChildren<
++  Pick<MessageListProps, 'activeId' | 'scrollRef' | 'stickToBottom'> & { position: PositionRef }
++>): React.JSX.Element {
++  useLayoutEffect(() => () => {
++    position.current = null
++    const scroll = scrollRef.current
++    if (!scroll || stickToBottom.current) return
++    const viewport = scroll.getBoundingClientRect()
++    for (const row of scroll.querySelectorAll<HTMLElement>('.chat-message-row')) {
++      const rect = row.getBoundingClientRect()
++      if (rect.bottom <= viewport.top || !row.dataset.chatMessageId) continue
++      if (rect.top < viewport.bottom) {
++        position.current = { activeId, itemId: row.dataset.chatMessageId, top: rect.top - viewport.top }
++      }
++      break
++    }
++  }, [activeId, scrollRef, stickToBottom, position])
++  return <>{children}</>
+ }
+ 
+ function MessageList({
+@@ -443,6 +505,7 @@
+   reveal,
+   onReveal
+ }: MessageListProps): React.JSX.Element {
++  const position = useRef<ReadingPosition | null>(null)
+   const revisions = useMemo(() => messageRevisions(items, running), [items, running])
+   const forks = useMemo(() => messageForks(items, running), [items, running])
+   useLayoutEffect(() => {
+@@ -450,12 +513,12 @@
+     const node = Array.from(scrollRef.current.querySelectorAll<HTMLElement>('[data-chat-message-id]'))
+       .find((element) => element.dataset.chatMessageId === reveal.itemId)
+     if (!node) return
+-    revealConversationMessage(scrollRef.current, node)
++    revealConversationMessage(scrollRef.current, node, reveal?.match)
+     onReveal()
+   }, [activeId, reveal?.itemId, reveal?.revision, scrollRef, onReveal])
+   if (items.length <= VIRTUAL_MESSAGE_THRESHOLD) {
+     return (
+-      <>
++      <PlainMessageRows activeId={activeId} scrollRef={scrollRef} stickToBottom={stickToBottom} position={position}>
+         {items.map((item) => (
+           <div key={item.id} data-chat-message-id={item.id} className={`chat-message-row${reveal?.itemId === item.id ? ' chat-find-selected' : ''}`}>
+             <MessageItem
+@@ -470,12 +533,13 @@
+             />
+           </div>
+         ))}
+-      </>
++      </PlainMessageRows>
+     )
+   }
+ 
+   return (
+     <VirtualMessageList
++      position={position}
+       activeId={activeId}
+       items={items}
+       toolResults={toolResults}
+@@ -493,6 +557,7 @@
+ }
+ 
+ function VirtualMessageList({
++  position,
+   activeId,
+   items,
+   toolResults,
+@@ -505,7 +570,7 @@
+   onFork,
+   reveal,
+   onReveal
+-}: MessageListProps): React.JSX.Element {
++}: MessageListProps & { position: PositionRef }): React.JSX.Element {
+   const revisions = useMemo(() => messageRevisions(items, running), [items, running])
+   const forks = useMemo(() => messageForks(items, running), [items, running])
+   const listRef = useRef<HTMLDivElement>(null)
+@@ -513,7 +578,7 @@
+   const heightFrame = useRef<number | null>(null)
+   const [heightVersion, setHeightVersion] = useState(0)
+   const [listTop, setListTop] = useState(0)
+-  const pendingReveal = useRef<string | null>(null)
++  const pendingReveal = useRef<{ itemId: string; top?: number } | null>(null)
+   useEffect(() => {
+     const scroll = scrollRef.current
+     if (!scroll) return
+@@ -552,6 +617,7 @@
+     setListTop(0)
+     return () => {
+       if (heightFrame.current !== null) window.cancelAnimationFrame(heightFrame.current)
++      heightFrame.current = null
+     }
+   }, [activeId, scheduleHeightVersion])
+ 
+@@ -613,27 +679,37 @@
+ 
+   // Jump using virtual offsets first; then center the mounted, measured row.
+   useLayoutEffect(() => {
+-    pendingReveal.current = null
+-    if (!reveal || !scrollRef.current || !listRef.current) return
+-    const index = items.findIndex((item) => item.id === reveal.itemId)
++    if (reveal || position.current?.activeId !== activeId) position.current = null
++    pendingReveal.current = reveal ? { itemId: reveal.itemId } : position.current
++    if (reveal) stickToBottom.current = false
++  }, [activeId, reveal?.itemId, reveal?.revision, position, stickToBottom])
++
++  useLayoutEffect(() => {
++    const pending = pendingReveal.current
++    if (!pending || !scrollRef.current || !listRef.current) return
++    const { itemId: id, top: savedTop } = pending
++    const index = items.findIndex(item => item.id === id)
+     if (index < 0) return
+-    pendingReveal.current = reveal.itemId
+-    const scroll = scrollRef.current
+-    const top = listRef.current.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop
+-    stickToBottom.current = false
+-    scroll.scrollTop = Math.max(0, top + offsets[index] - 32)
+-    onReveal()
+-  }, [activeId, reveal?.itemId, reveal?.revision, scrollRef, stickToBottom, onReveal])
+-
+-  useLayoutEffect(() => {
+-    const id = pendingReveal.current
+-    if (!id || !scrollRef.current || !listRef.current) return
+     const node = Array.from(listRef.current.querySelectorAll<HTMLElement>('[data-chat-message-id]'))
+       .find((element) => element.dataset.chatMessageId === id)
+-    if (!node) return
+-    revealConversationMessage(scrollRef.current, node)
++    const scroll = scrollRef.current
++    // A deep in-row jump must wait until the virtual offsets include the measured height.
++    if (node && node.getBoundingClientRect().height > sizes[index]) return
++    if (node && savedTop !== undefined) {
++      const delta = node.getBoundingClientRect().top - scroll.getBoundingClientRect().top - savedTop
++      if (heightVersion > 0 && Math.abs(delta) < 1) pendingReveal.current = null
++      else scroll.scrollTop += delta
++    } else if (node) {
++      revealConversationMessage(scroll, node, reveal?.match)
++    } else {
++      // A tall neighbour can move the target outside the mounted range after measurement.
++      // Recompute from the latest offsets until the matching row is mounted.
++      const top = listRef.current.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop
++      scroll.scrollTop = Math.max(0, top + offsets[index] - 32)
++    }
+     onReveal()
+-  }, [heightVersion, offsets, scrollSnapshot.top, scrollSnapshot.height, scrollRef, onReveal])
++  }, [heightVersion, items, offsets, sizes, scrollSnapshot.top, scrollSnapshot.height, scrollRef, onReveal,
++    reveal?.itemId, reveal?.revision, reveal?.match])
+ 
+   const totalHeight = offsets[offsets.length - 1] ?? 0
+   const visibleTop = Math.max(0, scrollSnapshot.top - listTop - VIRTUAL_MESSAGE_OVERSCAN_PX)
+--- a/src/renderer/src/components/CommandPalette.tsx
++++ b/src/renderer/src/components/CommandPalette.tsx
+@@ -62,8 +62,12 @@
+     // 仅首次打开时把焦点从标题栏交给搜索框，列表刷新时不抢焦点。
+     if (dialog?.contains(document.activeElement)) inputRef.current?.focus({ preventScroll: true })
+   }, [dialog])
++  // A failed scan clears loading without populating the registry. Retry on the next open.
++  const scanRequested = useRef(false)
+   useEffect(() => {
+-    if (!pluginRegistry && !pluginRegistryLoading) void loadPluginRegistryForSlash()
++    if (pluginRegistry || pluginRegistryLoading || scanRequested.current) return
++    scanRequested.current = true
++    void loadPluginRegistryForSlash()
+   }, [loadPluginRegistryForSlash, pluginRegistry, pluginRegistryLoading])
+ 
+   const items = useMemo<PaletteItem[]>(() => {
+--- a/src/renderer/src/components/Composer.tsx
++++ b/src/renderer/src/components/Composer.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+-import { ChevronDown, FileText, Plus, ShieldCheck } from 'lucide-react'
++import { HeaderIcon } from './ChatHeaderIcons'
+ import { EGButton, EGTextarea } from '../design-system'
+ import ComposerMenu from './composer/ComposerMenu'
+ import ComposerAction from './composer/ComposerAction'
+@@ -34,7 +34,7 @@
+ import { useAutosizeTextarea } from './useAutosizeTextarea'
+ import { COMPOSER_DRAFTS_DELETED_EVENT, isDeletedComposerDraft } from '../store/composer-draft-persistence'
+ import VoiceDraftInput from './VoiceDraftInput'
+-import './composer/desktop-composer.css'
++import { ComposerSurface, ComposerToolbar, ComposerModelLabel } from './composer/ComposerSurface'
+ import { COMPOSER_DRAFT_ADDED_EVENT, takeComposerDraftAdditions } from '../store/composer-draft-inbox'
+ 
+ interface Mention {
+@@ -110,7 +110,11 @@
+ let imageAttachmentDrafts: Record<string, ComposerImageAttachment[]> = {}
+ let documentAttachmentDrafts: Record<string, DocumentAttachmentView[]> = {}
+ 
+-export default function Composer({ running, onModelRequest }: { running: boolean; onModelRequest?(sessionId: string): void }): React.JSX.Element {
++export default function Composer({ running, onModelRequest, modelOpen }: {
++  running: boolean
++  onModelRequest?(sessionId: string | null): void
++  modelOpen?: boolean
++}): React.JSX.Element {
+   const t = useT()
+   const projection = useExperienceProjection()
+   const sendMessage = useStore((s) => s.sendMessage)
+@@ -164,6 +168,7 @@
+   const [uploadingAttachment, setUploadingAttachment] = useState(false)
+   const [dragActive, setDragActive] = useState(false)
+   const [modelRequestSessionId, setModelRequestSessionId] = useState<string | null>(null)
++  const modelExpanded = modelOpen ?? (!!activeId && modelRequestSessionId === activeId)
+   const [requirementRevision, setRequirementRevision] = useState<{ sessionId: string; text: string }>()
+   const currentSessionId = useRef(activeId)
+   currentSessionId.current = activeId
+@@ -647,37 +652,42 @@
+         </div>
+       )}
+       <div className="composer-extras">
+-        <ImageAttachmentTray
+-          attachments={attachments.map((attachment) => ({
+-            id: attachment.id,
+-            name: attachment.name,
+-            bytes: attachment.bytes,
+-            thumbnailUrl: attachment.previewUrl,
+-            mimeType: attachment.mime
+-          }))}
+-          disabled={attachmentsDisabled}
+-          ocrBusyId={ocrBusyId}
+-          onOcr={(id) => void runOcr(id)}
+-          onRemove={(id) =>
+-            activeId && setAttachmentsBySession((current) => {
+-              const existing = current[activeId] ?? []
+-              const target = existing.find((item) => item.id === id)
+-              revokePreview(target?.previewUrl)
+-              return { ...current, [activeId]: existing.filter((item) => item.id !== id) }
+-            })
+-          }
+-        />
+-        <DocumentAttachmentTray
+-          attachments={documents}
+-          disabled={attachmentsDisabled}
+-          onRemove={(id) => {
+-            if (!activeId) return
+-            setDocumentsBySession((current) => ({
+-              ...current,
+-              [activeId]: (current[activeId] ?? []).filter((item) => item.id !== id)
+-            }))
+-          }}
+-        />
++        {(running || documents.length > 0 || attachments.length > 0) && (
++          <div className="composer-draft-tools">
++            <DocumentAttachmentTray
++              attachments={documents}
++              disabled={attachmentsDisabled}
++              onRemove={(id) => {
++                if (!activeId) return
++                setDocumentsBySession((current) => ({
++                  ...current,
++                  [activeId]: (current[activeId] ?? []).filter((item) => item.id !== id)
++                }))
++              }}
++            />
++            <ImageAttachmentTray
++              attachments={attachments.map((attachment) => ({
++                id: attachment.id,
++                name: attachment.name,
++                bytes: attachment.bytes,
++                thumbnailUrl: attachment.previewUrl,
++                mimeType: attachment.mime
++              }))}
++              disabled={attachmentsDisabled}
++              ocrBusyId={ocrBusyId}
++              onOcr={(id) => void runOcr(id)}
++              onRemove={(id) =>
++                activeId && setAttachmentsBySession((current) => {
++                  const existing = current[activeId] ?? []
++                  const target = existing.find((item) => item.id === id)
++                  revokePreview(target?.previewUrl)
++                  return { ...current, [activeId]: existing.filter((item) => item.id !== id) }
++                })
++              }
++            />
++            {running && <SessionFollowUpSelect value={sessionInputs.behavior} onChange={sessionInputs.setBehavior} zh={zh} />}
++          </div>
++        )}
+         {attachmentError && <div className="composer-error">{attachmentError}</div>}
+         {activeSession?.meta.executionEnvironment?.kind === 'wsl' && <div className="settings-hint" data-task-execution-environment="wsl">
+           WSL2 · {activeSession.meta.executionEnvironment.distribution} · {activeSession.meta.executionEnvironment.guestCwd}
+@@ -687,14 +697,17 @@
+           records={sessionInputs.records} running={running} busy={sessionInputs.busy} error={sessionInputs.error}
+           onApply={sessionInputs.apply} onCancel={sessionInputs.cancel} onRefresh={sessionInputs.refresh}
+         />
+-        {running && <SessionFollowUpSelect value={sessionInputs.behavior} onChange={sessionInputs.setBehavior} zh={zh} />}
+         {modelRequestSessionId && modelRequestSessionId === activeId && <SessionModelPicker
+           key={activeId} sessionId={activeId} onClose={() => setModelRequestSessionId(null)} />}
+         {requirementRevision?.sessionId === activeId && <TaskRequirementRevision key={activeId}
+           sessionId={requirementRevision.sessionId} initialText={requirementRevision.text} onClose={() => setRequirementRevision(undefined)} />}
+-        {(outbound.manifest?.blocked || outbound.error) && <OutboundContextPreview manifest={outbound.manifest} error={outbound.error} />}
+       </div>
+-      <div className="composer-row">
++      {(outbound.manifest?.blocked || outbound.error) && (
++        <div className="composer-warning">
++          <OutboundContextPreview manifest={outbound.manifest} error={outbound.error} />
++        </div>
++      )}
++      <ComposerSurface surface="composer">
+         {/* The shared attachment button opens this hidden native file picker. */}
+         <input
+           ref={fileInputRef}
+@@ -737,13 +750,13 @@
+           data-composer-autosize="true"
+           autoFocus
+         />
+-        <div className="composer-controls composer-toolbar">
++        <ComposerToolbar surface="composer">
+           <EGButton variant="ghost" className="composer-attach"
+             aria-label={t('addAttachment')} title={t('addAttachment')}
+             disabled={!activeId || attachmentsDisabled} onClick={() => fileInputRef.current?.click()}
+-            icon={<Plus size={18} strokeWidth={1.9} />} />
++            icon={<HeaderIcon name="attach" />} />
+           {activeId && <ComposerMenu className="composer-permission-menu" label={zh ? '权限' : 'Permissions'}
+-            trigger={<><ShieldCheck size={16} /><span>{zh ? '权限' : 'Permissions'}</span></>}>
++            trigger={<><HeaderIcon name="permissions" /><span>{zh ? '权限' : 'Permissions'}</span></>}>
+             <div className="composer-permission-popover">
+               <PreparationPermission key={activeId} sessionId={activeId} running={running} />
+               <TaskExecutionAuthority key={`authority:${activeId}`} sessionId={activeId} running={running} />
+@@ -751,12 +764,14 @@
+           </ComposerMenu>}
+           {outbound.manifest && !outbound.manifest.blocked && !outbound.error &&
+             <ComposerMenu className="composer-context-menu" label={zh ? '外发上下文' : 'Outbound context'}
+-              trigger={<><FileText size={16} /><span>{zh ? '上下文' : 'Context'}</span></>}>
++              trigger={<><HeaderIcon name="context" /><span>{zh ? '上下文' : 'Context'}</span></>}>
+               <div className="composer-context-popover"><OutboundContextPreview manifest={outbound.manifest} error={null} /></div>
+             </ComposerMenu>}
+-          <EGButton bare type="button" className="composer-model-trigger" title={zh ? '选择模型与路由' : 'Choose model and routing'}
+-            disabled={!activeId} onClick={() => activeId && (onModelRequest ?? setModelRequestSessionId)(activeId)}>
+-            <span>{modelLabel}</span><ChevronDown size={14} />
++          <EGButton bare type="button" className="composer-model-trigger"
++            aria-label={`${zh ? '选择模型与路由' : 'Choose model and routing'} · ${modelLabel}`} title={modelLabel}
++            disabled={!activeId} aria-expanded={modelExpanded}
++            onClick={() => activeId && (onModelRequest ?? setModelRequestSessionId)(modelExpanded ? null : activeId)}>
++            <ComposerModelLabel label={modelLabel} />
+           </EGButton>
+           {activeId && <VoiceDraftInput key={activeId} contextId={activeId}
+             disabled={attachmentsDisabled}
+@@ -772,8 +787,8 @@
+               busy={uploadingAttachment}
+               onClick={() => void submit()}
+               disabled={sendDisabled || (!localSubmission && outbound.sendDisabled(false))} />}
+-        </div>
+-      </div>
++        </ComposerToolbar>
++      </ComposerSurface>
+     </div>
+   )
+ }
+--- a/src/renderer/src/components/Markdown.tsx
++++ b/src/renderer/src/components/Markdown.tsx
+@@ -1,9 +1,39 @@
+-import { isValidElement, memo, type ReactNode } from 'react'
++import { isValidElement, memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+ import ReactMarkdown from 'react-markdown'
+ import remarkGfm from 'remark-gfm'
+ import rehypeHighlight from 'rehype-highlight'
+ import CopyButton from './CopyButton'
+ import InlineVisualization from './InlineVisualization'
++import { useStore } from '../store'
++import './markdown-table.css'
++
++function MarkdownTable({ children }: { children?: ReactNode }): React.JSX.Element {
++  const zh = useStore((s) => s.settings.language === 'zh')
++  const region = useRef<HTMLDivElement>(null)
++  const [scrollable, setScrollable] = useState(false)
++  useLayoutEffect(() => {
++    const el = region.current
++    if (!el) return
++    const measure = (): void => setScrollable(el.scrollWidth > el.clientWidth)
++    measure()
++    const observer = new ResizeObserver(measure)
++    observer.observe(el)
++    if (el.firstElementChild) observer.observe(el.firstElementChild)
++    return () => observer.disconnect()
++  }, [])
++
++  return (
++    <div
++      ref={region}
++      className="markdown-table-scroll"
++      role={scrollable ? 'region' : undefined}
++      tabIndex={scrollable ? 0 : undefined}
++      aria-label={scrollable ? (zh ? '可横向滚动的表格' : 'Horizontally scrollable table') : undefined}
++    >
++      <table>{children}</table>
++    </div>
++  )
++}
+ 
+ /**
+  * 助手消息 Markdown 渲染:GFM(表格/删除线/任务列表)+ 代码高亮。
+@@ -16,6 +46,7 @@
+         remarkPlugins={[remarkGfm]}
+         rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+         components={{
++          table: MarkdownTable,
+           a: ({ href, children }) => (
+             <a href={href} target="_blank" rel="noreferrer noopener">
+               {children}
+--- a/src/renderer/src/components/MessageItem.tsx
++++ b/src/renderer/src/components/MessageItem.tsx
+@@ -103,62 +103,64 @@
+       const rewind = item.checkpointId && <RewindButton messageId={item.checkpointId} sourceText={item.text} />
+       return (
+         <div className="msg-user">
+-          {editing ? (
+-            <div className="message-edit" data-message-editing="true">
+-              <EGTextarea
+-                autoFocus
+-                className="message-edit-input"
+-                value={draft}
+-                rows={3}
+-                aria-label={t('editMessage')}
+-                onChange={(event) => setDraft(event.target.value)}
+-                onKeyDown={(event) => {
+-                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+-                  if (event.key === 'Escape') {
+-                    event.preventDefault()
+-                    setEditing(false)
+-                    setError('')
+-                  } else if (matchesDesktopShortcut(event.nativeEvent, 'submitMultiline', useStore.getState().settings.desktopShortcuts)) {
+-                    event.preventDefault()
+-                    void submitRevision(draft)
+-                  }
+-                }}
+-              />
+-              <div className="message-edit-actions">
+-                {rewind}
+-                <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />}
+-                  type="button"
+-                  className="message-action-button"
+-                  aria-label={t('cancel')}
+-                  title={t('cancel')}
+-                  disabled={busy}
+-                  onClick={() => {
+-                    setEditing(false)
+-                    setError('')
++          <div className="msg-user-body">
++            {editing ? (
++              <div className="message-edit" data-message-editing="true">
++                <EGTextarea
++                  autoFocus
++                  className="message-edit-input"
++                  value={draft}
++                  rows={3}
++                  aria-label={t('editMessage')}
++                  onChange={(event) => setDraft(event.target.value)}
++                  onKeyDown={(event) => {
++                    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
++                    if (event.key === 'Escape') {
++                      event.preventDefault()
++                      setEditing(false)
++                      setError('')
++                    } else if (matchesDesktopShortcut(event.nativeEvent, 'submitMultiline', useStore.getState().settings.desktopShortcuts)) {
++                      event.preventDefault()
++                      void submitRevision(draft)
++                    }
+                   }}
+                 />
+-                <EGButton variant="primary" size="sm" icon={<ArrowUp size={15} strokeWidth={2.2} aria-hidden="true" />}
+-                  type="button"
+-                  className="message-action-button message-action-primary"
+-                  aria-label={t('send')}
+-                  title={t('send')}
+-                  disabled={busy || !draft.trim()}
+-                  onClick={() => void submitRevision(draft)}
+-                />
++                <div className="message-edit-actions">
++                  {rewind}
++                  <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />}
++                    type="button"
++                    className="message-action-button"
++                    aria-label={t('cancel')}
++                    title={t('cancel')}
++                    disabled={busy}
++                    onClick={() => {
++                      setEditing(false)
++                      setError('')
++                    }}
++                  />
++                  <EGButton variant="primary" size="sm" icon={<ArrowUp size={15} strokeWidth={2.2} aria-hidden="true" />}
++                    type="button"
++                    className="message-action-button message-action-primary"
++                    aria-label={t('send')}
++                    title={t('send')}
++                    disabled={busy || !draft.trim()}
++                    onClick={() => void submitRevision(draft)}
++                  />
++                </div>
+               </div>
+-            </div>
+-          ) : item.text ? <UserPrompt text={item.text} /> : null}
+-          {item.attachments && item.attachments.length > 0 && (
+-            <div className="msg-user-attachments">
+-              {item.attachments.map((attachment, index) => (
+-                <div key={`${attachment.id}-${index}`} className="msg-user-attachment">
+-                  <span>图片</span>
+-                  <span>{attachment.mime.replace('image/', '').toUpperCase()}</span>
+-                  <span>{formatBytes(attachment.bytes)}</span>
+-                </div>
+-              ))}
+-            </div>
+-          )}
++            ) : item.text ? <UserPrompt text={item.text} /> : null}
++            {item.attachments && item.attachments.length > 0 && (
++              <div className="msg-user-attachments">
++                {item.attachments.map((attachment, index) => (
++                  <div key={`${attachment.id}-${index}`} className="msg-user-attachment">
++                    <span>图片</span>
++                    <span>{attachment.mime.replace('image/', '').toUpperCase()}</span>
++                    <span>{formatBytes(attachment.bytes)}</span>
++                  </div>
++                ))}
++              </div>
++            )}
++          </div>
+           {!editing && (
+             <div className="message-actions">
+               {rewind}
+--- a/src/renderer/src/components/OutboundContextPreview.tsx
++++ b/src/renderer/src/components/OutboundContextPreview.tsx
+@@ -76,7 +76,6 @@
+   if (manifest.scopeCompleteness === 'partial') labels.push(t('outboundPartialScope'))
+   if (excluded > 0) labels.push(t('outboundExcludedItems', { n: excluded }))
+   if (manifest.routingMayChangeReceiver && !manifest.failoverAllowed) labels.push(t('outboundFailoverRestricted'))
+-  if (manifest.blocked) labels.push(manifest.blockReasons.join('；'))
+   return labels
+ }
+ 
+@@ -103,6 +102,11 @@
+           data-outbound-failover-allowed={manifest.failoverAllowed ? 'true' : 'false'}
+           data-outbound-scope-completeness={manifest.scopeCompleteness}
+         >
++          {manifest.blocked && (
++            <span className="composer-block-reason">
++              <b>{t('outboundBlockedLabel')}</b> {manifest.blockReasons.join('；')}
++            </span>
++          )}
+           {projection === 'studio' && <strong>{manifest.receiver.providerName}</strong>}
+           {outboundPreviewLabels(manifest, t).slice(projection === 'assistant' ? 1 : 0).map((label, index) => (
+             <span key={`${index}:${label}`}>{label}</span>
+--- a/src/renderer/src/components/SessionContextMenu.tsx
++++ b/src/renderer/src/components/SessionContextMenu.tsx
+@@ -1,3 +1,4 @@
++import { moveMenuFocus } from './menu-navigation'
+ import { useEffect, useLayoutEffect, useRef } from 'react'
+ import type * as React from 'react'
+ import { Archive, GitBranch, Mail, Pin, TriangleAlert, type LucideIcon } from 'lucide-react'
+@@ -60,21 +61,6 @@
+     menu.querySelector('button')?.focus({ preventScroll: true })
+   }, [trigger, x, y, items.length])
+ 
+-  const move = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+-    if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+-    const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
+-    if (!buttons.length) return
+-    const index = buttons.findIndex((button) => button === document.activeElement)
+-    let next: number
+-    if (event.key === 'Home') next = 0
+-    else if (event.key === 'End') next = buttons.length - 1
+-    else if (event.key === 'ArrowDown') next = (index + 1) % buttons.length
+-    else if (event.key === 'ArrowUp') next = (index + buttons.length - 1) % buttons.length
+-    else return
+-    event.preventDefault()
+-    buttons[next].focus()
+-  }
+-
+   useEffect(() => {
+     const onPointerDown = (event: MouseEvent): void => {
+       if (ref.current?.contains(event.target as Node)) return
+@@ -91,7 +77,7 @@
+   }, [onClose])
+ 
+   return (
+-    <div ref={ref} className="ctx-menu" role="menu" aria-label={label} onKeyDown={move}
++    <div ref={ref} className="ctx-menu" role="menu" aria-label={label} onKeyDown={moveMenuFocus}
+       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) onClose() }}>
+       {items.map((item) => (
+         <EGButton
+--- a/src/renderer/src/components/VoiceDraftInput.tsx
++++ b/src/renderer/src/components/VoiceDraftInput.tsx
+@@ -1,6 +1,7 @@
+ import { EGActionIcon, EGButton, EGTextarea } from '../design-system'
+ import { useEffect, useRef, useState } from 'react'
+-import { Mic, Square, RotateCcw, Settings2 } from 'lucide-react'
++import { HeaderIcon } from './ChatHeaderIcons'
++import { Square, RotateCcw, Settings2 } from 'lucide-react'
+ import type { VoiceDraftApi, VoiceInputPreparation } from '../../../shared/voice-input-types'
+ import { VOICE_INPUT_MAX_BYTES, VOICE_INPUT_MAX_DURATION_MS } from '../../../shared/voice-input-types'
+ import './voice-draft-input.css'
+@@ -146,7 +147,7 @@
+     onInsert(text.trim()); reset(true)
+   }
+   return <div className="voice-draft-input" data-voice-draft-input>
+-    <EGButton variant="text" size="sm" icon={<Mic size={16} />} type="button" className="btn btn-ghost btn-icon-sm" data-voice-start disabled={disabled}
++    <EGButton variant="text" size="sm" icon={<HeaderIcon name="dictate" />} type="button" className="btn btn-ghost btn-icon-sm" data-voice-start disabled={disabled}
+       title={tr('听写到草稿', 'Dictate into draft')} aria-label={tr('听写到草稿', 'Dictate into draft')} aria-expanded={open} onClick={() => { if (open) reset(true); else void start() }} />
+     {open && <section className="voice-draft-panel" data-voice-phase={phase} role="region" aria-label={tr('语音输入到当前草稿', 'Voice input for the current draft')}>
+       <header><strong>{tr('语音输入', 'Voice input')}</strong><EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={tr('关闭语音输入', 'Close voice input')} data-voice-close onClick={() => reset(true)} /></header>
+--- a/src/renderer/src/components/WelcomeView.tsx
++++ b/src/renderer/src/components/WelcomeView.tsx
+@@ -1,10 +1,9 @@
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+-import { ChevronDown } from 'lucide-react'
+ import { EGButton, EGSelect, EGTextarea } from '../design-system'
+ import { HeaderIcon } from './ChatHeaderIcons'
+ import ComposerAction from './composer/ComposerAction'
+ import ComposerMenu from './composer/ComposerMenu'
+-import './composer/desktop-composer.css'
++import { ComposerSurface, ComposerToolbar, ComposerModelLabel } from './composer/ComposerSurface'
+ import { modelOptionsForProvider, useStore } from '../store'
+ import { useT } from '../i18n'
+ import { matchesDesktopShortcut } from '../desktop-keyboard'
+@@ -305,7 +304,7 @@
+   computeAvailable,
+   fixedModelOptions,
+   modelOptions,
+-  localComputeStatus,
++  primary,
+   onOpenSettings,
+   providers,
+   welcome
+@@ -314,14 +313,13 @@
+   computeAvailable: boolean
+   fixedModelOptions: WelcomeModelOptions
+   modelOptions: WelcomeModelOptions
+-  localComputeStatus: ReturnType<typeof useLocalComputeActivation>['localComputeStatus']
++  primary: Pick<React.ComponentProps<typeof ComposerAction>, 'action' | 'busy' | 'onClick'>
+   onOpenSettings: () => void
+   providers: WelcomeStoreState['providers']
+   welcome: WelcomeDraftController
+ }): React.JSX.Element {
+   const zh = useStore(state => state.settings.language === 'zh')
+   const voiceDraftId = useRef(`draft:${crypto.randomUUID()}`)
+-  const awaitingModel = !computeAvailable && localComputeStatus !== 'ready'
+   const hasFixedModels = fixedModelOptions.length > 0
+   // A stable "first fixed model" keeps the Fixed-model option re-selectable
+   // when the user switches modes without re-picking a specific model.
+@@ -338,12 +336,17 @@
+         ? (zh ? `固定模型 · ${welcome.model}` : `Fixed model · ${welcome.model}`)
+         : ''
+   return (
+-    <div className="welcome-composer-bar composer-toolbar">
++    <ComposerToolbar surface="welcome">
++      {computeAvailable && <EGButton variant="ghost" className="welcome-advanced-trigger"
++        aria-label={zh ? '打开模型设置' : 'Open model settings'} title={zh ? '模型与连接设置' : 'Model and connection settings'}
++        onClick={onOpenSettings} icon={<HeaderIcon name="modelSettings" />} />}
++      {computeAvailable && selectedProvider && welcome.routingMode !== 'global' &&
++        <span className="welcome-provider-name" title={selectedProvider}>{selectedProvider}</span>}
+       <div className="welcome-model-picker" data-welcome-model-picker>
+         <ComposerMenu
+           className="welcome-model-menu"
+           label={`${zh ? '选择模型与路由' : 'Choose model and routing'} · ${scopeLabel}`}
+-          trigger={<><span>{scopeLabel}</span><ChevronDown size={14} aria-hidden="true" /></>}
++          trigger={<ComposerModelLabel label={scopeLabel} />}
+         >
+           <div className="welcome-model-options">
+             {welcome.routingMode === 'provider' && providers.length > 1 && (
+@@ -379,12 +382,7 @@
+             <div className="welcome-scope-hint" data-welcome-scope-preview>{scopeHintText}</div>
+           </div>
+         </ComposerMenu>
+-        {computeAvailable && selectedProvider && welcome.routingMode !== 'global' &&
+-          <span className="welcome-provider-name" title={selectedProvider}>{selectedProvider}</span>}
+       </div>
+-      {computeAvailable && <EGButton variant="ghost" className="welcome-advanced-trigger"
+-        aria-label={zh ? '打开模型设置' : 'Open model settings'} title={zh ? '模型与连接设置' : 'Model and connection settings'}
+-        onClick={onOpenSettings} icon={<HeaderIcon name="modelSettings" />} />}
+       <VoiceDraftInput contextId={voiceDraftId.current} disabled={actions.busy}
+         onOpenSettings={() => useStore.getState().setShowSettings(true, 'voice')}
+         onInsert={transcript => {
+@@ -392,15 +390,10 @@
+           welcome.update({ text: current ? `${current}\n${transcript}` : transcript })
+         }} />
+       <ComposerAction
+-        surface="welcome" action={awaitingModel ? 'connect' : 'send'}
+-        busy={actions.busy || (!computeAvailable && localComputeStatus === 'checking')}
+-        disabled={!awaitingModel && !welcome.text.trim()}
+-        onClick={() => {
+-          if (awaitingModel) onOpenSettings()
+-          else void actions.submit(undefined, 'execute')
+-        }}
++        surface="welcome" {...primary}
++        disabled={primary.action === 'send' && !welcome.text.trim()}
+       />
+-    </div>
++    </ComposerToolbar>
+   )
+ }
+ 
+@@ -411,7 +404,6 @@
+   modelOptions,
+   localComputeStatus,
+   onBrowse,
+-  onKeyDown,
+   onOpenSettings,
+   providers,
+   textareaRef,
+@@ -424,7 +416,6 @@
+   modelOptions: WelcomeModelOptions
+   localComputeStatus: ReturnType<typeof useLocalComputeActivation>['localComputeStatus']
+   onBrowse: () => void
+-  onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void
+   onOpenSettings: () => void
+   providers: WelcomeStoreState['providers']
+   textareaRef: React.RefObject<HTMLTextAreaElement>
+@@ -433,10 +424,25 @@
+ }): React.JSX.Element {
+   const t = useT()
+   const zh = useStore(state => state.settings.language === 'zh')
++  const shortcuts = useStore(state => state.settings.desktopShortcuts)
++  const awaitingModel = !computeAvailable && localComputeStatus !== 'ready'
++  const busy = actions.busy || (!computeAvailable && localComputeStatus === 'checking')
++  const activate = (): void => {
++    if (busy) return
++    if (awaitingModel) onOpenSettings()
++    else void actions.submit(undefined, 'execute')
++  }
++  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
++    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
++    if (!matchesDesktopShortcut(event.nativeEvent, 'sendMessage', shortcuts)) return
++    event.preventDefault()
++    if (welcome.text.trim()) activate()
++  }
++
+   useAutosizeTextarea(textareaRef, welcome.text)
+   return (
+     <div className="welcome-compose-dock">
+-      <div className="welcome-composer">
++      <ComposerSurface surface="welcome">
+         {welcomeDraft.forkFromSdkSessionId ? <div className="welcome-fork-source">{t('conversationForkSource', { title: welcomeDraft.forkSourceTitle ?? t('conversation') })}</div> : null}
+         <EGTextarea
+           ref={textareaRef}
+@@ -455,12 +461,12 @@
+           computeAvailable={computeAvailable}
+           fixedModelOptions={fixedModelOptions}
+           modelOptions={modelOptions}
+-          localComputeStatus={localComputeStatus}
++          primary={{ action: awaitingModel ? 'connect' : 'send', busy, onClick: activate }}
+           onOpenSettings={onOpenSettings}
+           providers={providers}
+           welcome={welcome}
+         />
+-      </div>
++      </ComposerSurface>
+       <PersonalTaskRecoveryPanel refreshKey={actions.busy} />
+       <AssistantStartNotice
+         busy={actions.busy}
+@@ -534,13 +540,6 @@
+     actions.clearError()
+   }
+ 
+-  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+-    if (!matchesDesktopShortcut(event.nativeEvent, 'sendMessage', settings.desktopShortcuts)) return
+-    event.preventDefault()
+-    void actions.submit()
+-  }
+-
+   return (
+     <div className="welcome welcome-hero welcome-simple-shell">
+       <FirstLaunchProviderOnboarding />
+@@ -554,7 +553,6 @@
+             modelOptions={modelOptions}
+             localComputeStatus={localComputeStatus}
+             onBrowse={() => void browse()}
+-            onKeyDown={onKeyDown}
+             onOpenSettings={() => setShowSettings(true, 'providers', 'welcome-provider-recovery')}
+             providers={providers}
+             textareaRef={taRef}
+--- a/src/renderer/src/components/composer/ComposerAction.tsx
++++ b/src/renderer/src/components/composer/ComposerAction.tsx
+@@ -1,6 +1,9 @@
+ import { ArrowUp, Square } from 'lucide-react'
+ import { EGButton } from '../../design-system'
+ import { useT } from '../../i18n'
++import { useStore } from '../../store'
++import { desktopShortcutPlatform } from '../../desktop-keyboard'
++import { formatShortcut, shortcutFor } from '../../../../shared/desktop-shortcuts'
+ 
+ interface ActionProps {
+   surface: 'welcome' | 'composer'
+@@ -16,13 +19,15 @@
+   const label = action === 'connect' ? t('composerConnect')
+     : action === 'save' ? t('composerSaveAddition')
+       : action === 'stop' ? t('stop') : busy && surface === 'composer' ? t('composerAdding') : t('send')
++  const binding = useStore(state => shortcutFor('sendMessage', state.settings.desktopShortcuts))
++  const shortcut = !busy && action !== 'stop' && binding ? formatShortcut(binding, desktopShortcutPlatform()) : null
+   const stop = action === 'stop'
+   const text = action === 'connect' || action === 'save'
+   return <EGButton
+     className={`composer-action ${surface}-${stop ? 'stop' : 'send'}${action === 'connect' ? ' welcome-send-connect' : ''}`}
+     variant={stop ? 'secondary' : 'primary'}
+     data-composer-action={action}
+-    title={label}
++    title={shortcut ? `${label} (${shortcut})` : label}
+     aria-label={label}
+     aria-busy={busy || undefined}
+     loading={busy}
+--- /dev/null
++++ b/src/renderer/src/components/composer/ComposerSurface.tsx
+@@ -0,0 +1,29 @@
++import type { ReactNode } from 'react'
++import { ChevronDown } from 'lucide-react'
++import './desktop-composer.css'
++
++type SurfaceProps = {
++  surface: 'welcome' | 'composer'
++  children: ReactNode
++}
++
++/** Keep the draft, its toolbar and the model label identical across both task entry points. */
++export function ComposerSurface({ surface, children }: SurfaceProps): React.JSX.Element {
++  return (
++    <div className={`composer-surface ${surface === 'welcome' ? 'welcome-composer' : 'composer-row'}`}>
++      {children}
++    </div>
++  )
++}
++
++export function ComposerToolbar({ surface, children }: SurfaceProps): React.JSX.Element {
++  return (
++    <div className={`composer-toolbar ${surface === 'welcome' ? 'welcome-composer-bar' : 'composer-controls'}`}>
++      {children}
++    </div>
++  )
++}
++
++export function ComposerModelLabel({ label }: { label: string }): React.JSX.Element {
++  return <><span>{label}</span><ChevronDown size={14} aria-hidden="true" /></>
++}
+--- a/src/renderer/src/components/composer/SessionFollowUpSelect.tsx
++++ b/src/renderer/src/components/composer/SessionFollowUpSelect.tsx
+@@ -10,5 +10,5 @@
+       <option value="pause_and_apply">{zh ? '安全暂停后应用' : 'Pause safely and apply'}</option>
+       <option value="manual">{zh ? '保存后手动继续' : 'Save for manual continuation'}</option>
+     </EGSelect>
+-  return labelledByRow ? select : <label className="composer-follow-up-choice">{zh ? '运行中追问' : 'Follow-ups while running'}{select}</label>
++  return labelledByRow ? select : <label className="composer-follow-up-choice"><span>{zh ? '运行中追问' : 'Follow-ups while running'}</span>{select}</label>
+ }
+--- a/src/renderer/src/components/composer/SessionModelPicker.tsx
++++ b/src/renderer/src/components/composer/SessionModelPicker.tsx
+@@ -1,5 +1,6 @@
+ import { EGButton } from '../../design-system'
+-import { useEffect, useRef, useState } from 'react'
++import { useEffect, useLayoutEffect, useRef, useState } from 'react'
++import { useKeyLayer } from '../../hooks/use-focus-trap'
+ import { useStore } from '../../store'
+ import { routingFormTarget, sessionRoutingForm, sessionRoutingLabel } from './session-routing-form'
+ import SessionRoutingFields from './SessionRoutingFields'
+@@ -20,6 +21,23 @@
+   const [error, setError] = useState('')
+   const [control, setControl] = useState(() => sessionRoutingForm(meta))
+   const [notice, setNotice] = useState('')
++  const panel = useRef<HTMLDivElement>(null)
++  const opener = useRef<HTMLElement | null>(null)
++  const [focused, setFocused] = useState(false)
++  useLayoutEffect(() => {
++    if (panel.current?.contains(document.activeElement)) return
++    const focusedElement = document.activeElement
++    opener.current = focusedElement instanceof HTMLElement && focusedElement !== document.body
++      ? focusedElement
++      : panel.current?.closest('.chat')?.querySelector<HTMLElement>('.composer-model-trigger') ?? null
++    panel.current?.focus({ preventScroll: true })
++  }, [])
++  const dismiss = (): void => {
++    onClose()
++    if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
++  }
++  // An inline panel must not consume Esc in the draft or in a later dialog.
++  useKeyLayer({ active: focused, onEsc: dismiss })
+   const inFlight = useRef(false)
+   const mounted = useRef(true)
+   // Meta events clone routingControl even when only progress/cost changes.
+@@ -61,7 +79,10 @@
+       }
+     }
+   }
+-  return <div className="composer-pending-inputs session-routing-picker" data-session-model-picker={sessionId}>
++  return <div className="composer-pending-inputs session-routing-picker" data-session-model-picker={sessionId}
++    ref={panel} role="region" tabIndex={-1} aria-label={zh ? '模型与路由' : 'Models & routing'}
++    onFocus={() => setFocused(true)}
++    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
+     <div className="session-routing-heading">
+       <div>
+         <strong>{zh ? '模型与路由' : 'Models & routing'}</strong>
+@@ -94,6 +115,6 @@
+     <EGButton variant="primary" type="button" className="btn btn-primary" disabled={busy || running || !meta ||
+       (JSON.stringify(control) === JSON.stringify(sessionRoutingForm(meta)) && meta.modelChange?.state !== 'prepared')} onClick={() => void apply()}>
+       {busy ? (zh ? '保存交接中…' : 'Saving handoff…') : (zh ? '应用到后续对话' : 'Apply to subsequent turns')}</EGButton>
+-    <EGButton variant="secondary" type="button" className="btn" onClick={onClose}>{zh ? '收起' : 'Dismiss'}</EGButton>
++    <EGButton variant="secondary" type="button" className="btn" onClick={dismiss}>{zh ? '收起' : 'Dismiss'}</EGButton>
+   </div>
+ }
+--- a/src/renderer/src/components/composer/desktop-composer.css
++++ b/src/renderer/src/components/composer/desktop-composer.css
+@@ -1,7 +1,7 @@
+ /* Both entry points use the same control rail, native textarea semantics and touch targets. */
+ .chat .composer {
+   flex: none;
+-  padding: 0 clamp(10px, 2vw, 24px) 12px;
++  padding: 0 var(--eg-conversation-gutter) 14px;
+   min-width: 0;
+   gap: 6px;
+ }
+@@ -9,7 +9,7 @@
+   left: 50%;
+   right: auto;
+   transform: translateX(-50%);
+-  width: min(748px, calc(100% - 24px));
++  width: min(var(--eg-conversation-width), calc(100% - 2 * var(--eg-conversation-gutter)));
+   max-height: min(36dvh, 300px);
+ }
+ .composer .slash-popup { container-type: inline-size; }
+@@ -39,49 +39,109 @@
+   display: grid;
+   grid-template-columns: minmax(0, 1fr);
+   gap: 6px;
+-  width: min(748px, 100%);
++  width: min(var(--eg-conversation-width), 100%);
+   margin-inline: auto;
+   max-height: min(20vh, 180px);
+   overflow: auto;
+   overflow-wrap: anywhere;
+ }
+ .composer-extras:empty { display: none; }
+-.composer-extras .document-attachment-item { grid-template-columns: 32px minmax(0, 1fr) auto; }
++.composer-draft-tools {
++  display: flex;
++  align-items: flex-start;
++  flex-wrap: wrap;
++  gap: 6px;
++  min-width: 0;
++  container-type: inline-size;
++}
++.composer-draft-tools :is(.image-attachment-tray, .document-attachment-tray) {
++  flex: 1 1 218px;
++  gap: 6px;
++}
++.composer-draft-tools .composer-follow-up-choice {
++  flex: 0 1 auto;
++  min-width: 0;
++  margin: 0 0 0 auto;
++  flex-wrap: wrap;
++  color: var(--text-dim);
++}
++.composer-draft-tools .composer-follow-up-choice select { max-width: 100%; }
+ .composer-extras .image-attachment-item {
+-  grid-template-columns: 42px minmax(0, 1fr);
+   grid-auto-flow: column;
+   grid-auto-columns: max-content;
+   width: min(260px, 100%);
+ }
+ .composer-extras .image-attachment-ocr { padding-inline: var(--eg-s2); }
+-.composer-extras .composer-follow-up-choice { flex-wrap: wrap; }
+-.composer-extras .composer-follow-up-choice select { max-width: 100%; }
+-.composer .composer-row, .welcome-simple-shell .welcome-composer {
++.composer-draft-tools :is(.document-attachment-item, .image-attachment-item) {
++  padding: 3px 5px;
++  grid-template-columns: 28px minmax(0, 1fr) auto;
++  gap: 5px;
++}
++.composer-draft-tools :is(.image-attachment-thumbnail, .document-attachment-icon) { width: 28px; height: 28px; }
++.composer-draft-tools .document-attachment-sensitive { color: var(--eg-error-text); }
++@container (width < 420px) {
++  .composer-draft-tools .composer-follow-up-choice > span { display: none; }
++}
++@media (max-height: 620px) {
++  .composer-draft-tools :is(.document-attachment-details, .image-attachment-details) {
++    display: flex;
++    align-items: center;
++    gap: 5px;
++  }
++  .composer-draft-tools :is(.document-attachment-meta, .image-attachment-size) { flex: none; }
++}
++.composer-warning {
++  width: min(var(--eg-conversation-width), 100%);
++  margin-inline: auto;
++  max-height: clamp(48px, 12dvh, 112px);
++  overflow: auto;
++  overflow-wrap: anywhere;
++}
++.composer-warning .outbound-context-preview {
++  width: 100%;
++  padding: var(--eg-s1) var(--eg-s2);
++  font-size: var(--eg-fs-sm);
++  line-height: 1.35;
++  border-radius: var(--eg-r-md);
++  color: var(--text-dim);
++}
++.composer-warning .composer-block-reason, .composer-warning .composer-error {
++  color: var(--eg-error-text);
++}
++.composer-warning .composer-block-reason { flex-basis: 100%; }
++.composer-warning .outbound-context-preview-blocked {
++  background: var(--eg-error-soft);
++  border-color: color-mix(in srgb, var(--eg-error) 28%, transparent);
++}
++.composer .composer-surface, .welcome-simple-shell .composer-surface {
+   position: relative;
++  min-width: 0;
+   display: flex;
+   flex-direction: column;
+   align-items: stretch;
+-  width: min(748px, 100%);
++  width: min(var(--eg-conversation-width), 100%);
+   margin: 0 auto;
+-  gap: 8px;
+-  padding: 14px 12px 10px;
+-  border-radius: 18px;
++  gap: var(--eg-s2);
++  padding: 12px 10px 9px;
++  border-radius: var(--eg-r-dialog);
+   border: 1px solid color-mix(in srgb, var(--text) 17%, transparent);
+   background: var(--bg-raised);
+-  box-shadow: var(--eg-shadow-sm);
++  box-shadow: 0 2px 6px rgb(0 0 0 / 4%);
+   container-type: inline-size;
+-}
+-.composer .composer-row:focus-within, .welcome-simple-shell .welcome-composer:focus-within {
+-  border-color: color-mix(in srgb, var(--text) 40%, transparent);
+-  box-shadow: var(--eg-shadow-sm);
+-}
+-.composer .composer-input.eg-textarea, .welcome-simple-shell .welcome-composer-input.eg-textarea {
++  transition: border-color 140ms ease, box-shadow 140ms ease;
++}
++[data-theme='light'] .composer-surface { background: var(--eg-bg-raised); }
++.composer-surface:focus-within {
++  border-color: color-mix(in srgb, var(--text) 32%, transparent);
++  box-shadow: 0 1px 5px rgb(0 0 0 / 6%), 0 0 0 2px color-mix(in srgb, var(--text) 5%, transparent);
++}
++.composer-surface .eg-textarea[data-composer-autosize] {
+   flex: none;
+   width: 100%;
+-  min-height: 42px;
++  min-height: 1lh;
+   max-height: min(36vh, 330px);
+   resize: none;
+-  padding: 0 4px;
++  padding: 0 6px;
+   border: 0;
+   border-radius: 0;
+   outline: none;
+@@ -90,7 +150,11 @@
+   box-shadow: none;
+   font: 15px/1.55 var(--sans);
+ }
+-.welcome-simple-shell .welcome-composer-input.eg-textarea { min-height: 62px; }
++.composer-surface .eg-textarea::placeholder { color: var(--eg-text-dim); }
++[data-density='compact'] .composer-surface { padding-block: 9px 7px; gap: var(--eg-s1); }
++@media (forced-colors: active) {
++  .composer-surface:focus-within { outline: 2px solid Highlight; }
++}
+ .composer-toolbar {
+   --composer-size: var(--eg-h-md);
+   display: flex;
+@@ -240,19 +304,17 @@
+     padding-inline: 8px;
+     gap: 4px;
+   }
+-  /* A placeholder does not enlarge the textarea value measured by the autosizer. */
+-  .composer .composer-input.eg-textarea:placeholder-shown { min-height: 2lh; }
++  .composer-surface:has([data-composer-action="stop"]) .composer-input:placeholder-shown { min-height: 2lh; }
+ }
+ @container (width < 360px) {
+   .composer-toolbar:has([data-composer-action="save"]) { --composer-size: min(30px, var(--eg-h-md)); }
+ }
+ @container (width < 280px) {
+-  .composer .composer-input.eg-textarea:placeholder-shown { min-height: 3lh; }
++  .composer-surface:has([data-composer-action="stop"]) .composer-input:placeholder-shown { min-height: 3lh; }
+ }
+ @container (width < 290px) {
+   .composer-toolbar { flex-wrap: wrap; }
+   .composer-toolbar .composer-model-trigger { min-width: 67px; }
+-  .composer-toolbar:not(:has([data-composer-action="save"])) .composer-action:last-child { margin-left: auto; }
+ }
+ @media (pointer: coarse) {
+   .composer-toolbar, .composer-toolbar:has([data-composer-action="save"]) { --composer-size: 44px; flex-wrap: wrap; }
+@@ -272,7 +334,7 @@
+   }
+ }
+ @media (max-height: 580px) {
+-  .composer .composer-input.eg-textarea { max-height: 18vh; min-height: 34px; }
++  .composer-surface .eg-textarea[data-composer-autosize] { max-height: 18dvh; }
+   .chat .composer { padding-bottom: 6px; }
+-  .composer .composer-row { gap: 4px; padding: 10px 8px 8px; }
+-}
++  .composer .composer-surface, .welcome-simple-shell .composer-surface { gap: var(--eg-s1); padding: 8px; }
++}
+--- a/src/renderer/src/components/conversation-find.css
++++ b/src/renderer/src/components/conversation-find.css
+@@ -3,7 +3,7 @@
+ .conversation-find-controls .eg-input-native { flex: 1; min-width: 0; font-size: var(--eg-fs-md); }
+ .conversation-find-controls .eg-btn--icon { flex: none; }
+ .conversation-find-count { flex-shrink: 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+-.conversation-find-excerpt { max-height: 3.2em; overflow: hidden; overflow-wrap: anywhere; margin: 6px 0 2px 21px; font-size: 11px; line-height: 1.5; color: var(--text-dim); white-space: pre-wrap; }
++.conversation-find-excerpt { max-height: 3em; overflow: hidden; overflow-wrap: anywhere; margin: 6px 0 2px 21px; font-size: 11px; line-height: 1.5; color: var(--text-dim); white-space: normal; }
+ .conversation-find-excerpt mark { background: var(--accent-soft); color: var(--text); font-weight: 600; border-radius: 2px; }
+ .chat-message-row { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; }
+ .chat-find-selected { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 6px; }
+--- a/src/renderer/src/components/conversation-find.tsx
++++ b/src/renderer/src/components/conversation-find.tsx
+@@ -1,5 +1,5 @@
+ import { EGActionIcon, EGButton, EGInput } from '../design-system'
+-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
++import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+ import { ChevronDown, ChevronUp, Search } from 'lucide-react'
+ import type { ChatItem } from '../store'
+ import { useStore } from '../store'
+@@ -95,10 +95,25 @@
+     setRevision((value) => value + 1)
+   }
+   return { open, show, close, query, changeQuery, inputRef, openerRef, index, selected, count: matches.length, move,
+-    reveal: selected ? { itemId: selected.itemId, revision } : undefined }
++    reveal: selected ? { itemId: selected.itemId, revision, match: selected.match } : undefined }
+ }
+ 
+ export function ConversationFindBar({ find, zh }: { find: ReturnType<typeof useConversationFind>; zh: boolean }): React.JSX.Element | null {
++  const mark = useRef<HTMLElement>(null)
++  useLayoutEffect(() => {
++    const hit = mark.current
++    const excerpt = hit?.parentElement
++    if (!hit || !excerpt) return
++    // Keep the match in the two-line preview without scrolling the conversation.
++    const align = (): void => {
++      const line = hit.getClientRects()[0]
++      if (line) excerpt.scrollTop += line.top - excerpt.getBoundingClientRect().top - 2
++    }
++    align()
++    const observer = new ResizeObserver(align)
++    observer.observe(excerpt)
++    return () => observer.disconnect()
++  }, [find.selected])
+   if (!find.open) return null
+   return <section className="conversation-find" role="search" aria-label={zh ? '在当前对话中查找' : 'Find in this conversation'}>
+     <div className="conversation-find-controls">
+@@ -117,13 +132,50 @@
+       <EGButton variant="text" size="sm" icon={<ChevronDown size={16} />} type="button" className="icon-btn" disabled={!find.count} aria-label={zh ? '下一条匹配消息' : 'Next matching message'} title="Enter" onClick={() => find.move(1)} />
+       <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />} type="button" aria-label={zh ? '关闭对话查找' : 'Close conversation search'} onClick={find.close} />
+     </div>
+-    {find.selected && <div className="conversation-find-excerpt">{find.selected.before}<mark>{find.selected.match}</mark>{find.selected.after}</div>}
++    {find.selected && <div className="conversation-find-excerpt">{find.selected.before}<mark ref={mark}>{find.selected.match}</mark>{find.selected.after}</div>}
+     {find.query.trim() && !find.count && <div className="conversation-find-excerpt">{zh ? '当前对话中没有匹配的消息。' : 'No matching messages in this conversation.'}</div>}
+   </section>
+ }
+ 
+-export function revealConversationMessage(scroll: HTMLDivElement, node: HTMLElement): void {
++/** Find the first visible occurrence in the same public message fields searched above.
++ * A highlighted code token may span several text nodes. Never expand private details. */
++function renderedMatch(node: HTMLElement, match: string): Range | undefined {
++  const fields = '.msg-user-text, .task-instructions[open] > div, .assistant-text, .notice, .turn-result-text'
++  for (const field of node.querySelectorAll(fields)) {
++    let start = (field.textContent ?? '').indexOf(match)
++    if (start < 0) continue
++    let end = start + match.length
++    const range = document.createRange()
++    const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT)
++    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
++      const length = text.nodeValue?.length ?? 0
++      if (start >= 0 && start < length) range.setStart(text, start)
++      if (end <= length) {
++        range.setEnd(text, end)
++        return range
++      }
++      start -= length
++      end -= length
++    }
++  }
++}
++
++export function revealConversationMessage(scroll: HTMLDivElement, node: HTMLElement, match?: string): void {
+   const viewport = scroll.getBoundingClientRect()
+   const row = node.getBoundingClientRect()
+-  scroll.scrollTop += row.top - viewport.top - Math.max(24, (viewport.height - row.height) / 2)
++  const tall = row.height > viewport.height - 48
++  const range = match && (tall || node.querySelector('pre, table')) ? renderedMatch(node, match) : undefined
++  const hit = range?.getClientRects()[0]
++  if (range && hit) {
++    for (let el = range.startContainer.parentElement; el && el !== node; el = el.parentElement) {
++      if (el.scrollWidth <= el.clientWidth || !el.matches('pre, pre code, .markdown-table-scroll')) continue
++      const box = el.getBoundingClientRect()
++      if (hit.left < box.left || hit.right > box.right) {
++        el.scrollLeft += hit.left - box.left - Math.max(0, (el.clientWidth - hit.width) / 2)
++        break
++      }
++    }
++  }
++  const target = tall && hit ? hit : row
++  scroll.scrollTop += target.top - viewport.top - Math.max(24, (viewport.height - target.height) / 2)
+ }
+--- a/src/renderer/src/components/conversation-layout.css
++++ b/src/renderer/src/components/conversation-layout.css
+@@ -52,7 +52,31 @@
+   background: var(--border);
+ }
+ .modern-workbench .chat .chat-scroll { flex: 1 1 0%; min-height: 0; overflow-y: auto; }
+-.modern-workbench .chat .chat-inner { width: min(792px, 100%); padding: 20px 22px; }
++.modern-workbench .chat .chat-inner {
++  width: min(calc(var(--eg-conversation-width) + 2 * var(--eg-conversation-gutter)), 100%);
++  max-width: none;
++  padding: 22px var(--eg-conversation-gutter) 16px;
++}
++.chat .msg-user {
++  display: flex;
++  flex-direction: column;
++  align-items: flex-end;
++  min-width: 0;
++}
++.chat .msg-user-body {
++  min-width: 0;
++  max-width: 100%;
++  padding: 9px 14px;
++  border-radius: var(--eg-r-dialog);
++  background: var(--bg-input);
++  overflow-wrap: anywhere;
++}
++.chat-density-compact .msg-user-body { padding: 7px 12px; border-radius: var(--eg-r-card); }
++.chat .msg-user-body:has(.message-edit), .chat .message-edit { width: 100%; }
++.chat .msg-user .message-actions { max-width: 100%; margin-bottom: -8px; }
++.chat .msg-assistant { min-width: 0; gap: var(--eg-s2); }
++.chat .msg-assistant .assistant-text { line-height: 1.7; overflow-wrap: anywhere; }
++.chat .msg-assistant .message-actions:empty { display: none; }
+ .chat .eg-btn.message-action-button { flex-basis: var(--eg-h-sm); }
+ .chat .message-edit-input.eg-textarea { min-height: 82px; font-size: var(--chat-message-font); }
+ .chat .rewind-trigger.eg-btn { gap: var(--eg-s1); color: var(--eg-text-dim); }
+@@ -65,14 +89,30 @@
+ @media (hover: none) {
+   .chat .message-actions, .chat .rewind-trigger { opacity: 1; }
+ }
+-.modern-workbench .chat .workbench-runtime-info {
+-  width: min(792px, 100%);
+-  padding: 0 22px 4px;
+-  font-size: 12px;
+-  color: var(--text-dim);
+-  max-height: 18vh;
++.chat .workbench-runtime-info {
++  display: flex;
++  align-items: flex-start;
++  width: min(var(--eg-conversation-width), calc(100% - 2 * var(--eg-conversation-gutter)));
++  margin: 0 auto var(--eg-s2);
++  padding: var(--eg-s1) var(--eg-s2);
++  background: var(--bg-raised);
++  border-radius: var(--eg-r-md);
++}
++.chat .workbench-runtime-info:focus-visible { outline: 2px solid var(--accent); }
++.chat .workbench-runtime-info .status-bar {
++  flex: 1 1 auto;
++  width: 100%;
++  min-width: 0;
++  max-height: 16dvh;
+   overflow: auto;
+-}
++  padding: var(--eg-s1);
++  flex-wrap: wrap;
++  gap: var(--eg-s1) var(--eg-s2);
++  background: transparent;
++  font-size: var(--eg-fs-sm);
++}
++.chat .workbench-runtime-info .status-item { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
++.chat .workbench-runtime-info > .eg-btn { flex: none; }
+ .chat .task-instructions, .chat .task-process, .chat .turn-result:not(.turn-result-error) {
+   color: var(--text-dim);
+   font-size: 12px;
+@@ -95,36 +135,72 @@
+   font-size: 12px;
+   color: var(--eg-text-dim);
+ }
+-.chat .msg-user:has(.task-instructions) { padding-block: 10px; }
+ .chat .task-process summary { color: var(--eg-text-dim); }
+-.chat .permission-bar { --queue-height: min(230px, 32vh); container-type: inline-size; min-height: 72px; max-height: var(--queue-height); }
+-/* Let the card wrap in the available chat width. */
+-.chat .permission-card { flex: none; flex-wrap: wrap; row-gap: var(--eg-s2); }
+-.chat .permission-info { flex: 1 1 240px; overflow-wrap: anywhere; }
++/* Reserve room for decisions even when the tool input is very long. */
++.chat .permission-bar {
++  --queue-height: clamp(150px, 30dvh, 216px);
++  container-type: inline-size;
++  flex: none;
++  max-height: var(--queue-height);
++  padding: 6px var(--eg-conversation-gutter);
++  margin-bottom: var(--eg-s1);
++  border: 0;
++  background: transparent;
++}
++.chat .permission-card {
++  width: min(var(--eg-conversation-width), 100%);
++  margin-inline: auto;
++  max-height: calc(var(--queue-height) - 12px);
++  flex: none;
++  gap: var(--eg-s2);
++  padding: var(--eg-s2) 10px;
++  align-items: stretch;
++}
++.chat .permission-info { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
++.chat .permission-detail { max-height: none; overflow: visible; }
+ .chat .permission-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ .chat .permission-reason { color: var(--eg-text-dim); margin-top: var(--eg-s1); }
+-.chat .permission-actions { flex-wrap: wrap; gap: 6px; max-width: 100%; }
++.chat .permission-actions { align-items: center; align-content: center; flex-wrap: wrap; gap: 6px; max-width: 52%; }
+ .chat .permission-actions .eg-btn { height: auto; min-height: var(--eg-h-md); padding-block: var(--eg-s1); font-weight: var(--eg-fw-medium); }
+ .chat .permission-actions .eg-btn__label { white-space: normal; }
+ .chat .permission-actions .btn { white-space: normal; overflow-wrap: anywhere; }
+ .chat .permission-reason[role='status'] { color: var(--eg-text); font-weight: var(--eg-fw-medium); }
+ .chat .permission-actions .eg-btn:is(.btn-primary, .btn-ghost) { background: var(--bg-card); color: var(--text); border-color: var(--border); }
+ .chat .permission-actions .eg-btn:hover:not(:disabled) { background: var(--eg-bg-hover); border-color: var(--eg-text-faint); }
+-@container (max-width: 400px) {
+-  /* Reserve a stable action row outside the scrolling details, even when status changes. */
+-  .chat .permission-card { flex-flow: column nowrap; align-items: stretch; height: max(138px, calc(var(--queue-height) - 21px)); padding: 8px 10px; }
+-  .chat .permission-info { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+-  .chat .permission-detail { max-height: none; overflow: visible; }
+-}
+-.chat > .session-routing-picker { max-height: 34vh; }
++@container (width < 660px) {
++  .chat .permission-card { flex-direction: column; gap: 5px; padding: 6px 8px; }
++  .chat .permission-actions { max-width: 100%; gap: var(--eg-s1); }
++  .chat .permission-actions .eg-btn { padding-inline: var(--eg-s2); }
++}
++.chat > .session-routing-picker {
++  width: min(var(--eg-conversation-width), calc(100% - 2 * var(--eg-conversation-gutter)));
++  margin-inline: auto;
++  max-height: 34dvh;
++  flex-shrink: 1;
++  min-height: min(72px, 14dvh);
++}
++.chat .session-routing-picker:focus-visible { outline: var(--eg-row-focus); outline-offset: -2px; }
+ .chat .memory-suggestion-bar { min-height: 0; max-height: 18vh; overflow: auto; }
+ @media (max-width: 680px) {
+-  .modern-workbench .chat .chat-inner, .modern-workbench .chat .workbench-runtime-info { padding-inline: 12px; }
+   #desktop-task-header .workbench-task-title-row { gap: 5px; }
+   #desktop-task-header .chat-header { padding: 4px 0; gap: 2px; }
+   #desktop-task-header .chat-header .chat-controls { gap: 0; }
+ }
++.chat:has(.permission-bar) .composer-extras { max-height: clamp(40px, 10dvh, 96px); }
++.chat:has(.permission-bar) .composer .composer-input.eg-textarea { max-height: 13dvh; }
+ @media (max-height: 620px) {
+-  .chat:has(.permission-bar) .composer-extras { max-height: 12vh; }
+-  .chat:has(.permission-bar) .composer .composer-input.eg-textarea { max-height: 11vh; }
+-}
++  .chat:has(.permission-bar) .composer { gap: 4px; }
++  .chat:has(.permission-bar) .composer .composer-input.eg-textarea { max-height: 10dvh; }
++  .chat:has(.permission-bar) .composer-extras { max-height: 40px; }
++  .chat:has(.permission-bar) .composer-warning { max-height: 48px; }
++}
++@media (max-height: 460px) {
++  .chat .permission-bar { --queue-height: 126px; padding-block: 2px; }
++  .chat .permission-card { max-height: calc(var(--queue-height) - 4px); }
++  .chat:has(.permission-bar) .composer .composer-input.eg-textarea:not(:placeholder-shown) { max-height: 1lh; }
++}
++@media (max-height: 390px) and (min-width: 520px) {
++  .chat .permission-bar { --queue-height: 104px; }
++  .chat .permission-card { padding-block: 4px; }
++  .chat:has(.permission-bar) .composer { gap: 2px; padding-bottom: 2px; }
++}
+--- /dev/null
++++ b/src/renderer/src/components/markdown-table.css
+@@ -0,0 +1,21 @@
++.markdown-table-scroll {
++  max-width: 100%;
++  margin: 10px 0;
++  overflow-x: auto;
++}
++
++.markdown-table-scroll:focus-visible {
++  outline: var(--eg-row-focus);
++  outline-offset: 2px;
++}
++
++.markdown .markdown-table-scroll > table {
++  width: max-content;
++  margin: 0;
++}
++
++.markdown-table-scroll :is(th, td) {
++  max-width: min(36ch, 70vw);
++  word-break: normal;
++  overflow-wrap: anywhere;
++}
+--- /dev/null
++++ b/src/renderer/src/components/menu-navigation.ts
+@@ -0,0 +1,14 @@
++export function moveMenuFocus(event: React.KeyboardEvent<HTMLDivElement>): void {
++  if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
++  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled'))
++  if (!buttons.length) return
++  const index = buttons.findIndex((button) => button === document.activeElement)
++  let next: number
++  if (event.key === 'Home') next = 0
++  else if (event.key === 'End') next = buttons.length - 1
++  else if (event.key === 'ArrowDown') next = (index + 1) % buttons.length
++  else if (event.key === 'ArrowUp') next = (index + buttons.length - 1) % buttons.length
++  else return
++  event.preventDefault()
++  buttons[next].focus()
++}
+--- a/src/renderer/src/components/useAutosizeTextarea.ts
++++ b/src/renderer/src/components/useAutosizeTextarea.ts
+@@ -12,13 +12,14 @@
+   const minHeight = options.minHeight ?? 36
+   const viewportLimit = Math.max(240, Math.min(460, window.innerHeight * 0.5))
+   const cssMax = Number.parseFloat(window.getComputedStyle(element).maxHeight)
+-  const maxHeight = Math.max(minHeight, Math.min(options.maxHeight ?? viewportLimit, cssMax || Infinity))
++  const maxHeight = Math.min(Math.max(minHeight, options.maxHeight ?? viewportLimit), cssMax || Infinity)
+ 
+   element.style.height = '0px'
+-  const contentHeight = Math.max(minHeight, Math.ceil(element.scrollHeight))
+-  const nextHeight = Math.min(contentHeight, maxHeight)
++  const contentHeight = element.scrollHeight
++  const nextHeight = Math.min(Math.max(minHeight, contentHeight), maxHeight)
+   element.style.height = `${nextHeight}px`
+-  element.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden'
++  // The CSS minimum (one line) can win over max-height in a very short window.
++  element.style.overflowY = contentHeight > element.clientHeight ? 'auto' : 'hidden'
+ }
+ 
+ export function useAutosizeTextarea(
+@@ -29,8 +30,19 @@
+   useLayoutEffect(() => {
+     const element = ref.current
+     if (!element) return
+-    const resize = (): void => resizeAutosizeTextarea(element, options)
+-    resize()
++    resizeAutosizeTextarea(element, options)
++    // A narrower column has already rewrapped the text by the time resize fires.
++    // Remember the previous scroll position so reading or selecting text never jumps to the end.
++    const atBottom = (): boolean => element.scrollHeight - element.clientHeight - element.scrollTop <= 2
++    let following = atBottom()
++    const rememberScroll = (): void => { following = atBottom() }
++    const resize = (): void => {
++      const followCaret = following && document.activeElement === element &&
++        element.selectionStart === element.selectionEnd && element.selectionEnd === element.value.length
++      resizeAutosizeTextarea(element, options)
++      if (followCaret) element.scrollTop = element.scrollHeight
++      rememberScroll()
++    }
+     // Side panels can resize the text column without a window resize.
+     let width = element.clientWidth
+     const observer = new ResizeObserver(() => {
+@@ -39,9 +51,11 @@
+       resize()
+     })
+     observer.observe(element)
++    element.addEventListener('scroll', rememberScroll)
+     window.addEventListener('resize', resize)
+     return () => {
+       observer.disconnect()
++      element.removeEventListener('scroll', rememberScroll)
+       window.removeEventListener('resize', resize)
+     }
+   }, [options.maxHeight, options.minHeight, ref, value])
+--- a/src/renderer/src/components/welcome-simple.css
++++ b/src/renderer/src/components/welcome-simple.css
+@@ -10,22 +10,22 @@
+   justify-content: safe center;
+   height: auto;
+   min-height: 100%;
+-  padding: 24px clamp(12px, 4vw, 44px) clamp(40px, 15vh, 130px);
++  padding: 24px var(--eg-conversation-gutter) clamp(44px, 13vh, 116px);
+ }
+ .welcome-simple-shell .welcome-hero-inner {
+   position: static;
+   transform: none;
+   flex: none;
+-  width: min(748px, 100%);
+-  gap: 24px;
++  width: min(var(--eg-conversation-width), 100%);
++  gap: 20px;
+ }
+ .welcome-simple-shell .welcome-ask {
+   margin: 0;
+   color: var(--text);
+-  font-size: clamp(23px, 2.25vw, 31px);
++  font-size: clamp(22px, 2vw, 28px);
+   line-height: 1.35;
+-  font-weight: 600;
+-  letter-spacing: -.03em;
++  font-weight: 500;
++  letter-spacing: -.015em;
+   text-align: center;
+ }
+ .welcome-simple-shell .welcome-compose-dock {
+@@ -37,7 +37,9 @@
+ .welcome-composer-bar { position: relative; }
+ .welcome-model-picker {
+   display: flex;
+-  flex: 1 1 auto;
++  flex: 0 1 auto;
++  max-width: 48%;
++  margin-inline-start: auto;
+   align-items: center;
+   min-width: 0;
+   gap: 5px;
+@@ -45,11 +47,11 @@
+ .welcome-model-menu, .welcome-model-menu > summary span { min-width: 0; }
+ .welcome-model-options {
+   position: absolute;
+-  left: 0;
++  right: 0;
+   bottom: calc(100% + 8px);
+   z-index: 25;
+   width: min(300px, 100%);
+-  max-height: min(42dvh, 380px);
++  max-height: min(38dvh, 380px);
+ }
+ .welcome-model-options .welcome-model-select {
+   display: block;
+@@ -69,7 +71,7 @@
+ }
+ .welcome-provider-name {
+   min-width: 0;
+-  max-width: 40%;
++  max-width: 30%;
+   white-space: nowrap;
+   text-overflow: ellipsis;
+   overflow: hidden;
+@@ -80,7 +82,9 @@
+   width: 100%;
+   margin-top: 12px;
+ }
++@container (width < 460px) {
++  .welcome-provider-name { display: none; }
++}
+ @media (max-width: 520px) {
+-  .welcome-provider-name { display: none; }
+   .welcome-simple-shell .welcome-hero-inner { gap: 16px; }
+ }
+--- a/src/renderer/src/components/workbench/modern-workbench.css
++++ b/src/renderer/src/components/workbench/modern-workbench.css
+@@ -81,12 +81,6 @@
+ .modern-workbench .workbench-workspace-kind { opacity: .65; margin-left: 3px; }
+ .modern-workbench .workbench-workspace-button:hover { color: var(--text); }
+ 
+-.modern-workbench .chat-inner {
+-  width: min(100%, 800px);
+-  max-width: 800px;
+-  margin-inline: auto;
+-  padding: 18px 32px 32px;
+-}
+ .modern-workbench .chat-scroll { overscroll-behavior: contain; }
+ .modern-workbench .task-plan-workbench { border-radius: 10px; margin-bottom: 16px; background: var(--bg-raised); }
+ .modern-workbench .first-task-recovery { flex: 0 1 auto; max-height: 30%; overflow: auto; gap: var(--eg-s2); }
+@@ -97,10 +91,6 @@
+ .modern-workbench .workbench-task-preferences { display: grid; gap: 8px; padding: 9px 10px 12px; }
+ .modern-workbench .workbench-task-preferences > span { color: var(--text-dim); font-size: 10px; }
+ 
+-.modern-workbench .workbench-runtime-info { flex: 0 0 auto; width: min(100%, 800px); padding: 0 24px; margin-inline: auto; font-size: 10px; color: var(--text-faint); }
+-.modern-workbench .workbench-runtime-info > summary { cursor: pointer; padding: 3px 0; width: fit-content; }
+-.modern-workbench .workbench-runtime-info > summary span { margin-left: 8px; color: var(--text-dim); }
+-.modern-workbench .workbench-runtime-info .status-bar { padding: 7px 0; flex-wrap: wrap; height: auto; min-height: 24px; border: 0; gap: 8px; background: transparent; }
+ 
+ .modern-workbench .workbench-side {
+   flex: 0 0 var(--workbench-side-width);
+@@ -225,7 +215,6 @@
+ .modern-workbench .terminal-input { background: transparent; border-color: var(--border-soft); }
+ 
+ @media (max-width: 1100px) {
+-  .modern-workbench .chat-inner { padding-inline: 20px; }
+   .modern-workbench.workbench-split .workbench-task-status > span:last-child { display: none; }
+   .modern-workbench .chat-header { padding-inline: 12px; gap: 8px; }
+   .modern-workbench .chat-controls { gap: 1px; }
+--- a/src/renderer/src/design-system/design-tokens.css
++++ b/src/renderer/src/design-system/design-tokens.css
+@@ -156,6 +156,8 @@
+   --eg-r-md: 8px;
+   --eg-r-card: 12px;
+   --eg-r-dialog: 16px;
++  --eg-conversation-width: 748px;
++  --eg-conversation-gutter: clamp(10px, 2vw, 22px);
+   --eg-r-pill: 999px;
+ }
+ 
+--- a/src/renderer/src/i18n.ts
++++ b/src/renderer/src/i18n.ts
+@@ -137,8 +137,8 @@
+     en: 'Current task is running. Keep drafting; send when it finishes.'
+   },
+   composerPlaceholder: {
+-    zh: '让 Agent 做点什么…(Enter 发送,Shift+Enter 换行)',
+-    en: 'Ask the Agent to do something… (Enter to send, Shift+Enter for newline)'
++    zh: '继续追问或补充要求…',
++    en: 'Ask a follow-up…'
+   },
+   send: { zh: '发送', en: 'Send' },
+   composerConnect: { zh: '连接模型', en: 'Connect model' },
+@@ -167,7 +167,7 @@
+   // 欢迎页
+   welcomeSub: { zh: '多厂商 AI 工作桌面', en: 'Multi-vendor AI work desktop' },
+   welcomeCta: { zh: '选择项目目录,开始工作', en: 'Pick a project folder to start' },
+-  welcomeAsk: { zh: '今天想完成什么？', en: 'What do you want to get done today?' },
++  welcomeAsk: { zh: '想做点什么？', en: 'What can I help with?' },
+   welcomeAskHint: { zh: '输入一句话，EastGenesis 直接开始工作。', en: 'Write one sentence and EastGenesis will get to work.' },
+   // 首次启动引导（首页）
+   onboardingTitle: { zh: '先连接一个模型，再开始工作', en: 'Connect a model to get started' },
+--- a/src/renderer/src/i18n/outboundContextTranslations.ts
++++ b/src/renderer/src/i18n/outboundContextTranslations.ts
+@@ -2,8 +2,9 @@
+   outboundLocal: { zh: '本机', en: 'Local' },
+   outboundRemote: { zh: '远程', en: 'Remote' },
+   outboundNoContext: { zh: '无上下文', en: 'No context' },
+-  outboundIdentifiedItems: { zh: '已识别 {n} 项', en: '{n} items identified' },
++  outboundBlockedLabel: { zh: '已阻止外发', en: 'Sending blocked' },
++  outboundIdentifiedItems: { zh: '已识别 {n} 项', en: 'Identified · {n}' },
+   outboundPartialScope: { zh: '部分范围', en: 'Partial scope' },
+-  outboundExcludedItems: { zh: '已排除 {n} 项', en: '{n} items excluded' },
++  outboundExcludedItems: { zh: '已排除 {n} 项', en: 'Excluded · {n}' },
+   outboundFailoverRestricted: { zh: '跨厂商切换受限', en: 'Cross-provider failover restricted' }
+ }
+--- a/src/renderer/src/styles.css
++++ b/src/renderer/src/styles.css
+@@ -2061,46 +2061,6 @@
+   color: var(--text);
+ }
+ 
+-.welcome-composer {
+-  width: 100%;
+-  border: 1px solid var(--border);
+-  border-radius: 8px;
+-  background: var(--bg-raised);
+-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.05);
+-  padding: 7px 10px 8px;
+-  transition: border-color 140ms ease, box-shadow 140ms ease;
+-}
+-
+-.welcome-composer:focus-within {
+-  border-color: var(--text-faint);
+-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), 0 1px 5px rgba(0, 0, 0, 0.06);
+-}
+-
+-.welcome-composer-input {
+-  width: 100%;
+-  min-height: 36px;
+-  padding: 6px 2px 0;
+-  border: none;
+-  background: none;
+-  color: var(--text);
+-  resize: none;
+-  outline: none;
+-  font-size: 14px;
+-  line-height: 1.5;
+-  font-family: inherit;
+-  max-height: min(50vh, 460px);
+-  overflow-y: hidden;
+-  box-sizing: border-box;
+-}
+-
+-.welcome-composer-bar {
+-  display: flex;
+-  align-items: center;
+-  gap: 7px;
+-  margin-top: 2px;
+-  flex-wrap: wrap;
+-}
+-
+ .welcome-chip {
+   padding: 5px 12px;
+   border: 1px solid var(--border);
+@@ -2797,15 +2757,6 @@
+   position: relative;
+   align-self: flex-end;
+   max-width: 85%;
+-  background: var(--accent-soft);
+-  border: 1px solid var(--border);
+-  border-radius: 14px 14px 4px 14px;
+-  padding: 10px 14px;
+-}
+-
+-.chat-density-compact .msg-user {
+-  padding: 7px 10px;
+-  border-radius: 10px 10px 4px 10px;
+ }
+ 
+ .msg-user-head {
+@@ -5731,26 +5682,6 @@
+ 
+ .composer-drag-active {
+   box-shadow: inset 0 0 0 2px var(--accent);
+-}
+-
+-.composer-row {
+-  display: flex;
+-  gap: 10px;
+-  align-items: flex-end;
+-  min-width: 0;
+-  width: min(calc(900px * var(--chat-scale, 1)), 100%);
+-  margin: 0 auto;
+-  padding: 8px 8px 8px 14px;
+-  border: 1px solid var(--border);
+-  border-radius: 14px;
+-  background: var(--bg-raised);
+-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.14);
+-  transition: border-color 140ms ease, box-shadow 140ms ease;
+-}
+-
+-.composer-row:focus-within {
+-  border-color: var(--text-faint);
+-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 1px 5px rgba(0, 0, 0, 0.08);
+ }
+ 
+ .composer-error {
+@@ -6000,53 +5931,8 @@
+   font-size: var(--eg-fs-sm);
+ }
+ 
+-.composer-input {
+-  flex: 1;
+-  resize: none;
+-  min-height: 36px;
+-  padding: 8px 0;
+-  border: 0;
+-  border-radius: 0;
+-  background: transparent;
+-  outline: none;
+-  max-height: min(50vh, 460px);
+-  overflow-y: hidden;
+-  box-sizing: border-box;
+-  line-height: 1.5;
+-}
+-
+-.composer-input:focus {
+-  border-color: transparent;
+-}
+-
+ .composer-file-input {
+   display: none;
+-}
+-
+-.composer-attach {
+-  width: 34px;
+-  height: 34px;
+-  flex: 0 0 34px;
+-  display: grid;
+-  place-content: center;
+-  padding: 0;
+-  border: 1px solid transparent;
+-  border-radius: 50%;
+-  background: transparent;
+-  color: var(--text-dim);
+-  cursor: pointer;
+-}
+-
+-.composer-attach:hover:not(:disabled),
+-.composer-attach:focus-visible {
+-  border-color: var(--border);
+-  background: var(--accent-soft);
+-  color: var(--text);
+-}
+-
+-.composer-attach:disabled {
+-  opacity: 0.42;
+-  cursor: default;
+ }
+ 
+ .status-bar {
+@@ -15384,18 +15270,6 @@
+     padding: 10px 12px;
+   }
+ 
+-  .composer-row {
+-    flex-direction: row;
+-    align-items: flex-end;
+-    gap: 8px;
+-  }
+-
+-  .composer-input {
+-    width: 100%;
+-    max-height: 38vh;
+-    border-radius: 10px;
+-  }
+-
+   .mention-popup,
+   .slash-popup {
+     left: 12px;
+@@ -15614,15 +15488,6 @@
+     max-width: 100%;
+   }
+ 
+-  .welcome-composer {
+-    border-radius: 8px;
+-    padding: 9px 10px 10px;
+-  }
+-
+-  .welcome-composer-bar {
+-    align-items: stretch;
+-  }
+-
+   .welcome-composer-bar .task-strategy-control {
+     width: 100%;
+   }

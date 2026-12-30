@@ -1,0 +1,60 @@
+{
+  "manifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "lanes": [
+    {
+      "lane": "choices",
+      "original": "eg4-r403-choices",
+      "retry": "eg4-r403b-choices",
+      "failed": [
+        "choice-original"
+      ],
+      "commands": 3,
+      "before": "1edfd79147469968d129c80471f5aef2f9c21ff711f7ec9f7e95f1ed570d0054",
+      "after": "9e06e8f9c5e2c93523a3fbb3f29bf250db73cc4b630ffc51f063ac922bad6687"
+    },
+    {
+      "lane": "core",
+      "original": "eg4-r403-core",
+      "retry": "eg4-r403b-core",
+      "failed": [
+        "npm:test:agent-core:required"
+      ],
+      "commands": 1,
+      "before": "4828cd348c5fd8b9f6d1728c9b76edcb15d49416d650717a786b8bb4dcb97061",
+      "after": "48aa88961af3edc79fb95fb8bb17e2919fc0e3c0d36917c9940ef0aed0fb838b"
+    },
+    {
+      "lane": "interaction",
+      "original": "eg4-r403-interaction",
+      "retry": "eg4-r403b-interaction",
+      "failed": [
+        "npm:test:agent-experience:required"
+      ],
+      "commands": 2,
+      "before": "3d0099bdce1b2418183c6ff36d89178ef688367035e01286df802066785c8fd5",
+      "after": "e5851034e1f00e60a2d088392ec77103bf8c04d1166b9399040909a95d4c3b12"
+    },
+    {
+      "lane": "original-gates",
+      "original": "eg4-r403-original-gates",
+      "retry": "eg4-r403b-original-gates",
+      "failed": [
+        "context-fidelity-loopback-required.cjs"
+      ],
+      "commands": 5,
+      "before": "03ffde250281dd72d76ee8fda4face1e280abb55db98f20cc4c5b023d69a87d9",
+      "after": "647474fcfb72c0f2ab337e69e0536c4fbc1c10bac4a8c3733e87b0fdee175408"
+    },
+    {
+      "lane": "proof",
+      "original": "eg4-r403-proof",
+      "retry": "eg4-r403b-proof",
+      "failed": [
+        "proof:original"
+      ],
+      "commands": 4,
+      "before": "2a96e3995be227b4bdbc4d8baf5121bdfab1dbdc4c18eda50921e2857d0c1f1b",
+      "after": "66dcc6e421dada9e03c7da0b5f69b1e17040e097132b6a403d9a091586ad6421"
+    }
+  ]
+}

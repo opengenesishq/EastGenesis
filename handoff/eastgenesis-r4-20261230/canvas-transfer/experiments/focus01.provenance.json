@@ -1,0 +1,26 @@
+{
+  "baseManifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "sha256": "b0a015b9f248b56ba2e7737e7d986c3af4de7b103c69e3c5137aca291109f247",
+  "files": {
+    "src/main/agent/code-edit-review.ts": {
+      "base": "916a5a95beb264a6ba961e1aa82747c89b1472ba4f90796af95819899ead1340",
+      "isolated": "a7b3a1e13774196160b1c82629686f0aab93a3fc07810134614e37400c85299e"
+    },
+    "src/main/agent/return-expression-review.ts": {
+      "base": "5c9e9950365c56c2f121cc12c51b9e928c94c5ff61439f5c8b3596f940aca1af",
+      "isolated": "6ecaa51ff7b617be556ff21670bd186655e726ff93486c1f98f763c4cad40fda"
+    },
+    "src/main/agent/verified-return-history.ts": {
+      "base": null,
+      "isolated": "1891db22500581f6ac3fd431c6c1f043449d3a2dc6d2f672fde706b6721e682d"
+    },
+    "src/main/native-tool-runtime.ts": {
+      "base": "dcc66aaf233f657b517c2fcc79eadc991ccd17fa6df8b3b2b0b2356df85f916d",
+      "isolated": "26c56a0f1a45ea7a8339a9697ed1992ada00b1c561eee3a634693cdec3fbabe1"
+    },
+    "src/main/openaiEngine.ts": {
+      "base": "a8f79a1969ab78f5905076cf09ce0d5b35213be49102b926def8dbade539e0b0",
+      "isolated": "94ec76cd995bef8e9664b1ae3ea0b13a347aff15f2be86f93e0341c3fbbc6c23"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "base": {
+    "sha256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+    "inputGroupDigest": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+    "outputGroupDigest": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+    "inputCount": 2238,
+    "outputCount": 184,
+    "main": "b3de890ea3697a1b34c39178479129b63ae567a35e5c2f80bac692d89956d625",
+    "desktop": "1f1d169fb91a82b55e26bbc0174a9166ab4e4a595ed8242c3d1b23e33d126a34"
+  },
+  "candidate": {
+    "sha256": "a8a8aba4ac0f1fe3d80bc4bb2c525e4db5dbb893f4a1dd71fafada39fc9947e7",
+    "inputGroupDigest": "27114d28cfe4e9491d53dbe7561f4a6e5e4622aa10562595a1c81df47c4e01f4",
+    "outputGroupDigest": "deedd746c8eaa074a679f1c09b0562fa64a8986085ac39dbde2384d79a2d7f92",
+    "inputCount": 2238,
+    "outputCount": 184,
+    "main": "b3de890ea3697a1b34c39178479129b63ae567a35e5c2f80bac692d89956d625",
+    "desktop": "5c4ef3f00b115bb24b236b6e42ba0b3264c34cb5ea350741eb328836ea1b44e1"
+  },
+  "patchSha256": "336c5a165485da3e6eb697c4aa4f3fe76d7c54c6f846bf3a699a211b282f3653",
+  "checkCode": 0,
+  "buildLog": "1a9ed57b5d58310ac9490f5a0c7a9e76fded3ccb2a4fc3ca6e32c67a5b42aee4",
+  "scope": "isolated five-file proposal only"
+}

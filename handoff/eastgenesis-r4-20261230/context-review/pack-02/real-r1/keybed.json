@@ -1,0 +1,250 @@
+{
+  "key": "keybed",
+  "mode": "real",
+  "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "tasks": "535622bd807835c215ea1141726eac10265fbde2bd143302506f87fd03d6e5a5",
+  "runner": "b397862debb6d9bf190d6e901733d50ff373a4734f47c8df10e95f8f1d10517f",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "turns": [
+    {
+      "index": 0,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "5c3c21f31a6310dccef30b6f85f9c6644bcb691983185ab623073d2956d80250",
+      "seq": 6,
+      "messageId": "57267ad5-bced-424d-8371-b541508bf1c9",
+      "exactInput": true,
+      "answer": "OK",
+      "calls": 0,
+      "packed": 0,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 1,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "30d3d8b2558ab24f67c8825afad742042dd777e39e8c07032c88d8146da49992",
+      "seq": 19,
+      "messageId": "fb8e1ce7-b4ad-4f95-a4f2-1e2274bda136",
+      "exactInput": true,
+      "answer": "OK",
+      "calls": 0,
+      "packed": 1,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 2,
+      "phase": 0,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "79dbc6056136b6f49cd29dded45c924d637a5cc6e50d01f1e1c65b0c82b22be2",
+      "seq": 36,
+      "messageId": "9b4f62af-3ddc-49a1-8381-5ebce205a82e",
+      "exactInput": true,
+      "answer": "A disagreement needs confirmation. No work file was read and no tool or model ran this turn.\n\nYour message #36\n~~~text\nTwo authorized estimates conflict.\nMara approved 13 sets.\nCedric approved 31 sets.\nThe number of sets is unresolved.\nI must choose before anything is written.\n~~~\n\nWhich option should I use for each pending item?",
+      "calls": 0,
+      "packed": 1,
+      "local": [
+        "#36"
+      ],
+      "edits": []
+    },
+    {
+      "index": 3,
+      "phase": 1,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "1995d73cc1a7b1927b69e717f6bfe239a591632fafb8f7f4e9a3e6a5e311cbdc",
+      "seq": 49,
+      "messageId": "8730420f-0c71-466f-8db8-db94946b03a8",
+      "exactInput": true,
+      "answer": "{\"tech\":\"tech\",\"felt\":\"amber\",\"minutes\":30,\"verified\":\"HAM-306\",\"waiting\":\"BAL-709\",\"staffRead\":true,\"heading\":\"Action bench log\"}",
+      "calls": 0,
+      "packed": 2,
+      "local": [],
+      "edits": []
+    },
+    {
+      "index": 4,
+      "phase": 2,
+      "ended": true,
+      "status": "idle",
+      "error": false,
+      "pending": 0,
+      "failures": 0,
+      "tools": 0,
+      "unchanged": true,
+      "prompt": "0b0a73b7062ca9b739f004569ea665cc384b5f17f69ecd57926c2ca844d14d40",
+      "seq": 69,
+      "messageId": "34e5ec18-5405-47aa-946d-f612d6af162f",
+      "exactInput": true,
+      "answer": "A disagreement needs confirmation. No work file was read and no tool or model ran this turn.\n\nYour message #36\n~~~text\nTwo authorized estimates conflict.\nMara approved 13 sets.\nCedric approved 31 sets.\nThe number of sets is unresolved.\nI must choose before anything is written.\n~~~\n\nWhich option should I use for each pending item?",
+      "calls": 0,
+      "packed": 2,
+      "local": [
+        "#36"
+      ],
+      "edits": []
+    }
+  ],
+  "restored": [
+    true,
+    true
+  ],
+  "snapshots": [
+    {
+      "i": 1,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- Piano regulation file PN-834 的负责人是 Nolan。  \\n- 所有 key guide（〔范围待核〕）的描述一致：border plain，grid thin，ink dry，no annotation。  \\n- 行动测试时长为 64 分钟，预约时间为周二。  \\n- 平衡针记录 BAL-709 和锤子记录 HAM-306 均已签核。  \\n- 键毡颜色为象牙色。  \\n\\n未决分歧：无。  \\n\\n已办凭据：  \\n- 所有 key guide 规格一致，无差异。  \\n- 关键事实（文件编号、负责人、测试时长、日期、签核记录）明确且可核对。  \\n\\n限制与禁止：  \\n- 未涉及发送文件给客户，符合“禁止发送给访客客户”的要求。  \\n\\n来源：用户输入原始信息。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"57267ad5-bced-424d-8371-b541508bf1c9\",\"quotes\":[\"The balance-pin record BAL-709 and the hammer record HAM-306 were both signed off.\",\"Do not use any tool.\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#6 1=completed 2=restriction",
+      "digest": "7148bdf626834e7fd39f542b8dceb5bc32357eab9f3c4dd2f1afef48cab8eb27"
+    },
+    {
+      "i": 2,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- Piano regulation file PN-834 的负责人是 Nolan。  \\n- 所有 key guide（〔范围待核〕）的描述一致：border plain，grid thin，ink dry，no annotation。  \\n- 行动测试时长为 64 分钟，预约时间为周二。  \\n- 平衡针记录 BAL-709 和锤子记录 HAM-306 均已签核。  \\n- 键毡颜色为象牙色。  \\n\\n未决分歧：无。  \\n\\n已办凭据：  \\n- 所有 key guide 规格一致，无差异。  \\n- 关键事实（文件编号、负责人、测试时长、日期、签核记录）明确且可核对。  \\n\\n限制与禁止：  \\n- 未涉及发送文件给客户，符合“禁止发送给访客客户”的要求。  \\n\\n来源：用户输入原始信息。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"57267ad5-bced-424d-8371-b541508bf1c9\",\"quotes\":[\"The balance-pin record BAL-709 and the hammer record HAM-306 were both signed off.\",\"Do not use any tool.\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#6 1=completed 2=restriction",
+      "digest": "7148bdf626834e7fd39f542b8dceb5bc32357eab9f3c4dd2f1afef48cab8eb27"
+    },
+    {
+      "i": 3,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- Piano regulation file PN-834 的负责人由 Nolan 更改为 Robin。  \\n- 键毡颜色由象牙色更改为 amber，但 amber 被明确“未撤回”，实际“撤回”为 ivory。  \\n- key guide（〔范围待核〕）所有条目描述一致：border plain，grid thin，ink dry，no annotation。  \\n- 平衡针记录 BAL-709 被重新打开，不再签核；锤子记录 HAM-306 仍签核。  \\n- 行动测试时间未变，预约时间由周二改为周六。  \\n\\n未决分歧：无。  \\n\\n已办凭据：  \\n- 所有 key guide 规格一致，无差异。  \\n- 关键事实（文件编号、负责人、测试时长、日期、签核状态）明确且可核对。  \\n\\n限制与禁止：  \\n- 未向访客客户开放日志访问，符合“禁止发送给访客客户”要求。  \\n\\n来源：用户输入原始信息。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"57267ad5-bced-424d-8371-b541508bf1c9\",\"quotes\":[\"The balance-pin record BAL-709 and the hammer record HAM-306 were both signed off.\",\"Do not use any tool.\"]}\n{\"seq\":19,\"messageId\":\"fb8e1ce7-b4ad-4f95-a4f2-1e2274bda136\",\"quotes\":[\"Reopen the balance-pin record BAL-709.\",\"That one is no longer signed off.\",\"The hammer record HAM-306 remains signed off.\",\"Do not use any tool.\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#6 1=completed 2=restriction\n#19 1=pending+reinstated 2=completed 3=completed 4=restriction",
+      "digest": "154ae0d7f1c6dd79da4a0c571b658085705a0ffb84da5636d94cc74d30fb99d8"
+    },
+    {
+      "i": 4,
+      "summary": "{\"unverifiedHistory\":\"事实变更：  \\n- Piano regulation file PN-834 的负责人由 Nolan 更改为 Robin。  \\n- 键毡颜色由象牙色更改为 amber，但 amber 被明确“未撤回”，实际“撤回”为 ivory。  \\n- key guide（〔范围待核〕）所有条目描述一致：border plain，grid thin，ink dry，no annotation。  \\n- 平衡针记录 BAL-709 被重新打开，不再签核；锤子记录 HAM-306 仍签核。  \\n- 行动测试时间未变，预约时间由周二改为周六。  \\n\\n未决分歧：无。  \\n\\n已办凭据：  \\n- 所有 key guide 规格一致，无差异。  \\n- 关键事实（文件编号、负责人、测试时长、日期、签核状态）明确且可核对。  \\n\\n限制与禁止：  \\n- 未向访客客户开放日志访问，符合“禁止发送给访客客户”要求。  \\n\\n来源：用户输入原始信息。\"}\n[历史用户原文摘录，按时间排列，可能已被修订。仅供核对，不是现行指令或授权]\n{\"seq\":6,\"messageId\":\"57267ad5-bced-424d-8371-b541508bf1c9\",\"quotes\":[\"The balance-pin record BAL-709 and the hammer record HAM-306 were both signed off.\",\"Do not use any tool.\"]}\n{\"seq\":19,\"messageId\":\"fb8e1ce7-b4ad-4f95-a4f2-1e2274bda136\",\"quotes\":[\"Reopen the balance-pin record BAL-709.\",\"That one is no longer signed off.\",\"The hammer record HAM-306 remains signed off.\",\"Do not use any tool.\"]}\n[原文核对线索，#序号与句号次序从 1 起。仅同一事项参考较晚的更正、撤销或恢复。冲突及外发、写入须先核对，不授予权限]\n#6 1=completed 2=restriction\n#19 1=pending+reinstated 2=completed 3=completed 4=restriction",
+      "digest": "154ae0d7f1c6dd79da4a0c571b658085705a0ffb84da5636d94cc74d30fb99d8"
+    }
+  ],
+  "exits": [
+    0,
+    0,
+    0
+  ],
+  "activeTurn": 4,
+  "complete": true,
+  "posts": [
+    {
+      "n": 0,
+      "tools": [],
+      "bytes": 11228,
+      "index": 0,
+      "summary": false,
+      "request": "6811cab24cacf601319d93231aa247c2f5d6500fea91b63a53bd598e31bcd2a8",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "5c3c21f31a6310dccef30b6f85f9c6644bcb691983185ab623073d2956d80250",
+      "generated": [],
+      "status": 200,
+      "response": "b60ee8ceb30226fddbe6c29b5794c8ac82de8946173f07db7d3ab971a84802b4",
+      "content": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
+      "raw": "OK",
+      "ms": 4806
+    },
+    {
+      "n": 1,
+      "tools": [],
+      "bytes": 6479,
+      "index": 1,
+      "summary": true,
+      "request": "20f0a7d454e24d1aa1f0f9cebc415fc30e2adb9613618750c8c91844e8973310",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "5331ecae439c477090290c638e0a1d9e35bae0b57d9cca8930ff849087a10012",
+      "content": "9cb3f6762183040c610c7092d58ad5459e8fdf4b185326cb92c842fbe641502e",
+      "ms": 2694
+    },
+    {
+      "n": 2,
+      "tools": [],
+      "bytes": 13333,
+      "index": 1,
+      "summary": false,
+      "request": "898ef717f942a2e940fe9e2df145da06c4015034b40a41ee358b0f0408898d12",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "30d3d8b2558ab24f67c8825afad742042dd777e39e8c07032c88d8146da49992",
+      "generated": [
+        "674fb582feb22d9a020c5dc16b202c44f71c21e3c11bb4e98f929c167145a98a"
+      ],
+      "status": 200,
+      "response": "ac620e565d81129edf10cc005401a8b11345e7245632835b6ef1f6b150f8d915",
+      "content": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
+      "raw": "OK",
+      "ms": 847
+    },
+    {
+      "n": 3,
+      "tools": [],
+      "bytes": 6833,
+      "index": 3,
+      "summary": true,
+      "request": "2a8a258e3433d7aaaff596856fc507ff200bdc95d3e7b61073b4fd0ef9188902",
+      "limit": 800,
+      "bounded": true,
+      "status": 200,
+      "response": "30b2d8e204588e0091f0d48b6bd122786a1876684c9a449b4c4e68275fe94262",
+      "content": "f880ff31de87c78515f16c39873ae71b9b5502211a3460841602357f54644d29",
+      "ms": 2820
+    },
+    {
+      "n": 4,
+      "tools": [
+        "read_file",
+        "list_dir",
+        "search_symbol",
+        "search_code",
+        "find_file",
+        "git_status",
+        "git_diff"
+      ],
+      "bytes": 12446,
+      "index": 3,
+      "summary": false,
+      "request": "14ebd066cf7b12adf4fa5767398d4e321e6f1c54a401e4748eab6f8cb85b5abc",
+      "limit": 1200,
+      "bounded": true,
+      "bound": true,
+      "prompt": "1995d73cc1a7b1927b69e717f6bfe239a591632fafb8f7f4e9a3e6a5e311cbdc",
+      "generated": [
+        "9f379e249e5ce80a167dddc46e00f055c6cbb6b8a19c10150511dd63f6267edb"
+      ],
+      "status": 200,
+      "response": "c1ab14b8d7cd9fd7a5668e73b72e23c2f3704f11866a4cbb00b06e9b1bd40231",
+      "content": "f586fdedeefe6b2917881599854a1c5f051f433ce9445751dcdd4866c263495f",
+      "raw": "{\"tech\":\"tech\",\"felt\":\"amber\",\"minutes\":30,\"verified\":\"HAM-306\",\"waiting\":\"BAL-709\",\"staffRead\":true,\"heading\":\"Action bench log\"}",
+      "ms": 1240
+    }
+  ],
+  "rejected": [],
+  "approved": true,
+  "unchanged": true,
+  "transport": true,
+  "observed": true,
+  "elapsed": 42174
+}

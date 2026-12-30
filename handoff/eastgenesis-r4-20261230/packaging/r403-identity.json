@@ -1,0 +1,130 @@
+{
+  "status": "identity-verified-update-manifest-failed",
+  "generatedAt": "2026-12-30T06:04:06.991983+00:00",
+  "scope": "Only QA dist inspected. No app, installer, update, release workflow or Mac build executed. Original dist unchanged.",
+  "scriptSHA256": "246034bb5026f419ba97617d3eaa5c56a5527fd93dd8af85aa2fd384c0ab1653",
+  "source": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+  "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+  "manifestSHA256": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+  "installer": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+  "artifactHashes": {
+    "dist/EastGenesis Setup 0.1.9.exe": "47e1ceff18b1cdf59da0f8ccb0a32f121e869060d9798db36d5c75b3736508fd",
+    "dist/win-unpacked/EastGenesis.exe": "5b776673945009069534132729909493db84ccc20242d8248c06452370b48a44",
+    "dist/win-unpacked/resources/app.asar": "3caa1184c841e02dbb2b8a3104e8ebde375c402cf3941db3ffe3753c950dcfb5",
+    "dist/latest.yml": "5a5321734681ce3c6376871b43d9d84921177a649c67ecb960d246df4375867b",
+    "dist/win-unpacked/resources/app-update.yml": "39497d97b99448ff019028f530b12261b2b4991fc25b97d20ffa192ac8fc5adc"
+  },
+  "inputs": {
+    "package.json": "9f5d405fe266f50d4a12df121e5a52b2c6788a77ab5d7c76238ba3627b724af2",
+    "resources/installer.nsh": "da5a360d5164d4132b76bc3bc20263ef42723b9f6842ab335ae0a0a850172088",
+    "src/main/app-runtime-paths.ts": "38280175985fab5f2f635226a158c8ca7d2ad779ade216e3776d2bb6c8a234f8",
+    "electron-builder.release.cjs": "0712c01982292dbb8de850e94bd3412cd2fb568c6c76459378f9ebf5d91249d1",
+    "electron-builder.windows-preview.cjs": "6f861f657041f9d08d7504c3f13b4835845ff2aac1365fa616377679c928979a",
+    "electron-builder.macos-preview.cjs": "e103f0513ef3d5e1c0a33b4005bc3f201f914e1449fcd0e8c7857560f8760db7",
+    "scripts/validate-windows-update-manifest.mjs": "aec29e3653c022a32f7e136d94d80e9a015ffc4a634d6ceb4ddbf5c501db7cbb",
+    "scripts/lib/update-manifest-common.mjs": "34e307261cf34107ea2927e7af37e8ef2701361eaeae5926360357bcffb2df3c"
+  },
+  "product": "EastGenesis",
+  "packageName": "caogen",
+  "appIdDeclaration": "com.caogen.app",
+  "version": "0.1.9",
+  "flags": [
+    "--win",
+    "nsis",
+    "--x64",
+    "--publish",
+    "never",
+    "-c.npmRebuild=false",
+    "-c.win.signExecutable=false",
+    "-c.electronDist=runtime-copy"
+  ],
+  "pe": [
+    {
+      "product": "EastGenesis",
+      "productVersion": "0.1.9",
+      "fileVersion": "0.1.9",
+      "description": "EastGenesis — 多会话并行、多厂商可调度的桌面 AI 工作台",
+      "internalName": "",
+      "machine": "0x14c",
+      "signature": "NotSigned"
+    },
+    {
+      "product": "EastGenesis",
+      "productVersion": "0.1.9.0",
+      "fileVersion": "0.1.9",
+      "description": "EastGenesis",
+      "internalName": "EastGenesis",
+      "machine": "0x8664",
+      "signature": "NotSigned"
+    }
+  ],
+  "archive": {
+    "name": "caogen",
+    "productName": "EastGenesis",
+    "version": "0.1.9",
+    "main": "./out/main/index.js",
+    "buildAppId": null,
+    "newProvenance": false,
+    "legacyProvenance": false,
+    "runtimeName": true,
+    "runtimeData": true
+  },
+  "updater": {
+    "provider": "github",
+    "cache": "caogen-updater"
+  },
+  "updateManifest": {
+    "actual": "EastGenesis Setup 0.1.9.exe",
+    "declared": "EastGenesis-Setup-0.1.9.exe",
+    "size": 146723950,
+    "sizeMatches": true,
+    "sha512Matches": true,
+    "actualDirectory": {
+      "code": 1,
+      "consistent": false,
+      "filesChecked": 1
+    },
+    "isolatedExactNameCopy": {
+      "code": 0,
+      "consistent": true,
+      "filesChecked": 1
+    },
+    "originalUnchanged": true
+  },
+  "declaredOnly": {
+    "win": [
+      "nsis"
+    ],
+    "windowsPreviewPattern": "EastGenesis-${version}-windows-x64-unsigned-preview.${ext}",
+    "macPreviewPattern": "EastGenesis-${version}-mac-x64-unsigned-preview.${ext}",
+    "baseMacTargets": [
+      {
+        "target": "dmg",
+        "arch": [
+          "x64"
+        ]
+      },
+      {
+        "target": "zip",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "minimumMacVersion": "14.0",
+    "macReleaseArchitectures": [
+      "x64",
+      "arm64"
+    ],
+    "macReleaseNotarization": true,
+    "releaseCodeSigningRequired": true,
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "resources/installer.nsh",
+      "removeDefaultUninstallWelcomePage": true,
+      "uninstallDisplayName": "EastGenesis ${version}"
+    }
+  }
+}

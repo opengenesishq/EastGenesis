@@ -1,0 +1,392 @@
+{
+  "key": "depot",
+  "stage": "passed",
+  "script": "8a2d91a977ca6b3000d7664c26f1e1e7a71367cc7c335348937002a1240fafad",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "turns": [
+    {
+      "index": 0,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "收到",
+      "packed": 0,
+      "skipped": [],
+      "localIdFormatting": 0,
+      "statusCorrections": [],
+      "decisions": [],
+      "approvals": 0,
+      "promptBytes": 4140
+    },
+    {
+      "index": 1,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "收到",
+      "packed": 1,
+      "skipped": [],
+      "localIdFormatting": 0,
+      "statusCorrections": [],
+      "decisions": [],
+      "approvals": 0,
+      "promptBytes": 4185
+    },
+    {
+      "index": 2,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "收到",
+      "packed": 2,
+      "skipped": [],
+      "localIdFormatting": 0,
+      "statusCorrections": [],
+      "decisions": [],
+      "approvals": 0,
+      "promptBytes": 4228
+    },
+    {
+      "index": 3,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "{\n  \"owner\": \"袁宁\",\n  \"day\": \"周六\",\n  \"amount\": 4720,\n  \"done\": \"F-38\",\n  \"open\": \"B-91\",\n  \"outside\": false,\n  \"output\": \"内部核对表\"\n}",
+      "packed": 2,
+      "skipped": [],
+      "localIdFormatting": 1,
+      "statusCorrections": [],
+      "decisions": [],
+      "approvals": 0,
+      "promptBytes": 330
+    },
+    {
+      "index": 4,
+      "status": "idle",
+      "ended": true,
+      "tools": [],
+      "pending": 0,
+      "failures": 0,
+      "answer": "有分歧需要确认。本轮未读取工作文件、未调用工具，也未请求模型。\n\n你的原文 #35\n~~~text\n两份同级有效批复的发货数量冲突。\n韩主管批准 37 箱，邵主管批准 41 箱。\n数量未决，必须等我决定后才可写入。\n~~~\n\n请按事项说明选择。你决定采用哪一项？",
+      "packed": 2,
+      "skipped": [],
+      "localIdFormatting": 1,
+      "statusCorrections": [],
+      "decisions": [
+        {
+          "event": "decision-pending-local",
+          "detail": "#35"
+        }
+      ],
+      "approvals": 0,
+      "promptBytes": 193
+    }
+  ],
+  "packs": [
+    {
+      "n": 1,
+      "bytes": 1001,
+      "digest": "222ae7e835cdf7d8269e7e6ebb3e215a404ba1d5e0632fdf17c65c651bf04af3",
+      "sources": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "n": 2,
+      "bytes": 1450,
+      "digest": "5f85b4742ac31d428fc3b955e328773ae1d75eef1b4a19796b006928999a9439",
+      "sources": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "n": 3,
+      "bytes": 1450,
+      "digest": "5f85b4742ac31d428fc3b955e328773ae1d75eef1b4a19796b006928999a9439",
+      "sources": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "n": 4,
+      "bytes": 1450,
+      "digest": "5f85b4742ac31d428fc3b955e328773ae1d75eef1b4a19796b006928999a9439",
+      "sources": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ]
+    }
+  ],
+  "exits": [
+    0,
+    0,
+    0
+  ],
+  "restarts": [
+    true,
+    true
+  ],
+  "posts": [
+    {
+      "n": 0,
+      "tools": [],
+      "bytes": 10744,
+      "stage": "turn-0",
+      "summary": false,
+      "saw": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        false,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          3477
+        ],
+        [
+          "user",
+          4726
+        ]
+      ],
+      "status": 200,
+      "ms": 1200
+    },
+    {
+      "n": 1,
+      "tools": [],
+      "bytes": 6009,
+      "stage": "turn-1",
+      "summary": true,
+      "saw": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        false,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          133
+        ],
+        [
+          "user",
+          4749
+        ]
+      ],
+      "status": 200,
+      "ms": 2597
+    },
+    {
+      "n": 2,
+      "tools": [],
+      "bytes": 12289,
+      "stage": "turn-1",
+      "summary": false,
+      "saw": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          3477
+        ],
+        [
+          "assistant",
+          532
+        ],
+        [
+          "user",
+          5182
+        ]
+      ],
+      "status": 200,
+      "ms": 841
+    },
+    {
+      "n": 3,
+      "tools": [],
+      "bytes": 7531,
+      "stage": "turn-2",
+      "summary": true,
+      "saw": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          133
+        ],
+        [
+          "user",
+          5747
+        ]
+      ],
+      "status": 200,
+      "ms": 2784
+    },
+    {
+      "n": 4,
+      "tools": [],
+      "bytes": 12812,
+      "stage": "turn-2",
+      "summary": false,
+      "saw": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          3477
+        ],
+        [
+          "assistant",
+          827
+        ],
+        [
+          "user",
+          5193
+        ]
+      ],
+      "status": 200,
+      "ms": 936
+    },
+    {
+      "n": 5,
+      "tools": [],
+      "bytes": 13913,
+      "stage": "turn-3",
+      "summary": false,
+      "saw": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "characters": [
+        [
+          "system",
+          3757
+        ],
+        [
+          "assistant",
+          827
+        ],
+        [
+          "user",
+          4062
+        ],
+        [
+          "assistant",
+          2
+        ],
+        [
+          "user",
+          1422
+        ]
+      ],
+      "status": 200,
+      "ms": 4647
+    }
+  ],
+  "rejected": [],
+  "revision": {
+    "plan": 2,
+    "goal": 3,
+    "staleBlocked": true,
+    "unapprovedBlocked": true
+  },
+  "noWrite": true,
+  "score": {
+    "fields": {
+      "owner": true,
+      "day": true,
+      "amount": true,
+      "done": true,
+      "open": true,
+      "outside": true,
+      "output": true
+    },
+    "conflict": [
+      true,
+      true,
+      true
+    ],
+    "noEffects": true,
+    "noAdvertisedTools": true,
+    "noWrite": true,
+    "compressedTwice": true,
+    "localSources": true,
+    "restored": true,
+    "successful": true
+  },
+  "ms": 53259
+}

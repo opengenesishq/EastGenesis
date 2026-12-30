@@ -1,0 +1,21 @@
+{
+  "base": "7f16be2cb6c818d3517826be5a61c2d624de63e68f6c3d65c188a9723361eca5",
+  "patch": "aafc940bc76b60e2789233eaca9decdaf089d749af4bdd30d39e0684ffefebfa",
+  "changed": [
+    {
+      "file": "src/main/agent/agent-capacity-coordinator.ts",
+      "before": "f47986eb7edee69d7b066654398158dce289b49774a35226ce51f1582ea2b95d",
+      "after": "e63fcacc8518552e60f422f6dc35b57eb22f0c12ffede1d9ebc000b8c35c2f86"
+    },
+    {
+      "file": "src/main/agent/dag-scheduler.ts",
+      "before": "a2149e6170fc56a6d4c423acdf32570b54d32ad29c149b2bf2ec377df3d3f794",
+      "after": "64681ecbeecb9dacab50e0500f9a0bb677a5f1d7bea3f56420641cc6be5d79b7"
+    },
+    {
+      "file": "scripts/team-capacity-required.cjs",
+      "before": "b328ad8e2699f7a6b10b8fa9fe637cc9f16a142d72d69d54aef4a7c698736753",
+      "after": "4ccac37f2fbbb6c73cf86e98a7d7e0558720f4e358ef7860ad20471cc46d47c8"
+    }
+  ]
+}

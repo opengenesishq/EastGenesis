@@ -1,0 +1,128 @@
+{
+  "status": "passed",
+  "scope": "Offline controls. Real legacy reports plus synthetic bounded metadata.",
+  "legacyR3Rechecked": 5,
+  "legacyR401Rechecked": 25,
+  "newFiles": {
+    "scripts/lib/packaged-loopback-ui.mjs": "d67269f9e19378b238e2454be21a694bec0cfe9d32804432520cad4816f1bc66",
+    "scripts/packaged-task-loopback-required.mjs": "f94cb259155c88a255bce828d05c6a6e8e7d597c7eb5c0e2d226193056043dce",
+    "scripts/packaged-failover-loopback-required.mjs": "3ac383dd57729a9ebf56884b7dba1ed39c0ed12ec734f9bf0d171ffc0533033a"
+  },
+  "boundedAcceptedCases": 10,
+  "blockedAsExpected": 27,
+  "cases": [
+    {
+      "case": "changed scripts/lib/packaged-loopback-ui.mjs",
+      "reason": "UNKNOWN_PROFILE_GATE_SET"
+    },
+    {
+      "case": "changed scripts/packaged-task-loopback-required.mjs",
+      "reason": "UNKNOWN_PROFILE_GATE_SET"
+    },
+    {
+      "case": "changed scripts/packaged-failover-loopback-required.mjs",
+      "reason": "UNKNOWN_PROFILE_GATE_SET"
+    },
+    {
+      "case": "task-loopback legacy row altered",
+      "reason": "UNEXPECTED_LEGACY_CLEANUP"
+    },
+    {
+      "case": "task-loopback missing attempts",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback invalid 0",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback invalid -1",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback invalid True",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback invalid 6",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback invalid 2.5",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback invalid '1'",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback invalid None",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback retained profile",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "task-loopback changed helper",
+      "reason": "PROFILE_CODE_IDENTITY"
+    },
+    {
+      "case": "task-loopback changed gate",
+      "reason": "PROFILE_CODE_IDENTITY"
+    },
+    {
+      "case": "failover-loopback legacy row altered",
+      "reason": "UNEXPECTED_LEGACY_CLEANUP"
+    },
+    {
+      "case": "failover-loopback missing attempts",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback invalid 0",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback invalid -1",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback invalid True",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback invalid 6",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback invalid 2.5",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback invalid '1'",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback invalid None",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback retained profile",
+      "reason": "INVALID_PROFILE_REMOVAL"
+    },
+    {
+      "case": "failover-loopback changed helper",
+      "reason": "PROFILE_CODE_IDENTITY"
+    },
+    {
+      "case": "failover-loopback changed gate",
+      "reason": "PROFILE_CODE_IDENTITY"
+    }
+  ],
+  "auditorSHA256": {
+    "journeys.py": "d98f463960440e6363f7777182a6e609d2ee34df08e7129f4991995644a594c6",
+    "series.py": "d3b8020c7f43c9f4e3d13cd80d2f1b32bc5c4a20c3c7dca119f5e230b3e11be1",
+    "policy-controls.py": "6e22c057bf9ee770408cc67b6246d84a387cae84ef3ef3a90c53c4f31bf1c9d3"
+  }
+}

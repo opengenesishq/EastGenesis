@@ -1,0 +1,1283 @@
+{
+  "status": "passed",
+  "generatedAt": "2026-12-30T05:53:02.175Z",
+  "scope": "Real scheduler code with controlled FIFO completions and 36 new arrivals, no model or desktop. Positions start at 1.",
+  "node": "v24.21.0",
+  "script": "8645fd20b43656fcb82978b863ab2c3e3844b40f7576957028b9b647fb0f770d",
+  "stamps": {
+    "r402": {
+      "manifest": "106071455d4749fbae6401988adf11978f3821e72e83a686a941a357868f2658",
+      "input": "c9b732bbb7e6e6e7c8c931bb6dcdc29f83722b10f0833b74f9f566208250fe7b",
+      "output": "ff30e96fe224dcc5eac9716d11e13b28a1070fcfcf8298954e54256ad44fc0bc",
+      "files": {
+        "src/main/agent/agent-capacity-coordinator.ts": "c94ec30ad5dd1c486c2daabc2052d41bd8b9c1b2cd6b440dd12532146b905634",
+        "src/main/agent/dag-scheduler.ts": "21116762dfebbb029a4f8643ef94ba9cc17ba8ccda73aa9abab78e322012d2b5",
+        "scripts/team-capacity-required.cjs": "c63126757b81d91b822fe769775b0f2664269ee7b37a13b3474129f20832ef20",
+        "src/shared/agent-capacity-policy.ts": "44254fc83431f39afb2bee12fe367cf817291c1483d616e143b4eb5f6c91e394"
+      }
+    },
+    "r403": {
+      "manifest": "d527432623cf9256c04fa61ca100dbc7ffb95fc5017f0888ecd3607532bfcc59",
+      "input": "1c8653fdea586ce13f5bc81b899b49756a1b185e6373d50205c551ea75142a42",
+      "output": "80abbf7cb004d1cf3f9904fcb2048297d80b0537efc645b6cf3a39933aef58f6",
+      "files": {
+        "src/main/agent/agent-capacity-coordinator.ts": "e63fcacc8518552e60f422f6dc35b57eb22f0c12ffede1d9ebc000b8c35c2f86",
+        "src/main/agent/dag-scheduler.ts": "64681ecbeecb9dacab50e0500f9a0bb677a5f1d7bea3f56420641cc6be5d79b7",
+        "scripts/team-capacity-required.cjs": "4ccac37f2fbbb6c73cf86e98a7d7e0558720f4e358ef7860ad20471cc46d47c8",
+        "src/shared/agent-capacity-policy.ts": "44254fc83431f39afb2bee12fe367cf817291c1483d616e143b4eb5f6c91e394"
+      }
+    }
+  },
+  "rows": {
+    "r402": {
+      "submitted": [
+        "a0",
+        "b0",
+        "c0",
+        "a1",
+        "b1",
+        "c1",
+        "d",
+        "a2",
+        "b3",
+        "c4",
+        "a5",
+        "b6",
+        "c7",
+        "a8",
+        "b9",
+        "c10",
+        "a11",
+        "b12",
+        "c13",
+        "a14",
+        "b15",
+        "c16",
+        "a17",
+        "b18",
+        "c19",
+        "a20",
+        "b21",
+        "c22",
+        "a23",
+        "b24",
+        "c25",
+        "a26",
+        "b27",
+        "c28",
+        "a29",
+        "b30",
+        "c31",
+        "a32",
+        "b33",
+        "c34",
+        "a35",
+        "b36",
+        "c37"
+      ],
+      "starts": [
+        "a0",
+        "b0",
+        "c0",
+        "a1",
+        "b1",
+        "c1",
+        "a2",
+        "b3",
+        "c4",
+        "a5",
+        "b6",
+        "c7",
+        "a8",
+        "b9",
+        "c10",
+        "a11",
+        "b12",
+        "c13",
+        "a14",
+        "b15",
+        "c16",
+        "a17",
+        "b18",
+        "c19",
+        "a20",
+        "b21",
+        "c22",
+        "a23",
+        "b24",
+        "c25",
+        "a26",
+        "b27",
+        "c28",
+        "a29",
+        "b30",
+        "c31",
+        "a32",
+        "b33",
+        "c34",
+        "a35",
+        "b36",
+        "c37",
+        "d"
+      ],
+      "finished": [
+        "a0",
+        "b0",
+        "c0",
+        "a1",
+        "b1",
+        "c1",
+        "a2",
+        "b3",
+        "c4",
+        "a5",
+        "b6",
+        "c7",
+        "a8",
+        "b9",
+        "c10",
+        "a11",
+        "b12",
+        "c13",
+        "a14",
+        "b15",
+        "c16",
+        "a17",
+        "b18",
+        "c19",
+        "a20",
+        "b21",
+        "c22",
+        "a23",
+        "b24",
+        "c25",
+        "a26",
+        "b27",
+        "c28",
+        "a29",
+        "b30",
+        "c31",
+        "a32",
+        "b33",
+        "c34",
+        "a35",
+        "b36",
+        "c37",
+        "d"
+      ],
+      "trace": [
+        {
+          "added": "a2",
+          "finished": "a0",
+          "active": [
+            "b0",
+            "c0",
+            "a1",
+            "b1",
+            "c1",
+            "a2"
+          ]
+        },
+        {
+          "added": "b3",
+          "finished": "b0",
+          "active": [
+            "c0",
+            "a1",
+            "b1",
+            "c1",
+            "a2",
+            "b3"
+          ]
+        },
+        {
+          "added": "c4",
+          "finished": "c0",
+          "active": [
+            "a1",
+            "b1",
+            "c1",
+            "a2",
+            "b3",
+            "c4"
+          ]
+        },
+        {
+          "added": "a5",
+          "finished": "a1",
+          "active": [
+            "b1",
+            "c1",
+            "a2",
+            "b3",
+            "c4",
+            "a5"
+          ]
+        },
+        {
+          "added": "b6",
+          "finished": "b1",
+          "active": [
+            "c1",
+            "a2",
+            "b3",
+            "c4",
+            "a5",
+            "b6"
+          ]
+        },
+        {
+          "added": "c7",
+          "finished": "c1",
+          "active": [
+            "a2",
+            "b3",
+            "c4",
+            "a5",
+            "b6",
+            "c7"
+          ]
+        },
+        {
+          "added": "a8",
+          "finished": "a2",
+          "active": [
+            "b3",
+            "c4",
+            "a5",
+            "b6",
+            "c7",
+            "a8"
+          ]
+        },
+        {
+          "added": "b9",
+          "finished": "b3",
+          "active": [
+            "c4",
+            "a5",
+            "b6",
+            "c7",
+            "a8",
+            "b9"
+          ]
+        },
+        {
+          "added": "c10",
+          "finished": "c4",
+          "active": [
+            "a5",
+            "b6",
+            "c7",
+            "a8",
+            "b9",
+            "c10"
+          ]
+        },
+        {
+          "added": "a11",
+          "finished": "a5",
+          "active": [
+            "b6",
+            "c7",
+            "a8",
+            "b9",
+            "c10",
+            "a11"
+          ]
+        },
+        {
+          "added": "b12",
+          "finished": "b6",
+          "active": [
+            "c7",
+            "a8",
+            "b9",
+            "c10",
+            "a11",
+            "b12"
+          ]
+        },
+        {
+          "added": "c13",
+          "finished": "c7",
+          "active": [
+            "a8",
+            "b9",
+            "c10",
+            "a11",
+            "b12",
+            "c13"
+          ]
+        },
+        {
+          "added": "a14",
+          "finished": "a8",
+          "active": [
+            "b9",
+            "c10",
+            "a11",
+            "b12",
+            "c13",
+            "a14"
+          ]
+        },
+        {
+          "added": "b15",
+          "finished": "b9",
+          "active": [
+            "c10",
+            "a11",
+            "b12",
+            "c13",
+            "a14",
+            "b15"
+          ]
+        },
+        {
+          "added": "c16",
+          "finished": "c10",
+          "active": [
+            "a11",
+            "b12",
+            "c13",
+            "a14",
+            "b15",
+            "c16"
+          ]
+        },
+        {
+          "added": "a17",
+          "finished": "a11",
+          "active": [
+            "b12",
+            "c13",
+            "a14",
+            "b15",
+            "c16",
+            "a17"
+          ]
+        },
+        {
+          "added": "b18",
+          "finished": "b12",
+          "active": [
+            "c13",
+            "a14",
+            "b15",
+            "c16",
+            "a17",
+            "b18"
+          ]
+        },
+        {
+          "added": "c19",
+          "finished": "c13",
+          "active": [
+            "a14",
+            "b15",
+            "c16",
+            "a17",
+            "b18",
+            "c19"
+          ]
+        },
+        {
+          "added": "a20",
+          "finished": "a14",
+          "active": [
+            "b15",
+            "c16",
+            "a17",
+            "b18",
+            "c19",
+            "a20"
+          ]
+        },
+        {
+          "added": "b21",
+          "finished": "b15",
+          "active": [
+            "c16",
+            "a17",
+            "b18",
+            "c19",
+            "a20",
+            "b21"
+          ]
+        },
+        {
+          "added": "c22",
+          "finished": "c16",
+          "active": [
+            "a17",
+            "b18",
+            "c19",
+            "a20",
+            "b21",
+            "c22"
+          ]
+        },
+        {
+          "added": "a23",
+          "finished": "a17",
+          "active": [
+            "b18",
+            "c19",
+            "a20",
+            "b21",
+            "c22",
+            "a23"
+          ]
+        },
+        {
+          "added": "b24",
+          "finished": "b18",
+          "active": [
+            "c19",
+            "a20",
+            "b21",
+            "c22",
+            "a23",
+            "b24"
+          ]
+        },
+        {
+          "added": "c25",
+          "finished": "c19",
+          "active": [
+            "a20",
+            "b21",
+            "c22",
+            "a23",
+            "b24",
+            "c25"
+          ]
+        },
+        {
+          "added": "a26",
+          "finished": "a20",
+          "active": [
+            "b21",
+            "c22",
+            "a23",
+            "b24",
+            "c25",
+            "a26"
+          ]
+        },
+        {
+          "added": "b27",
+          "finished": "b21",
+          "active": [
+            "c22",
+            "a23",
+            "b24",
+            "c25",
+            "a26",
+            "b27"
+          ]
+        },
+        {
+          "added": "c28",
+          "finished": "c22",
+          "active": [
+            "a23",
+            "b24",
+            "c25",
+            "a26",
+            "b27",
+            "c28"
+          ]
+        },
+        {
+          "added": "a29",
+          "finished": "a23",
+          "active": [
+            "b24",
+            "c25",
+            "a26",
+            "b27",
+            "c28",
+            "a29"
+          ]
+        },
+        {
+          "added": "b30",
+          "finished": "b24",
+          "active": [
+            "c25",
+            "a26",
+            "b27",
+            "c28",
+            "a29",
+            "b30"
+          ]
+        },
+        {
+          "added": "c31",
+          "finished": "c25",
+          "active": [
+            "a26",
+            "b27",
+            "c28",
+            "a29",
+            "b30",
+            "c31"
+          ]
+        },
+        {
+          "added": "a32",
+          "finished": "a26",
+          "active": [
+            "b27",
+            "c28",
+            "a29",
+            "b30",
+            "c31",
+            "a32"
+          ]
+        },
+        {
+          "added": "b33",
+          "finished": "b27",
+          "active": [
+            "c28",
+            "a29",
+            "b30",
+            "c31",
+            "a32",
+            "b33"
+          ]
+        },
+        {
+          "added": "c34",
+          "finished": "c28",
+          "active": [
+            "a29",
+            "b30",
+            "c31",
+            "a32",
+            "b33",
+            "c34"
+          ]
+        },
+        {
+          "added": "a35",
+          "finished": "a29",
+          "active": [
+            "b30",
+            "c31",
+            "a32",
+            "b33",
+            "c34",
+            "a35"
+          ]
+        },
+        {
+          "added": "b36",
+          "finished": "b30",
+          "active": [
+            "c31",
+            "a32",
+            "b33",
+            "c34",
+            "a35",
+            "b36"
+          ]
+        },
+        {
+          "added": "c37",
+          "finished": "c31",
+          "active": [
+            "a32",
+            "b33",
+            "c34",
+            "a35",
+            "b36",
+            "c37"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "a32",
+          "active": [
+            "b33",
+            "c34",
+            "a35",
+            "b36",
+            "c37"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "b33",
+          "active": [
+            "c34",
+            "a35",
+            "b36",
+            "c37"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "c34",
+          "active": [
+            "a35",
+            "b36",
+            "c37"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "a35",
+          "active": [
+            "b36",
+            "c37",
+            "d"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "b36",
+          "active": [
+            "c37",
+            "d"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "c37",
+          "active": [
+            "d"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "d",
+          "active": []
+        }
+      ],
+      "firstDPosition": 43,
+      "laterArrivalsAheadOfD": 36,
+      "total": 43,
+      "capacityReleased": true
+    },
+    "r403": {
+      "submitted": [
+        "a0",
+        "b0",
+        "c0",
+        "a1",
+        "b1",
+        "c1",
+        "d",
+        "a2",
+        "b3",
+        "c4",
+        "a5",
+        "b6",
+        "c7",
+        "a8",
+        "b9",
+        "c10",
+        "a11",
+        "b12",
+        "c13",
+        "a14",
+        "b15",
+        "c16",
+        "a17",
+        "b18",
+        "c19",
+        "a20",
+        "b21",
+        "c22",
+        "a23",
+        "b24",
+        "c25",
+        "a26",
+        "b27",
+        "c28",
+        "a29",
+        "b30",
+        "c31",
+        "a32",
+        "b33",
+        "c34",
+        "a35",
+        "b36",
+        "c37"
+      ],
+      "starts": [
+        "a0",
+        "b0",
+        "c0",
+        "a1",
+        "b1",
+        "c1",
+        "b3",
+        "c4",
+        "d",
+        "c7",
+        "a2",
+        "a5",
+        "b6",
+        "c10",
+        "b9",
+        "a8",
+        "c13",
+        "a11",
+        "b12",
+        "c16",
+        "b15",
+        "a14",
+        "c19",
+        "a17",
+        "b18",
+        "c22",
+        "b21",
+        "a20",
+        "c25",
+        "a23",
+        "b24",
+        "c28",
+        "b27",
+        "a26",
+        "c31",
+        "a29",
+        "b30",
+        "c34",
+        "b33",
+        "a32",
+        "c37",
+        "a35",
+        "b36"
+      ],
+      "finished": [
+        "a0",
+        "b0",
+        "c0",
+        "a1",
+        "b1",
+        "c1",
+        "b3",
+        "c4",
+        "d",
+        "c7",
+        "a2",
+        "a5",
+        "b6",
+        "c10",
+        "b9",
+        "a8",
+        "c13",
+        "a11",
+        "b12",
+        "c16",
+        "b15",
+        "a14",
+        "c19",
+        "a17",
+        "b18",
+        "c22",
+        "b21",
+        "a20",
+        "c25",
+        "a23",
+        "b24",
+        "c28",
+        "b27",
+        "a26",
+        "c31",
+        "a29",
+        "b30",
+        "c34",
+        "b33",
+        "a32",
+        "c37",
+        "a35",
+        "b36"
+      ],
+      "trace": [
+        {
+          "added": "a2",
+          "finished": "a0",
+          "active": [
+            "b0",
+            "c0",
+            "a1",
+            "b1",
+            "c1"
+          ]
+        },
+        {
+          "added": "b3",
+          "finished": "b0",
+          "active": [
+            "c0",
+            "a1",
+            "b1",
+            "c1",
+            "b3"
+          ]
+        },
+        {
+          "added": "c4",
+          "finished": "c0",
+          "active": [
+            "a1",
+            "b1",
+            "c1",
+            "b3",
+            "c4"
+          ]
+        },
+        {
+          "added": "a5",
+          "finished": "a1",
+          "active": [
+            "b1",
+            "c1",
+            "b3",
+            "c4",
+            "d"
+          ]
+        },
+        {
+          "added": "b6",
+          "finished": "b1",
+          "active": [
+            "c1",
+            "b3",
+            "c4",
+            "d"
+          ]
+        },
+        {
+          "added": "c7",
+          "finished": "c1",
+          "active": [
+            "b3",
+            "c4",
+            "d",
+            "c7"
+          ]
+        },
+        {
+          "added": "a8",
+          "finished": "b3",
+          "active": [
+            "c4",
+            "d",
+            "c7",
+            "a2",
+            "a5"
+          ]
+        },
+        {
+          "added": "b9",
+          "finished": "c4",
+          "active": [
+            "d",
+            "c7",
+            "a2",
+            "a5"
+          ]
+        },
+        {
+          "added": "c10",
+          "finished": "d",
+          "active": [
+            "c7",
+            "a2",
+            "a5",
+            "b6",
+            "c10",
+            "b9"
+          ]
+        },
+        {
+          "added": "a11",
+          "finished": "c7",
+          "active": [
+            "a2",
+            "a5",
+            "b6",
+            "c10",
+            "b9"
+          ]
+        },
+        {
+          "added": "b12",
+          "finished": "a2",
+          "active": [
+            "a5",
+            "b6",
+            "c10",
+            "b9",
+            "a8"
+          ]
+        },
+        {
+          "added": "c13",
+          "finished": "a5",
+          "active": [
+            "b6",
+            "c10",
+            "b9",
+            "a8",
+            "c13",
+            "a11"
+          ]
+        },
+        {
+          "added": "a14",
+          "finished": "b6",
+          "active": [
+            "c10",
+            "b9",
+            "a8",
+            "c13",
+            "a11",
+            "b12"
+          ]
+        },
+        {
+          "added": "b15",
+          "finished": "c10",
+          "active": [
+            "b9",
+            "a8",
+            "c13",
+            "a11",
+            "b12"
+          ]
+        },
+        {
+          "added": "c16",
+          "finished": "b9",
+          "active": [
+            "a8",
+            "c13",
+            "a11",
+            "b12",
+            "c16",
+            "b15"
+          ]
+        },
+        {
+          "added": "a17",
+          "finished": "a8",
+          "active": [
+            "c13",
+            "a11",
+            "b12",
+            "c16",
+            "b15",
+            "a14"
+          ]
+        },
+        {
+          "added": "b18",
+          "finished": "c13",
+          "active": [
+            "a11",
+            "b12",
+            "c16",
+            "b15",
+            "a14"
+          ]
+        },
+        {
+          "added": "c19",
+          "finished": "a11",
+          "active": [
+            "b12",
+            "c16",
+            "b15",
+            "a14",
+            "c19",
+            "a17"
+          ]
+        },
+        {
+          "added": "a20",
+          "finished": "b12",
+          "active": [
+            "c16",
+            "b15",
+            "a14",
+            "c19",
+            "a17",
+            "b18"
+          ]
+        },
+        {
+          "added": "b21",
+          "finished": "c16",
+          "active": [
+            "b15",
+            "a14",
+            "c19",
+            "a17",
+            "b18"
+          ]
+        },
+        {
+          "added": "c22",
+          "finished": "b15",
+          "active": [
+            "a14",
+            "c19",
+            "a17",
+            "b18",
+            "c22",
+            "b21"
+          ]
+        },
+        {
+          "added": "a23",
+          "finished": "a14",
+          "active": [
+            "c19",
+            "a17",
+            "b18",
+            "c22",
+            "b21",
+            "a20"
+          ]
+        },
+        {
+          "added": "b24",
+          "finished": "c19",
+          "active": [
+            "a17",
+            "b18",
+            "c22",
+            "b21",
+            "a20"
+          ]
+        },
+        {
+          "added": "c25",
+          "finished": "a17",
+          "active": [
+            "b18",
+            "c22",
+            "b21",
+            "a20",
+            "c25",
+            "a23"
+          ]
+        },
+        {
+          "added": "a26",
+          "finished": "b18",
+          "active": [
+            "c22",
+            "b21",
+            "a20",
+            "c25",
+            "a23",
+            "b24"
+          ]
+        },
+        {
+          "added": "b27",
+          "finished": "c22",
+          "active": [
+            "b21",
+            "a20",
+            "c25",
+            "a23",
+            "b24"
+          ]
+        },
+        {
+          "added": "c28",
+          "finished": "b21",
+          "active": [
+            "a20",
+            "c25",
+            "a23",
+            "b24",
+            "c28",
+            "b27"
+          ]
+        },
+        {
+          "added": "a29",
+          "finished": "a20",
+          "active": [
+            "c25",
+            "a23",
+            "b24",
+            "c28",
+            "b27",
+            "a26"
+          ]
+        },
+        {
+          "added": "b30",
+          "finished": "c25",
+          "active": [
+            "a23",
+            "b24",
+            "c28",
+            "b27",
+            "a26"
+          ]
+        },
+        {
+          "added": "c31",
+          "finished": "a23",
+          "active": [
+            "b24",
+            "c28",
+            "b27",
+            "a26",
+            "c31",
+            "a29"
+          ]
+        },
+        {
+          "added": "a32",
+          "finished": "b24",
+          "active": [
+            "c28",
+            "b27",
+            "a26",
+            "c31",
+            "a29",
+            "b30"
+          ]
+        },
+        {
+          "added": "b33",
+          "finished": "c28",
+          "active": [
+            "b27",
+            "a26",
+            "c31",
+            "a29",
+            "b30"
+          ]
+        },
+        {
+          "added": "c34",
+          "finished": "b27",
+          "active": [
+            "a26",
+            "c31",
+            "a29",
+            "b30",
+            "c34",
+            "b33"
+          ]
+        },
+        {
+          "added": "a35",
+          "finished": "a26",
+          "active": [
+            "c31",
+            "a29",
+            "b30",
+            "c34",
+            "b33",
+            "a32"
+          ]
+        },
+        {
+          "added": "b36",
+          "finished": "c31",
+          "active": [
+            "a29",
+            "b30",
+            "c34",
+            "b33",
+            "a32"
+          ]
+        },
+        {
+          "added": "c37",
+          "finished": "a29",
+          "active": [
+            "b30",
+            "c34",
+            "b33",
+            "a32",
+            "c37",
+            "a35"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "b30",
+          "active": [
+            "c34",
+            "b33",
+            "a32",
+            "c37",
+            "a35",
+            "b36"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "c34",
+          "active": [
+            "b33",
+            "a32",
+            "c37",
+            "a35",
+            "b36"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "b33",
+          "active": [
+            "a32",
+            "c37",
+            "a35",
+            "b36"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "a32",
+          "active": [
+            "c37",
+            "a35",
+            "b36"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "c37",
+          "active": [
+            "a35",
+            "b36"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "a35",
+          "active": [
+            "b36"
+          ]
+        },
+        {
+          "added": null,
+          "finished": "b36",
+          "active": []
+        }
+      ],
+      "firstDPosition": 9,
+      "laterArrivalsAheadOfD": 2,
+      "total": 43,
+      "capacityReleased": true
+    }
+  }
+}

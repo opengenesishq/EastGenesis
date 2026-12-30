@@ -1,0 +1,18 @@
+{
+  "input": "695b9f268c7670dcb064a72cad6cb1c5d89ef906b6af54b4c72f176327e53937",
+  "ledger": "ade908a7cf603784afe7471390d65cdb4c0503f34f08509b7187523fa6e78064",
+  "key": "weaving",
+  "turn": 4,
+  "seq": 56,
+  "result": 63,
+  "subtype": "error",
+  "description": "模型输出达到长度上限，回复不完整。请缩短问题或分步重试。",
+  "outputCap": 1200,
+  "httpStatus": 200,
+  "chars": 4028,
+  "digest": "b24804258e56f22d16690023bb44c566111524564fdd2d5652f953ccc83a8248",
+  "parseable": false,
+  "toolCalls": 0,
+  "fileUnchanged": true,
+  "timeout": false
+}

@@ -1,0 +1,96 @@
+{
+  "candidate": "min4",
+  "manifestSha256": "0cc0e6fda4efeb1939e617223f9ff32719f1369564042d456e615c204a492a6d",
+  "preview": false,
+  "releaseClaim": false,
+  "passed": false,
+  "references": {
+    "session-proof.cjs": "3fe10492467f7a9cdbdc783f9e6c58e1ebc252748a51688895b6f543a5773f55",
+    "project-proof.ts": "96932bedbc990c54894576034fd8f79b93b36f465f265d51161ae74c599a5f31",
+    "panel-proof.mjs": "12379f08e9935ea2751df39b0c996395d21e1ab0f08d6cf197931b6502e643ba",
+    "probe.py": "8ca3f64c850e197d67f940b249fbd2c0187ce72d9a815cec93dcbada20b6409e"
+  },
+  "inputs": {
+    "src/main/project-workspace/project-knowledge-search.ts": "b7607cbfbf044d3dd56a3dc909441548d128ff525a2af8a21becf51e304f5295",
+    "src/main/ipc/knowledge-handlers.ts": "dae26ece80e046a1f30d7a23656c7b0ef0774a4dd554cb4bdcfad1177ecb7207",
+    "src/renderer/src/components/knowledge/KnowledgePanel.tsx": "7249144e58c43822c1b5a4812228cb92b08128c8dbf4ab13949f8bffd8cf8ad4",
+    "src/shared/knowledge-corpus.ts": "b83bf69db27ca71b2e932fe1f28e9a372aa5f36014916cfd61a88196eeb5ffa2",
+    "src/shared/knowledge-types.ts": "77a2d6a82b2bf8414d8c2c4ad27b99d152ce25e3844b72199836cc7130585786"
+  },
+  "specs": [
+    {
+      "name": "corpus",
+      "passed": 36,
+      "command": [
+        "node",
+        "--import",
+        "./scripts/run-spec.mjs",
+        "scripts/knowledge-corpus.spec.ts"
+      ],
+      "code": 0
+    },
+    {
+      "name": "merge",
+      "passed": 29,
+      "command": [
+        "node",
+        "--import",
+        "./scripts/run-spec.mjs",
+        "scripts/knowledge-merge.spec.ts"
+      ],
+      "code": 0
+    },
+    {
+      "name": "qa",
+      "passed": 17,
+      "command": [
+        "node",
+        "--import",
+        "./scripts/run-spec.mjs",
+        "scripts/knowledge-qa.spec.ts"
+      ],
+      "code": 0
+    },
+    {
+      "name": "rerank",
+      "passed": 15,
+      "command": [
+        "node",
+        "--import",
+        "./scripts/run-spec.mjs",
+        "scripts/knowledge-rerank.spec.ts"
+      ],
+      "code": 0
+    }
+  ],
+  "checks": 97,
+  "project": {
+    "passed": false,
+    "at": "seed",
+    "code": 1,
+    "reason": "WorkflowLedgerCorruptionError: Workflow ledger corruption: workflow evidence contentDigest must be 64 hexadecimal characters"
+  },
+  "session": {
+    "stableAcrossRestart": true,
+    "dispatchesPerProcess": 3,
+    "zeroMatchDispatches": 0,
+    "orderedSources": [
+      "s",
+      "p"
+    ],
+    "exactFirst": false,
+    "numbering": {
+      "north": false,
+      "south": true,
+      "multi": false
+    }
+  },
+  "output": {
+    "panel/multi.png": "e90e45478729b02f42f2a77513588491bfeb447f63914bc3c1149e6dd6618883",
+    "panel/north.png": "f4f2a30dddbcee2c1e9c8026692aa8cd931df503ef2d41ba89cf73bf937729a6",
+    "panel/results.json": "23c0376917280e4ec1659a6e81d281f9a3b707ebbb117ecb8774638bec6ee38c",
+    "panel/south.png": "b56e669fea5f05c42691ac9786b469b19a772a418fcddcd772131a3e0a1b9624",
+    "session-replay.json": "a5385552eebf1d0886efbe8b658893ba6e4ffa39a15af1c8a55a336b5cdc4926"
+  },
+  "scope": "Two isolated project stores in one local runtime root. Actual local search and workflow evidence. Real session IPC and files, simulated window and send service. React panel replays captured results. Fresh Node processes, no full app restart. No vector search, cross-library UI or model quality claim."
+}

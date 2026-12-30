@@ -1,0 +1,134 @@
+--- a/src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx
++++ b/src/renderer/src/components/desktop-assist/DesktopAssistPanel.tsx
+@@ -67,6 +67,7 @@
+     models.find(m=>m.p.id===(providerId||settings.defaultProviderId)) ?? models[0])?.key ?? '')
+   const receiver=models.find(option=>option.key===modelKey)
+   const [targets,setTargets]=useState<DesktopTarget[]>([])
++  const [refreshNeeded,setRefreshNeeded]=useState(false)
+   const [view,setView]=useState<DesktopObservation>()
+   const [local,setLocal]=useState(false)
+   const [single,setSingle]=useState<PracticeReview>()
+@@ -89,12 +90,14 @@
+   const [query,setQuery]=useState('')
+   const [mode,setMode]=useState<DesktopAssistMode>('guide')
+   const [text,setText]=useState('')
++  // A generated one-step command must never replace the user's draft.
++  const instruction=single ? single.instruction : text
+   // Consent is tied to exactly one rendered proposal. A passive effect could
+   // clear a new check late or briefly leave the previous check actionable.
+   // Returning to a formerly selected option also requires a fresh decision.
+   const proposal=useMemo(()=>Symbol(),[
+     mode,local,modelKey,receiver?.p.baseUrl,receiver?.p.engine,receiver?.p.name,receiver?.p.openaiProtocol,
+-    receiver?.p.activeKeyId,receiver?.p.configuredKeyId,view,expired,point,pins,text,settings.language,
++    receiver?.p.activeKeyId,receiver?.p.configuredKeyId,view,expired,point,pins,instruction,settings.language,
+     settings.guiAutomationEnabled,settings.sandboxMode,settings.driveMode,settings.limitedFileExecutionEnabled
+   ])
+   const [approved,setApproved]=useState<symbol>()
+@@ -156,25 +159,32 @@
+     try { await operation(current) }
+     catch(e) {
+       if(current()) {
++        // A cancelled first preview can discard the main-process picker.
++        // Its old keys cannot be offered as safe choices after a failed read.
++        if(label==='list' || (label==='observe' && !view)){
++          setTargets([]);setRefreshNeeded(true)
++        }
+         setWarning(e instanceof Error?e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/,''):failed)
+         setReviewed(false)
+       }
+     } finally {if(current()){held.current=false;setBusy('')}}
+   }
+   const list=():void=>{void run('list',async current=>{
+-    if(single){setSingle(undefined);setText('');setMode('guide')}
++    if(single){setSingle(undefined);setMode('guide')}
+     setConsumed(false);setLocal(false)
+     setFollow(false);setChanges(0);setOnlyChanges(false)
+-    setQuery('');setView(undefined);setTargets([]);resetPins();setReviewed(false)
++    if(view)setQuery('')
++    setView(undefined);setTargets([]);resetPins();setReviewed(false)
+     const choices=await api.listDesktopTargets()
+-    if (current()) setTargets(choices)
++    if (current()) {setTargets(choices);setRefreshNeeded(false)}
+   })}
+   const observe=(key:string):void=>{void run('observe',async current=>{
+-    setReviewed(false);resetPins();setQuery('');setOnlyChanges(false)
++    setReviewed(false);resetPins();setOnlyChanges(false)
++    if(view)setQuery('')
+     try {
+       const observation=await api.observeDesktopTarget(key)
+       if (current()) {
+-        setView(observation)
++        setQuery('');setView(observation)
+         if (expired) setNotice(t('已刷新，请重新选择控件并核对。','Preview refreshed. Select controls and review again.'))
+       }
+     } catch (error) {
+@@ -280,7 +290,6 @@
+   })}
+   const reviewStep=(step:PracticeHandoff):void=>{void run('review',async current=>{
+     setReviewed(false)
+-    setText('')
+     try {
+       const review=await api.reviewPracticeStep(step)
+       if(!current())return
+@@ -289,7 +298,6 @@
+       setSingle(review)
+       setView(review.view)
+       setMode(review.mode)
+-      setText(review.instruction)
+       setPoint(controls[0].ref)
+       setPins([controls[0].ref])
+       setQuery('');setOnlyChanges(false)
+@@ -312,7 +320,7 @@
+     setLocal(next==='local')
+     if(next!=='local')setMode(next)
+   }
+-  const canStart=Boolean(!consumed && !local && view && view.controls.length && (!pins || (pins.length>0 && (!point || pins.includes(point)))) && text.trim() && text.length<=4000 && !policyBlocked &&
++  const canStart=Boolean(!consumed && !local && view && view.controls.length && (!pins || (pins.length>0 && (!point || pins.includes(point)))) && instruction.trim() && instruction.length<=4000 && !policyBlocked &&
+     settings.guiAutomationEnabled && receiver && reviewed && !voice && !busy && !follow && !polling && !submitted.current)
+   const start=():void=>{void run('start',async current=>{
+     if(!view || !receiver || !canStart) return
+@@ -321,7 +329,7 @@
+     let id:string
+     try {
+       id=await api.startDesktopAssist({
+-        target:view.target.key, revision:view.revision, point:point || undefined, sharedRefs:pins, instruction:text.trim(),
++        target:view.target.key, revision:view.revision, point:point || undefined, sharedRefs:pins, instruction:instruction.trim(),
+         mode, model:receiver.name, providerId:receiver.p.id, expectedEndpoint:receiver.p.baseUrl
+       })
+     } catch (error) {
+@@ -381,11 +389,15 @@
+       </>}>
+       {!view ? <div className="da-choose">
+         <h3>{t('选择一个应用窗口','Choose one application window')}</h3>
+-        <p>{t('选中后会读取控件并在本机预览。不会操作鼠标，也不会自动发送。','Preview controls locally. No pointer movement or automatic sharing.')}</p>
++        {refreshNeeded ? <p role="status" data-assist-recover>
++          {t('请保持此面板在前台，刷新列表后重新选择窗口。','Keep this panel in front, refresh the list and choose the window again.')}
++          {text.trim() && t(' 你的要求已保留。',' Your instructions are still here.')}
++        </p> : <p>{t('选中后会读取控件并在本机预览。不会操作鼠标，也不会自动发送。','Preview controls locally. No pointer movement or automatic sharing.')}</p>}
+         <div className="da-line">
+           <EGInput ref={search} type="search" prefix={<Search size={15}/>} value={query} onChange={event=>setQuery(event.target.value)}
+             aria-label={t('查找应用或窗口','Find an app or window')} placeholder={t('查找应用或窗口','Find an app or window')}/>
+-          <EGButton icon={<RefreshCw size={15}/>} disabled={disabled} onClick={list} variant="secondary">{refresh}</EGButton>
++          <EGButton type="button" data-assist-list icon={<RefreshCw size={15}/>} disabled={disabled} onClick={list}
++            variant={refreshNeeded?'primary':'secondary'}>{refreshNeeded?t('刷新列表','Refresh list'):refresh}</EGButton>
+         </div>
+         <div ref={windowList} className="da-windows">
+           {windows.map(w=><EGButton key={w.key} bare className="da-window" data-desktop-target={w.key}
+@@ -395,7 +407,7 @@
+             }} disabled={disabled}>
+             <Monitor size={17}/><span><strong>{w.title}</strong><small>{w.app}</small></span>
+           </EGButton>)}
+-          {!busy && !windows.length && <p>{t('没有可用窗口。展开应用窗口后刷新。','No matching windows. Restore a window and refresh.')}</p>}
++          {!busy && !refreshNeeded && !windows.length && <p>{t('没有可用窗口。展开应用窗口后刷新。','No matching windows. Restore a window and refresh.')}</p>}
+         </div>
+       </div> : stale ? <div className="da-choose" data-assist-expired>
+         <h3 className="da-title" role="status"><ShieldCheck size={18}/>
+@@ -404,7 +416,7 @@
+         <p>{single ? t('这一步的授权已失效。请重新选择窗口并核对练习步骤。',
+           'This step has expired. Choose a window and review the practice step again.') :
+           t('已取消本次同意。继续前请重新核对控件和接收模型。','Consent cleared. Review the controls and receiving model before sharing.')}
+-          {!single && text.trim() && t(' 你的要求已保留。',' Your instructions are still here.')}</p>
++          {text.trim() && t(' 你的要求已保留。',' Your instructions are still here.')}</p>
+         <div className="da-line" ref={expiryAction}>
+           {!chooseAgain && <EGButton type="button" variant="primary" icon={<RefreshCw size={15}/>} data-assist-refresh
+             disabled={disabled} onClick={()=>observe(view.target.key)}>{t('刷新预览','Refresh preview')}</EGButton>}
