@@ -10,7 +10,6 @@ import {
   purgeConversationLedgerArchiveForSession
 } from '../task/conversation-ledger-archive'
 import { runHasUnresolvedEffects } from '../task/effect-runtime'
-import { ModelAttemptRecoveryGate } from '../task/model-attempt-recovery-gate'
 import { deleteTaskSnapshot, getTaskSnapshot, listTaskSnapshots } from '../task/task-snapshot'
 import { countTaskPlanLedgerForSession } from '../task/task-plan-ledger'
 import {
@@ -18,6 +17,7 @@ import {
   purgeWorktreeMergeReceipts
 } from '../worktrees'
 import {
+  purgeLegacySessionFileResiduals,
   purgeStandaloneSessionFiles,
   purgeStandaloneSessionStores,
   scanStandaloneSessionResiduals
@@ -34,6 +34,7 @@ import {
 } from './retention-authority'
 import { withDataLifecycleMutation } from './data-lifecycle-mutation-lock'
 import { captureSessionDeletionMemoryScope, countStandaloneSessionMemory, purgeStandaloneSessionMemory } from './session-memory-purge'
+import { contextPackFiles } from './context-pack-files'
 
 export interface SessionDeletionResult {
   operationId: string
@@ -134,6 +135,7 @@ async function executeDeletionLocked(
   let entry = initial
   assertSessionWorktreePurgeable(root, entry.sessionId)
   const current = (): number => SESSION_DELETION_PHASES.indexOf(entry.phase)
+  if (current() < phaseIndex('files_purged')) contextPackFiles(root, [entry.sessionId])
   const advance = async (phase: SessionDeletionPhase, patch: EntryPatch = {}): Promise<void> => {
     entry = await journal.advance(entry.operationId, phase, patch)
     await options.afterPhase?.(phase, entry)
@@ -181,6 +183,9 @@ async function executeDeletionLocked(
       }),
       removedPathCount: (entry.removedPathCount ?? 0) + removedPaths.length
     })
+  } else if (journal.getPendingSession(entry.sessionId)?.operationId === entry.operationId) {
+    const removed = purgeLegacySessionFileResiduals(root, [entry.sessionId], () => assertDeletionAllowed(root, entry))
+    if (removed) await advance(entry.phase, { removedPathCount: (entry.removedPathCount ?? 0) + removed })
   }
 
   if (current() < phaseIndex('verified')) {
@@ -189,6 +194,9 @@ async function executeDeletionLocked(
     const residuals = await scanResiduals(root, entry)
     assertNoResiduals(residuals)
     await advance('verified', { residuals, removedRecords: mergeCounts(entry.removedRecords, { layeredMemory: memory }) })
+  } else {
+    // A resumed verification receipt predates the expanded residual scan.
+    assertNoResiduals(await scanResiduals(root, entry))
   }
 
   if (current() < phaseIndex('completed')) await advance('completed')
@@ -229,6 +237,9 @@ function assertDeletionAllowed(root: string, entry: SessionDeletionJournalEntry)
 async function purgeRecoverySnapshot(root: string, sessionId: string): Promise<boolean> {
   const snapshot = await getTaskSnapshot(sessionId, root)
   if (!snapshot) return false
+  // The recovery runtime initializes SessionManager. Loading it for sessions
+  // without a snapshot would bind offline lifecycle operations to Electron.
+  const { ModelAttemptRecoveryGate } = await import('../task/model-attempt-recovery-gate')
   await new ModelAttemptRecoveryGate().assertSnapshotDeletable(snapshot, root)
   const operationWaiting = snapshot.run?.operation && snapshot.run.status === 'waiting_reconciliation'
   if (runHasUnresolvedEffects(snapshot.run) || operationWaiting) {

@@ -1,3 +1,4 @@
+import { EGButton } from '../../design-system'
 import { useEffect, useState } from 'react'
 import { useStore } from '../../store'
 import type { LocalRuntimeStatus } from '../../../../shared/local-runtime-types'
@@ -17,7 +18,7 @@ export default function LocalRuntimeSettings(): React.JSX.Element {
   return <section className="settings-runtime-status" data-local-runtime-settings>
     <h3>{zh ? '本机运行环境' : 'Local runtimes'}</h3>
     <p className="settings-hint">{zh ? 'Word、Excel、PowerPoint 和 PDF 制作使用应用内置工具。运行自定义分析脚本、开发网站或使用 Git 时，使用下面检测到的本机程序。' : 'Built-in tools create Word, Excel, PowerPoint and PDF files. Custom analysis scripts, website development and Git use the local programs below.'}</p>
-    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>{busy ? (zh ? '检测中…' : 'Checking…') : (zh ? '重新检测' : 'Check again')}</button>
+    <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>{busy ? (zh ? '检测中…' : 'Checking…') : (zh ? '重新检测' : 'Check again')}</EGButton>
     {error && <p className="notice notice-error" role="alert">{error}</p>}
     {status && <>
       <p role="status">{zh ? '内置文档工具' : 'Built-in document tools'} · {status.bundledDocuments ? (zh ? '可用' : 'Available') : (zh ? '组件不完整，请重新安装 EastGenesis' : 'Missing components; reinstall EastGenesis')}</p>

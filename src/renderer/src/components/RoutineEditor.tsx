@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react'
+import { DisclosureSummary } from './DisclosureSummary'
+import { useEffect, useId, useLayoutEffect, useState } from 'react'
+import { EGButton, EGCheck, EGInput, EGSelect, EGTextarea } from '../design-system'
+import { EGDialogHeader } from '../design-system/components/DialogHeader'
+import { useFocusTrap } from '../hooks/use-focus-trap'
 import { PERMISSION_OPTIONS, useStore } from '../store'
 import { useT } from '../i18n'
 import { taskReasoningOptions } from '../../../shared/task-reasoning'
@@ -34,6 +38,14 @@ const CRON_EXAMPLES: Array<{ expr: string; label: string }> = [
 ]
 
 export default function RoutineEditor({ routine = null, initialSessionId, onClose }: Props): React.JSX.Element {
+  const fieldId = useId()
+  const [dialog, setDialog] = useState<HTMLDivElement | null>(null)
+  useFocusTrap(dialog, true, onClose)
+  useLayoutEffect(() => {
+    if (dialog?.contains(document.activeElement)) {
+      dialog.querySelector('select')?.focus({ preventScroll: true })
+    }
+  }, [dialog])
   const t = useT()
   const providers = useStore((s) => s.providers)
   const projectWorkspaces = useStore((s) => s.projectWorkspaces)
@@ -71,6 +83,26 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
   const [enabled, setEnabled] = useState(routine?.enabled ?? true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  type Field = 'name' | 'prompt' | 'target' | 'cwd' | 'schedule' | 'budget'
+  const [invalid, setInvalid] = useState<{ key: Field; message: string }>()
+  const constraints = (key: Field, required = true) => ({
+    required,
+    'aria-invalid': invalid?.key === key || undefined,
+    'aria-describedby': invalid?.key === key ? fieldId + '-error' : undefined
+  })
+  const reject = (key: Field, message: string): void => {
+    setError('')
+    setInvalid({ key, message })
+  }
+  useLayoutEffect(() => {
+    if (!invalid) return
+    const field = document.getElementById(fieldId + '-' + invalid.key)
+    if (!field || !dialog?.contains(field)) return
+    const details = field.closest('details')
+    if (details) details.open = true
+    field.focus({ preventScroll: true })
+    field.scrollIntoView({ block: 'center' })
+  }, [invalid, fieldId, dialog])
   const [templates, setTemplates] = useState<RoutineTemplate[]>([])
 
   useEffect(() => {
@@ -114,32 +146,38 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
 
   const save = async (): Promise<void> => {
     if (!name.trim()) {
-      setError(t('errNameRequired'))
+      reject('name', t('errNameRequired'))
       return
     }
     if (!prompt.trim()) {
-      setError(t('routineErrPromptRequired'))
+      reject('prompt', t('routineErrPromptRequired'))
       return
     }
     if (continueSession && (!targetSession || targetSession.status === 'closed')) {
-      setError(zh ? '原任务已关闭或不存在，请先恢复原任务。' : 'Restore the original task before scheduling a continuation.')
+      reject('target', zh ? '原任务已关闭或不存在，请先恢复原任务。' : 'Restore the original task before scheduling a continuation.')
       return
     }
     if (!continueSession && !projectId && !projectCwd.trim()) {
-      setError(t('routineErrCwdRequired'))
+      reject('cwd', t('routineErrCwdRequired'))
       return
     }
     if (!schedule.trim()) {
-      setError(t('routineErrScheduleRequired'))
+      reject('schedule', t('routineErrScheduleRequired'))
       return
     }
 
+    const budget = Number(budgetUsd)
+    const budgetField = dialog?.querySelector<HTMLInputElement>('input[type="number"][id$="-budget"]')
+    if (!continueSession && (budgetField?.validity.badInput || !Number.isFinite(budget) || budget < 0)) {
+      reject('budget', zh ? '请输入非负金额。0 表示不设置预算上限。' : 'Enter a nonnegative amount. Use 0 for no budget limit.')
+      return
+    }
+    const normalizedBudget = continueSession ? 0 : budget
+    setInvalid(undefined)
     setBusy(true)
     setError('')
     try {
       const startAt = isRRuleSchedule(schedule) ? routineStartFromLocal(startLocal, timeZone) : routine?.startAt
-      const budget = Number(budgetUsd)
-      const normalizedBudget = Number.isFinite(budget) && budget > 0 ? budget : 0
       if (isEdit && routine) {
         await window.agentDesk.updateRoutine(routine.id, {
           executionTarget: continueSession ? { kind: 'existing_session', sessionId: targetSessionId } : null,
@@ -197,31 +235,34 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
   }
 
   return (
-    <div className="modal-backdrop modal-backdrop-nested routine-editor-backdrop" onClick={onClose}>
-      <div className="modal routine-editor-modal" role="dialog" aria-modal="true" aria-labelledby="routine-editor-title" onClick={(e) => e.stopPropagation()}>
-        <h2 className="modal-title" id="routine-editor-title">
-          {isEdit ? t('routineEditTitle') : t('routineAddTitle')}
-        </h2>
+    <div className="modal-backdrop modal-backdrop-nested routine-editor-backdrop eg-dialog-backdrop" onClick={onClose}>
+      <div ref={setDialog} className="modal routine-editor-modal eg-dialog-frame" role="dialog" aria-modal="true" aria-labelledby="routine-editor-title" onClick={(e) => e.stopPropagation()}>
+        <EGDialogHeader titleId="routine-editor-title" title={isEdit ? t('routineEditTitle') : t('routineAddTitle')}
+          closeLabel={t('close')} onClose={onClose} />
 
-        <label className="field-label">{zh ? '执行方式' : 'Execution'}</label>
-        <select className="select select-block" value={continueSession ? 'continue' : 'new'} onChange={(event) => setContinueSession(event.target.value === 'continue')}>
+        <div className="routine-editor-body eg-dialog__body" onChangeCapture={(event) => {
+          const id = (event.target as HTMLElement).id
+          if (invalid && [invalid.key, 'mode', 'project', 'template'].some(key => id === fieldId + '-' + key)) setInvalid(undefined)
+        }}>
+        <label className="field-label" htmlFor={fieldId + '-mode'}>{zh ? '执行方式' : 'Execution'}</label>
+        <EGSelect native id={fieldId + '-mode'} className="select-block" value={continueSession ? 'continue' : 'new'} onChange={(event) => setContinueSession(event.target.value === 'continue')}>
           <option value="continue">{zh ? '定时继续原任务' : 'Continue an existing task'}</option>
           <option value="new">{zh ? '每次创建新任务' : 'Create a new task for each run'}</option>
-        </select>
+        </EGSelect>
         {continueSession && <>
-          <label className="field-label">{zh ? '原任务' : 'Original task'}</label>
-          <select className="select select-block" value={targetSessionId} onChange={(event) => setTargetSessionId(event.target.value)}>
+          <label className="field-label" htmlFor={fieldId + '-target'}>{zh ? '原任务' : 'Original task'}</label>
+          <EGSelect native id={fieldId + '-target'} {...constraints('target')} className="select-block" value={targetSessionId} onChange={(event) => setTargetSessionId(event.target.value)}>
             <option value="">{zh ? '选择任务' : 'Choose a task'}</option>
             {Object.values(sessions).filter((item) => item.meta.status !== 'closed').map(({ meta }) => <option key={meta.id} value={meta.id}>{meta.title || meta.id}</option>)}
-          </select>
+          </EGSelect>
           <p className="field-hint">{zh ? '沿用原任务的模型路由、目录、预算和权限；正在执行时等待，不打断当前工作。' : 'Uses the task’s routing, directory, budget and permissions. Waits while the task is busy.'}</p>
           {targetSession && <p className="field-hint">{targetSession.cwd}</p>}
         </>}
 
         {!continueSession && !isEdit && templates.length > 0 && (
           <>
-            <label className="field-label">{t('routineTemplateLabel')}</label>
-            <select className="select select-block" defaultValue="" onChange={(e) => applyTemplate(e.target.value)}>
+            <label className="field-label" htmlFor={fieldId + '-template'}>{t('routineTemplateLabel')}</label>
+            <EGSelect native id={fieldId + '-template'} className="select-block" defaultValue="" onChange={(e) => applyTemplate(e.target.value)}>
               <option value="" disabled>
                 {t('routineTemplatePick')}
               </option>
@@ -230,30 +271,30 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
                   {template.name} · {template.frequency}
                 </option>
               ))}
-            </select>
+            </EGSelect>
           </>
         )}
 
-        <label className="field-label">{t('nameLabel')}</label>
-        <input
-          className="input input-block"
+        <label className="field-label" htmlFor={fieldId + '-name'}>{t('nameLabel')}</label>
+        <EGInput bare id={fieldId + '-name'} {...constraints('name')}
+          className="input-block"
           value={name}
           placeholder={t('routineNamePlaceholder')}
           onChange={(e) => setName(e.target.value)}
         />
 
-        <label className="field-label">{t('routinePromptLabel')}</label>
-        <textarea
-          className="input input-block textarea"
+        <label className="field-label" htmlFor={fieldId + '-prompt'}>{t('routinePromptLabel')}</label>
+        <EGTextarea id={fieldId + '-prompt'} {...constraints('prompt')}
+          className="input-block"
           value={prompt}
           rows={4}
           placeholder={t('routinePromptPlaceholder')}
           onChange={(e) => setPrompt(e.target.value)}
         />
 
-        {!continueSession && <><label className="field-label">{t('routineProjectLabel')}</label>
-        <select
-          className="select select-block"
+        {!continueSession && <><label className="field-label" htmlFor={fieldId + '-project'}>{t('routineProjectLabel')}</label>
+        <EGSelect native id={fieldId + '-project'}
+          className="select-block"
           value={projectId}
           onChange={(event) => setProjectId(event.target.value)}
         >
@@ -261,13 +302,13 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
           {projectWorkspaces.filter((project) => project.status === 'active').map((project) => (
             <option key={project.id} value={project.id}>{project.name}</option>
           ))}
-        </select>
+        </EGSelect>
 
         {projectId && goalTemplates.length > 0 && (
           <>
-            <label className="field-label">{t('routineGoalTemplate')}</label>
-            <select
-              className="select select-block"
+            <label className="field-label" htmlFor={fieldId + '-goal'}>{t('routineGoalTemplate')}</label>
+            <EGSelect native id={fieldId + '-goal'}
+              className="select-block"
               value={goalTemplateId}
               onChange={(event) => setGoalTemplateId(event.target.value)}
             >
@@ -275,35 +316,34 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
               {goalTemplates.map((goal) => (
                 <option key={goal.id} value={goal.id}>{goal.title}</option>
               ))}
-            </select>
+            </EGSelect>
           </>
         )}
 
-        <label className="field-label">{t(projectId ? 'routineDirectoryOptional' : 'routineDirectoryLabel')}</label>
+        <label className="field-label" htmlFor={fieldId + '-cwd'}>{t(projectId ? 'routineDirectoryOptional' : 'routineDirectoryLabel')}</label>
         <div className="field-row">
-          <input
-            className="input input-block"
+          <EGInput bare id={fieldId + '-cwd'} {...constraints('cwd', !projectId)}
+            className="input-block"
             value={projectCwd}
             placeholder="/path/to/project"
             onChange={(e) => setProjectCwd(e.target.value)}
           />
-          <button className="btn btn-ghost" onClick={() => void browse()}>
+          <EGButton type="button" variant="ghost" onClick={() => void browse()}>
             {t('browse')}
-          </button>
+          </EGButton>
         </div>
 
-        <label className="field-label">{zh ? '运行位置' : 'Run location'}</label>
-        <select className="select select-block" value={executionLocation} onChange={event => setExecutionLocation(event.target.value as 'local' | 'worktree')}>
+        <label className="field-label" htmlFor={fieldId + '-location'}>{zh ? '运行位置' : 'Run location'}</label>
+        <EGSelect native id={fieldId + '-location'} className="select-block" value={executionLocation} onChange={event => setExecutionLocation(event.target.value as 'local' | 'worktree')}>
           <option value="local">{zh ? '本地目录' : 'Local directory'}</option>
           <option value="worktree">{zh ? '独立 Worktree（Git 项目）' : 'Isolated Worktree (Git project)'}</option>
-        </select>
+        </EGSelect>
         <p className="field-hint">{zh ? 'Worktree 每次创建独立分支和目录；原目录须为已提交的 Git 项目，失败时会显示原因。' : 'Each Worktree run creates its own branch and directory. Requires a Git project with a commit; creation errors are shown.'}</p>
         </>}
 
         <div className="field-label-row routine-schedule-row">
-          <label className="field-label">{t('routineScheduleLabel')}</label>
-          <select
-            className="select"
+          <label className="field-label" htmlFor={fieldId + '-schedule'}>{t('routineScheduleLabel')}</label>
+          <EGSelect native
             aria-label={t('routineCronPick')}
             defaultValue=""
             onChange={(e) => applyCron(e.target.value)}
@@ -316,10 +356,10 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
                 {t(c.label)}
               </option>
             ))}
-          </select>
+          </EGSelect>
         </div>
-        <input
-          className="input input-block"
+        <EGInput bare id={fieldId + '-schedule'} {...constraints('schedule')}
+          className="input-block"
           value={schedule}
           placeholder="0 9 * * *"
           onChange={(e) => setSchedule(e.target.value)}
@@ -328,10 +368,10 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
         <RoutineScheduleFields schedule={schedule} timeZone={timeZone} startLocal={startLocal} onTimeZone={setTimeZone} onStartLocal={setStartLocal} zh={zh} />
 
         {!continueSession && <details className="routine-advanced-settings">
-          <summary>{t('routineAdvanced')}</summary>
-          <label className="field-label">{t('providerLabel')}</label>
-          <select
-            className="select select-block"
+          <DisclosureSummary>{t('routineAdvanced')}</DisclosureSummary>
+          <label className="field-label" htmlFor={fieldId + '-provider'}>{t('providerLabel')}</label>
+          <EGSelect native id={fieldId + '-provider'}
+            className="select-block"
             value={providerId}
             onChange={(e) => { setProviderId(e.target.value); setReasoningEffort(undefined) }}
           >
@@ -342,28 +382,28 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
                 {p.ready ? '' : ` (${t('noKeyConfigured')})`}
               </option>
             ))}
-          </select>
+          </EGSelect>
 
-          <label className="field-label">{t('model')}</label>
-          <input
-            className="input input-block"
+          <label className="field-label" htmlFor={fieldId + '-model'}>{t('model')}</label>
+          <EGInput bare id={fieldId + '-model'}
+            className="input-block"
             value={model}
             placeholder={t('selectModelPlaceholder')}
             onChange={(e) => { setModel(e.target.value); setReasoningEffort(undefined) }}
           />
 
-          <label className="field-label">{zh ? '此计划的推理强度' : 'Reasoning for this schedule'}</label>
-          <select className="select select-block" value={reasoningEffort ?? ''} disabled={!reasoningOptions.length} onChange={event => setReasoningEffort(event.target.value as Routine['reasoningEffort'] || undefined)}>
+          <label className="field-label" htmlFor={fieldId + '-reasoning'}>{zh ? '此计划的推理强度' : 'Reasoning for this schedule'}</label>
+          <EGSelect native id={fieldId + '-reasoning'} className="select-block" value={reasoningEffort ?? ''} disabled={!reasoningOptions.length} onChange={event => setReasoningEffort(event.target.value as Routine['reasoningEffort'] || undefined)}>
             <option value="">{zh ? '跟随模型配置' : 'Use model configuration'}</option>
             {reasoningOptions.map(value => <option key={value} value={value}>{value}</option>)}
-          </select>
+          </EGSelect>
           {!reasoningOptions.length && <p className="field-hint">{zh ? '选择已声明推理能力或已配置推理档位的模型后可独立选择。其他模型沿用设置中的思考配置。' : 'Independent levels require a model that declares reasoning support or has a configured reasoning level. Other models retain their thinking settings.'}</p>}
 
           {engines.length > 1 && (
             <>
-              <label className="field-label">{t('engineLabel')}</label>
-              <select
-                className="select select-block"
+              <label className="field-label" htmlFor={fieldId + '-engine'}>{t('engineLabel')}</label>
+              <EGSelect native id={fieldId + '-engine'}
+                className="select-block"
                 value={engine}
                 onChange={(e) => setEngine(e.target.value as EngineKind | '')}
               >
@@ -374,25 +414,25 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
                     {en.optional ? ` (${t(en.configured ? 'optionalEngine' : 'optionalEngineNotConfigured')})` : ''}
                   </option>
                 ))}
-              </select>
+              </EGSelect>
             </>
           )}
 
-          <label className="field-label">{t('routineBudgetLabel')}</label>
-          <input
-            className="input input-block"
+          <label className="field-label" htmlFor={fieldId + '-budget'}>{t('routineBudgetLabel')}</label>
+          <EGInput bare id={fieldId + '-budget'} {...constraints('budget', false)}
+            className="input-block"
             type="number"
             min="0"
-            step="0.01"
+            step="any"
             value={budgetUsd}
             placeholder="0"
             onChange={(e) => setBudgetUsd(e.target.value)}
           />
           <p className="field-hint">{t('routineBudgetHint')}</p>
 
-          <label className="field-label">{t('permissionMode')}</label>
-          <select
-            className="select select-block"
+          <label className="field-label" htmlFor={fieldId + '-permission'}>{t('permissionMode')}</label>
+          <EGSelect native id={fieldId + '-permission'}
+            className="select-block"
             value={permissionMode}
             onChange={(e) => setPermissionMode(e.target.value as RoutinePermissionMode)}
           >
@@ -401,12 +441,12 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
                 {t(o.value === 'default' ? 'routinePermissionDefault' : o.value === 'acceptEdits' ? 'routinePermissionEdits' : o.value === 'plan' ? 'routinePermissionPlan' : 'routinePermissionBypass')}
               </option>
             ))}
-          </select>
+          </EGSelect>
         </details>}
 
         <label className="settings-check">
-          <input
-            type="checkbox"
+          <EGCheck
+            bare
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />
@@ -414,23 +454,25 @@ export default function RoutineEditor({ routine = null, initialSessionId, onClos
         </label>
 
         <label className="settings-check">
-          <input
-            type="checkbox"
+          <EGCheck
+            bare
             checked={notificationEnabled}
             onChange={(e) => setNotificationEnabled(e.target.checked)}
           />
           {t('routineNotify')}
         </label>
 
-        {error && <div className="notice notice-error">{error}</div>}
+        </div>
+        {error && <div className="notice notice-error" role="alert">{error}</div>}
 
-        <div className="modal-actions">
-          <button className="btn btn-ghost" onClick={onClose}>
+        {invalid && <div className="notice notice-error" id={fieldId + '-error'} role="alert">{invalid.message}</div>}
+        <div className="modal-actions eg-dialog__foot">
+          <EGButton type="button" variant="ghost" onClick={onClose}>
             {t('cancel')}
-          </button>
-          <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>
+          </EGButton>
+          <EGButton type="button" variant="primary" data-routine-save loading={busy} disabled={busy} onClick={() => void save()}>
             {busy ? t('saving') : t('save')}
-          </button>
+          </EGButton>
         </div>
       </div>
     </div>

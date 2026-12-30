@@ -39,6 +39,8 @@ function normalizeStoredProviderKey(value: unknown, index: number): ProviderApiK
     lastUsedAt: finiteTimestamp(key.lastUsedAt),
     lastFailureAt: finiteTimestamp(key.lastFailureAt),
     lastFailureReason: cleanFailureReason(key.lastFailureReason),
+    lastFailureOutcome: key.lastFailureOutcome === 'rate_limited' || key.lastFailureOutcome === 'auth_failed'
+      ? key.lastFailureOutcome : undefined,
     disabled: key.disabled === true,
     policy: normalizeProviderCredentialPolicy(key.policy)
   }

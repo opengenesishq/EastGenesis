@@ -9,7 +9,8 @@
 .worktree-pr-draft-context dt { color: var(--text-dim); flex: 0 0 60px; }
 .worktree-pr-draft-context dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .worktree-pr-draft-field { display: grid; gap: 7px; font-size: 12px; }
-.worktree-pr-draft-field input, .worktree-pr-draft-field textarea { width: 100%; min-width: 0; color: var(--text); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 9px 10px; font: inherit; line-height: 1.5; }
+.worktree-pr-draft > *, .worktree-pr-draft-field > * { min-width: 0; }
+.worktree-pr-draft-field input, .worktree-pr-draft-field textarea { width: 100%; }
 .worktree-pr-draft-field textarea { resize: vertical; }
 .worktree-pr-draft-field :disabled { opacity: .65; }
 .worktree-pr-draft-detail { border-top: 1px solid var(--border-soft); padding-top: 10px; font-size: 12px; min-width: 0; }

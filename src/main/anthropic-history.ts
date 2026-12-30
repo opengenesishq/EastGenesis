@@ -13,7 +13,7 @@ import type {
   UserMessageAttachmentView,
   UsageTotals
 } from '../shared/types'
-import { buildPortableConversationReplay } from './conversation-ledger-replay'
+import { buildPortableConversationReplay, forModelHistory } from './conversation-ledger-replay'
 
 const MAX_IMAGES_PER_MESSAGE = 32
 const MAX_IMAGE_BYTES_PER_MESSAGE = 20 * 1024 * 1024
@@ -70,7 +70,7 @@ export function rebuildAnthropicHistory(
   const history: AnthropicMessagesMessage[] = []
   const state = createHistoryRebuildState()
   try {
-    for (const entry of entries) applyHistoryEvent(state, entry.event, history, resolveImageAttachment)
+    for (const entry of forModelHistory(entries)) applyHistoryEvent(state, entry.event, history, resolveImageAttachment)
     return history
   } catch {
     return []

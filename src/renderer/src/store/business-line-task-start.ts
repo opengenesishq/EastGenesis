@@ -1,5 +1,6 @@
 import { AUTO_MODEL, AUTO_PROVIDER_ID } from '../../../shared/types'
 import type { BusinessLineDefinition } from '../../../shared/business-line-types'
+import { initialPersonalTaskStrategy } from '../../../shared/business-line-policy-types'
 import type { AppStore } from '../store'
 import { createPersonalTaskSubmissionClient, PersonalTaskSubmissionError } from '../lib/personal-task-submission'
 
@@ -9,7 +10,7 @@ export function businessLineSubmissionKey(lineId: string): string { return `caog
 export async function startConfiguredBusinessLineTask(state: AppStore, line: BusinessLineDefinition, prompt: string): Promise<string> {
   const client = createPersonalTaskSubmissionClient({ storageKey: businessLineSubmissionKey(line.id) })
   const { receipt } = await client.submit({
-    text: prompt, businessLineId: line.id, taskStrategy: line.toolScope ?? state.settings.defaultTaskStrategy,
+    text: prompt, businessLineId: line.id, taskStrategy: initialPersonalTaskStrategy(state.settings.defaultTaskStrategy, line),
     budgetUsd: line.taskBudgetUsd, driveMode: 'core',
     providerId: AUTO_PROVIDER_ID, model: AUTO_MODEL, routingScope: 'global'
   })

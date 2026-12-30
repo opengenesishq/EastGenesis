@@ -1,3 +1,4 @@
+import { EGButton } from '../../design-system'
 import { Eye, File, FileText, Folder, FolderOpen } from 'lucide-react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { ProjectFileTreeNavigationKey, VisibleProjectFileNode } from './project-file-tree'
@@ -28,7 +29,7 @@ export function FileTreeRow({
   const style = { '--file-tree-depth': depth } as CSSProperties
   return (
     <div className={`file-row-wrap ${active ? 'active' : ''}`}>
-      <button
+      <EGButton bare
         type="button"
         className={`file-row file-tree-row ${active ? 'active' : ''} file-row-${node.kind}`}
         style={style}
@@ -44,37 +45,20 @@ export function FileTreeRow({
         onClick={() => directory ? onToggle(node.path) : onOpen(node.path)}
       >
         <span className="file-row-chevron" aria-hidden="true">
-          {directory ? <DisclosureChevron expanded={expanded} size={13} /> : null}
+          {directory ? <DisclosureChevron expanded={expanded} /> : null}
         </span>
         <span className="file-row-mark" aria-hidden="true">
           {directory ? (expanded ? <FolderOpen size={14} /> : <Folder size={14} />) : textFile ? <FileText size={14} /> : <File size={14} />}
         </span>
         <span className="file-row-path">{node.name}</span>
         {!directory && <span className="file-row-size">{formatFileBytes(node.size)}</span>}
-      </button>
+      </EGButton>
       {!directory && (
-        <button type="button" className="file-row-preview" title={previewLabel}
-          aria-label={`${previewLabel}: ${node.path}`} onClick={() => onPreview(node.path)}>
-          <Eye size={13} aria-hidden="true" />
-        </button>
+        <EGButton variant="ghost" size="sm" type="button" className="file-row-preview" title={previewLabel}
+          aria-label={`${previewLabel}: ${node.path}`} onClick={() => onPreview(node.path)} icon={<Eye size={13} aria-hidden="true" />} />
       )}
     </div>
   )
-}
-
-export function moveFileBrowserModeFocus(
-  event: ReactKeyboardEvent<HTMLButtonElement>,
-  current: FileBrowserMode,
-  selectMode: (mode: FileBrowserMode) => void
-): void {
-  const modes: FileBrowserMode[] = ['tree', 'search', 'problems']
-  const next = nextMode(modes, current, event.key)
-  if (!next) return
-  event.preventDefault()
-  selectMode(next)
-  const tablist = event.currentTarget.parentElement
-  requestAnimationFrame(() => tablist
-    ?.querySelector<HTMLButtonElement>(`[data-file-browser-mode="${next}"]`)?.focus())
 }
 
 export function focusFileTreeEntry(path: string, setFocused: (path: string) => void): void {
@@ -96,12 +80,16 @@ export function handleFileTreeKeyDown(options: {
   focusTreeEntry: (path: string) => void
 }): void {
   const { item, event, expandedPaths, visibleEntries, toggleDirectory, openFile, focusTreeEntry } = options
+  if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+  const composing = event.nativeEvent.isComposing || event.keyCode === 229
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
+    if (event.repeat || composing) return
     if (item.node.kind === 'directory') toggleDirectory(item.node.path)
     else void openFile(item.node.path)
     return
   }
+  if (composing) return
   if (handleDirectoryToggle(item, event, expandedPaths, toggleDirectory)) return
   const key = toTreeNavigationKey(event.key)
   if (!key) return
@@ -131,14 +119,6 @@ function toTreeNavigationKey(key: string): ProjectFileTreeNavigationKey | null {
   return ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'End', 'Home'].includes(key)
     ? key as ProjectFileTreeNavigationKey
     : null
-}
-
-function nextMode(modes: FileBrowserMode[], current: FileBrowserMode, key: string): FileBrowserMode | null {
-  if (key === 'Home') return modes[0] ?? null
-  if (key === 'End') return modes.at(-1) ?? null
-  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null
-  const offset = key === 'ArrowRight' ? 1 : -1
-  return modes[(modes.indexOf(current) + offset + modes.length) % modes.length] ?? null
 }
 
 export function formatFileBytes(bytes: number | undefined): string {

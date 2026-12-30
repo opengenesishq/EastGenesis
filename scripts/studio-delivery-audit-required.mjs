@@ -73,7 +73,10 @@ try {
       type: 'writing', status: 'verifying', acceptanceSpec: [{ id: `criterion:${name}`, criterion: '来源可核对' }] })
     const tools = Array.from({ length: name === 'delivery' ? 125 : 1 }, (_, i) => ({
       id: `tool:${name}:${i}`, runId, sessionId, toolUseId: `use:${name}:${i}`, toolName: 'write_file',
-      status: i === 1 ? 'failed' : 'succeeded', ...(i < 124 ? { permissionDecision: i === 1 ? 'deny' : 'allow' } : {}),
+      status: i === 1 ? 'failed' : i === 2 ? 'cancelled' : 'succeeded', ...(i < 124 ? { permissionDecision: i === 1 ? 'deny' : 'allow' } : {}),
+      ...(i === 2 ? { permissionOutcome: {
+        userDecision: 'allow', finalDecision: 'not-authorized', source: 'runtime', reasonKind: 'authorization-lost', auditWriteFailed: true
+      } } : {}),
       ...(i === 1 ? { requestId: 'permission-request', approvalResolvedEventId: 'approval-resolution' } : {}),
       ...(i === 0 ? { effectId: 'effect:unknown' } : {}), createdAt: 1, updatedAt: 2, finishedAt: 2,
       outputDigest: sha256(`result:${i}`)
@@ -124,6 +127,17 @@ try {
     assert.equal(snapshot.cost.knownUsd, 0.25)
     for (const text of ['current-model-unproven', 'raw-target-must-not-export', 'work:unrelated', 'persisted-model-unrelated']) assert.ok(!exported.json.includes(text), text)
   })
+  await check('approval followed by lost authority stays distinct from a user rejection and reduces audit coverage', () => {
+    const audit = exported.bundle.executionAudit
+    const item = audit.items.find(item => item.toolUseId === 'use:delivery:2')
+    assert.equal(item.permissionDecision, 'allow')
+    assert.equal(item.status, 'cancelled')
+    assert.deepEqual(item.permissionOutcome, {
+      userDecision: 'allow', finalDecision: 'not-authorized', source: 'runtime', reasonKind: 'authorization-lost', auditWriteFailed: true
+    })
+    assert.equal(audit.coverage.permissions.recorded, 123)
+    assert.equal(audit.coverage.permissions.total, 125)
+  })
   const workBeforeSave = await workspace.getWorkItem('work:delivery')
   let saved, zip, manifest, result, auditBytes
   await check('save IPC writes digest-bound audit and human checklist and registers the produced ZIP', async () => {
@@ -142,6 +156,8 @@ try {
     assert.equal(manifest.exportDigest, result.exportDigest); assert.equal(manifest.resultDigest, result.executionAudit.resultDigest)
     assert.equal(saved.auditItems, result.executionAudit.total); assert.deepEqual(saved.acceptanceSummary, manifest.deliverySummary.acceptanceSummary)
     const checklist = await zip.file('DELIVERY.md').async('string')
+    assert.ok(checklist.includes('122 允许 / allowed · 1 拒绝 / denied · 1 未获授权 / not authorized · 1 未记录决定'))
+    assert.ok(checklist.includes('1 项工具审计写入失败'))
     assert.ok(checklist.includes('execution-audit.json')); assert.ok(checklist.includes('manual')); assert.ok(checklist.includes('交付清单'))
     assert.ok(!(await zip.file('result.json').async('string')).includes('switched-after-freeze'))
     // The edited source deliberately makes its old Acceptance stale; ZIP registration is still canonical.

@@ -11,11 +11,10 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, realpathSync, readdirSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import net from 'node:net'
+import { createLoopbackProfile, runSourceDesktop, click, waitForElement } from './lib/packaged-loopback-ui.mjs'
 
 const repoRoot = path.resolve(process.env.CAOGEN_REPO_ROOT || process.cwd())
 const require = createRequire(path.join(repoRoot, 'package.json'))
@@ -183,88 +182,54 @@ async function main() {
   })
 
   const { server, port: providerPort } = await startLoopbackServer()
-  const userData = await mkdtemp(path.join(realpathSync(tmpdir()), 'eastgenesis-task-loopback-'))
-  const debugPort = await findFreePort()
-  const electronBin = require('electron')
-  const executable = args.artifact ? executableForArtifact(args.artifact) : electronBin
-  const launchArgs = args.artifact
-    ? [`--remote-debugging-port=${debugPort}`, '--user-data-dir', userData]
-    : [`--remote-debugging-port=${debugPort}`, path.join(repoRoot, 'out', 'main', 'index.js')]
-  const child = spawn(executable, launchArgs, {
-    cwd: repoRoot,
-    detached: process.platform !== 'win32',
-    env: {
-      ...process.env,
-      CAOGEN_USER_DATA_DIR: userData,
-      CAOGEN_MEMORY_DIR: path.join(userData, 'memory'),
-      OPENAI_API_KEY: '',
-      ANTHROPIC_API_KEY: '',
-      ANTHROPIC_AUTH_TOKEN: '',
-      CAOGEN_RUN_REAL_PROVIDER: ''
-    },
-    stdio: 'ignore'
-  })
-  let browser
-  try {
-    await waitForDebugPort(debugPort)
-    browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${debugPort}`, defaultViewport: null })
-    const page = await waitForPage(browser)
-    const rendererDiagnostics = []
-    page.on('console', message => {
-      if (message.type() === 'error' || message.type() === 'warning') rendererDiagnostics.push(`${message.type()}: ${message.text()}`)
-    })
-    page.on('pageerror', error => rendererDiagnostics.push(`pageerror: ${error instanceof Error ? error.message : String(error)}`))
+  const { userData, dispose } = await createLoopbackProfile('task')
+  const exercise = async page => {
     await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 })
-    await page.waitForSelector('.app', { visible: true, timeout: 30_000 })
+    await waitForElement(page, '.app', { visible: true, timeout: 30_000 })
     await runCheck('first launch offers inline model setup', async () => {
-      await page.waitForSelector('.first-launch-onboarding', { visible: true, timeout: 30_000 })
-      await page.click('.first-launch-onboarding .btn-primary')
-      await page.waitForSelector('[data-provider-quick-setup]', { visible: true, timeout: 10_000 })
+      await waitForElement(page, '.first-launch-onboarding', { visible: true, timeout: 30_000 })
+      await click(page, '.first-launch-onboarding .btn-primary')
+      await waitForElement(page, '[data-provider-quick-setup]', { visible: true, timeout: 10_000 })
     })
     await runCheck('model discovery and save use the local synthetic Provider', async () => {
-      await page.click('[data-provider-preset="custom"]')
-      await page.waitForSelector('[data-provider-quick-field="base-url"]', { visible: true, timeout: 10_000 })
+      await click(page, '[data-provider-preset="custom"]')
+      await waitForElement(page, '[data-provider-quick-field="base-url"]', { visible: true, timeout: 10_000 })
       await page.type('[data-provider-quick-field="base-url"]', `http://127.0.0.1:${providerPort}`)
       await page.type('[data-provider-quick-field="api-key"]', 'synthetic-loopback-key')
-      await page.click('[data-provider-quick-action="save"]')
-      await page.waitForSelector('[data-provider-setup-receipt]', { visible: true, timeout: 20_000 })
+      await click(page, '[data-provider-quick-action="save"]')
+      await waitForElement(page, '[data-provider-setup-receipt]', { visible: true, timeout: 20_000 })
       check(requests.some(item => item.method === 'GET' && item.path === '/v1/models'), 'model discovery did not reach the loopback Provider')
-      await page.click('[data-provider-setup-action="done"]')
-      await page.waitForSelector('.first-launch-onboarding', { hidden: true, timeout: 10_000 })
+      await click(page, '[data-provider-setup-action="done"]')
+      await waitForElement(page, '.first-launch-onboarding', { hidden: true, timeout: 10_000 })
     })
     await runCheck('one sentence reaches the Provider and renders a result', async () => {
       const input = '.welcome-composer-input'
-      await page.waitForSelector(input, { visible: true, timeout: 10_000 })
-      const routingSurface = await page.$eval('[data-welcome-routing-control="model"]', element => ({
-        value: element instanceof HTMLSelectElement ? element.value : '',
-        options: element instanceof HTMLSelectElement ? [...element.options].map(option => option.value) : []
-      }))
-      check(routingSurface.options.includes('auto'), 'connected welcome surface hides the automatic routing option')
-      check(routingSurface.value === 'auto', `automatic routing is not the visible default: ${routingSurface.value}`)
+      await waitForElement(page, input, { visible: true, timeout: 10_000 })
+      // The welcome surface exposes automatic routing as the active Across-providers
+      // scope button, not a legacy model dropdown — assert that scope is the default.
+      const activeScope = await page.$eval('[data-welcome-scope][aria-pressed="true"]', element => element ? element.getAttribute('data-welcome-scope') : null).catch(() => null)
+      check(activeScope !== null, 'connected welcome surface has no active automatic routing scope')
+      check(activeScope === 'global', `automatic routing (across providers) is not the visible default scope: ${activeScope ?? 'none'}`)
       await page.type(input, '请把今天的工作整理成三条要点')
       await page.waitForFunction(() => {
         const button = document.querySelector('.welcome-send')
         return button instanceof HTMLButtonElement && !button.disabled
-      }, { timeout: 10_000 })
-      await page.click('.welcome-send')
-      try {
-        await page.waitForSelector('.chat', { visible: true, timeout: 20_000 })
-      } catch (error) {
-        const state = await page.evaluate(async () => ({
-          welcome: document.querySelector('[data-simple-workspace]')?.textContent?.slice(-600),
-          body: document.body.textContent?.slice(-1200),
-          notices: [...document.querySelectorAll('[role="alert"], .welcome-error, .assistant-start-notice')].map(node => node.textContent?.trim()).filter(Boolean),
-          providers: typeof window.agentDesk?.listProviders === 'function' ? (await window.agentDesk.listProviders()).map(item => ({ id: item.id, ready: item.ready, hasToken: item.hasToken, engine: item.engine, models: item.models })) : [],
-          sessions: typeof window.agentDesk?.listSessions === 'function' ? (await window.agentDesk.listSessions()).map(item => ({ id: item.id, status: item.status, title: item.title, model: item.model, providerId: item.providerId, routingScope: item.routingScope, engine: item.engine })) : [],
-          buttons: [...document.querySelectorAll('button')].filter(button => getComputedStyle(button).display !== 'none').map(button => ({ text: button.textContent?.trim(), disabled: (button instanceof HTMLButtonElement) ? button.disabled : false })).slice(-12)
-        }))
-        const diagnostics = rendererDiagnostics.length ? `; renderer=${rendererDiagnostics.join(' | ')}` : ''
-        throw new Error(`${error instanceof Error ? error.message : String(error)}; ui=${JSON.stringify(state)}${diagnostics}`)
-      }
-      await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant .assistant-text')].some(node => node.textContent?.includes('已完成办公交付')), { timeout: 45_000 })
+      }, { timeout: 10_000, polling: 100 })
+      await click(page, '.welcome-send')
+      await waitForElement(page, '.chat', { visible: true, timeout: 20_000 })
+      await page.waitForFunction(() => document.querySelector('.permission-card') ||
+        [...document.querySelectorAll('.msg-assistant .assistant-text')].some(node => node.textContent?.includes('已完成办公交付')),
+        { timeout: 45_000, polling: 100 })
+      check(!(await page.$('.permission-card')), 'Unexpected pending tool approval in the default Office workflow')
+      report.officePermission = 'no-interactive-request'
       check(requests.some(item => item.method === 'POST' && item.path === '/v1/chat/completions'), 'task request did not reach the loopback Provider')
       const assistantText = await page.$$eval('.msg-assistant .assistant-text', nodes => nodes.map(node => node.textContent || '').join('\n'))
       check(assistantText.includes('已完成办公交付'), 'assistant result was not rendered')
+      const posts = requests.filter(item => item.method === 'POST' && item.path === '/v1/chat/completions')
+      check(posts.length === 2, 'Expected exactly one initial request and one Office continuation')
+      const toolResults = JSON.parse(posts[1].body).messages.filter(message => message.role === 'tool')
+      check(toolResults.length === 1 && toolResults[0].tool_call_id === 'call_office_loopback',
+        'The Office output was not linked to the original call')
 
       // Verify the physical Office output before the temporary profile is torn
       // down.  The artifact must be a non-empty OOXML ZIP and must be created
@@ -282,37 +247,70 @@ async function main() {
       const artifactBytes = readFileSync(artifactCandidates[0])
       check(artifactBytes.subarray(0, 2).toString() === 'PK', 'generated DOCX is not an OOXML ZIP')
       check(artifactBytes.byteLength > 1_000, 'generated DOCX is unexpectedly empty')
+      const archive = await require('jszip').loadAsync(artifactBytes, { checkCRC32: true })
+      const xml = await archive.file('word/document.xml')?.async('string')
+      check(xml?.includes('今日工作') && xml.includes('由一句话任务闭环验证'), 'The generated DOCX lost the fixture contents')
 
       // Open the actual Result/Artifacts surface and assert that the canonical
       // delivery is visible and openable from the workbench, rather than only
       // trusting the assistant transcript.
-      await page.click('.header-more > button')
-      await page.click('[data-header-action="result"]')
-      await page.waitForSelector('[data-studio-result-panel]', { visible: true, timeout: 20_000 })
-      await page.waitForSelector('[data-studio-result-tab="artifacts"]', { visible: true, timeout: 20_000 })
-      await page.click('[data-studio-result-tab="artifacts"]')
-      await page.waitForSelector('[data-studio-result-current-artifacts]', { visible: true, timeout: 20_000 })
+      await click(page, '.header-more > button')
+      await click(page, '[data-header-action="result"]')
+      await waitForElement(page, '[data-studio-result-panel]', { visible: true, timeout: 20_000 })
+      await waitForElement(page, '[data-studio-result-tab="artifacts"]', { visible: true, timeout: 20_000 })
+      await click(page, '[data-studio-result-tab="artifacts"]')
+      await waitForElement(page, '[data-studio-result-current-artifacts]', { visible: true, timeout: 20_000 })
       const artifactPanelText = await page.$eval('[data-studio-result-current-artifacts]', node => node.textContent || '')
       check(/办公闭环摘要|eastgenesis-office-loopback\.docx/i.test(artifactPanelText), 'result panel did not show the generated Office artifact')
       const openArtifact = await page.$('[data-studio-result-current-artifacts] .studio-result-location button')
       check(openArtifact, 'result panel did not expose an Open action for the generated Office artifact')
-      await openArtifact.click()
-      await page.waitForSelector('.preview-panel', { visible: true, timeout: 20_000 })
+      await click(page, '[data-studio-result-current-artifacts] .studio-result-location button')
+      await waitForElement(page, '.preview-panel', { visible: true, timeout: 20_000 })
       const previewText = await page.$eval('.preview-panel', node => node.textContent || '')
       check(/eastgenesis-office-loopback\.docx/i.test(previewText), 'Open action did not load the generated Office artifact in preview')
-      report.officeArtifact = {
-        path: artifactCandidates[0],
-        bytes: artifactBytes.byteLength,
-        sha256: require('node:crypto').createHash('sha256').update(artifactBytes).digest('hex')
-      }
+      const sha256 = require('node:crypto').createHash('sha256').update(artifactBytes).digest('hex')
+      // Preserve only this synthetic document beside the report. The test
+      // profile and synthetic credentials are never included in the evidence.
+      const filename = 'eastgenesis-office-loopback-' + sha256.slice(0, 16) + '.docx'
+      mkdirSync(outputDir, { recursive: true })
+      const saved = path.join(outputDir, filename)
+      if (!existsSync(saved)) writeFileSync(saved, artifactBytes, { flag: 'wx' })
+      assert(readFileSync(saved).equals(artifactBytes), 'Office evidence differs from the generated document')
+      report.officeArtifact = { path: filename, bytes: artifactBytes.byteLength, sha256 }
     })
     report.status = 'passed'
     report.requestPaths = requests.map(item => `${item.method} ${item.path}`)
+  }
+  const debugPort = args.artifact ? await findFreePort() : null
+  const executable = args.artifact ? executableForArtifact(args.artifact) : null
+  const child = executable ? spawn(executable, [`--remote-debugging-port=${debugPort}`, '--user-data-dir', userData], {
+    cwd: repoRoot,
+    detached: process.platform !== 'win32',
+    env: {
+      ...process.env,
+      CAOGEN_USER_DATA_DIR: userData,
+      CAOGEN_MEMORY_DIR: path.join(userData, 'memory'),
+      OPENAI_API_KEY: '',
+      ANTHROPIC_API_KEY: '',
+      ANTHROPIC_AUTH_TOKEN: '',
+      CAOGEN_RUN_REAL_PROVIDER: ''
+    },
+    stdio: 'ignore'
+  }) : null
+  let browser
+  try {
+    if (args.source) return await runSourceDesktop(repoRoot, userData, [providerPort], report, exercise)
+    await waitForDebugPort(debugPort)
+    browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${debugPort}`, defaultViewport: null })
+    await exercise(await waitForPage(browser))
   } finally {
     try { if (browser) await Promise.race([browser.close(), new Promise(resolve => setTimeout(resolve, 1_000))]) } catch {}
     await stop(child)
-    await rm(userData, { recursive: true, force: true })
-    await new Promise(resolve => server.close(resolve))
+    try {
+      report.cleanupAttempts = await dispose()
+    } finally {
+      await new Promise(resolve => server.close(resolve))
+    }
   }
 }
 

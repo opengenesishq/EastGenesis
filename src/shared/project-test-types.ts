@@ -16,6 +16,8 @@ export interface ProjectTestDiscoveryResult {
 export type ProjectTestRunStatus = 'passed' | 'failed' | 'cancelled' | 'timed_out' | 'output_limit' | 'launch_failed'
 
 export interface ProjectTestRunResult {
+  /** Main-process IPC request. Distinct from the test report and run IDs. */
+  requestId?: string
   runId: string
   commandId: string
   label: string
@@ -37,8 +39,19 @@ export interface ProjectTestRunResult {
   workflowAcceptanceId?: string
 }
 
+/** Cross-window activity never contains command text, output, paths or approval. */
+export interface ProjectTestActivity {
+  sessionId: string
+  requestId: string
+  commandId: string
+  phase: 'running' | 'stopping' | 'finalizing' | 'finished'
+  outcome?: ProjectTestRunStatus | 'unverified'
+}
+
 export interface ProjectTestApi {
   discoverProjectTests(sessionId: string): Promise<ProjectTestDiscoveryResult>
   runProjectTest(sessionId: string, commandId: string): Promise<ProjectTestRunResult>
-  cancelProjectTest(sessionId: string): Promise<boolean>
+  cancelProjectTest(sessionId: string, requestId?: string): Promise<boolean>
+  getProjectTestActivity(sessionId: string): Promise<ProjectTestActivity | null>
+  onProjectTestActivity(listener: (activity: ProjectTestActivity) => void): () => void
 }

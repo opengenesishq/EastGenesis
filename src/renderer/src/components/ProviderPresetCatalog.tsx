@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import { PROVIDER_PRESETS, type ProviderPreset } from '../store'
+import { PROVIDER_PRESETS, useStore, type ProviderPreset } from '../store'
 import type { EngineKind } from '../../../shared/types'
 import { useT } from '../i18n'
+import { providerPresetText } from '../i18n/providerPresetText'
+import { EGButton, EGInput } from '../design-system'
 import './provider-quick-setup.css'
 
 type CatalogFilter = 'all' | NonNullable<ProviderPreset['category']>
@@ -16,6 +18,7 @@ interface Props {
 
 export default function ProviderPresetCatalog({ onSelect, compact = false, presets: sourcePresets = PROVIDER_PRESETS, selectedKey, disabled = false }: Props): React.JSX.Element {
   const t = useT()
+  const language = useStore(state => state.settings.language)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<CatalogFilter>('all')
   const presets = useMemo(() => {
@@ -24,7 +27,8 @@ export default function ProviderPresetCatalog({ onSelect, compact = false, prese
       const meta = presetMeta(preset)
       if (filter !== 'all' && meta.category !== filter) return false
       if (!needle) return true
-      return [preset.label, preset.vendor, preset.baseUrl, preset.hint, ...(preset.models ?? []), ...(preset.searchTerms ?? [])]
+      const english = providerPresetText(preset, 'en')
+      return [preset.label, english.label, preset.vendor, preset.baseUrl, preset.hint, english.hint, ...(preset.models ?? []), ...(preset.searchTerms ?? [])]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
@@ -35,16 +39,16 @@ export default function ProviderPresetCatalog({ onSelect, compact = false, prese
   return (
     <section className={`provider-preset-catalog${compact ? ' provider-preset-catalog-compact' : ''}`} data-provider-preset-catalog>
       <div className="provider-preset-catalog-toolbar">
-        <input
+        <EGInput bare
           className="input input-block provider-preset-search"
           value={query}
           placeholder={t('providerCatalogSearch')}
           aria-label={t('providerCatalogSearch')}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <div className="provider-preset-filters" role="group" aria-label={t('providerQuickTemplateLabel')}>
+        <div className="provider-preset-filters" role="group" aria-label={t('providerCatalogCategories')}>
           {(['all', 'official', 'aggregator', 'gateway', 'local'] as const).map((value) => (
-            <button
+            <EGButton variant="ghost" size="sm"
               type="button"
               key={value}
               className={`btn btn-ghost btn-sm${filter === value ? ' is-active' : ''}`}
@@ -52,28 +56,29 @@ export default function ProviderPresetCatalog({ onSelect, compact = false, prese
               onClick={() => setFilter(value)}
             >
               {t(value === 'all' ? 'providerCatalogFilterAll' : `providerCatalogFilter${capitalize(value)}`)}
-            </button>
+            </EGButton>
           ))}
         </div>
       </div>
-      <div className="provider-preset-catalog-count">{t('providerCatalogResults', { n: presets.length })}</div>
+      <div className="provider-preset-catalog-count" role="status">{t('providerCatalogResults', { n: presets.length })}</div>
       {presets.length === 0 ? (
         <div className="notice notice-info">{t('providerCatalogEmpty')}</div>
       ) : (
         <div className="provider-preset-grid">
           {presets.map((preset) => {
             const meta = presetMeta(preset)
-            if (compact) return <button key={preset.key} type="button"
+            const text = providerPresetText(preset, language)
+            if (compact) return <EGButton bare key={preset.key} type="button"
               className={`provider-preset-choice${selectedKey === preset.key ? ' is-selected' : ''}`}
               data-provider-preset={preset.key} aria-pressed={selectedKey === preset.key}
               disabled={disabled} onClick={() => onSelect(preset)}>
               <span className="provider-preset-monogram" aria-hidden="true">{meta.vendor.slice(0, 1)}</span>
-              <span><strong>{preset.label}</strong><small>{t(preset.key === 'custom' ? 'providerSimpleCustom' : regionKey(meta.region))}</small></span>
-            </button>
+              <span><strong>{text.label}</strong><small>{t(preset.key === 'custom' ? 'providerSimpleCustom' : regionKey(meta.region))}</small></span>
+            </EGButton>
             return (
               <article className="provider-preset-card" key={preset.key}>
                 <div className="provider-preset-card-heading">
-                  <strong>{preset.label}</strong>
+                  <strong>{text.label}</strong>
                   <span className="provider-preset-vendor">{meta.vendor}</span>
                 </div>
                 <div className="provider-preset-badges">
@@ -81,12 +86,12 @@ export default function ProviderPresetCatalog({ onSelect, compact = false, prese
                   <span>{t(billingKey(meta.billing))}</span>
                   <span>{t(regionKey(meta.region))}</span>
                 </div>
-                <p>{preset.hint}</p>
+                <p>{text.hint}</p>
                 <div className="provider-preset-card-footer">
                   <code>{preset.baseUrl || t('officialEndpoint')}</code>
-                  <button type="button" className="btn btn-primary btn-sm" disabled={disabled} onClick={() => onSelect(preset)}>
+                  <EGButton variant="primary" size="sm" type="button" className="btn btn-primary btn-sm" disabled={disabled} onClick={() => onSelect(preset)}>
                     {t('providerCatalogApply')}
-                  </button>
+                  </EGButton>
                 </div>
               </article>
             )

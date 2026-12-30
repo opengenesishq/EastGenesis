@@ -132,6 +132,7 @@ export interface BuildControlCenterViewInput {
   mcpProbeResults?: Record<string, McpProbeResult>
   history?: HistoryEntry[]
   activeSessions?: SessionMeta[]
+  monthReadout?: BudgetReportSnapshot['monthReadout']
   now?: number
 }
 
@@ -184,9 +185,12 @@ export function buildControlCenterView(input: BuildControlCenterViewInput): Cont
     providers: input.providers,
     history: input.history ?? [],
     activeSessions: input.activeSessions ?? [],
+    monthReadout: input.monthReadout,
     now: input.now
   })
-  const budgetExceeded = budgetReport.monthlyExceeded || budgetReport.activeSessions.some((session) => session.overBudget)
+  const readout = budgetReport.monthReadout
+  const budgetExceeded = Boolean(readout && (readout.state !== 'ready' || (readout.unknownCount > 0 && budgetReport.monthlyLimitUsd > 0))) ||
+    budgetReport.monthlyExceeded || budgetReport.activeSessions.some((session) => session.overBudget)
 
   return {
     policy,

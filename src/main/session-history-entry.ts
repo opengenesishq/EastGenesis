@@ -4,6 +4,7 @@ import type { HistoryEntry, SessionMeta } from '../shared/types'
 export function sessionHistoryEntry(meta: SessionMeta & { sdkSessionId: string }): HistoryEntry {
   return {
     id: meta.id,
+    ...(meta.desktopAssistMode ? { desktopAssistMode: meta.desktopAssistMode } : {}),
     sideChat: meta.sideChat,
     workspaceHandoff: meta.workspaceHandoff,
     workspaceHandoffPending: meta.workspaceHandoffPending,

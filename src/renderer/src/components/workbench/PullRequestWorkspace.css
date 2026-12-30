@@ -5,7 +5,8 @@
 .pr-workspace-header p { margin-top: 5px; color: var(--text-dim); line-height: 1.6; }
 .pr-workspace-hint { color: var(--text-dim); line-height: 1.6; overflow-wrap: anywhere; }
 .pr-workspace-actions, .pr-workspace-pagination { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pr-workspace select { color: var(--text); background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.pr-workspace > *, .pr-workspace-detail > *, .pr-workspace-feedback > * { min-width: 0; }
+.pr-workspace-header { flex-wrap: wrap; }
 .pr-workspace-list { display: grid; gap: 4px; max-height: 340px; overflow: auto; }
 .pr-workspace-row { display: grid; gap: 4px; text-align: left; border: 1px solid transparent; border-radius: 6px; color: var(--text); background: transparent; padding: 10px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .pr-workspace-row:hover, .pr-workspace-row.active { background: var(--bg-card); border-color: var(--border-soft); }

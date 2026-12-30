@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { EGButton } from '../../design-system'
+import { useEffect, useState } from 'react'
 import type {
   ProviderBalanceCapabilityView,
   ProviderBalanceItemView,
@@ -11,68 +12,65 @@ export default function ProviderBalancePanel({ provider }: { provider: ProviderV
   const t = useT()
   const [capability, setCapability] = useState<ProviderBalanceCapabilityView | null>(null)
   const [balance, setBalance] = useState<ProviderBalanceView | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  const loadCapability = useCallback(async (): Promise<void> => {
-    try {
-      setCapability(await window.agentDesk.inspectProviderBalance(provider.id))
-    } catch {
-      setCapability({ providerId: provider.id, supported: false })
-    }
-  }, [provider.id])
-
-  const query = useCallback(async (): Promise<void> => {
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const error = failed ? t('providerBalanceUnavailable')
+    : balance?.status === 'unavailable' ? balanceError(balance.errorCode ?? '', t) : ''
+  useEffect(() => {
+    let cancelled = false
     setLoading(true)
-    setError('')
-    try {
-      const result = await window.agentDesk.queryProviderBalance(provider.id)
-      setBalance(result)
-      if (result.status === 'unavailable' && result.errorCode) setError(balanceError(result.errorCode, t))
-    } catch {
-      setError(t('providerBalanceUnavailable'))
-    } finally {
-      setLoading(false)
+    setFailed(false)
+    setCapability(null)
+    setBalance(null)
+    const query = async (): Promise<void> => {
+      try {
+        const info = await window.agentDesk.inspectProviderBalance(provider.id)
+        if (cancelled) return
+        if (info.providerId !== provider.id) { setFailed(true); return }
+        setCapability(info)
+        if (!info.supported) return
+        const result = await window.agentDesk.queryProviderBalance(provider.id)
+        if (cancelled) return
+        if (result.providerId !== provider.id) { setFailed(true); return }
+        setBalance(result)
+      } catch {
+        if (!cancelled) setFailed(true)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
     }
-  }, [provider.id, t])
-
-  useEffect(() => {
-    void loadCapability()
-  }, [loadCapability, provider.advancedConfig?.balanceQuery])
-
-  useEffect(() => {
-    if (capability?.supported) void query()
-  }, [capability?.supported, query])
+    void query()
+    return () => { cancelled = true }
+  }, [provider.id, provider.advancedConfig?.balanceQuery, revision])
 
   return (
     <section className="provider-balance" aria-label={t('providerBalanceTitle')}>
       <div className="settings-section-head">
         <div>
           <h3 className="settings-h3">{t('providerBalanceTitle')}</h3>
-          <p className="settings-hint">
-            {capability?.supported
+          {capability && <p className="settings-hint">
+            {capability.supported
               ? `${capability.label ?? t('providerBalanceSupported')} - ${sourceLabel(capability, t)}${capability.keyLabel ? ` - ${capability.keyLabel}` : ''}`
               : t('providerBalanceUnsupported')}
-          </p>
+          </p>}
         </div>
-        {capability?.supported && (
-          <button className="btn btn-ghost btn-sm" disabled={loading} onClick={() => void query()}>
+        {capability?.supported !== false && (
+          <EGButton variant="ghost" size="sm" type="button" disabled={loading} onClick={() => setRevision(value => value + 1)}>
             {loading ? t('providerBalanceLoading') : t('providerBalanceRefresh')}
-          </button>
+          </EGButton>
         )}
       </div>
-      {!capability?.supported && <div className="provider-balance-state">{t('providerBalanceConfigureHint')}</div>}
-      {capability?.supported && loading && !balance && <div className="provider-balance-state">{t('providerBalanceLoading')}</div>}
+      {capability?.supported === false && <div role="status" className="provider-balance-state">{t('providerBalanceConfigureHint')}</div>}
+      {loading && <div role="status" className="provider-balance-state">{t('providerBalanceLoading')}</div>}
+      {balance?.status === 'ready' && !balance.items.length && <div role="status" className="provider-balance-state">{t('providerBalanceNoValue')}</div>}
       {capability?.supported && balance?.status === 'ready' && balance.items.length > 0 && (
         <div className="provider-balance-items">
           {balance.items.map((item, index) => <BalanceItem key={`${item.label ?? 'balance'}:${index}`} item={item} t={t} />)}
         </div>
       )}
-      {balance?.status === 'expired' && <div className="provider-balance-state is-warning">{t('providerBalanceExpired')}</div>}
-      {balance?.status === 'unavailable' && !loading && !error && (
-        <div className="provider-balance-state">{t('providerBalanceUnavailable')}</div>
-      )}
-      {error && <div className="provider-balance-state is-error">{error}</div>}
+      {balance?.status === 'expired' && <div role="status" className="provider-balance-state is-warning">{t('providerBalanceExpired')}</div>}
+      {error && <div role="alert" className="provider-balance-state is-error">{error}</div>}
     </section>
   )
 }

@@ -114,13 +114,25 @@ class ContractBoundEngine implements NativeRuntimeBoundEngine {
     this.assertIdentity()
   }
 
-  send(input: string | SendMessagePayload): void {
+  send(input: string | SendMessagePayload): void | boolean {
+    return this.dispatchMessage(input, request => this.engine.send(request))
+  }
+
+  sendRevision(input: SendMessagePayload, checkpointId: string): CheckpointRestoreResult {
+    return this.dispatchMessage(input, request => {
+      if (!this.engine.sendRevision) throw new Error('当前引擎不支持安全编辑，请从此处分支。')
+      if (typeof request === 'string') throw new Error('当前引擎缺少编辑消息回执。')
+      return this.engine.sendRevision(request, checkpointId)
+    })
+  }
+
+  private dispatchMessage<T>(input: string | SendMessagePayload, dispatch: (payload: string | SendMessagePayload) => T): T {
     this.assertIdentity()
     const request = this.protocolAdapter.prepareRequest(input, this.meta)
     const run = taskRuntimeRegistry.get(this.meta.id)
     if (!run) fail('run_missing', 'native runtime send requires a canonical TaskRun')
     this.runtime.bindRun(run)
-    getTaskHostExecutionGate(app.getPath('userData')).withPermitSync(taskHostSubject(this.meta), () => this.engine.send(request))
+    return getTaskHostExecutionGate(app.getPath('userData')).withPermitSync(taskHostSubject(this.meta), () => dispatch(request))
   }
 
   rejectSend(message: string): void {
@@ -136,6 +148,11 @@ class ContractBoundEngine implements NativeRuntimeBoundEngine {
     requiredString(requestId, 'permission request id')
     if (allow) getTaskHostExecutionGate(app.getPath('userData')).assert(taskHostSubject(this.meta))
     this.engine.respondPermission(requestId, allow, message)
+  }
+
+  invalidateRevokedPermissions(revokedRevision: number): void {
+    this.assertIdentity()
+    this.engine.invalidateRevokedPermissions?.(revokedRevision)
   }
 
   pendingPermissions(): ReturnType<Engine['pendingPermissions']> {

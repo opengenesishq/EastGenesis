@@ -67,7 +67,7 @@ export function classifyToolCapabilities(
     return [...COMPOSITE_TOOL_CAPABILITIES]
   }
   if (normalized.startsWith('browser_')) return ['browser', 'network']
-  if (normalized === 'gui_list_windows') return ['browser']
+  if (normalized === 'gui_list_windows' || normalized === 'gui_point') return ['browser']
   if (normalized === 'gui_screenshot') return ['browser', 'workspaceWrite']
   if (INTERACTIVE_GUI_TOOLS.has(normalized)) return [...COMPOSITE_TOOL_CAPABILITIES]
   if (normalized.startsWith('gui_')) return []

@@ -102,7 +102,7 @@ export function planOpenAiProviderModelRecovery(input: {
   if (ordered && (!ordered.target || ordered.target.providerId !== input.providerId)) return null
   const provider = getProvider(input.providerId)
   const providerView = listProviders().find((candidate) => candidate.id === input.providerId)
-  if (!provider || providerView?.engine !== 'openai' || !providerIsReady(provider)) return null
+  if (!provider || providerView?.engine !== 'openai' || !(providerView.credentialSelectable ?? providerIsReady(provider))) return null
   if (input.recovery.frozenRetry && !frozenRetryAllows({ recovery: input.recovery, providerId: input.providerId, model: input.fromModel, protocol: resolveOpenAIProtocol(resolveProviderRuntimeTarget(provider, { appId: 'openai', model: input.fromModel })) === 'responses' ? 'openai.responses' : 'openai.chat-completions', attempt: input.attempt ?? 1, refusal: input.nativeRetryReason ? { outcome: input.nativeRetryReason } : undefined })) return null
   const models = [...new Set(provider.models.map((model) =>
     resolveProviderRuntimeTarget(provider, { appId: 'openai', model }).model
@@ -161,7 +161,7 @@ export function planOpenAiProviderFailover(input: {
   synchronizeProviderReliabilityPolicies(providers)
   const candidates = providers
     .filter((provider) => !ordered || ordered.target?.providerId === provider.id)
-    .filter((provider) => provider.engine === 'openai' && provider.baseUrl.trim() && providerIsReady(provider))
+    .filter((provider) => provider.engine === 'openai' && provider.baseUrl.trim() && (provider.credentialSelectable ?? providerIsReady(provider)))
     .map((provider) => {
       const sourceModels = provider.models.length > 0 ? provider.models : [input.currentModel]
       const models = [...new Set(sourceModels.flatMap((model) => {
@@ -218,7 +218,7 @@ export function planOpenAiProtocolRecovery(input: {
   if (input.currentProtocol !== 'responses' || input.failure.kind !== 'protocol_unavailable') return null
   const provider = getProvider(input.providerId)
   const providerView = listProviders().find((candidate) => candidate.id === input.providerId)
-  if (!provider || providerView?.engine !== 'openai' || !providerIsReady(provider)) return null
+  if (!provider || providerView?.engine !== 'openai' || !(providerView.credentialSelectable ?? providerIsReady(provider))) return null
   const target = resolveProviderRuntimeTarget(provider, { appId: 'openai', model: input.model })
   if (resolveOpenAIProtocol(target) !== 'responses') return null
   if (input.routingExpertPolicy && !providerAllowedByRoutingExpertPolicy(providerView, input.routingExpertPolicy, target)) return null

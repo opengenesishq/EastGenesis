@@ -95,7 +95,10 @@ export function resolveSessionModelRoute(input: SessionRouteInput): SessionRoute
     input.routingExpertPolicy
   )
   const providers = providerSelection.providers
-  if (providers.length === 0) throw new ModelRouteError('ROUTING_NO_CANDIDATES', '当前策略与协议下没有可用模型，请检查连接和路由设置。')
+  if (providers.length === 0) {
+    throw new ModelRouteError('ROUTING_NO_CANDIDATES',
+      providerSelection.blockedReason ?? '当前策略与协议下没有可用模型，请检查连接和路由设置。')
+  }
   const prompt = input.payload.text
   const drive = driveRouteTuning(input.driveMode)
   const projectDispatch = input.projectPath ? readProjectModelDispatchHintsSync(input.projectPath) : {}
@@ -194,6 +197,21 @@ export function createLegacyRoutingDecisionView(input: {
   }
 }
 
+/** Keep the original ranking event in the transcript. The live projection
+ * must follow the actual model, including when a conversation is reopened. */
+export function decisionAfterFailover(previous: ModelRoutingDecisionView,
+  target: { providerId: string; providerName: string; model: string }, reason: string): ModelRoutingDecisionView {
+  const same = (item: { providerId: string; model: string }) =>
+    item.providerId === target.providerId && item.model === target.model
+  const actual = previous.alternatives.find(same)
+  return {
+    ...previous, ...target, score: actual?.score, reliability: actual?.reliability, estimatedCostUsd: actual?.estimatedCostUsd,
+    latencyEmaMs: actual?.latencyEmaMs, scoreBreakdown: actual?.scoreBreakdown,
+    switchedProvider: previous.providerId !== target.providerId, selectionReason: reason, selectedReasons: [reason],
+    alternatives: previous.alternatives.filter(item => !same(item)), createdAt: Date.now()
+  }
+}
+
 function buildRoutingDecisionView(
   decision: ReturnType<typeof routeModel>,
   switchedProvider: boolean,
@@ -251,15 +269,22 @@ function routeableProviders(
   engine: EngineKind | undefined,
   allowAnyEngine: boolean,
   expertPolicy?: RoutingExpertPolicy
-): { providers: ProviderView[]; warnings: string[] } {
+): { providers: ProviderView[]; warnings: string[]; blockedReason?: string } {
   const compatible = providers.filter((provider) => {
-    if (!(provider.ready ?? provider.hasToken) || provider.models.length === 0) return false
+    if (provider.models.length === 0) return false
     if (allowAnyEngine) return true
     return engine !== undefined && provider.engine === engine
   })
+  const eligible = compatible.filter((provider) => provider.credentialSelectable ?? provider.ready ?? provider.hasToken)
   const expert = expertPolicy
-    ? applyRoutingExpertPolicy(compatible, expertPolicy)
-    : { providers: compatible, warnings: [] }
+    ? applyRoutingExpertPolicy(eligible, expertPolicy)
+    : { providers: eligible, warnings: [] }
+  if (!expert.providers.length) {
+    const scoped = expertPolicy ? applyRoutingExpertPolicy(compatible, expertPolicy).providers : compatible
+    const blocked = scoped.filter((provider) => provider.credentialSelectable === false && provider.credentialRouteReason)
+    if (blocked.length) return { ...expert, blockedReason: '连接暂不可用。' + blocked.slice(0, 3)
+      .map((provider) => provider.name + ' · ' + provider.credentialRouteReason).join('。') }
+  }
   const healthy = expert.providers.filter((provider) => getHealth(provider.id).healthy)
   if (healthy.length > 0) {
     const excluded = expert.providers.length - healthy.length

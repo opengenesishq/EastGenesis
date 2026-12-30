@@ -1,3 +1,4 @@
+import { EGButton, EGCheck, EGInput } from '../../design-system'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { McpOAuthBinding, McpOAuthState } from '../../../../shared/mcp-oauth-types'
 import { useStore } from '../../store'
@@ -44,18 +45,18 @@ export default function McpOAuthCard({ item }: { item: PluginRegistryPanelItem }
       {state?.message && <p>{state.message}</p>}
       {state?.preparation && <div style={{ display: 'grid', gap: 8 }}>
         <p style={{ overflowWrap: 'anywhere' }}>{zh ? '资源：' : 'Resource: '}{state.preparation.resource}<br />{zh ? '授权方：' : 'Issuer: '}{state.preparation.issuer}</p>
-        <label>{zh ? 'Public client ID' : 'Public client ID'}<input className="input" value={clientId} onChange={event => setClientId(event.target.value)} placeholder={state.preparation.dynamicRegistration ? (zh ? '留空以动态注册' : 'Leave empty for dynamic registration') : (zh ? '服务中预注册的 client_id' : 'Your pre-registered client_id')} /></label>
-        <label>{zh ? '预注册回调端口（可选）' : 'Registered callback port (optional)'}<input className="input" inputMode="numeric" value={port} onChange={event => setPort(event.target.value)} placeholder={zh ? '留空使用临时端口' : 'Leave empty for an ephemeral port'} /></label>
+        <label>{zh ? 'Public client ID' : 'Public client ID'}<EGInput bare className="input" value={clientId} onChange={event => setClientId(event.target.value)} placeholder={state.preparation.dynamicRegistration ? (zh ? '留空以动态注册' : 'Leave empty for dynamic registration') : (zh ? '服务中预注册的 client_id' : 'Your pre-registered client_id')} /></label>
+        <label>{zh ? '预注册回调端口（可选）' : 'Registered callback port (optional)'}<EGInput bare className="input" inputMode="numeric" value={port} onChange={event => setPort(event.target.value)} placeholder={zh ? '留空使用临时端口' : 'Leave empty for an ephemeral port'} /></label>
         <small>{zh ? '回调路径为 http://127.0.0.1:端口/oauth/callback。服务需支持 public client 与 PKCE S256。' : 'Callback: http://127.0.0.1:port/oauth/callback. The service must support public clients and PKCE S256.'}</small>
-        {state.preparation.scopes.map(scope => <label key={scope}><input type="checkbox" checked={scopes.includes(scope)} onChange={event => setScopes(value => event.target.checked ? [...value, scope] : value.filter(item => item !== scope))} /> {scope}</label>)}
-        <button className="btn btn-primary btn-sm" disabled={busy || (!clientId.trim() && !state.preparation.dynamicRegistration)} data-mcp-oauth-connect onClick={() => void act(() => window.agentDesk.connectMcpOAuth(binding, { preparationId: state.preparation!.id, clientId: clientId.trim() || undefined, callbackPort: port.trim() ? Number(port) : undefined, scopes }, sessionId))}>{zh ? '连接并授权' : 'Connect and authorize'}</button>
+        {state.preparation.scopes.map(scope => <label key={scope}><EGCheck bare checked={scopes.includes(scope)} onChange={event => setScopes(value => event.target.checked ? [...value, scope] : value.filter(item => item !== scope))} /> {scope}</label>)}
+        <EGButton variant="approve" size="sm" disabled={busy || (!clientId.trim() && !state.preparation.dynamicRegistration)} data-mcp-oauth-connect onClick={() => void act(() => window.agentDesk.connectMcpOAuth(binding, { preparationId: state.preparation!.id, clientId: clientId.trim() || undefined, callbackPort: port.trim() ? Number(port) : undefined, scopes }, sessionId))}>{zh ? '连接并授权' : 'Connect and authorize'}</EGButton>
       </div>}
       <div className="plugin-registry-actions" style={{ flexWrap: 'wrap', marginTop: 8 }}>
-        {state?.status !== 'unsupported' && state?.status !== 'authorizing' && <button className="btn btn-ghost btn-sm" disabled={busy} data-mcp-oauth-prepare onClick={() => void act(() => window.agentDesk.prepareMcpOAuth(binding, sessionId))}>{zh ? '检查授权' : 'Check authorization'}</button>}
-        {state?.status === 'authorizing' && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act(() => window.agentDesk.cancelMcpOAuth(binding, sessionId))}>{zh ? '取消授权' : 'Cancel authorization'}</button>}
+        {state?.status !== 'unsupported' && state?.status !== 'authorizing' && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={busy} data-mcp-oauth-prepare onClick={() => void act(() => window.agentDesk.prepareMcpOAuth(binding, sessionId))}>{zh ? '检查授权' : 'Check authorization'}</EGButton>}
+        {state?.status === 'authorizing' && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act(() => window.agentDesk.cancelMcpOAuth(binding, sessionId))}>{zh ? '取消授权' : 'Cancel authorization'}</EGButton>}
         {(state?.status === 'connected' || state?.status === 'authorization_required') && <>
-          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act(() => window.agentDesk.disconnectMcpOAuth(binding, false, sessionId))}>{zh ? '断开本机连接' : 'Disconnect locally'}</button>
-          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act(() => window.agentDesk.disconnectMcpOAuth(binding, true, sessionId))}>{zh ? '撤销服务令牌' : 'Revoke service token'}</button>
+          <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act(() => window.agentDesk.disconnectMcpOAuth(binding, false, sessionId))}>{zh ? '断开本机连接' : 'Disconnect locally'}</EGButton>
+          <EGButton variant="danger" size="sm" disabled={busy} onClick={() => void act(() => window.agentDesk.disconnectMcpOAuth(binding, true, sessionId))}>{zh ? '撤销服务令牌' : 'Revoke service token'}</EGButton>
         </>}
       </div>
     </>}

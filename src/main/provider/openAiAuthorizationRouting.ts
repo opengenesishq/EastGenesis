@@ -1,5 +1,5 @@
 import type { OpenAIProtocol, Provider } from '../../shared/types'
-import { providerAuthMode, selectProviderCredential } from '../providers'
+import { providerAuthMode, selectProviderCredential, type ProviderCredentialLeaseSelection } from '../providers'
 import { configureProviderReliabilityPolicy } from '../providerHealth'
 import { parseProviderHeaders } from './openai-provider-utils'
 import { resolveProviderRuntimeTarget } from './providerRuntimeTarget'
@@ -45,14 +45,15 @@ export function resolveOpenAiAuthConfig(input: {
   let baseUrl = (runtimeTarget?.baseUrl || process.env.OPENAI_BASE_URL || 'https://api.openai.com').replace(/\/+$/, '')
   if (input.protocol === 'chat') baseUrl = baseUrl.replace(/\/anthropic$/, '')
   const providerId = input.provider?.id || input.providerId || 'openai'
-  const selection = input.provider
+  const environmentCredential = !input.provider && !input.providerId
+  const selection: ProviderCredentialLeaseSelection = input.provider
     ? selectProviderCredential(input.provider)
-    : {
+    : environmentCredential ? {
         providerId,
         keyId: 'environment:OPENAI_API_KEY',
         authMode: 'api-key' as const,
         available: Boolean(process.env.OPENAI_API_KEY)
-      }
+      } : { providerId, authMode: 'api-key', available: false, blockedReason: '原连接已不存在，请重新选择连接' }
   const authorizationRoute = resolveOpenAiAuthorizationRoute(input.provider, runtimeTarget?.accountId)
   return {
     baseUrl,
@@ -61,10 +62,13 @@ export function resolveOpenAiAuthConfig(input: {
     providerId,
     available: authorizationRoute?.available ?? selection.available,
     provider: input.provider ? { ...input.provider, baseUrl } : undefined,
-    environmentCredential: !input.provider,
+    environmentCredential,
     keyId: authorizationRoute ? authorizationRoute.keyId : selection.keyId,
     keyLabel: authorizationRoute ? authorizationRoute.keyLabel : selection.keyLabel,
-    ...authorizationRoute
+    ...authorizationRoute,
+    // 原因优先级:OAuth 授权路由 > 逐密钥受阻原因(冷却/禁用/预算/额度) > 选择级原因
+    // 非 OAuth 分支传播选择器受阻原因,供引擎在不可用时向用户说明具体原因
+    authorizationRouteReason: authorizationRoute?.authorizationRouteReason ?? selection.blockedReason ?? selection.routeReason
   }
 }
 

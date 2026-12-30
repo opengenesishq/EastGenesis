@@ -1,6 +1,7 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import type { ExperienceMode } from '../store/experience-mode'
-import { useStore } from '../store'
+import { useFocusTrap } from '../hooks/use-focus-trap'
+import { PanelToggle } from './PanelToggle'
 import { useActivityStore } from '../store/activity-store'
 import Sidebar from './Sidebar'
 import WelcomeView from './WelcomeView'
@@ -62,16 +63,56 @@ export default function AppListView({
   useFirstTaskOnboardingLifecycle()
   const activityVisible = useActivityStore(state => state.visible)
 
+  const [narrow, setNarrow] = useState(() => window.innerWidth < 900)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null)
+  const closeDrawer = (): void => setDrawerOpen(false)
+  useFocusTrap(sidebar, narrow && drawerOpen, closeDrawer)
+  useEffect(() => {
+    const query = window.matchMedia('(width < 900px)')
+    const resize = (): void => {
+      setNarrow(query.matches)
+      if (!query.matches) setDrawerOpen(false)
+    }
+    const search = (): void => { if (query.matches) setDrawerOpen(true) }
+    resize()
+    query.addEventListener('change', resize)
+    window.addEventListener('eastgenesis:sidebar-search', search)
+    return () => {
+      query.removeEventListener('change', resize)
+      window.removeEventListener('eastgenesis:sidebar-search', search)
+    }
+  }, [])
+  useEffect(closeDrawer, [activeId, showNewSession, activityVisible])
+
   return (
     <div className="caogen-desktop-shell" data-product-surface="conversation">
-      <Sidebar
-        experienceMode="assistant"
-        language={language}
-        onExperienceModeChange={onExperienceModeChange}
-      />
+      {narrow && drawerOpen && <div className="desktop-sidebar-backdrop" aria-hidden="true" onClick={closeDrawer} />}
+      <div
+        id="desktop-sidebar"
+        ref={setSidebar}
+        className={narrow ? 'desktop-sidebar-drawer' : 'desktop-sidebar-docked'}
+        role={narrow ? 'dialog' : undefined}
+        aria-label={narrow ? language === 'zh' ? '任务导航' : 'Task navigation' : undefined}
+        aria-modal={narrow && drawerOpen || undefined}
+        hidden={narrow && !drawerOpen}
+      >
+        <Sidebar
+          experienceMode="assistant"
+          language={language}
+          onDrawerClose={narrow ? closeDrawer : undefined}
+          onExperienceModeChange={onExperienceModeChange}
+        />
+      </div>
       <ExperienceProjectionProvider mode="assistant">
-        <main className="main">
-          <DesktopViewNavigation language={language} />
+        <main className="main" {...(narrow && drawerOpen ? { inert: '' } : {})}>
+          <div className="desktop-view-header drag-region">
+            {narrow && <PanelToggle edge="left" expanded={drawerOpen} className="desktop-open-sidebar"
+              label={language === 'zh' ? '打开侧栏' : 'Open sidebar'} onClick={() => setDrawerOpen(true)}
+            />}
+            <div id="desktop-task-header" />
+            <div id="workbench-layout-controls-slot" className="desktop-layout-controls-slot no-drag" />
+          </div>
           <div className="experience-pane" data-experience-mode="assistant">
             {activityVisible && (
               <section className="experience-surface experience-activity">
@@ -92,19 +133,5 @@ export default function AppListView({
         </main>
       </ExperienceProjectionProvider>
     </div>
-  )
-}
-
-function DesktopViewNavigation({ language }: { language: 'zh' | 'en' }): React.JSX.Element {
-  const setView = useStore(state => state.setView)
-  return (
-    <header className="desktop-view-header drag-region">
-      <nav className="desktop-view-switcher no-drag" aria-label={language === 'zh' ? '工作台' : 'Workspace'}>
-        <button type="button" aria-current="page" className="is-active" onClick={() => setView('list')}>
-          {language === 'zh' ? '工作台' : 'Workspace'}
-        </button>
-      </nav>
-      <div id="workbench-layout-controls-slot" className="desktop-layout-controls-slot no-drag" />
-    </header>
   )
 }

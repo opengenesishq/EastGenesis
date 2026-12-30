@@ -9,6 +9,7 @@ import type {
   TaskStepRecord,
   TaskStepStatus,
   ToolExecutionRecord,
+  ToolPermissionOutcome,
   ToolExecutionStatus
 } from '../../shared/types'
 import { isEffectTarget } from './effect-target-validation'
@@ -101,13 +102,18 @@ export function reduceTaskExecutionEvent(
       })
     }
   } else if (event.kind === 'permission-resolved') {
+    if (event.behavior !== 'allow' && event.behavior !== 'deny') return current
     const resolvedExecution = toolExecutions.find((execution) => execution.requestId === event.requestId)
+    if (resolvedExecution && (resolvedExecution.status !== 'waiting_approval' ||
+        (identity && (resolvedExecution.lastEventSeq ?? -1) >= identity.seq))) return current
+    if (!resolvedExecution && !steps.some(step => step.pendingPermissionRequestId === event.requestId)) return current
     toolExecutions = toolExecutions.map((execution) =>
       execution.requestId === event.requestId
         ? {
             ...execution,
             status: event.behavior === 'allow' ? 'approved' : 'cancelled',
             permissionDecision: event.behavior,
+            permissionOutcome: resolutionOutcome(event.behavior, event.permissionOutcome, event.reasonKind),
             approvalResolvedEventId: identity?.eventId ?? execution.approvalResolvedEventId,
             lastEventId: identity?.eventId ?? execution.lastEventId,
             lastEventSeq: identity?.seq ?? execution.lastEventSeq,
@@ -161,14 +167,18 @@ export function reduceTaskExecutionEvent(
     }
   } else if (event.kind === 'tool-result') {
     const completed = toolExecutions.find((execution) => execution.toolUseId === event.toolUseId)
+    if (completed && identity && (completed.lastEventSeq ?? -1) >= identity.seq) return current
     const effect = current.effects?.find((item) => item.toolUseId === event.toolUseId)
-    const effectStatus = event.effectStatus ?? effect?.status
+    const effectStatus = resultEffectStatus(effect?.status ?? completed?.effectStatus, event.effectStatus)
+    const permissionOutcome = isToolPermissionOutcome(event.permissionOutcome)
+      ? event.permissionOutcome : completed?.permissionOutcome
     toolExecutions = toolExecutions.map((execution) =>
       execution.toolUseId === event.toolUseId
         ? {
             ...execution,
-            status: toolStatusFromEffect(effectStatus, event.isError),
-            effectStatus: effectStatus ?? execution.effectStatus,
+            status: toolStatusFromEffect(effectStatus, event.isError, permissionOutcome),
+            permissionOutcome,
+            effectStatus,
             outputDigest: stableValueDigest(event.content),
             resultEventId: identity?.eventId ?? execution.resultEventId,
             lastEventId: identity?.eventId ?? execution.lastEventId,
@@ -267,6 +277,9 @@ export function recoverTaskExecutionState(current: TaskRunRecord, now = Date.now
       status: wasOnlyWaiting ? ('cancelled' as const) : ('unknown_outcome' as const),
       effectStatus: effect?.status ?? execution.effectStatus,
       permissionDecision: wasOnlyWaiting ? ('deny' as const) : execution.permissionDecision,
+      permissionOutcome: wasOnlyWaiting
+        ? { source: 'runtime' as const, finalDecision: 'not-authorized' as const, reasonKind: 'runtime-interrupted' as const }
+        : execution.permissionOutcome,
       updatedAt: now,
       finishedAt: now,
       error: wasOnlyWaiting
@@ -308,6 +321,36 @@ export function isTaskStepRecord(value: unknown): value is TaskStepRecord {
   )
 }
 
+export function isToolPermissionOutcome(value: unknown): value is ToolPermissionOutcome {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const { source, userDecision, finalDecision, reasonKind, auditWriteFailed } = value as Record<string, unknown>
+  if (finalDecision === 'allowed' && (reasonKind !== undefined || userDecision === 'deny')) return false
+  if (finalDecision === 'denied' && userDecision === 'allow') return false
+  if ((reasonKind === 'user-denied' || userDecision === 'deny') &&
+      !(source === 'user' && userDecision === 'deny' && reasonKind === 'user-denied' && finalDecision === 'denied')) return false
+  return typeof source === 'string' &&
+    ['policy', 'permission-mode', 'task-strategy', 'idempotency', 'capability', 'user', 'runtime', 'unknown'].includes(source) &&
+    (userDecision === undefined || userDecision === 'allow' || userDecision === 'deny') &&
+    (finalDecision === 'allowed' || finalDecision === 'denied' || finalDecision === 'not-authorized') &&
+    (reasonKind === undefined || reasonKind === 'policy' || reasonKind === 'user-denied' ||
+      reasonKind === 'runtime-interrupted' || reasonKind === 'authorization-lost' || reasonKind === 'unknown') &&
+    (auditWriteFailed === undefined || typeof auditWriteFailed === 'boolean')
+}
+
+/** Legacy resolutions describe gate behavior only, never infer a user's choice from it. */
+function resolutionOutcome(
+  behavior: 'allow' | 'deny',
+  outcome?: ToolPermissionOutcome,
+  reasonKind?: ToolPermissionOutcome['reasonKind']
+): ToolPermissionOutcome {
+  if (isToolPermissionOutcome(outcome) && (outcome.finalDecision === 'allowed') === (behavior === 'allow')) return outcome
+  const reason = reasonKind === 'policy' || reasonKind === 'authorization-lost' || reasonKind === 'runtime-interrupted'
+    ? reasonKind : 'unknown'
+  return behavior === 'allow'
+    ? { source: 'unknown', finalDecision: 'allowed' }
+    : { source: 'unknown', finalDecision: 'denied', reasonKind: reason }
+}
+
 export function isToolExecutionRecord(value: unknown): value is ToolExecutionRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -324,6 +367,7 @@ export function isToolExecutionRecord(value: unknown): value is ToolExecutionRec
     isOptionalString(record.stepId) &&
     isOptionalString(record.requestId) &&
     (record.permissionDecision === undefined || record.permissionDecision === 'allow' || record.permissionDecision === 'deny') &&
+    (record.permissionOutcome === undefined || isToolPermissionOutcome(record.permissionOutcome)) &&
     isOptionalString(record.inputDigest) &&
     isOptionalString(record.outputDigest) &&
     isOptionalString(record.idempotencyKey) &&
@@ -513,9 +557,17 @@ function mergeToolExecutionStatus(
   return incoming
 }
 
-function toolStatusFromEffect(
+/** An older result or sidecar must not roll back a later, durable reconciliation. */
+export function resultEffectStatus(ledger: EffectStatus | undefined, reported: unknown): EffectStatus | undefined {
+  if (ledger === 'confirmed' || ledger === 'failed' || ledger === 'abandoned' || ledger === 'compensated' ||
+      ledger === 'waiting_reconciliation') return ledger
+  return isEffectStatus(reported) ? reported : ledger
+}
+
+export function toolStatusFromEffect(
   status: EffectStatus | undefined,
-  isError: boolean
+  isError: boolean,
+  outcome?: ToolPermissionOutcome
 ): ToolExecutionStatus {
   if (status === 'confirmed') return 'succeeded'
   if (status === 'waiting_reconciliation' || status === 'prepared' || status === 'executing') {
@@ -524,10 +576,11 @@ function toolStatusFromEffect(
   if (status === 'abandoned') return 'cancelled'
   if (status === 'failed') return 'failed'
   if (status === 'compensated') return 'succeeded'
+  if (outcome && outcome.finalDecision !== 'allowed') return 'cancelled'
   return isError ? 'failed' : 'succeeded'
 }
 
-function isEffectStatus(value: unknown): value is EffectStatus {
+export function isEffectStatus(value: unknown): value is EffectStatus {
   return (
     value === 'prepared' ||
     value === 'executing' ||

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { SessionMeta, TaskRunRecord } from '../src/shared/types'
 import { PreparationPermissionStore } from '../src/main/permission/preparation-permission-store'
 import { resolvePreparationToolScope } from '../src/main/permission/preparation-tool-scope'
@@ -115,7 +115,7 @@ async function main() {
     assert.equal(target.artifactKind, 'presentation')
     assert.equal(target.baseArtifactId, artifactId)
     assert.deepEqual(target.operations, [operation])
-    assert(target.workspacePath.startsWith(`${cwd}/artifacts/`))
+    assert.equal(dirname(target.workspacePath), join(cwd, 'artifacts'))
     assert(target.workspacePath.endsWith('.pptx'))
     assert.equal(isOfficeRevisionTarget({ ...target, artifactKind: 'document' }), false)
   })

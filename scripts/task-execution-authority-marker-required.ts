@@ -31,7 +31,8 @@ function recover(): void {
   assert.throws(() => authority.assertAllowed(recovered, 'write_file', { path: 'result.md' }, root), /授权已撤销或缺失/)
 }
 function runColdRecovery(): void {
-  const result = spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), [process.argv[1], '--recover-marker', root], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, ['--import', 'tsx', process.argv[1], '--recover-marker', root], { encoding: 'utf8' })
+  if (result.error) throw result.error
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`)
 }
 if (child) recover()

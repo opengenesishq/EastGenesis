@@ -5,6 +5,25 @@ const TASK_WINDOW_STORAGE_KEY = 'caogen.task-window-composer-drafts.v1'
 const DELETION_KEY = 'caogen.composer-drafts-deleted.v1'
 const MAX_DRAFTS = 50
 const MAX_TEXT_LENGTH = 200_000
+// Keep a paste larger than the durable limit intact while this window is
+// open. A clipped prefix would look like a newer edit when a receipt arrives.
+const oversizedDrafts = new Map<string, string>()
+const unsaved = new Set<string>()
+const persistenceListeners = new Set<() => void>()
+export function subscribeDraftPersistence(listener: () => void): () => void {
+  persistenceListeners.add(listener)
+  return () => { persistenceListeners.delete(listener) }
+}
+export const draftWriteFailed = (id: string) => unsaved.has(id)
+function setWriteFailure(id: string, failed: boolean) {
+  if (failed === unsaved.has(id)) return
+  if (failed) unsaved.add(id)
+  else unsaved.delete(id)
+  queueMicrotask(() => persistenceListeners.forEach(listener => listener()))
+}
+export function exceedsComposerStorageLimit(text: string): boolean {
+  return text.length > MAX_TEXT_LENGTH
+}
 const deletedDraftKeys = new Set<string>()
 export const COMPOSER_DRAFTS_DELETED_EVENT = 'caogen:composer-drafts-deleted'
 export const COMPOSER_DRAFT_DELIVERED_EVENT = 'caogen:composer-draft-delivered'
@@ -16,7 +35,11 @@ if (typeof window !== 'undefined') window.addEventListener('storage', (event) =>
   try {
     const value: unknown = JSON.parse(event.newValue)
     if (!isRecord(value) || !Array.isArray(value.keys)) return
-    for (const key of value.keys) if (typeof key === 'string') deletedDraftKeys.add(key)
+    for (const key of value.keys) if (typeof key === 'string') {
+      deletedDraftKeys.add(key)
+      oversizedDrafts.delete(key)
+      setWriteFailure(key, false)
+    }
     window.dispatchEvent(new Event(COMPOSER_DRAFTS_DELETED_EVENT))
   } catch { /* A corrupt deletion notice must not break another window. */ }
 })
@@ -25,7 +48,11 @@ export function isDeletedComposerDraft(key: string): boolean { return deletedDra
 
 /** Only called after the main process confirms permanent deletion. */
 export function deleteComposerDrafts(storage: Storage, keys: readonly string[]): void {
-  keys.forEach((key) => deletedDraftKeys.add(key))
+  keys.forEach((key) => {
+    deletedDraftKeys.add(key)
+    oversizedDrafts.delete(key)
+    setWriteFailure(key, false)
+  })
   const storageKeys = new Set([STORAGE_KEY, TASK_WINDOW_STORAGE_KEY])
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index)
@@ -68,8 +95,23 @@ interface StoredComposerDrafts {
 }
 
 export function readComposerDraft(storage: Storage | undefined, sessionId: string | null): string {
-  if (!storage || !sessionId || deletedDraftKeys.has(sessionId)) return ''
-  return readDocument(storage).drafts[sessionId]?.text ?? ''
+  if (!sessionId || deletedDraftKeys.has(sessionId)) return ''
+  return oversizedDrafts.get(sessionId) ?? (storage ? readDocument(storage).drafts[sessionId]?.text : undefined) ?? ''
+}
+
+// Do not flush on every key. A fixed interval also bounds the delay while
+// typing continuously. This requests persistence, not a power-loss guarantee.
+const flushTimers = new Map<string, ReturnType<typeof setTimeout>>()
+function requestDraftFlush(id: string): void {
+  if (typeof window === 'undefined' || !window.agentDesk ||
+      !Object.hasOwn(window.agentDesk, 'flushDraftStorage') || flushTimers.has(id)) return
+  flushTimers.set(id, setTimeout(() => {
+    flushTimers.delete(id)
+    if (isDeletedComposerDraft(id)) return
+    void window.agentDesk.flushDraftStorage(id).catch(() => {
+      if (!flushTimers.has(id) && !isDeletedComposerDraft(id)) setWriteFailure(id, true)
+    })
+  }, 250))
 }
 
 export function writeComposerDraft(
@@ -78,10 +120,21 @@ export function writeComposerDraft(
   text: string,
   now = Date.now()
 ): void {
-  if (!storage || !sessionId || deletedDraftKeys.has(sessionId)) return
+  if (!sessionId || deletedDraftKeys.has(sessionId)) return
+  if (!storage) {
+    oversizedDrafts.set(sessionId, text)
+    setWriteFailure(sessionId, true)
+    return
+  }
+  if (exceedsComposerStorageLimit(text)) {
+    oversizedDrafts.set(sessionId, text)
+    setWriteFailure(sessionId, false)
+    return
+  }
+  oversizedDrafts.delete(sessionId)
   const document = readDocument(storage)
   if (!text) delete document.drafts[sessionId]
-  else document.drafts[sessionId] = { text: text.slice(0, MAX_TEXT_LENGTH), updatedAt: now }
+  else document.drafts[sessionId] = { text, updatedAt: now }
   const drafts = Object.fromEntries(
     Object.entries(document.drafts)
       .sort((left, right) => right[1].updatedAt - left[1].updatedAt)
@@ -89,9 +142,15 @@ export function writeComposerDraft(
   )
   try {
     storage.setItem(draftStorageKey(), JSON.stringify({ version: 1, drafts, deliveries: document.deliveries } satisfies StoredComposerDrafts))
+    requestDraftFlush(sessionId)
   } catch {
-    // Draft persistence must never block typing or sending.
+    // Keep even an empty edit in memory so a previous saved draft cannot
+    // silently replace it on the next navigation in this window.
+    oversizedDrafts.set(sessionId, text)
+    setWriteFailure(sessionId, true)
+    return
   }
+  setWriteFailure(sessionId, false)
 }
 
 function readDocument(storage: Storage): StoredComposerDrafts {
@@ -143,6 +202,7 @@ export function appendPersistentComposerDraft(
     if (receipt.sessionId !== sessionId) throw new Error('交付 ID 已绑定其他任务。')
     return { text: document.drafts[sessionId]?.text ?? '', duplicate: true }
   }
+  if (oversizedDrafts.has(sessionId)) throw new Error('请先缩短当前草稿，再加入交付文字。')
   const current = document.drafts[sessionId]?.text ?? ''
   const next = current ? `${current}\n\n${text}` : text
   if (next.length > MAX_TEXT_LENGTH) throw new Error('加入后草稿超过 200,000 字符上限。')

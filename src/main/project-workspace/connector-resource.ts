@@ -49,7 +49,10 @@ export function createConnectorReadResult<T>(
   const version = requiredText(input.version, 'connector source version')
   const retrievedAt = input.retrievedAt ?? Date.now()
   if (!Number.isFinite(retrievedAt) || retrievedAt < 0) throw new Error('connector retrievedAt is invalid')
-  const contentDigest = input.contentDigest ?? digestData(input.data)
+  // The cache persists text as unquoted UTF-8. Structured inputs retain canonical JSON.
+  const contentDigest = input.contentDigest ?? (typeof input.data === 'string'
+    ? `sha256:${createHash('sha256').update(input.data, 'utf8').digest('hex')}`
+    : digestData(input.data))
   if (!/^sha256:[a-f0-9]{64}$/.test(contentDigest)) throw new Error('connector contentDigest is invalid')
   return {
     data: input.data,
@@ -62,6 +65,13 @@ export function createConnectorReadResult<T>(
       contentDigest
     }
   }
+}
+
+/** Cache and citation references are prefixed. The Evidence ledger accepts only the hex payload. */
+export function connectorEvidenceDigest(value: string): string {
+  const match = /^sha256:([a-f0-9]{64})$/.exec(value)
+  if (!match) throw new Error('connector contentDigest is invalid')
+  return match[1]
 }
 
 export function assertConnectorWriteExecution(

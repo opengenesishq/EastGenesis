@@ -1,5 +1,7 @@
 import { digest } from './workflow-ledger-canonical'
 import { frozenRoutingPolicyForRun, sealFrozenRoutingPolicy } from './frozen-routing-policy'
+import { frozenContinuationTarget } from './frozen-routing-continuation'
+import type { ModelAttemptRecord } from '../../shared/model-attempt-types'
 import type { SessionMeta, TaskRunRecord, SendMessagePayload } from '../../shared/types'
 import type { FrozenNativeProtocol, FrozenRunRoutingPolicyV1, FrozenRoutingRuleReference } from '../../shared/frozen-routing-types'
 import type { RoutingFailurePolicy } from '../../shared/routing-policy-types'
@@ -26,7 +28,8 @@ export function frozenPolicyForSessionRun(
   meta: SessionMeta,
   run: TaskRunRecord,
   payload: SendMessagePayload,
-  previousRun?: TaskRunRecord
+  previousRun?: TaskRunRecord,
+  previousSuccess?: ModelAttemptRecord
 ) {
   if (!meta.workItemId || !meta.businessLineId || !payload.messageId) return undefined
   // A follow-up turn creates a new Run, but changing the routing rule set must
@@ -34,14 +37,14 @@ export function frozenPolicyForSessionRun(
   // previous Run's immutable target/provenance forward under the new Run and
   // message identity; the physical Engine then remains on the same protocol.
   const previousPolicy = previousRun ? frozenRoutingPolicyForRun(previousRun) : undefined
-  if (previousPolicy && !hasExplicitModelChange(meta, previousRun)) {
+  if (previousRun && previousPolicy && !hasExplicitModelChange(meta, previousRun)) {
     if (normalizeSessionExecutorEngine(meta.executorEngine) !== previousPolicy.hardBounds.executorEngine) {
       throw new Error('当前执行器要求与既有运行不一致，不能改变已冻结的执行范围。')
     }
     // Successor Runs inherit the immutable target, but the Engine still needs
     // a one-message route hand-off. Without this, native resolvers fall back
     // to the mutable scheduler after a rule/settings change.
-    prepareFrozenContinuationRoute(meta, payload, previousPolicy)
+    prepareFrozenContinuationRoute(meta, payload, previousPolicy, previousRun, previousSuccess)
     return sealFrozenRoutingPolicy({
       ...previousPolicy,
       owner: {
@@ -72,7 +75,10 @@ export function frozenPolicyForSessionRun(
     const settings = getSettings()
     const line = getBusinessLines(settings).find((item) => item.id === meta.businessLineId)
     if (!line?.enabled) return undefined
-    if (!provider.ready) return undefined
+    if (!(provider.credentialSelectable ?? provider.ready)) {
+      if (provider.credentialRouteReason) throw new Error(provider.credentialRouteReason)
+      return undefined
+    }
     resolveRuntimeSessionRoute({ meta, payload, settings, providers: [provider], allowAnyEngine: true })
     try {
       const runtimeTarget = resolveProviderRuntimeTarget(provider, { appId: provider.engine, model: meta.model })
@@ -152,8 +158,15 @@ export function frozenPolicyForSessionRun(
         const retryTargets = qualifiedTargets
           .filter((candidate) => candidate.providerId !== target.providerId || candidate.model !== target.model)
           .map(({ providerId, model, protocol }) => ({ providerId, model, protocol }))
-        const legacyFailover: RoutingFailurePolicy = settings.failoverEnabled && retryTargets.length > 0
-          ? { kind: 'retry_allowed_targets' as const, maxAdditionalAttempts: Math.min(3, retryTargets.length), retryOn: ['rate_limited', 'auth_failed'] }
+        // Changing an eligible API key does not require a second model.
+        // Count that option only while creating a new automatic baseline.
+        // A saved pause, fixed selection or manual credential grants no such retry.
+        const alternateKeys = provider.credentialRoutingMode !== 'manual' && provider.authorization?.status !== 'authorized'
+          ? Math.max(0, (provider.selectableKeyCount ?? 0) - 1) : 0
+        const attempts = retryTargets.length + alternateKeys
+        if (alternateKeys) retryTargets.unshift({ providerId: target.providerId, model: target.model, protocol })
+        const legacyFailover: RoutingFailurePolicy = settings.failoverEnabled && attempts > 0
+          ? { kind: 'retry_allowed_targets' as const, maxAdditionalAttempts: Math.min(3, attempts), retryOn: ['rate_limited', 'auth_failed'] }
           : { kind: 'pause' as const }
         // The baseline route is still a one-time selection.  Arm the
         // per-message hand-off so the Engine consumes this exact target
@@ -204,34 +217,46 @@ export function frozenPolicyForSessionRun(
 function prepareFrozenContinuationRoute(
   meta: SessionMeta,
   payload: SendMessagePayload,
-  policy: FrozenRunRoutingPolicyV1
+  policy: FrozenRunRoutingPolicyV1,
+  previous: TaskRunRecord,
+  previousSuccess?: ModelAttemptRecord
 ): void {
-  const target = policy.initialTarget
-  const provider = listProviders().find((item) => item.id === target.providerId)
+  const settings = getSettings(), providers = listProviders()
+  const target = frozenContinuationTarget({ meta, policy, previous, previousSuccess, settings, providers })
+  const continuingBackup = target.providerId !== policy.initialTarget.providerId
+  const provider = providers.find((item) => item.id === target.providerId)
   if (!provider) throw new Error(`冻结路由目标 ${target.providerId} 不再可用。`)
+  const reason = continuingBackup ? `主连接冷却中，沿用上次成功的备用连接 ${provider.name} / ${target.model}` : '续接复用 Run 冻结目标'
   assertSessionExecutorEngine(meta.executorEngine, provider.engine)
   // A continuation preserves its target, but new input still has to fit that
   // target (for example, adding an image to a text-only conversation).
   resolveRuntimeSessionRoute({ meta: { ...meta, providerId: target.providerId, model: target.model, routingScope: 'fixed', routingControl: undefined },
-    payload, settings: getSettings(), providers: [provider], allowAnyEngine: true })
+    payload, settings, providers: [provider], allowAnyEngine: true })
   let route: ResolvedSessionRoute | undefined
   try {
     route = resolveRuntimeSessionRoute({
       meta: { ...meta, providerId: target.providerId, model: 'auto', engine: meta.engine, routingControl: undefined },
       payload,
-      settings: getSettings(),
-      providers: listProviders(),
+      settings,
+      providers: continuingBackup ? providers.map(item => ({
+        ...item, models: item.models.filter(model => policy.qualifiedTargets.some(t => t.providerId === item.id && t.model === model))
+      })) : providers,
       allowAnyEngine: true
     })
-  } catch {
+    if (continuingBackup && !route?.recoveryCatalog?.some(t => t.providerId === target.providerId && t.model === target.model)) {
+      throw new Error('备用连接不满足本次输入、能力或预算要求，请重新选择模型。')
+    }
+  } catch (error) {
+    if (continuingBackup) throw error
     route = undefined
   }
   const pinned: ResolvedSessionRoute = route
-    ? { ...route, providerId: target.providerId, providerName: provider.name, model: target.model,
+    ? { ...route, providerId: target.providerId, providerName: provider.name, model: target.model, reason,
       switchedProvider: target.providerId !== meta.providerId,
       decision: { ...route.decision, providerId: target.providerId, providerName: provider.name,
         model: target.model, decisionDigest: policy.evaluationDigest,
-        strategy: policy.effectivePolicy.strategy, selectionReason: '续接复用 Run 冻结目标' },
+        switchedProvider: target.providerId !== meta.providerId, strategy: policy.effectivePolicy.strategy,
+        selectionReason: reason, selectedReasons: [reason] },
       // Validators are a separate network fan-out and are not part of the
       // frozen Run target set. Disable the mutable plan on continuation so a
       // changed rule cannot introduce an unfrozen Provider request.
@@ -240,10 +265,10 @@ function prepareFrozenContinuationRoute(
         validators: [], policy: 'skip', reason: '冻结路由续接' } }
     : {
       kind: 'routed', providerId: target.providerId, providerName: provider.name, model: target.model,
-      reason: '续接复用 Run 冻结目标', switchedProvider: target.providerId !== meta.providerId,
+      reason, switchedProvider: target.providerId !== meta.providerId,
       decision: createLegacyRoutingDecisionView({ providerId: target.providerId, providerName: provider.name,
         model: target.model, strategy: policy.effectivePolicy.strategy, complexity: 'medium', candidateCount: policy.qualifiedTargets.length,
-        switchedProvider: target.providerId !== meta.providerId, reason: '续接复用 Run 冻结目标' }),
+        switchedProvider: target.providerId !== meta.providerId, reason }),
       crossValidationPlan: { enabled: false, primary: { providerId: target.providerId, providerName: provider.name, model: target.model }, validators: [], policy: 'skip', reason: '冻结路由续接' },
       recoveryCatalog: policy.qualifiedTargets.map((candidate) => ({ providerId: candidate.providerId, model: candidate.model })),
       recoveryTask: { requiresTools: policy.hardBounds.requiredCapabilities.includes('tools'), requiresVision: policy.hardBounds.requiredCapabilities.includes('vision'), minContextTokens: policy.hardBounds.minContextTokens }

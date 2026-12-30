@@ -36,8 +36,9 @@ try {
     advancedConfig: { modelProfiles: [{ model: 'offline-model', contextWindow: 200000, pricing: { inputPerMillion: 1, outputPerMillion: 1, source: 'user' } }] } }
   stub('src/main/providers.ts', { getProvider: () => provider, providerIsReady: () => true, getProviderConnectionIdentity: () => ({ generationId: 'fixture', revision: 1 }) })
   const { estimateNativeRequestUpperCost } = source('src/main/model/native-request-cost.ts')
+  let billingDeadlineAt
   stub('src/main/model/native-request-budget.ts', { estimateNativeRequestUpperCost,
-    nativeBudgetScope: () => ({ sessionLimitUsd: 0.5 }), nativeBudgetSnapshot: () => ({ sessionUnknown: false, monthlyUnknown: false, sessionRemainingUsd: 0.5 }) })
+    nativeBudgetScope: () => ({ sessionLimitUsd: 0.5, billingDeadlineAt }), nativeBudgetSnapshot: () => ({ sessionUnknown: false, monthlyUnknown: false, sessionRemainingUsd: 0.5 }) })
   const template = { schemaVersion: 1, templateId: 'cabinet-six-ministries', templateVersion: 1 }
   const parent = { id: 'parent', workspaceId: 'project', goalId: 'goal', workItemId: 'work', providerId: provider.id, model: 'offline-model',
     taskStrategy: 'view', status: 'idle', cwd: root, businessLineId: 'office', costUsd: 0, budgetUsd: 0.5 }
@@ -67,6 +68,18 @@ try {
   }
   service = new CouncilService(root, runtime)
   const input = { sessionId: 'parent', requestId: 'same-request', topic: 'Review', institutionIds: [] }
+  goal.budget = { amount: 0, currency: 'USD' }
+  const uncapped = await service.preview(input)
+  assert.deepEqual(uncapped.blockedReasons, [])
+  assert.equal(uncapped.limits.totalBudgetUsd, .5)
+  billingDeadlineAt = Date.now()
+  const stopped = await service.preview(input)
+  assert.match(stopped.blockedReasons.join(' '), /收费截止时间/)
+  await assert.rejects(service.start({ ...input, previewDigest: stopped.previewDigest }), /收费截止时间/)
+  assert.deepEqual({ sends, creates, workItems }, { sends: 0, creates: 0, workItems: 0 })
+  billingDeadlineAt = undefined
+  delete goal.budget
+  console.log('PASS zero means no Goal amount cap, while billing expiry blocks Council before any child is created')
   const preview = await service.preview(input)
   assert.equal(preview.participants.length, 2)
   assert.equal(preview.blockedReasons.length, 0)
@@ -102,5 +115,5 @@ try {
   assert.equal(history.history[0].phase, 'completed')
   assert.match(history.history[0].report, /Original opinion/)
   console.log('PASS terminal cleanup barrier and closed-parent read preserve the archived original opinions')
-  console.log('Council durable lifecycle checks: 3/3 passed; no Provider calls.')
+  console.log('Council durable lifecycle checks: 4/4 passed; no Provider calls.')
 } finally { rmSync(root, { recursive: true, force: true }) }

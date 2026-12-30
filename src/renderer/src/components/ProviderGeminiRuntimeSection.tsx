@@ -3,6 +3,7 @@ import type {
   ProviderGeminiThinkingLevel
 } from '../../../shared/provider-gemini-runtime-types'
 import { useT } from '../i18n'
+import { EGButton, EGInput, EGSelect } from '../design-system'
 
 interface Props {
   value: ProviderGeminiRuntimeConfig | undefined
@@ -35,9 +36,9 @@ export default function ProviderGeminiRuntimeSection({ value, onChange }: Props)
           <div className="field-hint">{t('providerGeminiRuntimeHint')}</div>
         </div>
         {value && Object.keys(value).length > 0 && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(undefined)}>
+          <EGButton variant="ghost" size="sm" type="button" onClick={() => onChange(undefined)}>
             {t('providerGeminiRuntimeReset')}
-          </button>
+          </EGButton>
         )}
       </div>
       <div className="provider-runtime-grid">
@@ -63,10 +64,10 @@ function SelectField({ label, value, options, onChange }: {
   return (
     <label className="provider-advanced-field">
       <span>{label}</span>
-      <select className="select" value={value} onChange={(event) => onChange(event.target.value)}>
+      <EGSelect native value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">{t('providerRuntimeInherit')}</option>
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
-      </select>
+      </EGSelect>
     </label>
   )
 }
@@ -78,11 +79,11 @@ function BooleanField({ label, value, onChange }: {
   return (
     <label className="provider-advanced-field">
       <span>{label}</span>
-      <select className="select" value={value === undefined ? '' : String(value)} onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value === 'true')}>
+      <EGSelect native value={value === undefined ? '' : String(value)} onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value === 'true')}>
         <option value="">{t('providerRuntimeInherit')}</option>
         <option value="true">{t('providerRuntimeEnabled')}</option>
         <option value="false">{t('providerRuntimeDisabled')}</option>
-      </select>
+      </EGSelect>
     </label>
   )
 }
@@ -93,7 +94,7 @@ function NumberField({ label, value, min, max, onChange }: {
   return (
     <label className="provider-advanced-number">
       <span>{label}</span>
-      <input className="input" type="number" min={min} max={max} step={1} value={value ?? ''} onChange={(event) => onChange(numberOrUndefined(event.target.value))} />
+      <EGInput bare type="number" min={min} max={max} step={1} value={value ?? ''} onChange={(event) => onChange(numberOrUndefined(event.target.value))} />
     </label>
   )
 }

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import type { ServerResponse } from 'node:http'
 import type { ModelAttemptUsage } from '../../shared/model-attempt-types'
+import { messageUsage } from '../model/provider-token-usage'
+import { consumeOpenAISse, OpenAISseError } from '../protocol-adapters/openai-sse'
 
 const MAX_TRANSLATED_RESPONSE_BYTES = 4 * 1024 * 1024
 const MAX_STREAM_BYTES = 16 * 1024 * 1024
@@ -70,17 +72,20 @@ export function translateOpenAiChatResponse(value: unknown, requestedModel: stri
   const text = openAiMessageText(message.content)
   if (text) content.push({ type: 'text', text })
   if (message.tool_calls !== undefined) {
+    const ids = new Set<string>()
     for (const [index, rawCall] of requiredArray(message.tool_calls, 'OpenAI tool_calls').entries()) {
       const call = requiredRecord(rawCall, `OpenAI tool_calls[${index}]`)
       const fn = requiredRecord(call.function, `OpenAI tool_calls[${index}].function`)
       content.push({
         type: 'tool_use',
-        id: requiredText(call.id, `OpenAI tool_calls[${index}].id`, 512),
+        id: uniqueToolId(ids, call.id, `OpenAI tool_calls[${index}].id`),
         name: requiredText(fn.name, `OpenAI tool_calls[${index}].function.name`, 256),
         input: parseToolArguments(fn.arguments, `OpenAI tool_calls[${index}].function.arguments`)
       })
     }
   }
+  const hasTools = content.some((block) => block.type === 'tool_use')
+  assertChatFinish(choice.finish_reason, hasTools)
   if (content.length === 0) content.push({ type: 'text', text: '' })
   const usage = normalizeOpenAiUsage(response.usage)
   return {
@@ -90,7 +95,7 @@ export function translateOpenAiChatResponse(value: unknown, requestedModel: stri
       role: 'assistant',
       content,
       model: requestedModel,
-      stop_reason: anthropicStopReason(choice.finish_reason, content.some((block) => block.type === 'tool_use')),
+      stop_reason: anthropicStopReason(choice.finish_reason, hasTools),
       stop_sequence: null,
       usage: anthropicUsage(usage)
     },
@@ -119,11 +124,18 @@ export async function forwardAnthropicMessagesResponse(
   response.setHeader('content-type', 'text/event-stream; charset=utf-8')
   response.setHeader('cache-control', 'no-store')
   const translator = new OpenAiToAnthropicStream(requestedModel)
-  await consumeOpenAiSse(upstream, signal, async (value) => {
-    const output = translator.push(value)
-    if (output) await writeWithBackpressure(response, output)
-  })
-  const tail = translator.finish()
+  if (!upstream.body) protocol('OpenAI streaming response has no body')
+  let done: boolean
+  try {
+    done = await consumeOpenAISse(upstream.body, async (value) => {
+      const output = translator.push(value)
+      if (output) await writeWithBackpressure(response, output)
+    }, { signal, maxBytes: MAX_STREAM_BYTES, maxEventBytes: MAX_TRANSLATED_RESPONSE_BYTES })
+  } catch (error) {
+    if (error instanceof OpenAISseError) protocol(error.message)
+    throw error
+  }
+  const tail = translator.finish(done)
   if (tail) await writeWithBackpressure(response, tail)
   response.end()
   return translator.normalizedUsage()
@@ -149,11 +161,14 @@ class OpenAiToAnthropicStream {
       this.messageId = optionalText(chunk.id, 512) ?? this.messageId
     }
     const output: string[] = []
-    if (chunk.usage !== undefined) this.usage = normalizeOpenAiUsage(chunk.usage) ?? this.usage
+    const snapshot = normalizeOpenAiUsage(chunk.usage)
+    if (snapshot) this.usage = { ...this.usage, ...snapshot }
+    if (chunk.error || chunk.type === 'error') protocol('OpenAI stream reported an error')
     for (const [choiceIndex, rawChoice] of optionalArray(chunk.choices, 'OpenAI stream choices').entries()) {
       const choice = requiredRecord(rawChoice, `OpenAI stream choices[${choiceIndex}]`)
       const delta = optionalRecord(choice.delta, `OpenAI stream choices[${choiceIndex}].delta`) ?? {}
-      const text = openAiMessageText(delta.content)
+      const text = openAiMessageText(delta.content ?? delta.refusal)
+      if (this.finishReason != null && (text || delta.tool_calls)) protocol('OpenAI stream continued after finish_reason')
       if (text) {
         if (this.tools.size > 0) protocol('OpenAI stream interleaved text after tool calls')
         output.push(...this.ensureStart())
@@ -174,16 +189,21 @@ class OpenAiToAnthropicStream {
     return output.join('')
   }
 
-  finish(): string {
+  finish(done: boolean): string {
     if (this.finished) return ''
+    if (!done && this.finishReason == null) protocol('OpenAI stream ended without a completion marker')
+    if (!this.textOpen && this.tools.size === 0) protocol('OpenAI stream has no output')
+    // Do not manufacture a message_stop or a tool_use block from partial output.
+    assertChatFinish(this.finishReason, this.tools.size > 0)
     this.finished = true
     const output = this.ensureStart()
     if (this.textOpen) {
       output.push(sse('content_block_stop', { type: 'content_block_stop', index: this.textIndex }))
       this.textOpen = false
     }
+    const ids = new Set<string>()
     for (const tool of [...this.tools.values()].sort((left, right) => left.openAiIndex - right.openAiIndex)) {
-      const id = requiredText(tool.id, `OpenAI stream tool_calls[${tool.openAiIndex}].id`, 512)
+      const id = uniqueToolId(ids, tool.id, `OpenAI stream tool_calls[${tool.openAiIndex}].id`)
       const name = requiredText(tool.name, `OpenAI stream tool_calls[${tool.openAiIndex}].function.name`, 256)
       parseToolArguments(tool.arguments, `OpenAI stream tool_calls[${tool.openAiIndex}].function.arguments`)
       const index = this.nextIndex++
@@ -237,7 +257,7 @@ class OpenAiToAnthropicStream {
       if (call.id !== undefined) current.id += requiredText(call.id, `OpenAI stream tool_calls[${position}].id`, 512)
       const fn = optionalRecord(call.function, `OpenAI stream tool_calls[${position}].function`)
       if (fn?.name !== undefined) current.name += requiredText(fn.name, `OpenAI stream tool_calls[${position}].function.name`, 256)
-      if (fn?.arguments !== undefined) current.arguments += requiredText(fn.arguments, `OpenAI stream tool_calls[${position}].function.arguments`, MAX_TRANSLATED_RESPONSE_BYTES)
+      if (fn?.arguments !== undefined) current.arguments += requiredText(fn.arguments, `OpenAI stream tool_calls[${position}].function.arguments`, MAX_TRANSLATED_RESPONSE_BYTES, true)
       if (Buffer.byteLength(current.arguments) > MAX_TRANSLATED_RESPONSE_BYTES) protocol('OpenAI streamed tool arguments exceed 4 MiB')
       this.tools.set(openAiIndex, current)
     }
@@ -377,47 +397,6 @@ function toolResultText(value: unknown, label: string): string {
   }).join('\n')
 }
 
-async function consumeOpenAiSse(
-  upstream: Response,
-  signal: AbortSignal,
-  onData: (value: unknown) => Promise<void>
-): Promise<void> {
-  if (!upstream.body) protocol('OpenAI streaming response has no body')
-  const reader = upstream.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  let bytes = 0
-  try {
-    while (true) {
-      if (signal.aborted) throw signal.reason
-      const { done, value } = await reader.read()
-      if (done) break
-      bytes += value.byteLength
-      if (bytes > MAX_STREAM_BYTES) protocol('OpenAI streaming response exceeds 16 MiB')
-      buffer += decoder.decode(value, { stream: true })
-      if (Buffer.byteLength(buffer) > MAX_TRANSLATED_RESPONSE_BYTES) protocol('OpenAI SSE event exceeds 4 MiB')
-      const parts = buffer.split(/\r?\n\r?\n/)
-      buffer = parts.pop() ?? ''
-      for (const part of parts) await consumeSseEvent(part, onData)
-    }
-    buffer += decoder.decode()
-    if (buffer.trim()) await consumeSseEvent(buffer, onData)
-  } finally {
-    if (signal.aborted) await reader.cancel(signal.reason).catch(() => undefined)
-  }
-}
-
-async function consumeSseEvent(event: string, onData: (value: unknown) => Promise<void>): Promise<void> {
-  const raw = event.split(/\r?\n/)
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => line.slice(5).trimStart())
-    .join('\n')
-  if (!raw || raw === '[DONE]') return
-  let value: unknown
-  try { value = JSON.parse(raw) as unknown } catch { return protocol('OpenAI stream contains invalid JSON') }
-  await onData(value)
-}
-
 async function readBoundedJson(upstream: Response, signal: AbortSignal): Promise<unknown> {
   if (!upstream.body) protocol('OpenAI response has no body')
   const reader = upstream.body.getReader()
@@ -452,22 +431,33 @@ async function forwardAnthropicError(upstream: Response, response: ServerRespons
 }
 
 function normalizeOpenAiUsage(value: unknown): ModelAttemptUsage | undefined {
-  if (value === undefined) return undefined
-  const usage = requiredRecord(value, 'OpenAI usage')
-  const inputDetails = optionalRecord(usage.prompt_tokens_details ?? usage.input_tokens_details, 'OpenAI usage token details')
-  const inputTokens = tokenCount(usage.prompt_tokens ?? usage.input_tokens)
-  const outputTokens = tokenCount(usage.completion_tokens ?? usage.output_tokens)
-  const cacheReadTokens = tokenCount(inputDetails?.cached_tokens)
-  if (inputTokens + outputTokens + cacheReadTokens === 0) return undefined
-  return { inputTokens, outputTokens, ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}) }
+  const usage = optionalRecord(value, 'OpenAI usage')
+  if (!usage) return undefined
+  optionalRecord(usage.prompt_tokens_details ?? usage.input_tokens_details, 'OpenAI usage token details')
+  return messageUsage(usage)
 }
 
 function anthropicUsage(usage: ModelAttemptUsage | undefined): Record<string, number> {
+  // The translated wire schema requires both counters. Keep these defaults out of the local ledger.
+  const input = usage?.inputTokens ?? 0
+  const cached = usage?.inputTokens !== undefined && (usage.cacheReadTokens ?? 0) > input
+    ? undefined : usage?.cacheReadTokens
   return {
-    input_tokens: usage?.inputTokens ?? 0,
+    input_tokens: Math.max(0, input - (cached ?? 0)),
     output_tokens: usage?.outputTokens ?? 0,
-    ...(usage?.cacheReadTokens ? { cache_read_input_tokens: usage.cacheReadTokens } : {})
+    ...(cached !== undefined ? { cache_read_input_tokens: cached } : {}),
+    ...(usage?.cacheWriteTokens !== undefined ? { cache_creation_input_tokens: usage.cacheWriteTokens } : {})
   }
+}
+
+function assertChatFinish(value: unknown, hasTools: boolean): void {
+  if (value == null || value === 'stop') return
+  if (value === 'tool_calls' || value === 'function_call') {
+    if (!hasTools) protocol('OpenAI stream has no tool calls')
+    return
+  }
+  if (!hasTools && (value === 'length' || value === 'content_filter')) return
+  protocol('OpenAI response did not complete normally')
 }
 
 function anthropicStopReason(value: unknown, hasTools: boolean): string {
@@ -488,8 +478,16 @@ function openAiMessageText(value: unknown): string {
   }).join('')
 }
 
+function uniqueToolId(ids: Set<string>, value: unknown, label: string): string {
+  const id = requiredText(value, label, 512)
+  if (ids.has(id)) protocol('Duplicate OpenAI tool call id')
+  ids.add(id)
+  return id
+}
+
 function parseToolArguments(value: unknown, label: string): Record<string, unknown> {
-  const raw = value === undefined || value === '' ? '{}' : requiredText(value, label, MAX_TRANSLATED_RESPONSE_BYTES)
+  if (typeof value !== 'string' || !value.trim()) protocol(label + ' is incomplete')
+  const raw = requiredText(value, label, MAX_TRANSLATED_RESPONSE_BYTES)
   let parsed: unknown
   try { parsed = JSON.parse(raw) as unknown } catch { return protocol(`${label} is not valid JSON`) }
   return requiredRecord(parsed, label)
@@ -572,10 +570,6 @@ function copyFiniteNumber(
     invalid(`${key} must be between ${minimum} and ${maximum}`)
   }
   target[key] = value
-}
-
-function tokenCount(value: unknown): number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0
 }
 
 function invalid(message: string): never {

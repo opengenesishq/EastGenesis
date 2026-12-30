@@ -12,6 +12,7 @@ export type PanelId =
   | 'browser'
   | 'files'
   | 'sources'
+  | 'knowledge'
   | 'preview'
   | 'worktree'
   | 'pluginRegistry'

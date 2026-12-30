@@ -39,7 +39,7 @@ export const SIDEBAR_TRANSLATIONS = {
   searchVideosPlaceholder: { zh: '搜索视频制作', en: 'Search video productions' },
   openSidebar: { zh: '打开侧栏', en: 'Open sidebar' },
   closeSidebar: { zh: '关闭侧栏', en: 'Close sidebar' },
-  collapseSidebar: { zh: '收回侧栏', en: 'Collapse sidebar' },
+  collapseSidebar: { zh: '收起侧栏', en: 'Collapse sidebar' },
   expandSidebar: { zh: '展开侧栏', en: 'Expand sidebar' },
   resizeSidebar: { zh: '拖拽调整侧栏宽度', en: 'Drag to resize sidebar' },
   noRecentSessions: { zh: '暂无最近会话', en: 'No recent sessions' },

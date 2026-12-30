@@ -1,8 +1,10 @@
+import { EGButton } from '../../design-system'
 import { Settings } from 'lucide-react'
 import { useStore, type ChatItem } from '../../store'
 import { formatCost } from '../../format'
 import { useT } from '../../i18n'
 import { useExperienceProjection } from './ExperienceProjection'
+import { DisclosureSummary } from '../DisclosureSummary'
 
 type RoutingItem = Extract<ChatItem, { kind: 'routing' }>
 type RoutingDecision = NonNullable<RoutingItem['decision']>
@@ -127,14 +129,12 @@ export function ProviderRecoveryExhaustedMessage({ item }: { item: RecoveryExhau
           reason: item.reason
         })}
       </span>
-      <button
+      <EGButton variant="secondary" size="sm" className="routing-recovery-action" icon={<Settings size={14} aria-hidden="true" />}
         type="button"
-        className="btn btn-secondary btn-sm routing-recovery-action"
         onClick={() => setShowSettings(true, 'providers', 'provider-recovery-exhausted')}
       >
-        <Settings size={14} aria-hidden="true" />
         {t('openProviderSettings')}
-      </button>
+      </EGButton>
     </div>
   )
 }
@@ -160,7 +160,7 @@ function AssistantRouteNotice({
         <span className="routing-text">{text}</span>
         {(target || detail) && (
           <details className="routing-details assistant-routing-details">
-            <summary>{target ?? t('routingDetails')}</summary>
+            <DisclosureSummary>{target ?? t('routingDetails')}</DisclosureSummary>
             {target && <div className="routing-summary"><strong>{target}</strong></div>}
             {decision && <div className="routing-metrics">
               <span>{t('routingStrategy')}</span><strong>{t(routingStrategyKey(decision.strategy))}</strong>
@@ -192,7 +192,7 @@ function StudioRoutingMessage({ item }: { item: RoutingItem }): React.JSX.Elemen
       <div className="routing-content">
         <RoutingSummary decision={decision} model={item.model} providerLabel={providerLabel} />
         <details className="routing-details">
-          <summary>{t('routingDetails')}</summary>
+          <DisclosureSummary>{t('routingDetails')}</DisclosureSummary>
           {decision && <RoutingMetrics decision={decision} item={item} />}
           <RoutingReasons decision={decision} reason={item.reason} />
         </details>

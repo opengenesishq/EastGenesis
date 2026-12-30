@@ -19,7 +19,8 @@ export async function reviewRoutineRun(
   routineRoot: string,
   workspaceRoot: string,
   runId: string,
-  input: RoutineRunReviewInput
+  input: RoutineRunReviewInput,
+  guard?: (record: RoutineRunRecord) => void
 ): Promise<RoutineRunRecord | null> {
   const id = requiredText(runId, 'runId', 240)
   const decision = input?.decision
@@ -27,6 +28,7 @@ export async function reviewRoutineRun(
   const note = optionalText(input.note, 'note', 20_000)
   const record = (await listRoutineRuns(routineRoot)).find((run) => run.id === id)
   if (!record) return null
+  guard?.(record)
   const expectedDecision = decision === 'accept' ? 'accepted' : 'rejected'
   if (record.reviewDecision) {
     if (record.reviewDecision !== expectedDecision) throw new Error(`Routine Run ${id} was already reviewed`)
@@ -38,7 +40,7 @@ export async function reviewRoutineRun(
   if (record.projectId && record.workItemId && !record.heartbeat) {
     await applyCanonicalReview(workspaceRoot, record, decision, note)
   }
-  return reviewRoutineRunRecord(routineRoot, id, expectedDecision, note)
+  return reviewRoutineRunRecord(routineRoot, id, expectedDecision, note, Date.now(), guard)
 }
 
 async function applyCanonicalReview(

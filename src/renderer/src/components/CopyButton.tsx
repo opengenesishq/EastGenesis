@@ -1,5 +1,5 @@
+import { EGActionIcon, EGButton } from '../design-system'
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy } from 'lucide-react'
 import { useT } from '../i18n'
 
 export default function CopyButton({
@@ -35,7 +35,7 @@ export default function CopyButton({
   }
 
   return (
-    <button
+    <EGButton variant="text" size="sm" icon={<EGActionIcon name={state === 'copied' ? 'check' : 'copy'} />}
       type="button"
       className={`copy-button ${className}`.trim()}
       aria-label={label}
@@ -43,8 +43,6 @@ export default function CopyButton({
       data-copy-kind={kind}
       data-copy-state={state}
       onClick={() => void copy()}
-    >
-      {state === 'copied' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-    </button>
+    />
   )
 }

@@ -4,8 +4,9 @@ const path = require('node:path')
 const { app, BrowserWindow, ipcMain } = require('electron')
 
 const repoRoot = path.resolve(__dirname, '..')
-const outMain = path.join(repoRoot, 'out', 'main', 'index.js')
+const outMain = path.join(process.env.EG_DESKTOP_TEST_OUT || path.join(repoRoot, 'out'), 'main', 'index.js')
 const root = requiredEnv('CAOGEN_CHAT_ERGONOMICS_ROOT')
+const allowProvider = require('./fixtures/desktop-chat-profile.cjs')(root)
 const statePath = requiredEnv('CAOGEN_CHAT_ERGONOMICS_STATE')
 const screenshotDir = requiredEnv('CAOGEN_CHAT_ERGONOMICS_SCREENSHOT_DIR')
 const userDataDir = path.join(root, 'userData')
@@ -28,8 +29,9 @@ function check(name, condition, detail = '') {
 async function run() {
   const server = await startResponsesServer()
   try {
-    require(outMain)
+    allowProvider(server.instance)
     await waitFor(() => ipcMain._invokeHandlers?.has('providers:create') && ipcMain._invokeHandlers?.has('sessions:create'), 10_000)
+    await invoke('settings-domain:update', { notificationsEnabled: false, language: 'zh' })
     const provider = await invoke('providers:create', {
       name: 'Chat Ergonomics Mock',
       baseUrl: server.baseUrl,
@@ -37,6 +39,10 @@ async function run() {
       models: ['mock-chat'],
       engine: 'openai',
       openaiProtocol: 'responses'
+    })
+    await invoke('providers:create', {
+      name: 'Chat Second Mock', baseUrl: server.baseUrl,
+      token: 'test-second-only', models: ['mock-alternate'], engine: 'openai', openaiProtocol: 'responses'
     })
     const alpha = await createSession(provider.id, 'Draft Alpha')
     const beta = await createSession(provider.id, 'Draft Beta')
@@ -48,8 +54,7 @@ async function run() {
 
     const win = await waitForWindow()
     win.setSize(1200, 800)
-    win.webContents.reload()
-    await waitForRenderer(win, `document.body.innerText.includes('EastGenesis')`)
+    await reload(win)
     await selectSession(win, alpha.id)
     await waitForRenderer(win, `document.querySelectorAll('.msg-assistant .markdown').length === 1`)
     await verifyCopyActions(win)
@@ -58,7 +63,7 @@ async function run() {
     await selectSession(win, alpha.id)
     await verifySessionDrafts(win, alpha.id, beta.id)
     await verifyRestartPersistence(win, alpha.id, beta.id)
-    await verifyLayout(win)
+    await verifyLayout(win, alpha.id)
     await verifyComposerAutosizeAndDeletion(win, beta.id)
 
     const report = {
@@ -67,15 +72,14 @@ async function run() {
       pass: checks.length,
       total: checks.length,
       screenshots: [
-        path.join(screenshotDir, 'chat-message-actions.png'),
-        path.join(screenshotDir, 'chat-branch-welcome.png'),
-        path.join(screenshotDir, 'chat-message-actions-compact.png'),
-        path.join(screenshotDir, 'chat-composer-autosize.png')
+        'chat-message-actions.png', 'chat-branch-welcome.png',
+        'chat-message-actions-compact.png', 'chat-composer-autosize.png'
       ],
       checks
     }
     fs.writeFileSync(statePath, `${JSON.stringify(report, null, 2)}\n`)
   } finally {
+    server.instance.closeAllConnections()
     await new Promise((resolve) => server.instance.close(resolve))
   }
   app.exit(0)
@@ -83,7 +87,10 @@ async function run() {
 
 async function verifyCopyActions(win) {
   await rendererValue(win, `Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-    writeText: async (text) => { window.__caogenCopiedText = text; }
+    writeText: async (text) => {
+      if (window.__failWrite) throw new Error('test clipboard unavailable')
+      window.__caogenCopiedText = text
+    }
   } })`)
   const actions = await rendererValue(win, `({
     user: document.querySelectorAll('.msg-user [data-copy-kind="message"]').length,
@@ -96,6 +103,18 @@ async function verifyCopyActions(win) {
     JSON.stringify(actions))
   check('copy controls have localized accessible names', actions.labels.every((label) => label === '复制消息' || label === '复制代码'), JSON.stringify(actions.labels))
 
+  for (const theme of ['dark', 'light']) {
+    await invoke('settings-domain:update', { theme })
+    await waitForRenderer(win, `document.documentElement.dataset.theme === '${theme}'`)
+    await waitForRenderer(win, `Boolean(document.querySelector('[data-copy-kind="code"][data-copy-state="idle"]'))`)
+    await reportCopyContrast(win, 'idle')
+    await rendererValue(win, `window.__failWrite = true; document.querySelector('[data-copy-kind="code"]').click()`)
+    await waitForRenderer(win, `Boolean(document.querySelector('[data-copy-kind="code"][data-copy-state="failed"]'))`)
+    await reportCopyContrast(win, 'failed')
+    await rendererValue(win, `window.__failWrite = false; document.querySelector('[data-copy-kind="code"]').click()`)
+    await waitForRenderer(win, `Boolean(document.querySelector('[data-copy-kind="code"][data-copy-state="copied"]'))`)
+    await reportCopyContrast(win, 'copied')
+  }
   await rendererValue(win, `document.querySelector('.msg-assistant [data-copy-kind="message"]')?.click()`)
   await waitForRenderer(win, `document.querySelector('.msg-assistant [data-copy-state="copied"]') !== null`)
   const copiedMessage = await rendererValue(win, `window.__caogenCopiedText`)
@@ -111,6 +130,28 @@ async function verifyCopyActions(win) {
   await rendererValue(win, `document.querySelector('.msg-assistant [data-copy-kind="message"]')?.focus()`)
   await settleRenderer(win)
   await capture(win, 'chat-message-actions.png')
+}
+
+async function reportCopyContrast(win, state) {
+  await settleRenderer(win)
+  const visual = await rendererValue(win, `(() => {
+    const code = document.querySelector('[data-copy-kind="code"]')
+    const icon = code.querySelector('svg')
+    const foreground = getComputedStyle(icon).color
+    const button = getComputedStyle(code).backgroundColor
+    const background = button === 'rgba(0, 0, 0, 0)' ? getComputedStyle(code.closest('pre')).backgroundColor : button
+    return { foreground, button, background, stroke: getComputedStyle(icon).strokeWidth, size: icon.getBoundingClientRect().width,
+      state: code.dataset.copyState, theme: document.documentElement.dataset.theme }
+  })()`)
+  const luminance = text => text.match(/[0-9.]+/g).slice(0, 3).map(value => {
+    const channel = Number(value) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  }).reduce((sum, val, i) => sum + val * [0.2126, 0.7152, 0.0722][i], 0)
+  const levels = [luminance(visual.foreground), luminance(visual.background)].sort((a, b) => a - b)
+  const ratio = (levels[1] + 0.05) / (levels[0] + 0.05)
+  check('code copy stays visible on dark code blocks in ' + visual.theme + ' mode when ' + state,
+    ratio >= 4.5 && visual.size === 14 && visual.stroke === '2px' && visual.state === state,
+    JSON.stringify({ ...visual, ratio }))
 }
 
 async function verifyRevisionActions(win, sessionId, server) {
@@ -139,7 +180,10 @@ async function verifyRevisionActions(win, sessionId, server) {
   })()`)
   await waitForRenderer(win, `document.querySelector('.message-edit-input')?.value === ${JSON.stringify(editedText)}`)
   await rendererValue(win, `document.querySelector('.message-edit .message-action-primary')?.click()`)
-  await waitFor(() => server.requests === 2, 10_000)
+  await waitFor(() => server.requests === 2, 10_000).catch(async error => {
+    const issue = await rendererValue(win, `document.querySelector('.message-revision-error, .notice-error')?.textContent`)
+    throw Error(error.message + ' after edit, requests=' + server.requests + ', ' + String(issue))
+  })
   await waitForRenderer(win, `document.querySelector('[data-message-action="regenerate"]') !== null`, 10_000)
   let transcript = await invoke('sessions:transcript', sessionId)
   const editedUsers = transcript.filter((entry) => entry.event.kind === 'user-message')
@@ -149,6 +193,7 @@ async function verifyRevisionActions(win, sessionId, server) {
   check('edited request reaches the provider exactly once',
     server.bodies.length === 2 && JSON.stringify(server.bodies[1]).includes(editedText),
     JSON.stringify({ requests: server.requests, bodies: server.bodies.length }))
+  await verifyVisibleRevision(win, 'edit', editedText)
 
   await rendererValue(win, `document.querySelector('[data-message-action="regenerate"]')?.click()`)
   await waitFor(() => server.requests === 3, 10_000)
@@ -162,6 +207,7 @@ async function verifyRevisionActions(win, sessionId, server) {
   check('regenerate resends the edited prompt exactly once',
     server.bodies.length === 3 && JSON.stringify(server.bodies[2]).includes(editedText),
     JSON.stringify({ requests: server.requests, bodies: server.bodies.length }))
+  await verifyVisibleRevision(win, 'regenerate', editedText)
   const revisionNotices = await rendererValue(win, `
     [...document.querySelectorAll('.notice')]
       .map((item) => item.textContent.trim())
@@ -170,6 +216,17 @@ async function verifyRevisionActions(win, sessionId, server) {
   check('chat-only edit and regenerate do not leak internal file-rewind notices',
     revisionNotices.length === 0,
     JSON.stringify(revisionNotices))
+}
+
+async function verifyVisibleRevision(win, action, editedText) {
+  const visible = await rendererValue(win, `({
+    questions: [...document.querySelectorAll('.msg-user .msg-user-text')].map(el => el.textContent),
+    answers: document.querySelectorAll('.msg-assistant .markdown').length,
+    forks: document.querySelectorAll('[data-message-action="fork"]').length
+  })`)
+  check(action + ' leaves exactly the replacement message and its answer in the current window',
+    visible.questions.length === 1 && visible.questions[0] === editedText && visible.answers === 1 && visible.forks === 1,
+    JSON.stringify(visible))
 }
 
 async function verifyCheckpointFork(win, sourceSessionId, server) {
@@ -181,15 +238,22 @@ async function verifyCheckpointFork(win, sourceSessionId, server) {
 
   await rendererValue(win, `document.querySelector('[data-message-action="fork"]')?.click()`)
   await waitForRenderer(win, `document.querySelector('.welcome-fork-source') !== null`)
-  const welcome = await rendererValue(win, `({
-    text: document.querySelector('.welcome-composer-input')?.value,
-    provider: Boolean(document.querySelector('[data-welcome-routing-control="provider"]')),
-    model: Boolean(document.querySelector('[data-welcome-routing-control="model"]'))
-  })`)
+  const welcome = await rendererValue(win, `({ text: document.querySelector('.welcome-composer-input')?.value })`)
   check('message branch opens Welcome with the source prompt prefilled',
     welcome.text === '请给出一段更短的示例代码。', JSON.stringify(welcome))
+  await rendererValue(win, `document.querySelector('.welcome-model-menu > summary').click()`)
+  for (const [mode, control, value] of [['provider', 'provider', sourceMeta.providerId], ['fixed', 'model', sourceMeta.model]]) {
+    await rendererValue(win, `document.querySelector('[data-welcome-scope="${mode}"]').click()`)
+    await waitForRenderer(win, `document.querySelector('[data-welcome-scope="${mode}"]')?.getAttribute('aria-pressed') === 'true'`)
+    welcome[control] = await rendererValue(win, `(() => {
+      const select = document.querySelector('[data-welcome-routing-control="${control}"]')
+      return select?.getClientRects().length > 0 && !select.disabled && select.value === ${JSON.stringify(value)}
+        && [...select.options].some(option => !option.disabled && option.value === select.value)
+    })()`)
+  }
   check('branch Welcome keeps Provider and model selectors available',
     welcome.provider && welcome.model, JSON.stringify(welcome))
+  await rendererValue(win, `document.querySelector('.welcome-model-menu[open] > summary').click()`)
   await capture(win, 'chat-branch-welcome.png')
 
   await rendererValue(win, `(() => {
@@ -239,9 +303,15 @@ async function verifySessionDrafts(win, alphaId, betaId) {
   check('each session retains its own draft', await composerText(win) === betaDraft)
 }
 
-async function verifyRestartPersistence(win, alphaId, betaId) {
+async function reload(win) {
+  const loaded = new Promise(resolve => win.webContents.once('did-finish-load', resolve))
   win.webContents.reload()
-    await waitForRenderer(win, `document.body.innerText.includes('EastGenesis')`)
+  await loaded
+  await waitForRenderer(win, `Boolean(document.querySelector('.app'))`)
+}
+
+async function verifyRestartPersistence(win, alphaId, betaId) {
+  await reload(win)
   await selectSession(win, alphaId)
   check('first session draft survives renderer restart', await composerText(win) === 'alpha session draft')
   await selectSession(win, betaId)
@@ -253,8 +323,8 @@ async function verifyRestartPersistence(win, alphaId, betaId) {
       && Object.values(document.drafts).every((entry) => typeof entry.text === 'string' && Number.isSafeInteger(entry.updatedAt)))
 }
 
-async function verifyLayout(win) {
-  await selectSession(win, (await invoke('sessions:list')).find((session) => session.title === 'Draft Alpha').id)
+async function verifyLayout(win, alphaId) {
+  await selectSession(win, alphaId)
   await rendererValue(win, `document.querySelector('.msg-assistant [data-copy-kind="message"]')?.focus()`)
   const desktop = await layoutState(win)
   check('message and code actions fit the desktop chat surface', !desktop.documentOverflow && desktop.controlsContained, JSON.stringify(desktop))
@@ -273,22 +343,35 @@ async function verifyComposerAutosizeAndDeletion(win, disposableSessionId) {
   await selectSession(win, disposableSessionId)
   await setComposerText(win, '短消息')
   const compactHeight = await rendererValue(win, `document.querySelector('.composer-input').getBoundingClientRect().height`)
-  const multiline = Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行：输入框应随内容连续增高`).join('\n')
-  await setComposerText(win, multiline)
+  const lines = length => Array.from({ length }, (_, index) => `第 ${index + 1} 行：输入框应随内容连续增高`).join('\n')
+  await setComposerText(win, lines(8))
   await settleRenderer(win)
   const expanded = await composerLayoutState(win)
   check('Composer grows with multiline content before using an internal scrollbar',
     expanded.height > compactHeight + 100 && expanded.overflowY === 'hidden' && expanded.scrollHeight <= expanded.clientHeight + 1,
     JSON.stringify({ compactHeight, expanded }))
+  await setComposerText(win, lines(12))
+  await settleRenderer(win)
+  const middle = await composerLayoutState(win)
+  const limited = middle.scrollHeight > middle.cssLimit + 1
+  check('Composer grows to 12 lines or its actual viewport limit, scrolling only when capped',
+    middle.height > expanded.height && Math.abs(middle.height - Math.min(middle.scrollHeight, middle.cssLimit)) <= 1
+      && middle.overflowY === (limited ? 'auto' : 'hidden'), JSON.stringify(middle))
+  await setComposerText(win, lines(24))
+  await settleRenderer(win)
+  const capped = await composerLayoutState(win)
+  check('Composer scrolls at 24 lines without growing beyond the viewport cap',
+    Math.abs(capped.cssLimit - capped.height) <= 1 && capped.overflowY === 'auto'
+      && capped.scrollHeight > capped.clientHeight + 1, JSON.stringify(capped))
   const iconFamily = await rendererValue(win, `({
-    send: Boolean(document.querySelector('.composer-send svg.lucide-arrow-up')),
+    send: Boolean(document.querySelector('[data-composer-action="send"] svg.lucide-arrow-up')),
     settings: Boolean(document.querySelector('[data-sidebar-action="settings"] svg.lucide-settings')),
     disclosure: [...document.querySelectorAll('.disclosure-chevron')]
       .every((icon) => icon.classList.contains('lucide-chevron-right')),
     disclosureCount: document.querySelectorAll('.disclosure-chevron').length
   })`)
   check('Composer and sidebar controls render the unified SVG icon family',
-    iconFamily.send && iconFamily.settings,
+    iconFamily.send && iconFamily.settings && iconFamily.disclosure && iconFamily.disclosureCount > 0,
     JSON.stringify(iconFamily))
   await capture(win, 'chat-composer-autosize.png')
 
@@ -299,7 +382,11 @@ async function verifyComposerAutosizeAndDeletion(win, disposableSessionId) {
     collapsed.height <= compactHeight + 2 && collapsed.overflowY === 'hidden',
     JSON.stringify({ compactHeight, collapsed }))
 
-  await rendererValue(win, `document.querySelector('.chat-controls .icon-btn[aria-label="关闭会话"]')?.click()`)
+  check('close target is the selected synthetic session',
+    await rendererValue(win, `Boolean(document.querySelector('[data-session-id="${disposableSessionId}"] .session-card-open[aria-current="page"]'))`))
+  await rendererValue(win, `document.querySelector('.chat-controls button[aria-haspopup="menu"]')?.click()`)
+  await waitForRenderer(win, `Boolean(document.querySelector('[data-header-action="close-session"]'))`)
+  await rendererValue(win, `document.querySelector('[data-header-action="close-session"]')?.click()`)
   await waitForRenderer(win, `!document.querySelector('.session-card:not(.history-card)[data-session-id="${disposableSessionId}"]')`)
   await waitForRenderer(win, `Boolean(document.querySelector('.composer-input, .welcome-composer-input'))`)
   await settleRenderer(win)
@@ -311,7 +398,7 @@ async function verifyComposerAutosizeAndDeletion(win, disposableSessionId) {
     (await activeComposerState(win)).value === '关闭会话后无需重启即可输入')
 
   await waitForRenderer(win, `Boolean(document.querySelector('.history-card[data-session-id="${disposableSessionId}"]'))`)
-  await rendererValue(win, `window.confirm = () => true; true`)
+  await rendererValue(win, `window.confirm = text => String(text).includes('Draft Beta'); true`)
   await rendererValue(win, `document.querySelector('.history-card[data-session-id="${disposableSessionId}"] .session-card-more')?.click()`)
   await waitForRenderer(win, `Boolean([...document.querySelectorAll('.ctx-menu-item')].find((item) => item.textContent.trim() === '删除'))`)
   await rendererValue(win, `[...document.querySelectorAll('.ctx-menu-item')].find((item) => item.textContent.trim() === '删除')?.click()`)
@@ -331,6 +418,7 @@ function composerLayoutState(win) {
     const rect = input.getBoundingClientRect();
     return {
       height: rect.height,
+      cssLimit: Number.parseFloat(style.maxHeight),
       clientHeight: input.clientHeight,
       scrollHeight: input.scrollHeight,
       overflowY: style.overflowY
@@ -392,8 +480,8 @@ async function createSession(providerId, title) {
 
 async function selectSession(win, sessionId) {
   await waitForRenderer(win, `Boolean(document.querySelector('.session-card[data-session-id="${sessionId}"]'))`)
-  await rendererValue(win, `document.querySelector('.session-card[data-session-id="${sessionId}"]')?.click()`)
-  await waitForRenderer(win, `document.querySelector('.session-card[data-session-id="${sessionId}"]')?.classList.contains('active')`)
+  await rendererValue(win, `document.querySelector('.session-card[data-session-id="${sessionId}"] .session-card-open')?.click()`)
+  await waitForRenderer(win, `Boolean(document.querySelector('.session-card[data-session-id="${sessionId}"] .session-card-open[aria-current="page"]'))`)
   await waitForRenderer(win, `Boolean(document.querySelector('.composer-input'))`)
   await settleRenderer(win)
 }
@@ -457,13 +545,13 @@ function waitForWindow() {
 function waitForRenderer(win, expression, timeoutMs = 10_000) {
   return waitFor(async () => {
     try { return await rendererValue(win, expression) } catch { return false }
-  }, timeoutMs)
+  }, timeoutMs).catch(error => { throw Error(error.message + ': ' + expression.slice(0, 160)) })
 }
 
 function rendererValue(win, expression) { return win.webContents.executeJavaScript(expression, true) }
 
 async function settleRenderer(win) {
-  await rendererValue(win, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+  await rendererValue(win, `new Promise(resolve => { setTimeout(resolve, 150); requestAnimationFrame(() => requestAnimationFrame(() => resolve())) })`)
   win.webContents.invalidate()
   await new Promise((resolve) => setTimeout(resolve, 250))
 }
@@ -491,6 +579,7 @@ function requiredEnv(name) {
   return value
 }
 
+require(outMain)
 app.whenReady().then(() => run().catch((error) => {
   console.error(error instanceof Error ? error.stack || error.message : String(error))
   app.exit(1)

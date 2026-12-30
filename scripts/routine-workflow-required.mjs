@@ -126,7 +126,7 @@ try {
   )
 
   const beforeRestart = await durableIdentitySnapshot(api)
-  lifecycle.disposeRoutineSessionLifecycle()
+  await lifecycle.disposeRoutineSessionLifecycle()
   await sessions.rehydrateFromDisk()
   lifecycle = loadRoutineLifecycle(api, sessions.manager, notifications)
   await lifecycle.reconcileRoutineRunsAtStartup(routineRoot, workspaceRoot)
@@ -245,6 +245,8 @@ async function loadProductionApi() {
   ).href)
   return {
     scheduler: await load('routineScheduler.js'),
+    schedule: await load('routine-schedule.js'),
+    heartbeat: await load('routine-heartbeat-service.js'),
     routineStore: await load('routineStore.js'),
     runner: await load('routine-runner.js'),
     projectRuntime: await load('routine-project-runtime.js'),
@@ -370,6 +372,16 @@ function createDurableSessionBoundary(api) {
   }
 }
 
+function heartbeatRuntime(api, sessionManager) {
+  // This suite schedules new project tasks. A reference to an existing task
+  // would require a real input outbox and must fail this isolated fixture.
+  const service = new api.heartbeat.RoutineHeartbeatService(routineRoot, {
+    meta: id => sessionManager.get(id)?.meta,
+    runs: async () => { throw Error('Unexpected existing-session dispatch') }
+  })
+  return { routineHeartbeatService: () => service }
+}
+
 function loadRoutineLifecycle(api, sessionManager, notifications) {
   const modulePath = transpileProductionModule(
     'src/main/routines/routine-session-lifecycle.ts',
@@ -383,6 +395,7 @@ function loadRoutineLifecycle(api, sessionManager, notifications) {
     ['./personal-os', api.personalOs],
     ['./routine-runner', api.runner],
     ['./routine-project-runtime', api.projectRuntime],
+    ['./routine-heartbeat-runtime', heartbeatRuntime(api, sessionManager)],
     ['./routine-result-artifact', api.resultArtifact]
   ]))
 }
@@ -395,6 +408,8 @@ function loadRoutineExecutor(api, sessionManager, lifecycle, notifications) {
   return requireWithStubs(modulePath, new Map([
     ['electron', { powerSaveBlocker: { start: () => 1, stop() {}, isStarted: () => false } }],
     ['../routineScheduler', api.scheduler],
+    ['../../shared/routine-schedule', api.schedule],
+    ['./routine-heartbeat-runtime', heartbeatRuntime(api, sessionManager)],
     ['../desktopNotify', { showDesktopNotification: (payload) => notifications.push(structuredClone(payload)) }],
     ['../routineStore', api.routineStore],
     ['../sessionManager', { sessionManager }],
@@ -555,6 +570,7 @@ function compileProductionSources() {
     'src/main/routineScheduler.ts',
     'src/main/routineStore.ts',
     'src/main/routines/routine-runner.ts',
+    'src/main/routines/routine-heartbeat-service.ts',
     'src/main/routines/routine-project-runtime.ts',
     'src/main/routines/routine-result-artifact.ts',
     'src/main/routines/routine-review.ts',
@@ -567,8 +583,10 @@ function compileProductionSources() {
     'src/main/task/workflow-run-canonical-binding.ts',
     '--outDir', outDir,
     '--target', 'ES2022',
-    '--module', 'NodeNext',
-    '--moduleResolution', 'NodeNext',
+    '--lib', 'ES2023',
+    '--resolveJsonModule',
+    '--module', 'CommonJS',
+    '--moduleResolution', 'node',
     '--types', 'node',
     '--skipLibCheck',
     '--esModuleInterop',
@@ -666,7 +684,13 @@ function writeReport(report) {
 }
 
 function gitIdentity() {
-  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim()
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' })
+  if (head.error) throw head.error
+  if (head.status !== 0) {
+    if (!head.stderr.includes('not a git repository')) throw Error(head.stderr.trim())
+    return { commit: null, worktreeClean: null, statusDigest: null, reason: 'source archive without Git metadata' }
+  }
+  const commit = head.stdout.trim()
   const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], {
     cwd: repoRoot,
     encoding: 'utf8'

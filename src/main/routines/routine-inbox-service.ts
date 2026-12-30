@@ -62,7 +62,7 @@ export class RoutineInboxService {
     const document = this.reads.read(), query = input.query?.trim().toLocaleLowerCase()
     const projects = [...new Map(records.filter(run => run.projectId).map(run => [run.projectId!, { id: run.projectId!, label: run.projectCwd || run.projectId! }])).values()]
     const filtered = records.filter(run => (!input.routineId || run.routineId === input.routineId) && (!input.projectId || run.projectId === input.projectId) &&
-      matchesStatus(run, input.status) && (!query || [run.routineName, run.id, run.projectCwd, run.resultText, run.error].some(value => value?.toLocaleLowerCase().includes(query))))
+      matchesStatus(run, input.status) && (!query || [run.routineName, run.id, run.projectCwd, run.resultText, run.error, run.reviewNote].some(value => value?.toLocaleLowerCase().includes(query))))
       .sort((a,b) => b.startedAt - a.startedAt || a.id.localeCompare(b.id))
       .map(run => {
         const sourceVersion = routineInboxSourceVersion(run), receipt = document.receipts[sourceVersion]
@@ -93,6 +93,7 @@ export class RoutineInboxService {
   async read(owner: number, snapshotId: string, runId: string, scope?: string): Promise<RoutineInboxResult> {
     const item = await this.current(owner, snapshotId, runId, scope)
     const result: RoutineInboxResult = { item }
+    if (item.run.inboxStatus === 'skipped') return result
     if (!item.run.workflowRunId) return { ...result, workflowIssue: '这次定时执行尚未生成 Run。下方保留调度状态、结果和原始失败记录。' }
     try {
       const ledger = await this.runtime.ledger(item.run), run = ledger.runs.items.find(candidate => candidate.id === item.run.workflowRunId)
@@ -119,6 +120,15 @@ export class RoutineInboxService {
     return expected
   }
   releaseOwner(owner: number): void { for (const [id, snapshot] of this.snapshots) if (snapshot.owner === owner) this.snapshots.delete(id) }
+  assertReviewSource(owner: number, snapshotId: string, run: RoutineRunRecord, scope?: string): void {
+    const saved = this.require(owner, snapshotId, scope).items.find(item => item.run.id === run.id)
+    if (!saved || saved.sourceVersion !== routineInboxSourceVersion(run) || scope && run.sessionId !== scope) {
+      throw new Error('这次运行记录已更新或移除，请刷新后重新打开。')
+    }
+    if (run.heartbeat?.phase !== 'accepted' || !run.resultObservedAt || run.status !== 'succeeded' || run.inboxStatus !== 'needs_review') {
+      throw new Error('本次结果无法在收件箱验收。')
+    }
+  }
   private require(owner: number, id: string, scope?: string): Frozen {
     const value = typeof id === 'string' && this.snapshots.get(id)
     if (!value || value.owner !== owner || value.scope !== scope || value.expiresAt <= this.now()) throw new Error('定时运行列表已过期或不属于此窗口，请刷新。')

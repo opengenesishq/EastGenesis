@@ -68,6 +68,8 @@ try {
     const result = await f.client().submit(input)
     assert.equal(f.receipts.size, 1)
     assert.equal(result.sessionId, f.receipts.get(result.requestId)!.sessionId)
+    assert.equal(result.goalId, f.receipts.get(result.requestId)!.goal.id)
+    assert.equal(result.workItemId, f.receipts.get(result.requestId)!.workItem.id)
   })
   await check('legacy claimed session is forwarded for authoritative recovery', async () => {
     const f = fixture()

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import { stopCompletedGoalContinuations } from '../routines/goal-continuation-progress'
 import { newBusinessLineId } from '../business-line-ownership'
 import { assertActiveBusinessLine } from '../business-line-registry-reader'
 import type {
@@ -239,15 +241,28 @@ export class ProjectWorkspaceCommandService {
     return this.canonicalBoundary?.readiness() ?? this.shadowBoundary?.readiness() ?? Promise.resolve(undefined)
   }
 
-  private execute<T extends Goal | WorkItem>(
+  private async execute<T extends Goal | WorkItem>(
     mutation: Parameters<ProjectWorkspaceLedgerShadowBoundary['execute']>[0],
     writeSource: () => Promise<T>
   ): Promise<T> {
     if (this.canonicalBoundary && this.repository.withBeforeCommit) {
-      return this.canonicalBoundary.execute(
+      const committed = await this.canonicalBoundary.execute(
         mutation,
         (hook) => this.repository.withBeforeCommit!(hook, writeSource)
       )
+      const root = this.repository.rootDir
+      if (root && mutation.requiresCanonicalAcceptance) {
+        const scope = committed.status === 'completed'
+          ? { projectId: committed.projectId, goalId: committed.id }
+          : committed.status === 'done' && committed.goalId
+            ? { projectId: committed.projectId, goalId: committed.goalId, workItemId: committed.id }
+            : undefined
+        // Both source and ledger have committed. A scheduler write failure
+        // cannot roll back approval. The normal pre-dispatch check still runs.
+        if (scope) await stopCompletedGoalContinuations(join(root, 'routines'), scope)
+          .catch(error => console.error('[caogen] could not stop completed continuation', error))
+      }
+      return committed
     }
     return this.shadowBoundary ? this.shadowBoundary.execute(mutation, writeSource) : writeSource()
   }

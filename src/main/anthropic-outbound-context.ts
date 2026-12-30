@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import type { OutboundContextItemView } from '../shared/types'
+import type { OutboundContextItemView, OutboundContextManifest } from '../shared/types'
+import { appendOutboundContextItems } from './project-workspace/outbound-context-policy'
 
 export function nativeAdditionalContextItems(
   handoff: string,
@@ -43,3 +44,14 @@ export function nativeAdditionalContextItems(
 }
 
 export const anthropicAdditionalContextItems = nativeAdditionalContextItems
+
+/** Call after choosing server continuation, replay or the compacted history.
+ * Protocol-specific facts stay out of the provider-neutral policy item list.
+ * A local replay still needs the same conversation item as inline history. */
+export function withNativeRequestSources(
+  manifest: OutboundContextManifest,
+  sources: NonNullable<OutboundContextManifest['requestSources']>
+): OutboundContextManifest {
+  const addHistory = sources.history !== 'none' && !manifest.items.some(item => item.id === 'context:conversation')
+  return appendOutboundContextItems(manifest, addHistory ? nativeAdditionalContextItems('', true) : [], sources)
+}

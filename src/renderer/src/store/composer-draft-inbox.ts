@@ -20,6 +20,10 @@ export function appendComposerDraft(sessionId: string, addition: ComposerDraftAd
   window.dispatchEvent(new Event(COMPOSER_DRAFT_ADDED_EVENT))
 }
 
+export function hasPendingComposerDraftAdditions(sessionId: string): boolean {
+  return pending.has(sessionId)
+}
+
 export function takeComposerDraftAdditions(sessionId: string): ComposerDraftAddition[] {
   const additions = pending.get(sessionId) ?? []
   pending.delete(sessionId)

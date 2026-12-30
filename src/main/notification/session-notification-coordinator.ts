@@ -90,6 +90,11 @@ export class SessionNotificationCoordinator {
     state: SessionNotificationState,
     label: string
   ): void {
+    if (event.localOnly && !event.isError) {
+      state.turnActive = false
+      state.terminalNotified = true
+      return
+    }
     if (!state.terminalNotified) {
       const bits = turnResultBits(label, event)
     this.notify(sessionId, event.isError ? 'EastGenesis: 任务失败' : 'EastGenesis: 任务完成', bits.join(' · '), event.isError ? 'failure' : 'complete')

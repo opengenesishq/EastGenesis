@@ -16,10 +16,10 @@ export function usageCostDetail(usage: UsageCost, language: 'zh' | 'en'): string
   const imported = sources.find((source) => source.source === 'imported')
   const estimated = sources.filter((source) => source.source === 'provider-pricing' || source.source === 'builtin-pricing')
   return [
-    reported ? `${zh ? '上报' : 'Reported'} ${formatUsageCost(reported.costUsd)}` : '',
+    reported ? `${zh ? '账本金额' : 'Recorded cost'} ${formatUsageCost(reported.costUsd)}` : '',
     estimated.length ? `${zh ? '估算' : 'Estimated'} ${formatUsageCost(estimated.reduce((sum, source) => sum + source.costUsd, 0))}` : '',
     imported ? `${zh ? '历史导入' : 'Imported'} ${formatUsageCost(imported.costUsd)}` : '',
-    usage.unpricedRequests > 0 ? (zh ? `${usage.unpricedRequests} 次费用未知，未计入` : `${usage.unpricedRequests} unknown charges excluded`) : ''
+    usage.unpricedRequests > 0 ? (zh ? `${usage.unpricedRequests} 次费用未知，未计入` : `Unknown charges excluded (${usage.unpricedRequests})`) : ''
   ].filter(Boolean).join(' · ')
 }
 

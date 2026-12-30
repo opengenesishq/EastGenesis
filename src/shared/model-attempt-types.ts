@@ -13,8 +13,9 @@ export type ModelAttemptOutcome =
   | 'cancelled'
 
 export interface ModelAttemptUsage {
-  inputTokens: number
-  outputTokens: number
+  /** Omission means the provider did not report this measurement. An explicit zero is observed. */
+  inputTokens?: number
+  outputTokens?: number
   cacheReadTokens?: number
   cacheWriteTokens?: number
 }
@@ -159,6 +160,8 @@ export interface ModelAttemptReconciliationQuery {
 }
 
 export interface ModelAttemptReconciliationView {
+  /** An interrupted edit has already been taken out of the active conversation. */
+  interruptedRevision?: true
   attempt: ModelAttemptRecord
   runId: string
   sessionId: string
@@ -248,16 +251,16 @@ export function isRetryAuthorizedModelAttempt(
 }
 
 export function normalizeModelAttemptUsage(usage: ModelAttemptUsage | undefined): ModelAttemptUsage | undefined {
+  if (usage === undefined) return undefined
   if (!usage || typeof usage !== 'object' || Array.isArray(usage)) {
-    if (!usage) return undefined
     throw modelAttemptError('MODEL_ATTEMPT_INVALID_INPUT', 'usage must be an object')
   }
-  return {
-    inputTokens: nonNegativeInteger(usage.inputTokens, 'inputTokens'),
-    outputTokens: nonNegativeInteger(usage.outputTokens, 'outputTokens'),
-    cacheReadTokens: optionalNonNegativeInteger(usage.cacheReadTokens, 'cacheReadTokens'),
-    cacheWriteTokens: optionalNonNegativeInteger(usage.cacheWriteTokens, 'cacheWriteTokens')
+  const normalized: ModelAttemptUsage = {}
+  for (const field of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const) {
+    if (usage[field] !== undefined) normalized[field] = nonNegativeInteger(usage[field], field)
   }
+  if (!Object.keys(normalized).length) throw modelAttemptError('MODEL_ATTEMPT_INVALID_INPUT', 'usage must include a token count')
+  return normalized
 }
 
 export function safeKeyLabel(value: unknown): string | undefined {
@@ -360,10 +363,6 @@ export function rawDigest(value: unknown, label: string): string {
     throw modelAttemptError('MODEL_ATTEMPT_INVALID_INPUT', `${label} must be a lowercase SHA-256 digest`)
   }
   return value
-}
-
-function optionalNonNegativeInteger(value: unknown, label: string): number | undefined {
-  return value === undefined ? undefined : nonNegativeInteger(value, label)
 }
 
 function looksSecretLike(value: string): boolean {

@@ -52,7 +52,7 @@ export function registerBrowserManagementIpc(deps: { getSessionMeta(id: string):
   })
   ipcMain.handle('browser-management:directory', async event => {
     const owner = sender(event, true)
-    const result = await dialog.showOpenDialog(owner, { title: '选择浏览器下载目录', properties: ['openDirectory', 'createDirectory'], defaultPath: service.store.getPreferences().preferences.downloadDirectory })
+    const result = await dialog.showOpenDialog(owner, { title: '选择浏览器下载目录', properties: ['openDirectory', 'createDirectory'], defaultPath: service.store.getPreferences().preferences.downloadDirectory || undefined })
     sender(event, true)
     return result.canceled ? null : result.filePaths[0] ?? null
   })

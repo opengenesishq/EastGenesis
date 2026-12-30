@@ -5,6 +5,7 @@ import type { Goal, ProjectWorkspaceState, WorkItem } from '../../shared/project
 import { canonicalJson, digest } from './codec'
 import {
   commitProjectWorkspaceStateToWorkflowLedger,
+  ProjectWorkspaceLedgerMigrationError,
   type ProjectWorkspaceCanonicalWriteMigrationOptions,
   type ProjectWorkspaceLedgerMigrationResult
 } from './ledger-migration'
@@ -54,6 +55,17 @@ interface CanonicalWriteJournal {
   updatedAt: number
   lastError?: { name: string; message: string; code?: string; at: number }
   journalDigest: string
+}
+
+// Only an authorized goal.update can supply the first inherited date. Derive
+// the same scope from the verified journal on recovery, never from IPC options.
+function firstGoalDue(journal: CanonicalWriteJournal, before: ProjectWorkspaceState, after: ProjectWorkspaceState) {
+  if (journal.mutation.command !== 'goal.update' || journal.mutation.entityType !== 'goal') return
+  const prior = before.goals.find(goal => goal.id === journal.mutation.entityId)
+  const next = after.goals.find(goal => goal.id === journal.mutation.entityId)
+  if (!prior || !next || prior.projectId !== next.projectId || prior.dueAt !== undefined ||
+      next.dueAt === undefined || next.revision !== prior.revision + 1) return
+  return { projectId: next.projectId, goalId: next.id, revision: next.revision, dueAt: next.dueAt }
 }
 
 export interface ProjectWorkspaceCanonicalWriteOptions {
@@ -212,12 +224,27 @@ export class ProjectWorkspaceCanonicalWriteBoundary {
       now: this.now,
       faultAt: undefined,
       fileChangeImpact: journal.mutation.fileChangeImpact,
+      firstGoalDue: firstGoalDue(journal, commit.before, commit.after),
       assertCurrentJsonUnchanged: async () => {
         const current = await readProjectWorkspaceState(projectWorkspaceFile(this.rootDir))
         if (current.revision !== commit.before.revision || digest(current) !== journal.before.digest) {
           throw new ProjectWorkspaceError('canonical_write_source_conflict', 'ProjectWorkspace JSON changed before canonical commit')
         }
       }
+    }).catch(async (error: unknown) => {
+      // This precise rejection precedes bridge preparation. Keep the failed
+      // command and sidecar for audit without replaying it ahead of the file
+      // change check that can repair stale source evidence. Never abort a
+      // recovery attempt or an ambiguous/post-publication failure.
+      if (this.options.migrate || !(error instanceof ProjectWorkspaceLedgerMigrationError) ||
+          error.code !== 'UNPUBLISHED_LEDGER_INVALID') throw error
+      const current = await readProjectWorkspaceState(projectWorkspaceFile(this.rootDir))
+      if (current.revision !== journal.before.revision || digest(current) !== journal.before.digest) throw error
+      const at = this.now()
+      next = updateJournal(next, { state: 'aborted', updatedAt: at,
+        lastError: { at, code: error.code, name: error.name, message: error.message } })
+      await writeJournal(journalPath, next)
+      throw this.failure('canonical_write_failed', error.message, journalPath, next, false)
     })
     next = updateJournal(next, {
       state: 'canonical_committed',
@@ -251,6 +278,7 @@ export class ProjectWorkspaceCanonicalWriteBoundary {
           now: this.now,
           faultAt: undefined,
           fileChangeImpact: journal.mutation.fileChangeImpact,
+          firstGoalDue: firstGoalDue(journal, current, desiredState),
           assertCurrentJsonUnchanged: async () => {
             const latest = await readProjectWorkspaceState(projectWorkspaceFile(this.rootDir))
             if (latest.revision !== journal.before.revision || digest(latest) !== journal.before.digest) {

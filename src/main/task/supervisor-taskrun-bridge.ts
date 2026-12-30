@@ -90,7 +90,7 @@ export async function reserveSupervisorRunForSend(
   run: TaskRunRecord,
   options: SupervisorTaskRunBridgeOptions = {}
 ): Promise<SupervisorRunRecord | undefined> {
-  const reservation = await reserveSupervisorRun(meta, run, options)
+  const reservation = await reserveSupervisorRun(meta, run, options, true)
   return reservation?.run
 }
 
@@ -251,7 +251,8 @@ export async function ensureSupervisorRunBinding(
 async function reserveSupervisorRun(
   meta: Pick<SessionMeta, 'id' | 'workspaceId' | 'goalId' | 'workItemId'>,
   run: TaskRunRecord,
-  options: SupervisorTaskRunBridgeOptions
+  options: SupervisorTaskRunBridgeOptions,
+  forDispatch = false
 ): Promise<SupervisorRunReservation | undefined> {
   assertTaskRunSessionOwnership(meta, run)
   const { rootDir, store } = resolveSupervisorBindingContext(options)
@@ -260,11 +261,21 @@ async function reserveSupervisorRun(
   if (existingBeforeBinding) assertClaimedSupervisorIdentity(existingBeforeBinding, meta)
   const resolved = await resolveWorkflowRunCanonicalWorkItem(meta, run, rootDir)
   if (resolved.disposition === 'unscoped') return undefined
-  const workItemLease = captureCanonicalWorkItemLease(resolved.workItem)
+  const item = resolved.workItem
+  // A successful WorkItem transition releases its lease. A terminal snapshot
+  // may still need to account for an already-bound reply. Retain its original
+  // fence only for that observation, never for sends, takeovers or new runs.
+  const historical = !forDispatch && existingBeforeBinding?.origin === 'task_run' &&
+    existingBeforeBinding.workItemLease && item.status === 'done' && !item.lease &&
+    item.owner?.id === existingBeforeBinding.workItemLease.ownerId && item.runRefs.includes(run.id) &&
+    (run.status === 'completed' || run.status === 'failed' || run.status === 'cancelled')
+  const workItemLease = historical ? existingBeforeBinding.workItemLease : captureCanonicalWorkItemLease(item)
   assertCostBudgetEnforceable(resolved.workItem, options.costBudgetEnforceable)
   const input = supervisorRunIdentity(run.id, resolved.workItem, workItemLease, options.accountingBase)
-  const reservation = await createOrLoadSupervisorRun(store, input, existingBeforeBinding)
+  if (forDispatch) store.assertDispatchDeadline(input.budget)
+  const reservation = await createOrLoadSupervisorRun(store, input, existingBeforeBinding, forDispatch)
   assertSupervisorRunIdentity(reservation.run, input)
+  if (forDispatch) store.assertDispatchDeadline(reservation.run.budget)
   return { ...reservation, workItem: resolved.workItem }
 }
 
@@ -325,12 +336,13 @@ function supervisorRunIdentity(
 async function createOrLoadSupervisorRun(
   store: SupervisorStateStore,
   input: SupervisorRunIdentity,
-  existingBeforeBinding: SupervisorRunRecord | undefined
+  existingBeforeBinding: SupervisorRunRecord | undefined,
+  forDispatch: boolean
 ): Promise<{ run: SupervisorRunRecord; created: boolean }> {
   try {
     if (existingBeforeBinding) return { run: existingBeforeBinding, created: false }
     return {
-      run: await store.createRun(input, { actorId: 'supervisor-bridge' }),
+      run: await store.createRun(input, { actorId: 'supervisor-bridge', forDispatch }),
       created: true
     }
   } catch (error) {
@@ -398,7 +410,7 @@ async function reconcileSupervisorRunObservation(
       sourceEventId: entry.eventId?.trim() || `snapshot:${snapshot.id}:turn:${entry.seq}`,
       usage: event.usage ?? emptyUsage(),
       costUsd: snapshot.meta.costUsd,
-      turnCompleted: true,
+      turnCompleted: !event.localOnly,
       observedAt: entry.occurredAt ?? snapshot.updatedAt
     }, { actorId: 'supervisor-startup' })
   }

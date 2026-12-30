@@ -15,13 +15,13 @@ export const DESKTOP_SHORTCUTS = [
   { id: 'goToDefinition', zh: '转到定义', en: 'Go to definition', defaultKey: 'F12', group: 'workbench' },
   { id: 'completeCode', zh: '代码补全', en: 'Complete code', defaultKey: 'Control+Space', group: 'workbench' },
   { id: 'sendMessage', zh: '发送任务消息', en: 'Send task message', defaultKey: 'Enter', group: 'input' },
-  { id: 'submitMultiline', zh: '提交多行指令 / 侧聊', en: 'Submit multiline request / side chat', defaultKey: 'CommandOrControl+Enter', group: 'input' }
+  { id: 'submitMultiline', zh: '提交多行指令、侧聊或 Git 改动', en: 'Submit a multiline request, side chat or Git commit', defaultKey: 'CommandOrControl+Enter', group: 'input' }
 ] as const
 
 export type DesktopShortcutAction = typeof DESKTOP_SHORTCUTS[number]['id']
 export type DesktopShortcutSettings = Partial<Record<DesktopShortcutAction, string | null>>
 export type ShortcutPlatform = 'darwin' | 'other'
-export interface ShortcutKeyEvent { key: string; code?: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; isComposing?: boolean; repeat?: boolean }
+export interface ShortcutKeyEvent { key: string; code?: string; keyCode?: number; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; isComposing?: boolean; repeat?: boolean }
 
 const MODIFIERS = ['CommandOrControl', 'Control', 'Command', 'Alt', 'Shift'] as const
 const ALIASES: Record<string, string> = { cmd: 'Command', meta: 'Command', command: 'Command', ctrl: 'Control', control: 'Control',
@@ -76,8 +76,13 @@ function resolvedModifiers(shortcut: string, platform: ShortcutPlatform): { key:
     alt: parts.includes('Alt'), shift: parts.includes('Shift') }
 }
 
+// Some IMEs still report 229 on the first or last key after isComposing changes.
+export function isShortcutComposition(event: ShortcutKeyEvent): boolean {
+  return event.isComposing === true || event.keyCode === 229
+}
+
 export function matchesShortcut(event: ShortcutKeyEvent, action: DesktopShortcutAction, settings: DesktopShortcutSettings | undefined, platform: ShortcutPlatform): boolean {
-  if (event.isComposing || event.repeat) return false
+  if (isShortcutComposition(event) || event.repeat) return false
   const binding = shortcutFor(action, settings)
   if (!binding || binding === 'Escape Escape') return false
   const expected = resolvedModifiers(binding, platform)
@@ -87,7 +92,7 @@ export function matchesShortcut(event: ShortcutKeyEvent, action: DesktopShortcut
 
 export function shortcutFromEvent(event: ShortcutKeyEvent, platform: ShortcutPlatform): string | undefined {
   const key = normalizeKey(event.key) ?? (event.code?.startsWith('Key') ? normalizeKey(event.code.slice(3)) : event.code?.startsWith('Digit') ? normalizeKey(event.code.slice(5)) : null)
-  if (!key || event.isComposing) return undefined
+  if (!key || isShortcutComposition(event)) return undefined
   const modifiers: string[] = []
   if (platform === 'darwin' ? event.metaKey : event.ctrlKey) modifiers.push('CommandOrControl')
   if (platform === 'darwin' && event.ctrlKey) modifiers.push('Control')

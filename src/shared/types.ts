@@ -1,4 +1,5 @@
 import type { LocalSitePreviewApi } from './local-site-preview-types'
+import type { NativeToolDenialKind } from '../main/native-tool-denial-reason'
 import type { WorkspaceBehaviorApi } from './workspace-behavior-types'
 import type { McpOAuthApi } from './mcp-oauth-types'
 import type { WslApi } from './wsl-types'
@@ -25,6 +26,8 @@ import type { TaskSourceApi } from './task-source-types'
 import type { GoalModeApi } from './session-goal-mode'
 export interface AgentDeskApi extends GoalModeApi {}
 export interface AgentDeskApi extends TaskSourceApi {}
+import type { KnowledgeApi } from './knowledge-types'
+export interface AgentDeskApi extends KnowledgeApi {}
 import type { FeedbackApi } from './feedback-types'
 import type { ProjectHistoryApi } from './project-history'
 
@@ -33,12 +36,14 @@ import type { WorkspaceHandoffApi, WorkspaceHandoffReceipt } from './workspace-h
 export type * from './workspace-handoff-types'
 import type { SideChatApi, SideChatBinding } from './side-chat-types'
 import type { VoiceInputApi, VoiceInputSettings } from './voice-input-types'
+import type { DesktopAssistApi } from './desktop-assist-types'
+export type * from './desktop-assist-types'
 export type * from './voice-input-types'
-import type { TaskRunRecord } from './task-runtime-types'
+import type { TaskRunRecord, ToolPermissionOutcome } from './task-runtime-types'
 import type { TaskWindowApi } from './task-window-types'
 import type { TemporaryTaskApi } from './temporary-task-types'
 export interface AgentDeskApi extends TemporaryTaskApi {}
-import type { ProviderConnectionBinding } from './provider-connection-identity'
+import type { ProviderConnectionBinding, ProviderConnectionIdentity } from './provider-connection-identity'
 export type * from './task-runtime-types'
 import type { OfficeRevisionApi } from './office-revision-types'
 import type { SendMessagePayload } from './message-payload-types'
@@ -46,6 +51,7 @@ import type { SessionInputApi } from './session-input-types'
 import type { PreparationPermissionApi } from './preparation-permission-types'
 import type { TaskExecutionAuthorityApi } from './task-execution-authority-types'
 import type { TaskBudgetApi } from './task-budget-types'
+import type { TaskChargeApi } from './task-charge-types'
 import type { EffectResolution, TaskEffectRecoveryApi } from './effect-recovery-types'
 export type * from './preparation-permission-types'
 export type { SendMessagePayload } from './message-payload-types'
@@ -597,6 +603,16 @@ export interface UsageTotals {
 
 export type ContextPressureLevel = 'normal' | 'warning' | 'critical'
 
+/** A locally refused request. The estimate includes the reserved output.
+ * The nested identity can match a local draft. It must never trigger
+ * resending, rolling back or repeating tool work. */
+export interface ContextOverflow {
+  source: 'message' | 'history' | 'tool' | 'request'
+  messageId: string
+  used: number
+  limit: number
+}
+
 /**
  * OpenAI Responses 服务端上下文的持久投影。
  *
@@ -609,11 +625,16 @@ export interface ResponsesConversationContext {
   model: string
   protocol: 'responses'
   keyId?: string
+  /** Legacy records have neither binding. Restore them from the local ledger. */
+  connectionIdentity?: ProviderConnectionIdentity
+  userMessageId?: string
   generation: number
   updatedAt: number
 }
 
 export interface SessionMeta extends BusinessLineBinding, SessionRuntimeRoutingBinding {
+  /** A desktop record is permanently restricted. Only a new live binding can authorize one send. */
+  desktopAssistMode?: import('./desktop-assist-types').DesktopAssistMode
   reasoningEffort?: ProviderReasoningEffort
   memoryOverrides?: import('./memory-preferences-types').MemoryOverrides
   executionEnvironment?: import('./wsl-types').ExecutionEnvironmentBinding
@@ -713,7 +734,18 @@ export interface SessionMeta extends BusinessLineBinding, SessionRuntimeRoutingB
   createdAt: number
   lastError?: string
 }
-export interface HistoryEntry extends BusinessLineBinding, SessionRuntimeRoutingBinding, Pick<SessionMeta, 'budgetUsd'> {
+/** A read-only projection. It cannot be submitted as a resumed session. */
+export interface OfflineHistoryView {
+  sessionId: string
+  sdkSessionId: string
+  title: string
+  providerId: string
+  providerName: string
+  messages: Array<{ role: 'user' | 'assistant'; text: string; revisionDraft?: string }>
+  truncated: boolean
+  pendingReview: boolean
+}
+export interface HistoryEntry extends BusinessLineBinding, SessionRuntimeRoutingBinding, Pick<SessionMeta, 'budgetUsd' | 'desktopAssistMode'> {
   reasoningEffort?: ProviderReasoningEffort
   memoryOverrides?: import('./memory-preferences-types').MemoryOverrides
   executionEnvironment?: import('./wsl-types').ExecutionEnvironmentBinding
@@ -773,6 +805,7 @@ export interface HistoryEntry extends BusinessLineBinding, SessionRuntimeRouting
   pinned?: boolean
 }
 export interface CreateSessionOptions extends BusinessLineBinding {
+  desktopAssistMode?: SessionMeta['desktopAssistMode']
   reasoningEffort?: ProviderReasoningEffort
   executionEnvironment?: import('./wsl-types').ExecutionEnvironmentSelection
   /** Main-process-only side-chat binding; never accepted from renderer IPC. */
@@ -1482,6 +1515,8 @@ export interface ProviderApiKey {
   lastUsedAt?: number
   lastFailureAt?: number
   lastFailureReason?: string
+  /** Set only for an HTTP refusal observed before any model output. */
+  lastFailureOutcome?: import('./routing-policy-types').RoutingRetryReason
   disabled?: boolean
   policy?: ProviderCredentialPolicy
 }
@@ -1493,6 +1528,11 @@ export type ProviderCredentialStorage =
   | 'legacy-b64'
   | 'unavailable'
   | 'mixed'
+
+/** Machine-readable local eligibility, independent of credential storage. */
+export type ProviderCredentialBlockCode =
+  | 'missing' | 'migration' | 'unreadable' | 'disabled' | 'cooldown'
+  | 'budget' | 'balance' | 'attempted' | 'manual' | 'binding_changed' | 'authorization'
 
 export interface ProviderApiKeyView {
   id: string
@@ -1510,6 +1550,8 @@ export interface ProviderApiKeyView {
   monthlySpendUsd: number
   balanceRemainingUsd?: number
   routingBlockedReason?: string
+  routingBlockedCode?: ProviderCredentialBlockCode
+  routingRetryAt?: number
 }
 
 /** OpenAI 引擎可用的 API 协议 */
@@ -1525,8 +1567,13 @@ export interface ProviderView {
   baseUrl: string
   models: string[]
   authMode: ProviderAuthMode
-  /** 已具备可路由条件：无需鉴权，或至少有一把当前可用密钥。 */
+  /** 保留旧语义。免鉴权或至少有一把已启用且可读取的密钥。 */
   ready: boolean
+  /** 本次状态快照能否选中凭据。最终发送仍须重查。 */
+  credentialSelectable?: boolean
+  credentialBlockedCode?: ProviderCredentialBlockCode
+  /** Absolute local cooldown deadline in epoch milliseconds. */
+  credentialRetryAt?: number
   engine: EngineKind
   customHeaders?: string
   credentialHeaderNames?: string[]
@@ -1540,6 +1587,9 @@ export interface ProviderView {
   credentialStorage: ProviderCredentialStorage
   credentialMigrationRequired?: boolean
   keyCount?: number
+  selectableKeyCount?: number
+  /** Configured preference can differ from the eligible key during cooldown. */
+  configuredKeyId?: string
   activeKeyId?: string
   activeKeyLabel?: string
   credentialRoutingMode: ProviderCredentialRoutingMode
@@ -1759,6 +1809,8 @@ export type AssistantBlock =
   | { type: 'tool_use'; id: string; name: string; input: unknown; signature?: string }
 
 export interface PermissionRequestInfo {
+  /** Computed from the current application and control by the desktop owner only. */
+  desktopApproval?: import('./desktop-assist-types').DesktopApproval
   requestId: string
   toolName: string
   input: unknown
@@ -1774,6 +1826,19 @@ export interface PermissionRequestInfo {
   toolGrantScope?: string
   /** Main-process-frozen Effect target; absent for read-only or non-effect calls. */
   effectScope?: PermissionEffectScopeView
+}
+
+/** One atomic observation of the live queue. An instance changes on engine
+ * replacement even when the durable task and its SDK identity are reused. */
+export interface SessionPermissionSnapshot {
+  sessionId: string
+  instanceId: string
+  seq: number
+  pending: PermissionRequestInfo[]
+}
+
+export interface PermissionSubmissionReceipt {
+  status: 'submitted' | 'already-processed' | 'session-changed'
 }
 
 export interface GuiAutomationGrantView {
@@ -1809,6 +1874,8 @@ export type AgentEvent =
   | { kind: 'meta'; meta: SessionMeta }
   | {
       kind: 'user-message'
+      /** Visible in this conversation, omitted from model history, summaries and handoffs. */
+      localOnly?: true
       text: string
       messageId?: string
       /** Digest of the original text, attachment versions and typed intent for durable send reconciliation. */
@@ -1817,6 +1884,7 @@ export type AgentEvent =
     }
   | {
       kind: 'checkpoint'
+      localOnly?: true
       messageId: string
       userMessageId?: string
       scope?: 'chat' | 'both'
@@ -1824,6 +1892,11 @@ export type AgentEvent =
   | {
       kind: 'checkpoint-restore'
       messageId: string
+      /** A text-only edit failed. The original turn is still current. */
+      revertedRevision?: true
+      /** Only a native edit can open this recovery boundary. A normal rewind cannot. */
+      pendingRevision?: { sessionId: string; messageId: string; previousHead: string }
+      interruptedRevision?: true
       mode?: CheckpointRestoreMode
       filesChanged: string[]
       insertions?: number
@@ -1893,21 +1966,30 @@ export type AgentEvent =
   | { kind: 'text-delta'; text: string }
   | { kind: 'thinking-delta'; text: string }
   | { kind: 'tool-start'; toolUseId: string; name: string }
-  | { kind: 'assistant-message'; blocks: AssistantBlock[] }
+  | { kind: 'assistant-message'; blocks: AssistantBlock[]; localOnly?: true }
   | {
       kind: 'tool-result'
       toolUseId: string
       content: string
       isError: boolean
+      /** Local transcript only. Confirmed rendered text of an indexed decision form. */
+      decisionText?: string
       /** Structured process exit code when the native tool executed a command. */
       exitCode?: number
       commandTermination?: CommandTermination
       effectStatus?: EffectStatus
+      permissionOutcome?: ToolPermissionOutcome
     }
   | { kind: 'permission-request'; request: PermissionRequestInfo }
-  | { kind: 'permission-resolved'; requestId: string; behavior: 'allow' | 'deny' }
+  | { kind: 'permission-resolved'; requestId: string; behavior: 'allow' | 'deny'; reasonKind?: NativeToolDenialKind; permissionOutcome?: ToolPermissionOutcome }
   | {
       kind: 'turn-result'
+      localOnly?: true
+      /** A rejected, pre-tool turn can restore only its own pending draft. */
+      messageId?: string
+      contextOverflow?: ContextOverflow
+      fileReceipt?: import('./file-turn-receipt').FileTurnReceipt
+      desktopReceipt?: import('./desktop-assist-types').DesktopReceipt
       subtype: string
       isError: boolean
       costUsd?: number
@@ -1924,6 +2006,7 @@ export type AgentEvent =
       event: string
       toolName?: string
       detail?: string
+      outboundResponse?: import('./composer-review-types').OutboundResponseReceipt
       /** 用户 shell 钩子执行结果(配置了才有) */
       shellCommand?: string
       shellOk?: boolean
@@ -1933,6 +2016,8 @@ export type AgentEvent =
 /** 文件回退结果(对应 SDK RewindFilesResult) */
 export interface RewindResult {
   canRewind: boolean
+  /** One-use receipt for applying the same preview on the same live engine. */
+  previewToken?: string
   error?: string
   filesChanged?: string[]
   insertions?: number
@@ -1957,10 +2042,17 @@ export interface TranscriptRestorePlanView {
   reason?: string
 }
 
+export interface ChatRevisionRequest {
+  checkpointId: string
+  previewToken: string
+}
+
 export interface CheckpointRestoreResult {
   mode: CheckpointRestoreMode
   checkpointId: string
   canRewind: boolean
+  /** Present only for a successful main-process preview. */
+  previewToken?: string
   applied?: boolean
   code?: RewindResult
   chat?: TranscriptRestorePlanView
@@ -2078,7 +2170,7 @@ export interface MarkRunOptions {
 }
 
 export type RoutineRunStatus = 'queued' | 'running' | 'succeeded' | 'failed'
-export type RoutineInboxStatus = 'running' | 'waiting_approval' | 'needs_review' | 'accepted' | 'rejected' | 'failed'
+export type RoutineInboxStatus = 'running' | 'waiting_approval' | 'needs_review' | 'accepted' | 'rejected' | 'failed' | 'skipped'
 export type RoutineDispatchState = 'preparing' | 'session_created' | 'prompt_accepted'
 export type RoutineReviewDecision = 'accepted' | 'rejected'
 
@@ -2115,6 +2207,8 @@ export interface RoutineRunRecord {
 export interface RoutineRunReviewInput {
   decision: 'accept' | 'reject'
   note?: string
+  /** A review from the inbox must still match its displayed result. */
+  snapshotId?: string
 }
 
 export interface RoutineTemplate {
@@ -2177,6 +2271,8 @@ export interface WorkspaceDiffHunk {
 }
 
 export interface WorkspaceDiffFile {
+  /** Session, complete file state and all visible hunks, bound at review time. */
+  reviewDigest?: string
   oldPath: string
   newPath: string
   status: 'modified' | 'added' | 'deleted' | 'renamed' | 'binary' | 'unknown'
@@ -2482,6 +2578,8 @@ export interface BrowserObservation {
 
 export interface SessionEventPayload {
   sessionId: string
+  /** Ephemeral, unrelated to a task or provider identity. Never persisted. */
+  instanceId?: string
   /** 会话内单调递增;渲染进程用它对"转录回放 + 实时广播"去重 */
   seq: number
   streamId: string
@@ -2536,17 +2634,24 @@ export type MenuCommand =
   | { type: 'select-session'; index: number }
 
 /** 通过 contextBridge 暴露给渲染进程的 API */
-export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHandoffApi, SideChatApi, VoiceInputApi, TaskWindowApi, TaskEffectRecoveryApi, PreparationPermissionApi, TaskExecutionAuthorityApi, TaskBudgetApi, SessionInputApi, WorkflowLedgerApi, ProjectWorkspaceApi, ProjectPortfolioApi, ProjectTestApi, ProjectDebugApi, ProjectRefactorApi, ModelAttemptRecoveryApi, LearningApi, SupervisorStateApi, ProviderProfileApi, TaskPlanApi, MigrationApi, StudioResultApi, ProjectDataLifecycleApi, TerminalEffectApi, BrowserNavigationEffectApi, SessionEntrypointApi, OfficeRevisionApi, AssistantSearchApi, UpdaterApi {
+export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHandoffApi, SideChatApi, VoiceInputApi, DesktopAssistApi, TaskWindowApi, TaskEffectRecoveryApi, PreparationPermissionApi, TaskExecutionAuthorityApi, TaskBudgetApi, TaskChargeApi, SessionInputApi, WorkflowLedgerApi, ProjectWorkspaceApi, ProjectPortfolioApi, ProjectTestApi, ProjectDebugApi, ProjectRefactorApi, ModelAttemptRecoveryApi, LearningApi, SupervisorStateApi, ProviderProfileApi, TaskPlanApi, MigrationApi, StudioResultApi, ProjectDataLifecycleApi, TerminalEffectApi, BrowserNavigationEffectApi, SessionEntrypointApi, OfficeRevisionApi, AssistantSearchApi, UpdaterApi {
   inspectLocalRuntimes(): Promise<import('./local-runtime-types').LocalRuntimeStatus>
   listPendingPermissions(sessionId: string): Promise<PermissionRequestInfo[]>
+  getPermissionSnapshot?(sessionId: string): Promise<SessionPermissionSnapshot>
   getTranscript(sessionId: string): Promise<TranscriptEntry[]>
+  reviewSessionSources(sessionId: string): Promise<import('./composer-review-types').SessionSourceReview>
+  flushDraftStorage(sessionId: string): Promise<boolean>
+  saveDraftCopy(sessionId: string, text: string): Promise<import('./composer-review-types').DraftCopyResult>
+  getRevisionDraft(sessionId: string, checkpointId: string): Promise<string | null>
+  readOfflineHistory(sessionId: string): Promise<OfflineHistoryView | null>
   suggestFiles(sessionId: string, query: string): Promise<string[]>
-  rewindFiles(sessionId: string, messageId: string, dryRun: boolean): Promise<RewindResult>
+  rewindFiles(sessionId: string, messageId: string, dryRun: boolean, previewToken?: string): Promise<RewindResult>
   restoreCheckpoint(
     sessionId: string,
     messageId: string,
     mode: CheckpointRestoreMode,
-    dryRun: boolean
+    dryRun: boolean,
+    previewToken?: string
   ): Promise<CheckpointRestoreResult>
   listTaskSnapshots(): Promise<TaskSnapshotRecord[]>
   recoverTaskSnapshot(snapshotId: string): Promise<SessionMeta>
@@ -2581,6 +2686,9 @@ export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHan
   /** OCR 附件图片(Vision/tesseract 降级;无引擎时 ok=false 如实报告) */
   ocrImageAttachment(sessionId: string, imagePath: string): Promise<ImageOcrResult>
   sendMessage(sessionId: string, payload: string | SendMessagePayload): Promise<boolean>
+  sendMessageWithReceipt?(sessionId: string, payload: SendMessagePayload, revision?: ChatRevisionRequest): Promise<
+    { accepted: true; sessionId: string; messageId: string } | { accepted: false }
+  >
   previewOutboundContext(sessionId: string, payload: SendMessagePayload): Promise<OutboundContextManifest>
   interrupt(sessionId: string): Promise<void>
   closeSession(sessionId: string): Promise<void>
@@ -2590,6 +2698,13 @@ export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHan
     allow: boolean,
     message?: string
   ): Promise<void>
+  submitPermissionDecision?(
+    sessionId: string,
+    instanceId: string,
+    requestId: string,
+    allow: boolean,
+    message?: string
+  ): Promise<PermissionSubmissionReceipt>
   setPermissionMode(sessionId: string, mode: PermissionModeId): Promise<void>
   setModel(sessionId: string, model: string): Promise<void>
   setRoutingControl(sessionId: string, control: import('./session-routing-control-types').SessionRoutingControl): Promise<void>
@@ -2679,8 +2794,8 @@ export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHan
   unstageFiles(sessionId: string, paths: string[]): Promise<GitOperationResult>
   gitCommit(sessionId: string, message: string): Promise<GitCommitResult>
   getWorkspaceDiff(sessionId: string): Promise<WorkspaceDiff>
-  applyWorkspaceHunk(sessionId: string, filePath: string, hunkPatch: string): Promise<WorkspaceHunkResult>
-  discardWorkspaceHunk(sessionId: string, filePath: string, hunkPatch: string): Promise<WorkspaceHunkResult>
+  applyWorkspaceHunk(sessionId: string, filePath: string, hunkPatch: string, reviewDigest?: string): Promise<WorkspaceHunkResult>
+  discardWorkspaceHunk(sessionId: string, filePath: string, hunkPatch: string, reviewDigest?: string): Promise<WorkspaceHunkResult>
   getWorktreeSummary(sessionId: string): Promise<WorktreeSummary>
   exportWorktreePatch(sessionId: string): Promise<WorktreePatchResult>
   inspectWorktreeMerge(sessionId: string): Promise<WorktreeMergeSummary>
@@ -2756,7 +2871,7 @@ export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHan
   onMenuCommand(cb: (command: MenuCommand) => void): () => void
   onDesktopNotification(cb: (sessionId: string) => void): () => void
   onSessionEvent(
-    cb: (sessionId: string, event: AgentEvent, seq: number, eventId?: string, occurredAt?: number) => void
+    cb: (sessionId: string, event: AgentEvent, seq: number, eventId?: string, occurredAt?: number, instanceId?: string) => void
   ): () => void
   onMemorySuggestion(cb: (event: MemorySuggestionEvent) => void): () => void
 }

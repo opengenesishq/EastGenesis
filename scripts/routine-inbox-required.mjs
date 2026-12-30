@@ -106,6 +106,19 @@ try {
   ledgerMode = 'normal'
   pass('exact Run and evidence selection, foreign/missing/unavailable ledger fallback, and change-during-read rejection')
 
+  const skipped = record('finished-before-send', { ...a, id:'finished-before-send', routineId:'stopped-plan',
+    dispatchState:'preparing', workflowRunId:undefined, heartbeat:{ ...a.heartbeat, phase:'queued' } })
+  records.push(skipped); persist()
+  assert.equal((await service.list(1, { routineId:'stopped-plan', status:'waiting' })).total, 0)
+  const stopped = await service.list(1, { routineId:'stopped-plan', status:'completed' })
+  assert.equal(stopped.total, 1)
+  const finished = await service.read(1, stopped.snapshotId, skipped.id)
+  assert.equal(finished.item.run.inboxStatus, 'skipped')
+  assert.equal(finished.item.run.reviewDecision, undefined)
+  assert.equal(finished.workflowIssue, undefined)
+  assert.throws(() => service.assertReviewSource(1, stopped.snapshotId, finished.item.run), /无法在收件箱验收/)
+  assert.equal((await service.list(1, { status:'waiting', query:'heartbeat-b' })).total, 1)
+
   records.push(record('before-session-failure', { routineId: 'deleted-plan', routineName: '已删除计划的失败记录', sessionId: undefined, workflowRunId: undefined, projectId: undefined, goalId: undefined, workItemId: undefined, startedAt: 20000, finishedAt: 20001, status: 'failed', inboxStatus: 'failed', dispatchState: 'preparing', resultText: undefined, error: 'File missing before session creation' })); persist()
   snapshot = await service.list(1, { status: 'failed' })
   const beforeCalls = calls, beforeStore = readFileSync(join(runsRoot, 'routine-runs.json'), 'utf8')

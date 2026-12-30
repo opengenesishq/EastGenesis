@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url), repo = process.cwd()
 const root = mkdtempSync(join(tmpdir(), 'caogen-native-search-')), data = join(root, 'user-data')
 try {
   mkdirSync(data)
-  symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'), 'dir')
+  symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
   const bundle = join(root, 'native-search.cjs'), runner = join(root, 'runner.cjs')
   buildSync({ entryPoints: [resolve('scripts/native-web-search-required.ts')], outfile: bundle,
     define: { 'import.meta.url': JSON.stringify(pathToFileURL(bundle).href) },

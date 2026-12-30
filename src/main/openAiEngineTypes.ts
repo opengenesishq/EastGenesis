@@ -1,4 +1,5 @@
 import type { OpenAIProtocol, ResponsesConversationContext } from '../shared/types'
+import type { ProviderConnectionIdentity } from '../shared/provider-connection-identity'
 
 export type ChatContent = string | Array<Record<string, unknown>>
 
@@ -29,6 +30,13 @@ export interface OpenAIErrorContext {
   protocol: OpenAIProtocol
 }
 
+export function isOpenAIConnectionIdentity(value: unknown): value is ProviderConnectionIdentity {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const { generationId, revision } = value as Record<string, unknown>
+  return typeof generationId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(generationId) &&
+    typeof revision === 'number' && Number.isSafeInteger(revision) && revision > 0
+}
+
 export function isResponsesConversationContext(value: unknown): value is ResponsesConversationContext {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -36,7 +44,9 @@ export function isResponsesConversationContext(value: unknown): value is Respons
   if (!isNonEmptyString(record.providerId)) return false
   if (!isNonEmptyString(record.model)) return false
   if (record.protocol !== 'responses') return false
-  if (record.keyId !== undefined && typeof record.keyId !== 'string') return false
+  if (record.keyId !== undefined && !isNonEmptyString(record.keyId)) return false
+  if (record.userMessageId !== undefined && !isNonEmptyString(record.userMessageId)) return false
+  if (record.connectionIdentity !== undefined && !isOpenAIConnectionIdentity(record.connectionIdentity)) return false
   if (!isPositiveInteger(record.generation)) return false
   return typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt)
 }

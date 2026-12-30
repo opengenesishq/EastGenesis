@@ -96,6 +96,13 @@ export const PANEL_REGISTRY: readonly PanelDefinition[] = [
     keepAlive: true
   },
   {
+    id: 'knowledge',
+    titleKey: 'deskKnowledge',
+    icon: 'review',
+    component: lazyPanel(() => import('../knowledge/KnowledgePanel')),
+    keepAlive: true
+  },
+  {
     id: 'files',
     titleKey: 'deskFiles',
     icon: 'files',

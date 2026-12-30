@@ -1,6 +1,8 @@
+import { EGButton, EGSelect, EGTextarea } from '../design-system'
 import { useMemo, useState } from 'react'
 import { evaluateVisualization, parseInlineVisualization, type InlineVisualization as Spec } from '../../../shared/inline-visualization'
 import { appendComposerDraft } from '../store/composer-draft-inbox'
+import { DisclosureSummary } from './DisclosureSummary'
 import './inline-visualization.css'
 
 const COLORS = ['#4e80e8', '#d37742', '#35917e', '#a36ac2', '#c65c7b', '#68863d', '#708398', '#9d794c']
@@ -9,7 +11,7 @@ export default function InlineVisualization({ source, sessionId, messageId }: { 
   const parsed = useMemo(() => {
     try { return { spec: parseInlineVisualization(source) } } catch (error) { return { error: error instanceof Error ? error.message : String(error) } }
   }, [source])
-  if (!parsed.spec) return <details className="inline-viz-invalid"><summary>可视化规格尚不完整</summary><p role="status">{parsed.error}</p><pre>{source}</pre></details>
+  if (!parsed.spec) return <details className="inline-viz-invalid"><DisclosureSummary>可视化规格尚不完整</DisclosureSummary><p role="status">{parsed.error}</p><pre>{source}</pre></details>
   return <Visualization key={source} spec={parsed.spec} source={source} sessionId={sessionId} messageId={messageId} />
 }
 function Visualization({ spec, source, sessionId, messageId }: { spec: Spec; source: string; sessionId?: string; messageId?: string }): React.JSX.Element {
@@ -30,10 +32,11 @@ function Visualization({ spec, source, sessionId, messageId }: { spec: Spec; sou
     } catch (error) { setStatus(error instanceof Error ? error.message : String(error)) }
   }
   return <section className="inline-viz" aria-label={spec.title} data-inline-viz={spec.kind}>
-    <header><strong>{spec.title}</strong>{spec.variables.length > 0 && <button type="button" onClick={() => { setVariables(defaults()); setHidden([]) }}>重置参数</button>}</header>
+    <header><strong>{spec.title}</strong>{spec.variables.length > 0 && <EGButton variant="secondary" size="sm" type="button" onClick={() => { setVariables(defaults()); setHidden([]) }}>重置参数</EGButton>}</header>
     {spec.description && <p>{spec.description}</p>}
     {spec.variables.length > 0 && <div className="inline-viz-controls">{spec.variables.map(variable => <label key={variable.id}>
       <span>{variable.label}<output>{format(variables[variable.id])}</output></span>
+      {/* Keep native slider step, thumb and keyboard behavior. */}
       <input type="range" aria-label={variable.label} min={variable.min} max={variable.max} step={variable.step} value={variables[variable.id]}
         onChange={event => setVariables(current => ({ ...current, [variable.id]: Number(event.target.value) }))} />
       <small>{format(variable.min)} — {format(variable.max)}</small>
@@ -43,9 +46,9 @@ function Visualization({ spec, source, sessionId, messageId }: { spec: Spec; sou
       {result.data.metrics.length > 0 && <dl className="inline-viz-metrics">{result.data.metrics.map((metric, index) => <div key={index}><dt>{metric.label}</dt><dd>{format(metric.value)} {metric.unit}</dd></div>)}</dl>}
       {spec.kind === 'chart' && <>
         <Chart spec={spec} series={result.data.series.filter((_, index) => !hidden.includes(String(index)))} />
-        <div className="inline-viz-legend">{result.data.series.map((series, index) => <button type="button" key={index} aria-pressed={!hidden.includes(String(index))}
-          onClick={() => setHidden(current => current.includes(String(index)) ? current.filter(value => value !== String(index)) : [...current, String(index)])}>{series.label}</button>)}</div>
-        <details><summary>查看数据</summary><div className="inline-viz-table"><table><thead><tr><th>序列</th><th>{spec.xLabel || 'x'}</th><th>{spec.yLabel || 'y'}</th></tr></thead><tbody>
+        <div className="inline-viz-legend">{result.data.series.map((series, index) => <EGButton variant="secondary" size="sm" type="button" key={index} aria-pressed={!hidden.includes(String(index))}
+          onClick={() => setHidden(current => current.includes(String(index)) ? current.filter(value => value !== String(index)) : [...current, String(index)])}>{series.label}</EGButton>)}</div>
+        <details><DisclosureSummary>查看数据</DisclosureSummary><div className="inline-viz-table"><table><thead><tr><th>序列</th><th>{spec.xLabel || 'x'}</th><th>{spec.yLabel || 'y'}</th></tr></thead><tbody>
           {result.data.series.flatMap((series, index) => series.points.map((point, i) => <tr key={`${index}-${i}`}><td>{series.label}</td><td>{format(point.x)}</td><td>{format(point.y)}</td></tr>))}
         </tbody></table></div></details>
       </>}
@@ -60,13 +63,13 @@ function Visualization({ spec, source, sessionId, messageId }: { spec: Spec; sou
         </g>)}
       </svg>
       <p className="inline-viz-note">经纬度位置示意，不含地形底图。选择地点查看坐标。</p>
-      <select aria-label="选择地点" value={selectedMarker ?? ''} onChange={event => setSelectedMarker(event.target.value ? Number(event.target.value) : null)}>
+      <EGSelect native aria-label="选择地点" value={selectedMarker ?? ''} onChange={event => setSelectedMarker(event.target.value ? Number(event.target.value) : null)}>
         <option value="">选择地点</option>{spec.markers.map((marker, index) => <option key={index} value={index}>{marker.label} · {marker.lat}, {marker.lon}</option>)}
-      </select>
+      </EGSelect>
       {selectedMarker !== null && <output>{spec.markers[selectedMarker].label} · 纬度 {spec.markers[selectedMarker].lat}，经度 {spec.markers[selectedMarker].lon}</output>}
     </>}
-    <details><summary>查看可视化规格</summary><pre>{source}</pre></details>
-    {sessionId && <div className="inline-viz-revise"><textarea aria-label="修改可视化的要求" placeholder="例如：加上同比数据，改成柱状图" value={revision} maxLength={4000} rows={2} onChange={event => setRevision(event.target.value)} /><button type="button" disabled={!revision.trim()} onClick={stage}>加入修改草稿</button></div>}
+    <details><DisclosureSummary>查看可视化规格</DisclosureSummary><pre>{source}</pre></details>
+    {sessionId && <div className="inline-viz-revise"><EGTextarea aria-label="修改可视化的要求" placeholder="例如：加上同比数据，改成柱状图" value={revision} maxLength={4000} rows={2} onChange={event => setRevision(event.target.value)} /><EGButton variant="secondary" size="sm" type="button" disabled={!revision.trim()} onClick={stage}>加入修改草稿</EGButton></div>}
     {status && <p role="status">{status}</p>}
   </section>
 }

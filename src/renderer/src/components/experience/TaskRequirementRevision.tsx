@@ -1,3 +1,4 @@
+import { EGButton, EGTextarea } from '../../design-system'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Goal, GoalContract, WorkItem } from '../../../../shared/types'
 import type { SessionInputRecord } from '../../../../shared/session-input-types'
@@ -5,7 +6,7 @@ import { previewSessionRequirementRevision } from '../../../../shared/session-re
 import { useStore } from '../../store'
 import { useSessionInputs } from '../composer/useSessionInputs'
 import { announceRequirementRevision } from './requirement-revision-events'
-import { requestTaskPlanNavigation } from './task-plan-navigation'
+import { replanAfterRevision } from './replan-after-revision'
 import './task-requirement-revision.css'
 
 export default function TaskRequirementRevision({ sessionId, initialText = '', initialRecord, onClose }: {
@@ -18,6 +19,7 @@ function BoundRevision({ sessionId, initialText, initialRecord, onClose }: { ses
   const zh = useStore(state => state.settings.language) === 'zh'
   const meta = useStore(state => state.sessions[sessionId]?.meta)
   const running = meta?.status === 'running' || meta?.status === 'starting'
+  const readOnly = !meta || meta.taskStrategy === 'view' || !!meta.parentSessionId || meta.status === 'closed'
   const inputs = useSessionInputs(sessionId, running)
   const [text, setText] = useState(initialRecord?.payload.text ?? initialText)
   const [baseline, setBaseline] = useState<{ goal: Goal; work: WorkItem }>()
@@ -65,17 +67,23 @@ function BoundRevision({ sessionId, initialText, initialRecord, onClose }: { ses
     } else setNotice(zh ? '修订请求已保存，请核对回执后再确认。' : 'The revision request is saved. Check its receipt before confirming again.')
   }
   const confirm = async (): Promise<void> => {
-    if (submitting.current || !baseline || !preview?.value?.changed || loading || saved || stale) return
+    if (submitting.current || readOnly || !baseline || !preview?.value?.changed || loading || saved || stale) return
     submitting.current = true; setBusy(true); setError(''); setNotice('')
     try {
       const next = record ?? await inputs.queueRecord({ text: text.trim(), requirementRevisionIntent: { schemaVersion: 1,
         kind: 'revise_delivery_requirements', expectedGoalRevision: baseline.goal.revision, expectedWorkItemRevision: baseline.work.revision } })
       if (!mounted.current || currentIdentity.current !== identity) return
       receiptId.current = next.id
-      if (mounted.current) setRecord(next)
-      if (next.phase === 'requirements_applied') { acceptRecord(next); return }
-      if (next.phase !== 'queued') { acceptRecord(next); return }
-      if (running) { setNotice(zh ? '修订请求已保存到当前任务；本轮结束或暂停后，重新核对要求并确认保存。' : 'The revision request is queued for this task. Review and confirm it after this turn ends or pauses.'); return }
+      acceptRecord(next)
+      if (next.phase !== 'queued') return
+      const store = useStore.getState(), current = store.sessions[sessionId]?.meta
+      if (store.activeId !== sessionId || !current || current.workspaceId !== meta.workspaceId ||
+          current.goalId !== meta.goalId || current.workItemId !== meta.workItemId || current.parentSessionId ||
+          current.taskStrategy === 'view' || current.status === 'closed') return
+      if (running || current.status === 'running' || current.status === 'starting') {
+        setNotice(zh ? '修订请求已保存到当前任务。本轮结束或暂停后，重新核对要求并确认保存。' : 'The revision request is queued for this task. Review and confirm it after this turn ends or pauses.')
+        return
+      }
       acceptRecord(await window.agentDesk.applySessionInput(sessionId, next.id))
     } catch (cause) { if (mounted.current) setError(errorText(cause)) }
     finally { submitting.current = false; if (mounted.current) setBusy(false) }
@@ -102,25 +110,19 @@ function BoundRevision({ sessionId, initialText, initialRecord, onClose }: { ses
     finally { if (mounted.current) setBusy(false) }
   }
   const updatePlan = async (): Promise<void> => {
-    if (!record?.requirementRevision || !meta?.goalId || busy || running) return
+    if (!record?.requirementRevision || !meta?.goalId || busy || running || readOnly) return
     setBusy(true); setError('')
     try {
-      const goal = await window.agentDesk.getProjectGoal(meta.goalId)
-      if (!goal || goal.projectId !== meta.workspaceId) throw new Error('原目标无法核对')
-      await window.agentDesk.setTaskStrategy(sessionId, 'plan')
-      const plan = await window.agentDesk.generateTaskPlan(sessionId, { objective: goal.objective, expectedGoalRevision: goal.revision })
-      useStore.setState(state => ({ taskPlans: { ...state.taskPlans, [sessionId]: plan } }))
-      await useStore.getState().syncSession(sessionId)
-      requestTaskPlanNavigation(sessionId)
-      onClose()
+      await replanAfterRevision(meta, record.requirementRevision.goalRevision, record.requirementRevision.sourceEventId)
+      if (mounted.current) onClose()
     } catch (cause) { if (mounted.current) setError(errorText(cause)) }
     finally { if (mounted.current) setBusy(false) }
   }
   return <section ref={panel} tabIndex={-1} className="task-requirement-revision no-drag" data-task-requirement-revision={sessionId} role="region" aria-label={zh ? '确认交付要求修订' : 'Review delivery requirement changes'}>
-    <header><strong>{zh ? '修改当前任务的交付要求' : 'Revise this task’s requirements'}</strong><button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>{zh ? '关闭' : 'Close'}</button></header>
+    <header><strong>{zh ? '修改当前任务的交付要求' : 'Revise this task’s requirements'}</strong><EGButton variant="ghost" size="sm" type="button" onClick={onClose}>{zh ? '关闭' : 'Close'}</EGButton></header>
     <p>{zh ? '核对以下旧要求和新要求。确认只保存到原任务，不会立即启动执行。' : 'Review the current and proposed requirements. Confirmation saves them to this task without starting execution.'}</p>
-    <label>{zh ? '修订原文' : 'Revision instruction'}<textarea rows={3} maxLength={20_000} value={text} disabled={busy || Boolean(record)}
-      data-task-requirement-revision-text placeholder={zh ? '例如：第二页补来源；页数改为八页。' : 'For example: Add sources on page 2; change the page count to eight.'}
+    <label>{zh ? '修订原文' : 'Revision instruction'}<EGTextarea rows={3} maxLength={20_000} value={text} disabled={busy || readOnly || Boolean(record)}
+      data-task-requirement-revision-text placeholder={zh ? '例如：第二页补来源；页数改为八页。' : 'For example: Include sources; exactly eight pages.'}
       onChange={event => { setText(event.target.value); setNotice('') }} /></label>
     {loading && <p role="status">{zh ? '正在读取原要求…' : 'Loading current requirements…'}</p>}
     {baseline && <>
@@ -136,11 +138,11 @@ function BoundRevision({ sessionId, initialText, initialRecord, onClose }: { ses
     {error && <p role="alert" data-task-requirement-revision-error>{error}</p>}
     {notice && <p role="status" data-task-requirement-revision-notice>{notice}</p>}
     <div className="task-requirement-revision-actions">
-      {saved && <button type="button" className="btn btn-primary btn-sm" disabled={busy || running} onClick={() => void updatePlan()}>{zh ? '更新修订计划并查看' : 'Update and review the revision plan'}</button>}
-      {!saved && <button type="button" className="btn btn-primary btn-sm" data-task-requirement-revision-confirm disabled={busy || loading || stale || !preview?.value?.changed || Boolean(record && (record.phase !== 'queued' || running))} onClick={() => void confirm()}>{busy ? (zh ? '正在处理…' : 'Working…') : running ? (zh ? '保存修订请求，待本轮结束后确认' : 'Queue revision for review after this turn') : (zh ? '确认并保存要求' : 'Confirm and save requirements')}</button>}
-      {record?.phase === 'queued' && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void withdrawForReview()}>{zh ? '撤回旧请求并重新预览' : 'Withdraw and preview again'}</button>}
-      {record && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void checkReceipt()}>{zh ? '核对原修订回执' : 'Check original receipt'}</button>}
-      {!record && <button type="button" className="btn btn-ghost btn-sm" disabled={busy || loading} onClick={() => void load()}>{zh ? '刷新原要求' : 'Refresh current requirements'}</button>}
+      {saved && <EGButton variant="primary" size="sm" type="button" disabled={busy || running || readOnly} onClick={() => void updatePlan()}>{zh ? '更新修订计划并查看' : 'Update and review the revision plan'}</EGButton>}
+      {!saved && <EGButton variant="primary" size="sm" type="button" data-task-requirement-revision-confirm disabled={busy || readOnly || loading || stale || !preview?.value?.changed || Boolean(record && (record.phase !== 'queued' || running))} onClick={() => void confirm()}>{busy ? (zh ? '正在处理…' : 'Working…') : running ? (zh ? '保存修订请求，待本轮结束后确认' : 'Queue revision for review after this turn') : (zh ? '确认并保存要求' : 'Confirm and save requirements')}</EGButton>}
+      {record?.phase === 'queued' && <EGButton variant="ghost" size="sm" type="button" disabled={busy} onClick={() => void withdrawForReview()}>{zh ? '撤回旧请求并重新预览' : 'Withdraw and preview again'}</EGButton>}
+      {record && <EGButton variant="ghost" size="sm" type="button" disabled={busy} onClick={() => void checkReceipt()}>{zh ? '核对原修订回执' : 'Check original receipt'}</EGButton>}
+      {!record && <EGButton variant="ghost" size="sm" type="button" disabled={busy || loading} onClick={() => void load()}>{zh ? '刷新原要求' : 'Refresh current requirements'}</EGButton>}
     </div>
   </section>
 }

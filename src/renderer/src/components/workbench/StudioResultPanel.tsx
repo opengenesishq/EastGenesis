@@ -1,15 +1,19 @@
+import { DisclosureSummary } from '../DisclosureSummary'
+import { Download, Wrench } from 'lucide-react'
+import { EGActionIcon, EGButton, EGInput, EGSelect, EGTextarea } from '../../design-system'
+import { StudioResultSummary, resultStatusLabel } from './StudioResultSummary'
+import './StudioResultPanel.css'
 import { artifactCategoryLabel, artifactVerificationStatus } from './studio-result-artifact-labels'
 import OfficeArtifactRevision from './office-revision/OfficeArtifactRevision'
 import StudioResultFileChanges from './StudioResultFileChanges'
 import ResearchSourceDetails from './ResearchSourceDetails'
 import TaskEffectRecoveryPanel from '../TaskEffectRecoveryPanel'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type {
   StudioAuditTimelineItem,
   StudioAuditTimelinePage,
   StudioResultArtifact,
   StudioResultArtifactLocation,
-  StudioResultIssue,
   StudioResultSaveResult,
   StudioResultSnapshot,
   WorkflowAcceptanceRecord,
@@ -22,6 +26,8 @@ import { DeliveryVerdictBanner } from './DeliveryVerdictBanner'
 import { AcceptanceSummary } from './AcceptanceSummary'
 import { TraceabilityView } from './TraceabilityView'
 import { HeaderIcon } from '../ChatHeaderIcons'
+import { hasCurrentResult } from '../experience/first-task-result'
+import { PanelTabs } from './PanelTabs'
 import { WorkflowAcceptanceRow } from '../WorkflowAcceptanceRow'
 import {
   isActiveFirstTaskCandidate,
@@ -38,17 +44,20 @@ interface StudioResultPanelProps {
   sessionId: string | null
   standalone?: boolean
   onOpenSessionSurface?: () => void
+  onShowTerminal?: () => void
 }
 
 export default function StudioResultPanel({
   sessionId,
   standalone = false,
-  onOpenSessionSurface
+  onOpenSessionSurface,
+  onShowTerminal
 }: StudioResultPanelProps): React.JSX.Element {
-  return <BoundStudioResultPanel key={sessionId ?? 'empty'} sessionId={sessionId} standalone={standalone} onOpenSessionSurface={onOpenSessionSurface} />
+  return <BoundStudioResultPanel key={sessionId ?? 'empty'} sessionId={sessionId} standalone={standalone}
+    onOpenSessionSurface={onOpenSessionSurface} onShowTerminal={onShowTerminal} />
 }
 
-function BoundStudioResultPanel({ sessionId, standalone, onOpenSessionSurface }: StudioResultPanelProps): React.JSX.Element {
+function BoundStudioResultPanel({ sessionId, standalone, onOpenSessionSurface, onShowTerminal }: StudioResultPanelProps): React.JSX.Element {
   const language = useStore((state) => state.settings.language)
   const openDiffPanel = useStore((state) => state.openDiffPanel)
   const openFilesPanel = useStore((state) => state.openFilesPanel)
@@ -58,67 +67,72 @@ function BoundStudioResultPanel({ sessionId, standalone, onOpenSessionSurface }:
   const openSubagentPanel = useStore((state) => state.openSubagentPanel)
   const labels = language === 'zh' ? ZH : EN
   const [tab, setTab] = useState<ResultTab>('summary')
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const toolsId = useId()
+  const tabPrefix = useId()
   const { snapshot, loading, saving, error, saveError, message, savedResult, refresh, save } = useStudioResult(sessionId, labels)
   const acceptanceReview = useResultAcceptanceReview(snapshot, refresh)
+  const inlineTabs = !standalone && snapshot?.state === 'ready' && !hasCurrentResult(snapshot)
 
   const openTool: OpenResultTool = async (tool, value) => {
+    if (!sessionId || useStore.getState().activeId !== sessionId) return
     if (tool === 'diff') await openDiffPanel()
     if (tool === 'files') await openFilesPanel()
     if (tool === 'preview') await openPreviewPanel(value)
     if (tool === 'browser') await openBrowserPanel(value)
-    if (tool === 'terminal') await openTerminalPanel()
+    if (tool === 'terminal') {
+      if (onShowTerminal) onShowTerminal()
+      else await openTerminalPanel()
+    }
     if (tool === 'tasks') openSubagentPanel()
+    setToolsOpen(false)
     onOpenSessionSurface?.()
   }
 
   const tabs = useMemo(() => [
     { id: 'summary' as const, label: labels.summary },
-    { id: 'artifacts' as const, label: `${labels.artifacts}${snapshot ? ` ${snapshot.summary.currentArtifacts}/${snapshot.summary.artifacts}` : ''}` },
-    { id: 'evidence' as const, label: `${labels.evidence}${snapshot ? ` ${snapshot.summary.evidence}` : ''}` },
+    { id: 'artifacts' as const, label: `${labels.artifacts}${snapshot?.summary.artifacts ? ` ${snapshot.summary.currentArtifacts}/${snapshot.summary.artifacts}` : ''}` },
+    { id: 'evidence' as const, label: `${labels.evidence}${snapshot?.summary.evidence ? ` ${snapshot.summary.evidence}` : ''}` },
     { id: 'timeline' as const, label: labels.timeline }
   ], [labels, snapshot])
 
   return (
     <article
+      aria-label={labels.title}
       className={`studio-result-panel ${standalone ? 'studio-result-panel-standalone' : ''}`}
       data-studio-result-panel
       data-studio-result-session={sessionId ?? ''}
       data-studio-result-state={snapshot?.state ?? (loading ? 'loading' : 'empty')}
     >
-      <header className="studio-result-header">
+      <header className="studio-result-header" data-inline-tabs={inlineTabs || undefined}>
         <div className="studio-result-heading">
-          <h2>{labels.title}</h2>
-          <div className="studio-result-binding" title={bindingLabel(snapshot, labels)}>
-            {bindingLabel(snapshot, labels)}
-          </div>
+          <h2 title={bindingLabel(snapshot, labels)}>{snapshot?.goal?.title || snapshot?.workItems[0]?.title || labels.title}</h2>
         </div>
+        {inlineTabs && <PanelTabs idPrefix={tabPrefix} className="studio-result-tabs" label={labels.resultViews}
+          tabs={tabs} selected={tab} onSelect={setTab} tabAttribute="data-studio-result-tab" />}
         <div className="studio-result-header-actions">
-          <button
-            type="button"
-            className="studio-result-icon-button"
-            aria-label={labels.refresh}
-            title={labels.refresh}
-            disabled={loading || !sessionId}
-            onClick={() => void refresh()}
-            data-studio-result-refresh
-          >
-            <span aria-hidden="true">↻</span>
-          </button>
-          <button
-            type="button"
-            className="studio-result-icon-button"
-            aria-label={labels.export}
-            title={labels.export}
-            disabled={snapshot?.state !== 'ready' || saving}
-            aria-busy={saving}
-            onClick={() => void save()}
-            data-studio-result-export
-          >
-            <span aria-hidden="true">↓</span>
-          </button>
+          {snapshot?.state === 'ready' && (
+            <EGButton size="sm" variant="ghost" icon={<Wrench size={15} />} aria-expanded={toolsOpen}
+              aria-controls={toolsId} aria-label={labels.quickActions} onClick={() => setToolsOpen(value => !value)}>
+              {language === 'en' ? 'Tools' : '工具'}
+            </EGButton>
+          )}
+          <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />}
+            aria-label={labels.refresh} title={labels.refresh} disabled={loading || !sessionId}
+            onClick={() => void refresh()} data-studio-result-refresh />
+          <EGButton variant="ghost" size="sm" icon={<Download size={16} />}
+            aria-label={labels.export} title={labels.export} disabled={snapshot?.state !== 'ready' || saving}
+            aria-busy={saving} onClick={() => void save()} data-studio-result-export />
         </div>
       </header>
-
+      {snapshot?.state === 'ready' && <div id={toolsId} hidden={!toolsOpen} className="studio-result-tools" role="group" aria-label={labels.quickActions}>
+        <ResultToolButton tool="diff" icon="review" label={labels.changes} onClick={() => void openTool('diff')} />
+        <ResultToolButton tool="files" icon="files" label={labels.workspaceFiles} onClick={() => void openTool('files')} />
+        <ResultToolButton tool="preview" icon="summary" label={labels.preview} onClick={() => void openTool('preview')} />
+        <ResultToolButton tool="browser" icon="browser" label={labels.browser} onClick={() => void openTool('browser')} />
+        <ResultToolButton tool="terminal" icon="terminal" label={labels.terminal} onClick={() => void openTool('terminal')} />
+        <ResultToolButton tool="tasks" icon="subagents" label={labels.tasks} onClick={() => void openTool('tasks')} />
+      </div>}
       {error && <div className="studio-result-notice studio-result-notice-error" role="alert">{labels.loadFailed}</div>}
       {saveError && <div className="studio-result-notice studio-result-notice-error" role="alert">{language === 'en' ? 'Export failed: ' : '导出失败：'}{saveError}</div>}
       {saving && <div className="studio-result-notice" role="status">{language === 'en' ? 'Preparing the delivery package…' : '正在准备交付包…'}</div>}
@@ -150,7 +164,8 @@ function BoundStudioResultPanel({ sessionId, standalone, onOpenSessionSurface }:
           snapshot={snapshot}
           sessionId={sessionId}
           labels={labels}
-          tabs={tabs}
+          tabs={inlineTabs ? undefined : tabs}
+          tabPrefix={tabPrefix}
           tab={tab}
           onTab={setTab}
           openTool={openTool}
@@ -349,6 +364,7 @@ function ReadyResult({
   sessionId,
   labels,
   tabs,
+  tabPrefix,
   tab,
   onTab,
   openTool,
@@ -357,7 +373,8 @@ function ReadyResult({
 }: {
   snapshot: StudioResultSnapshot
   labels: Labels
-  tabs: Array<{ id: ResultTab; label: string }>
+  tabs?: Array<{ id: ResultTab; label: string }>
+  tabPrefix: string
   tab: ResultTab
   onTab: (tab: ResultTab) => void
   openTool: OpenResultTool
@@ -366,6 +383,7 @@ function ReadyResult({
   language: 'zh' | 'en'
 }): React.JSX.Element {
   const verdict = useMemo(() => deriveDeliveryVerdict(snapshot), [snapshot])
+  const hasReview = hasCurrentResult(snapshot)
   const [evidenceDrill, setEvidenceDrill] = useState<{
     artifactId: string
     evidenceIds: string[]
@@ -397,7 +415,7 @@ function ReadyResult({
     if (!acceptance) {
       throw new Error(language === 'en'
         ? 'The failed Acceptance is no longer available for this repair.'
-        : '当前返工对应的失败 Acceptance 已不可用。')
+        : '当前返工对应的失败验收记录 已不可用。')
     }
     const started = await window.agentDesk.startWorkflowAcceptanceRepair(acceptance.id)
     if (started.workItemId !== workItemId) {
@@ -412,7 +430,7 @@ function ReadyResult({
   const evidenceProjectId = acceptanceReview.acceptances[0]?.projectId
   const handleAttachEvidence = useCallback(async (artifactId: string, payload: { title: string; summary?: string }): Promise<void> => {
     if (!evidenceProjectId) {
-      throw new Error(language === 'en' ? 'Current result lacks Project ownership; cannot attach Evidence' : '当前结果缺少 Project 归属，无法关联 Evidence')
+      throw new Error(language === 'en' ? 'Current result lacks Project ownership; cannot attach Evidence' : '当前结果缺少项目归属，无法关联证据')
     }
     const evidenceId = `evidence-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
     await window.agentDesk.createWorkflowEvidence({
@@ -439,31 +457,11 @@ function ReadyResult({
   return (
     <>
       {/* T03:交付判定横幅(头部下方、Tab 之上),取值仅由 acceptances 派生 */}
-      <DeliveryVerdictBanner detail={verdict} language={language} />
-      <nav className="studio-result-tabs" role="tablist" aria-label={labels.resultViews}>
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            className={tab === item.id ? 'active' : ''}
-            onClick={() => onTab(item.id)}
-            data-studio-result-tab={item.id}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
-      <div className="studio-result-quick-actions" aria-label={labels.quickActions}>
-        <ResultToolButton tool="diff" icon="review" label={labels.changes} onClick={() => void openTool('diff')} />
-        <ResultToolButton tool="files" icon="files" label={labels.workspaceFiles} onClick={() => void openTool('files')} />
-        <ResultToolButton tool="preview" icon="summary" label={labels.preview} onClick={() => void openTool('preview')} />
-        <ResultToolButton tool="browser" icon="browser" label={labels.browser} onClick={() => void openTool('browser')} />
-        <ResultToolButton tool="terminal" icon="terminal" label={labels.terminal} onClick={() => void openTool('terminal')} />
-        <ResultToolButton tool="tasks" icon="subagents" label={labels.tasks} onClick={() => void openTool('tasks')} />
-      </div>
-      {tab === 'summary' && <SummaryView snapshot={snapshot} labels={labels} verdict={verdict} />}
+      {hasReview && <DeliveryVerdictBanner detail={verdict} language={language} />}
+      {tabs && <PanelTabs idPrefix={tabPrefix} className="studio-result-tabs" label={labels.resultViews}
+        tabs={tabs} selected={tab} onSelect={onTab} tabAttribute="data-studio-result-tab" />}
+      <div className="studio-result-view" role="tabpanel" id={`${tabPrefix}-panel`} aria-labelledby={`${tabPrefix}-tab-${tab}`}>
+      {tab === 'summary' && <StudioResultSummary snapshot={snapshot} language={language} verdict={verdict} hasReview={hasReview} />}
       {tab === 'artifacts' && (
         <ArtifactView
           snapshot={snapshot}
@@ -501,13 +499,14 @@ function ReadyResult({
       )}
       {tab === 'timeline' && <TimelineView snapshot={snapshot} sessionId={sessionId} labels={labels} />}
       {/* T10(P1-4):跨实体追溯视图,挂在 evidence Tab 之下作为总览 */}
-      {tab === 'evidence' && (
+      {tab === 'evidence' && snapshot.artifacts.length > 0 && (
         <TraceabilityView
           snapshot={snapshot}
           language={language}
           onDrill={(kind) => onTab(kind === 'artifact' ? 'artifacts' : 'evidence')}
         />
       )}
+      </div>
     </>
   )
 }
@@ -524,10 +523,8 @@ function ResultToolButton({
   onClick: () => void
 }): React.JSX.Element {
   return (
-    <button type="button" className="studio-result-tool-button" title={label} onClick={onClick} data-studio-result-tool={tool}>
-      <HeaderIcon name={icon} />
-      <span>{label}</span>
-    </button>
+    <EGButton size="sm" variant="ghost" icon={<HeaderIcon name={icon} />} aria-label={label}
+      title={label} onClick={onClick} data-studio-result-tool={tool}>{label}</EGButton>
   )
 }
 
@@ -538,92 +535,6 @@ function ResultEmpty({ title, detail }: { title: string; detail: string }): Reac
       <strong>{title}</strong>
       <span>{detail}</span>
     </div>
-  )
-}
-
-function SummaryView({
-  snapshot,
-  labels,
-  verdict,
-  language
-}: ResultViewProps & { verdict?: DeliveryVerdictDetail; language?: 'zh' | 'en' }): React.JSX.Element {
-  const costValue = snapshot.cost.coverage === 'unavailable' ? labels.unknown
-    : `$${snapshot.cost.knownUsd.toFixed(4)}${snapshot.cost.coverage === 'partial' ? (language === 'en' ? ' (recorded portion)' : '（已记录部分）') : ''}`
-  const metrics = [
-    [labels.runs, snapshot.summary.runs],
-    [labels.deliveryReady, `${snapshot.summary.readyArtifacts}/${snapshot.summary.currentArtifacts}`],
-    [labels.deliveryAttention, snapshot.summary.attentionArtifacts],
-    [labels.evidence, snapshot.summary.evidence],
-    [labels.acceptance, `${snapshot.summary.passedAcceptances}/${snapshot.summary.acceptances}`],
-    [labels.tests, snapshot.summary.tests],
-    [labels.cost, costValue]
-  ]
-  return (
-    <div className="studio-result-content" role="tabpanel" data-studio-result-view="summary">
-      {/* T04:Goal 完成门禁小标(非交互)。verifiable 才满足 canMarkGoalComplete;not_done 不显示正向完成态 */}
-      {verdict && (
-        <section className="studio-result-verdict-summary" data-studio-result-verdict-summary>
-          <span className={`studio-result-status status-${verdict.verdict === 'verifiable' ? 'good' : 'bad'}`}>
-            {verdict.verdict === 'verifiable'
-              ? (language === 'en' ? 'Verifiable — may mark Goal complete' : '可验收 — 可标记 Goal 完成')
-              : (language === 'en' ? 'Not verified — Goal not complete' : '未验收 — Goal 未完成')}
-          </span>
-        </section>
-      )}
-      <section className="studio-result-scope">
-        <div className="studio-result-kicker">{snapshot.workspace?.name}</div>
-        <h3>{snapshot.goal?.title ?? labels.projectResult}</h3>
-        {snapshot.goal?.objective && <p>{snapshot.goal.objective}</p>}
-        {snapshot.workItems.map((item) => (
-          <div key={item.id} className="studio-result-owned-item" data-studio-result-work-item={item.id}>
-            <span className={`studio-result-status status-${statusTone(item.status)}`}>{item.status}</span>
-            <strong>{item.title}</strong>
-            {item.description && <span>{item.description}</span>}
-          </div>
-        ))}
-      </section>
-      <section className="studio-result-metrics" aria-label={labels.summary}>
-        {metrics.map(([label, value]) => (
-          <div key={label} className="studio-result-metric">
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </section>
-      <p className="studio-result-muted" data-studio-result-cost-coverage={snapshot.cost.coverage}>
-        {snapshot.cost.coverage === 'unavailable'
-          ? (language === 'en' ? 'No model-call cost records are available for this task.' : '本任务暂无模型调用费用记录。')
-          : snapshot.cost.coverage === 'partial'
-            ? (language === 'en' ? 'Some model-call costs are missing. This includes only recorded costs and may contain estimates.' : '部分模型调用费用尚未记录，以上仅为已记录金额，可能包含估算。')
-            : (language === 'en' ? 'Calculated from model-call records, which may contain cost estimates.' : '按模型调用费用记录汇总，可能包含估算。')}
-      </p>
-      <IssueSection title={labels.risks} items={snapshot.risks} empty={labels.noRisks} />
-      <IssueSection title={labels.openItems} items={snapshot.openItems} empty={labels.noOpenItems} />
-      <IssueSection title={labels.approvals} items={snapshot.approvals} empty={labels.noApprovals} />
-      <section className="studio-result-verification" data-studio-result-digest={snapshot.verification.resultDigest}>
-        <span>{labels.canonicalVerified}</span>
-        <code>{shortDigest(snapshot.verification.aggregateDigest)}</code>
-      </section>
-    </div>
-  )
-}
-
-function IssueSection({ title, items, empty }: { title: string; items: StudioResultIssue[]; empty: string }): React.JSX.Element {
-  return (
-    <section className="studio-result-section">
-      <h3>{title}</h3>
-      {items.length === 0 ? <div className="studio-result-muted">{empty}</div> : (
-        <div className="studio-result-issue-list">
-          {items.map((item) => (
-            <div key={item.id} className={`studio-result-issue severity-${item.severity}`}>
-              <span className="studio-result-issue-marker" aria-hidden="true" />
-              <strong>{item.title}</strong>
-              <span>{item.status}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   )
 }
 
@@ -645,11 +556,11 @@ function ArtifactView({
   const currentArtifacts = snapshot.artifacts.filter((artifact) => artifact.deliveryScope === 'current')
   const historicalArtifacts = snapshot.artifacts.filter((artifact) => artifact.deliveryScope === 'historical')
   return (
-    <div className="studio-result-content" role="tabpanel" data-studio-result-view="artifacts">
+    <div className="studio-result-content" data-studio-result-view="artifacts">
       <OfficeArtifactRevision snapshot={snapshot} />
       {snapshot.artifacts.length === 0 ? <div className="studio-result-muted studio-result-list-empty">{labels.noArtifacts}</div> : (
         <>
-          <section className="studio-result-section studio-result-current-artifacts" data-studio-result-current-artifacts>
+          {currentArtifacts.length > 0 && <section className="studio-result-section studio-result-current-artifacts" data-studio-result-current-artifacts>
             <h3>{language === 'en' ? 'Current deliverables' : '当前交付版本'}</h3>
             <div className="studio-result-artifact-list">
               {currentArtifacts.map((artifact) => (
@@ -665,7 +576,7 @@ function ArtifactView({
                 />
               ))}
             </div>
-          </section>
+          </section>}
           {historicalArtifacts.length > 0 && (
             <section className="studio-result-section studio-result-historical-artifacts" data-studio-result-historical-artifacts>
               <h3>{language === 'en' ? 'Historical versions' : '历史版本'}</h3>
@@ -720,7 +631,7 @@ function ArtifactRow({
     if (!onAttachEvidence) return
     const title = attachTitle.trim()
     if (!title) {
-      setAttachError(language === 'en' ? 'Evidence title is required' : 'Evidence 标题不能为空')
+      setAttachError(language === 'en' ? 'Evidence title is required' : '证据标题不能为空')
       return
     }
     setAttachBusy(true)
@@ -768,10 +679,10 @@ function ArtifactRow({
       <div className="studio-result-location-list">
         {artifact.locations.length === 0 ? <span className="studio-result-muted">{labels.noLocation}</span> : artifact.locations.map((location) => (
           <div key={location.id} className="studio-result-location">
-            <span className={`studio-result-status status-${statusTone(location.availability)}`}>{location.availability}</span>
+            <span className={`studio-result-status status-${statusTone(location.availability)}`}>{resultStatusLabel(location.availability, language)}</span>
             <span className="studio-result-location-value" title={location.path ?? location.uri}>{location.path ?? location.uri ?? location.kind}</span>
             {location.availability === 'available' && (location.path || location.uri) && (
-              <button type="button" onClick={() => onOpen(location)}>{labels.open}</button>
+              <EGButton variant="secondary" size="sm" onClick={() => onOpen(location)}>{labels.open}</EGButton>
             )}
           </div>
         ))}
@@ -779,28 +690,25 @@ function ArtifactRow({
       {/* T07:Artifact → Evidence 可追溯;展示 evidence/acceptance 计数与验证状态 + 下钻 */}
       <div className="studio-result-artifact-evidence" data-studio-result-artifact-evidence={artifact.id}>
         <span>
-          {language === 'en' ? 'Evidence' : '已挂 Evidence'} {artifact.evidenceIds.length}
+          {language === 'en' ? 'Evidence' : '证据'} {artifact.evidenceIds.length}
           {' · '}
-          {language === 'en' ? 'Acceptance' : '验证'} {artifact.acceptanceIds.length}
-          {' · '}
-          {language === 'en' ? 'Delivery' : '交付状态'}：{verification.label}
+          {language === 'en' ? 'Acceptance' : '验收'} {artifact.acceptanceIds.length}
         </span>
-        <button type="button" className="studio-result-icon-button" data-artifact-drill onClick={() => onDrillEvidence(artifact)}>
-          {language === 'en' ? 'Drill down' : '下钻证据'}
-        </button>
+        <EGButton size="sm" variant="secondary" data-artifact-drill onClick={() => onDrillEvidence(artifact)}>
+          {language === 'en' ? 'View evidence' : '查看证据'}
+        </EGButton>
         {onAttachEvidence && evidenceProjectId && (
-          <button type="button" className="studio-result-icon-button" data-artifact-attach onClick={() => setAttachOpen((v) => !v)}>
-            {language === 'en' ? 'Attach Evidence' : '关联 Evidence'}
-          </button>
+          <EGButton size="sm" variant="secondary" aria-expanded={attachOpen} data-artifact-attach onClick={() => setAttachOpen((v) => !v)}>
+            {language === 'en' ? 'Attach Evidence' : '关联证据'}
+          </EGButton>
         )}
       </div>
       {/* T09(P1-1):把 Evidence 关联到 Artifact 的内联表单,relation 默认 verifies */}
       {attachOpen && onAttachEvidence && (
         <form className="studio-result-artifact-attach" onSubmit={submitAttach}>
           <label className="field-label">
-            {language === 'en' ? 'Evidence title' : 'Evidence 标题'}
-            <input
-              className="input"
+            {language === 'en' ? 'Evidence title' : '证据标题'}
+            <EGInput
               value={attachTitle}
               onChange={(event) => setAttachTitle(event.target.value)}
               disabled={attachBusy}
@@ -810,8 +718,7 @@ function ArtifactRow({
           </label>
           <label className="field-label">
             {language === 'en' ? 'Summary (optional)' : '摘要（可选）'}
-            <textarea
-              className="input"
+            <EGTextarea
               value={attachSummary}
               onChange={(event) => setAttachSummary(event.target.value)}
               disabled={attachBusy}
@@ -819,10 +726,10 @@ function ArtifactRow({
               data-artifact-attach-summary
             />
           </label>
-          <button type="submit" className="btn btn-primary btn-xs" disabled={attachBusy} data-artifact-attach-save>
-            {attachBusy ? (language === 'en' ? 'Saving…' : '保存中…') : (language === 'en' ? 'Save Evidence' : '保存 Evidence')}
-          </button>
-          {attachError && <div className="notice notice-error">{attachError}</div>}
+          <EGButton type="submit" variant="primary" size="sm" disabled={attachBusy} data-artifact-attach-save>
+            {attachBusy ? (language === 'en' ? 'Saving…' : '保存中…') : (language === 'en' ? 'Save Evidence' : '保存证据')}
+          </EGButton>
+          {attachError && <div className="notice notice-error" role="alert">{attachError}</div>}
         </form>
       )}
     </section>
@@ -872,12 +779,18 @@ function EvidenceView({
   const drillHighlight = (id: string, drilled: boolean): React.CSSProperties | undefined =>
     drilled ? { background: highlightId === id ? 'rgba(59,130,246,0.18)' : 'rgba(59,130,246,0.08)', borderRadius: 4, padding: '2px 4px' } : undefined
 
+  if (!snapshot.acceptances.length && !snapshot.tests.length && !snapshot.evidence.length) {
+    return <div className="studio-result-content" data-studio-result-view="evidence">
+      <p className="studio-result-muted">{language === 'en' ? 'No evidence, acceptance or test records yet.' : '暂无证据、验收或测试记录。'}</p>
+    </div>
+  }
+
   return (
-    <div className="studio-result-content" role="tabpanel" data-studio-result-view="evidence">
+    <div className="studio-result-content" data-studio-result-view="evidence">
       <section className="studio-result-section">
         <h3>{labels.acceptance}</h3>
         {/* T05:Acceptance 聚合条(pending/verifying/passed/failed/waived 计数) */}
-        <AcceptanceSummary detail={verdict} language={language} />
+        {snapshot.acceptances.length > 0 && <AcceptanceSummary detail={verdict} language={language} />}
         {snapshot.acceptances.length === 0 ? <div className="studio-result-muted">{labels.noAcceptance}</div> : acceptanceReview.acceptances.length > 0 ? acceptanceReview.acceptances.map((acceptance) => (
           acceptanceScope.get(acceptance.id) === 'historical' ? (
             <HistoricalAcceptanceRow key={acceptance.id} id={acceptance.id} status={acceptance.status} language={language} />
@@ -899,9 +812,9 @@ function EvidenceView({
             data-studio-result-acceptance={acceptance.id}
             style={drillHighlight(acceptance.id, drillAcceptanceSet.has(acceptance.id))}
           >
-            <span className={`studio-result-status status-${statusTone(acceptance.status)}`}>{acceptance.status}</span>
+            <span className={`studio-result-status status-${statusTone(acceptance.status)}`}>{resultStatusLabel(acceptance.status, language)}</span>
             <strong>{acceptance.criteria.length} {labels.criteria}</strong>
-            <span>{acceptance.coveredCriteria}/{acceptance.criteria.length} {labels.covered}</span>
+            {acceptance.criteria.length > 0 && <span>{acceptance.coveredCriteria}/{acceptance.criteria.length} {labels.covered}</span>}
             {acceptance.deliveryScope === 'historical' && (
               <span>{language === 'en' ? 'historical superseded version' : '已被新版本取代的历史记录'}</span>
             )}
@@ -928,7 +841,7 @@ function EvidenceView({
         <h3>{labels.tests}</h3>
         {snapshot.tests.length === 0 ? <div className="studio-result-muted">{labels.noTests}</div> : snapshot.tests.map((test) => (
           <div key={test.id} className="studio-result-evidence-row" data-studio-result-test={test.id}>
-            <span className={`studio-result-status status-${statusTone(test.status)}`}>{test.status}</span>
+            <span className={`studio-result-status status-${statusTone(test.status)}`}>{resultStatusLabel(test.status, language)}</span>
             <strong>{test.title}</strong>
             <code>{shortDigest(test.digest)}</code>
           </div>
@@ -949,9 +862,9 @@ function HistoricalAcceptanceRow({
 }): React.JSX.Element {
   return (
     <div className="studio-result-evidence-row" data-studio-result-acceptance={id}>
-      <span className={`studio-result-status status-${statusTone(status)}`}>{status}</span>
+      <span className={`studio-result-status status-${statusTone(status)}`}>{resultStatusLabel(status, language)}</span>
       <strong>{id}</strong>
-      <span>{language === 'en' ? 'Historical superseded Artifact version' : '已被新 Artifact 版本取代，不阻塞当前交付'}</span>
+      <span>{language === 'en' ? 'Historical superseded Artifact version' : '已被新版产物取代，不阻塞当前交付'}</span>
     </div>
   )
 }
@@ -1034,26 +947,19 @@ function TimelineView({
   return (
     <div
       className="studio-result-content studio-result-audit"
-      role="tabpanel"
       data-studio-result-view="timeline"
       data-studio-audit-state={failed ? 'failed' : page?.state ?? (loading ? 'loading' : 'empty')}
     >
       <div className="studio-result-audit-toolbar">
         <label htmlFor="studio-result-audit-run">{labels.filterRun}</label>
-        <select
-          id="studio-result-audit-run"
-          className="input"
-          value={runId}
-          disabled={loading || loadingMore}
-          onChange={(event) => setRunId(event.target.value)}
-          data-studio-audit-run-filter
-        >
-          <option value="">{labels.allRuns}</option>
-          {snapshot.runs.map((run) => (
-            <option key={run.id} value={run.id}>{shortId(run.id)} · {run.status}</option>
-          ))}
-        </select>
-        {page?.state === 'ready' && (
+        <EGSelect
+          id="studio-result-audit-run" value={runId} disabled={loading || loadingMore}
+          options={[{ value: '', label: labels.allRuns }, ...snapshot.runs.map(run => ({
+            value: run.id, label: `${shortId(run.id)} · ${resultStatusLabel(run.status, labels.language)}`
+          }))]}
+          onChange={setRunId} data-studio-audit-run-filter
+        />
+        {page?.state === 'ready' && page.total > 0 && (
           <span className="studio-result-audit-count" data-studio-audit-total={page.total}>
             {items.length}/{page.total}
           </span>
@@ -1083,13 +989,29 @@ function TimelineView({
 
       {page?.state === 'ready' && page.hasMore && (
         <div className="studio-result-audit-more">
-          <button type="button" className="btn btn-secondary btn-xs" disabled={loadingMore} onClick={() => void loadMore()} data-studio-audit-load-more>
+          <EGButton variant="secondary" size="sm" disabled={loadingMore} onClick={() => void loadMore()} data-studio-audit-load-more>
             {loadingMore ? labels.auditLoading : labels.loadMore}
-          </button>
+          </EGButton>
         </div>
       )}
     </div>
   )
+}
+
+function auditPermissionText(outcome: NonNullable<StudioAuditTimelineItem['permissionOutcome']>, language: 'zh' | 'en'): string {
+  const zh = language === 'zh'
+  const reasons = {
+    'user-denied': zh ? '用户拒绝' : 'Declined by user',
+    policy: zh ? '策略阻止' : 'Blocked by policy',
+    'authorization-lost': zh ? '授权已失效' : 'Authorization expired or changed',
+    'runtime-interrupted': zh ? '执行中断' : 'Interrupted',
+    unknown: zh ? '未获授权，原因未知' : 'Authorization unavailable, reason unknown'
+  }
+  const choice = outcome.userDecision === 'allow' ? (zh ? '用户同意' : 'Approved by user') : undefined
+  const result = outcome.reasonKind ? reasons[outcome.reasonKind]
+    : outcome.finalDecision !== 'allowed' ? (zh ? '未获授权' : 'Not authorized')
+    : choice ? undefined : (zh ? '权限检查通过' : 'Permission check passed')
+  return [choice, result].filter(Boolean).join(' · ')
 }
 
 function AuditTimelineRow({ item, labels }: { item: StudioAuditTimelineItem; labels: Labels }): React.JSX.Element {
@@ -1103,7 +1025,7 @@ function AuditTimelineRow({ item, labels }: { item: StudioAuditTimelineItem; lab
     >
       <div className="studio-result-audit-head">
         <time dateTime={new Date(item.occurredAt).toISOString()}>{formatTime(item.occurredAt)}</time>
-        <span className={`studio-result-status status-${statusTone(item.status)}`}>{item.status}</span>
+        <span className={`studio-result-status status-${statusTone(item.status)}`}>{resultStatusLabel(item.status, labels.language)}</span>
         <strong>{item.action}</strong>
         <span
           className="studio-result-audit-actor"
@@ -1147,8 +1069,15 @@ function AuditTimelineRow({ item, labels }: { item: StudioAuditTimelineItem; lab
         {item.resultDigest && <code title={labels.resultDigest} data-studio-audit-digest={item.resultDigest}>{shortDigest(item.resultDigest)}</code>}
       </div>
       {item.reason && <p className="studio-result-audit-reason" data-studio-audit-reason>{item.reason}</p>}
-      {(item.requestId || item.effectId || item.approvalResolvedEventId) && <details>
-        <summary>{labels.operationReferences}</summary>
+      {item.permissionOutcome && <p className="studio-result-audit-reason" data-studio-audit-permission={item.permissionOutcome.finalDecision}>
+        {auditPermissionText(item.permissionOutcome, labels.language)}
+      </p>}
+      {item.permissionOutcome?.auditWriteFailed && <p className="studio-result-audit-reason" role="status">
+        {labels.language === 'zh' ? '权限审计写入失败，请核对操作记录。' : 'Permission audit write failed. Review the operation record.'}
+      </p>}
+      {(item.requestId || item.effectId || item.approvalResolvedEventId || item.toolUseId) && <details>
+        <DisclosureSummary>{labels.operationReferences}</DisclosureSummary>
+        {item.toolUseId && <p>{labels.tool} <code>{item.toolUseId}</code></p>}
         {item.requestId && <p>{labels.request}: <code>{item.requestId}</code></p>}
         {item.effectId && <p>{labels.effect}: <code>{item.effectId}</code></p>}
         {item.approvalResolvedEventId && <p>{labels.permissionDecision}: <code>{item.approvalResolvedEventId}</code></p>}
@@ -1170,7 +1099,7 @@ async function openLocation(
 function bindingLabel(snapshot: StudioResultSnapshot | undefined, labels: Labels): string {
   if (!snapshot) return labels.resultPending
   if (snapshot.state === 'unbound') return labels.conversation
-  return [snapshot.workspace?.name, snapshot.goal?.title, snapshot.workItems[0]?.title].filter(Boolean).join(' / ')
+  return [...new Set([snapshot.workspace?.name, snapshot.goal?.title, snapshot.workItems[0]?.title].filter(Boolean))].join(' / ')
 }
 
 function statusTone(status: string): 'good' | 'warn' | 'bad' | 'neutral' {
@@ -1210,14 +1139,13 @@ interface ResultViewProps {
 }
 
 interface Labels {
+  language: 'zh' | 'en'
   title: string; refresh: string; export: string; saved: string; loading: string; loadFailed: string
   noConversation: string; noConversationDetail: string; unbound: string; unboundDetail: string
   unavailable: string; tryRefresh: string; resultViews: string; quickActions: string
   summary: string; artifacts: string; evidence: string; timeline: string; changes: string
-  workspaceFiles: string; preview: string; browser: string; terminal: string; tasks: string; runs: string; acceptance: string
-  tests: string; cost: string; unknown: string; projectResult: string; risks: string
-  openItems: string; approvals: string; noRisks: string; noOpenItems: string; noApprovals: string
-  canonicalVerified: string; noArtifacts: string; noLocation: string; open: string; criteria: string
+  workspaceFiles: string; preview: string; browser: string; terminal: string; tasks: string; acceptance: string
+  tests: string; unknown: string; noArtifacts: string; noLocation: string; open: string; criteria: string
   covered: string; noAcceptance: string; noEvidence: string; noTests: string; noTimeline: string
   resultPending: string; conversation: string; filterRun: string; allRuns: string; loadMore: string
   auditLoading: string; auditLoadFailed: string; auditUnbound: string; projectAuditIntegrityError: string
@@ -1227,24 +1155,23 @@ interface Labels {
   executor: string; executorVersion: string; engineKind: string; executorComponent: string; executorMissing: string
   operationReferences: string; request: string; effect: string; permissionDecision: string
   effectTarget: string; resultDigest: string
-  deliveryReady: string; deliveryAttention: string
 }
 
 const ZH: Labels = {
+  language: 'zh',
   title: '结果', refresh: '刷新结果', export: '导出可移植交付包', saved: '可移植交付包已导出', loading: '正在校验结果…', loadFailed: '结果校验失败',
   noConversation: '没有当前对话', noConversationDetail: '选择一个对话后查看结果。', unbound: '当前是对话分组',
-  unboundDetail: '该对话尚未绑定 canonical Project、Goal 或 WorkItem。', unavailable: '结果暂不可用', tryRefresh: '刷新后重试。',
+  unboundDetail: '该对话尚未关联项目、目标或任务。', unavailable: '结果暂不可用', tryRefresh: '刷新后重试。',
   resultViews: '结果视图', quickActions: '结果工具', summary: '摘要', artifacts: '产物', evidence: '证据', timeline: '时间线',
-  changes: '变更', workspaceFiles: '文件', preview: '预览', browser: '浏览器', terminal: '终端', tasks: '任务', runs: '运行', acceptance: '验收', tests: '测试',
-  cost: '模型费用', unknown: '未知', projectResult: 'Project 结果', risks: '风险', openItems: '未完成', approvals: '审批',
-  noRisks: '没有已记录风险', noOpenItems: '没有未完成项', noApprovals: '没有待处理审批', canonicalVerified: 'Canonical aggregate 已校验',
-  noArtifacts: '当前范围没有 canonical Artifact', noLocation: '没有可用位置', open: '打开', criteria: '项标准', covered: '已覆盖',
-  noAcceptance: '没有验收记录', noEvidence: '没有 Evidence', noTests: '没有测试证据', noTimeline: '没有审计事件',
+  changes: '变更', workspaceFiles: '文件', preview: '预览', browser: '浏览器', terminal: '终端', tasks: '任务', acceptance: '验收', tests: '测试',
+  unknown: '未知',
+  noArtifacts: '暂无产物。', noLocation: '没有可用位置', open: '打开', criteria: '项标准', covered: '已覆盖',
+  noAcceptance: '没有验收记录', noEvidence: '暂无证据。', noTests: '没有测试证据', noTimeline: '没有审计事件',
   resultPending: '等待结果', conversation: '对话', filterRun: '运行筛选', allRuns: '全部运行', loadMore: '加载更多',
-  auditLoading: '正在校验审计记录…', auditLoadFailed: '审计记录加载失败，请重新打开时间线。', auditUnbound: '当前对话没有可审计的 Project 归属。',
-  projectAuditIntegrityError: 'Project 审计账本完整性校验失败。', modelAttemptAuditIntegrityError: '模型调用账本完整性校验失败。',
+  auditLoading: '正在校验审计记录…', auditLoadFailed: '审计记录加载失败，请重新打开时间线。', auditUnbound: '当前对话没有可审计的项目归属。',
+  projectAuditIntegrityError: '项目审计账本完整性校验失败。', modelAttemptAuditIntegrityError: '模型调用账本完整性校验失败。',
   missingReferences: '发现 {count} 条缺失引用', actor: '执行者', run: '运行', provider: 'Provider', model: '模型', protocol: '协议',
-  keyLabel: 'Key 标签', tool: '工具', effectTarget: 'Effect 目标类型', resultDigest: '结果摘要', deliveryReady: '可交付产物', deliveryAttention: '需处理产物',
+  keyLabel: 'Key 标签', tool: '工具', effectTarget: 'Effect 目标类型', resultDigest: '结果摘要',
   adapter: '适配器版本', executionDomain: '执行域', recordedCost: '已记录费用，可能包含估算', partialCost: '部分记录',
   executor: '已记录执行器', executorVersion: '执行器版本', engineKind: '引擎', executorComponent: '运行组件',
   executorMissing: '该模型调用没有保存执行器记录。',
@@ -1252,15 +1179,15 @@ const ZH: Labels = {
 }
 
 const EN: Labels = {
+  language: 'en',
   title: 'Results', refresh: 'Refresh results', export: 'Export portable delivery package', saved: 'Portable delivery package exported', loading: 'Verifying results…', loadFailed: 'Result verification failed',
   noConversation: 'No active conversation', noConversationDetail: 'Select a conversation to inspect its results.', unbound: 'Conversation group',
   unboundDetail: 'This conversation is not bound to a canonical Project, Goal, or WorkItem.', unavailable: 'Results unavailable', tryRefresh: 'Refresh to try again.',
   resultViews: 'Result views', quickActions: 'Result tools', summary: 'Summary', artifacts: 'Artifacts', evidence: 'Evidence', timeline: 'Timeline',
-  changes: 'Changes', workspaceFiles: 'Files', preview: 'Preview', browser: 'Browser', terminal: 'Terminal', tasks: 'Tasks', runs: 'Runs', acceptance: 'Acceptance', tests: 'Tests',
-  cost: 'Model cost', unknown: 'Unknown', projectResult: 'Project result', risks: 'Risks', openItems: 'Open items', approvals: 'Approvals',
-  noRisks: 'No recorded risks', noOpenItems: 'No open items', noApprovals: 'No pending approvals', canonicalVerified: 'Canonical aggregate verified',
-  noArtifacts: 'No canonical Artifacts in this scope', noLocation: 'No available location', open: 'Open', criteria: 'criteria', covered: 'covered',
-  noAcceptance: 'No acceptance records', noEvidence: 'No Evidence', noTests: 'No test evidence', noTimeline: 'No audit events',
+  changes: 'Changes', workspaceFiles: 'Files', preview: 'Preview', browser: 'Browser', terminal: 'Terminal', tasks: 'Tasks', acceptance: 'Acceptance', tests: 'Tests',
+  unknown: 'Unknown',
+  noArtifacts: 'No artifacts yet.', noLocation: 'No available location', open: 'Open', criteria: 'criteria', covered: 'covered',
+  noAcceptance: 'No acceptance records', noEvidence: 'No evidence yet.', noTests: 'No test evidence', noTimeline: 'No audit events',
   resultPending: 'Results pending', conversation: 'Conversation', filterRun: 'Run filter', allRuns: 'All Runs', loadMore: 'Load more',
   auditLoading: 'Verifying audit records…', auditLoadFailed: 'Audit records failed to load. Reopen the timeline to retry.',
   auditUnbound: 'This conversation has no auditable Project ownership.', projectAuditIntegrityError: 'Project audit ledger integrity verification failed.',
@@ -1270,5 +1197,5 @@ const EN: Labels = {
   executor: 'Recorded executor', executorVersion: 'Executor version', engineKind: 'Engine', executorComponent: 'Runtime component',
   executorMissing: 'No executor record was saved for this model call.',
   operationReferences: 'Operation references', request: 'Request', effect: 'Effect', permissionDecision: 'Permission decision record',
-  effectTarget: 'Effect target kind', resultDigest: 'Result digest', deliveryReady: 'Ready artifacts', deliveryAttention: 'Need attention'
+  effectTarget: 'Effect target kind', resultDigest: 'Result digest'
 }

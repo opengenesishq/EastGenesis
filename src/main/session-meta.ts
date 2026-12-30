@@ -19,6 +19,7 @@ function emptyUsage(): UsageTotals {
 }
 
 export function newSessionMeta(opts: {
+  desktopAssistMode?: SessionMeta['desktopAssistMode']
   cwd: string
   driveMode?: CaoGenDriveMode
   parentSessionId?: string
@@ -53,6 +54,7 @@ export function newSessionMeta(opts: {
 }): SessionMeta {
   return {
     id: randomUUID(),
+    ...(opts.desktopAssistMode ? { desktopAssistMode: opts.desktopAssistMode } : {}),
     sideChat: opts.sideChat,
     title: opts.title || '新会话',
     cwd: opts.cwd,

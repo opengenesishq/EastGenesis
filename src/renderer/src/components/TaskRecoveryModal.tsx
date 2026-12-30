@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Ban, CirclePause, Play, RotateCcw } from 'lucide-react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Ban, CircleAlert, CirclePause, Play, RotateCcw } from 'lucide-react'
+import { EGButton, EGNotice } from '../design-system'
+import { EGDialogHeader } from '../design-system/components/DialogHeader'
+import { useKeyLayer } from '../hooks/use-focus-trap'
+import './desktop-action-surfaces.css'
 import type { LucideIcon } from 'lucide-react'
 import type {
   EffectRecord,
@@ -15,7 +19,9 @@ import {
   ModelAttemptRecoveryPanel
 } from './ModelAttemptRecoveryPanel'
 import { isTaskSnapshotRecoverable, TaskRecoveryItem } from './TaskRecoveryItem'
-import { requestProjectWorkspaceNavigation } from './studio/projectWorkspaceNavigation'
+import type { RecoveryWorkItem } from './studio/RecoveryRun'
+
+const RecoveryRun = lazy(() => import('./studio/RecoveryRun'))
 
 type SupervisorControlAction = 'pause' | 'cancel' | 'resume' | 'retry'
 
@@ -63,7 +69,6 @@ function useTaskRecoveryView() {
   const deleteTaskSnapshot = useStore((s) => s.deleteTaskSnapshot)
   const setShowTaskRecovery = useStore((s) => s.setShowTaskRecovery)
   const selectSession = useStore((s) => s.selectSession)
-  const openProjectWorkspace = useStore((s) => s.openProjectWorkspace)
   const [busyId, setBusyId] = useState<string | null>(null)
   const activeIds = useMemo(() => new Set(Object.keys(sessions)), [sessions])
   const recoverable = snapshots.filter((snapshot) =>
@@ -138,11 +143,6 @@ function useTaskRecoveryView() {
   }
 
   const close = (): void => setShowTaskRecovery(false)
-  const openProject = (projectId: string, workItemId?: string): void => {
-    openProjectWorkspace(projectId)
-    if (workItemId) requestProjectWorkspaceNavigation(projectId, 'work-item', workItemId)
-    close()
-  }
   const openSession = (sessionId: string): void => {
     selectSession(sessionId)
     close()
@@ -165,7 +165,6 @@ function useTaskRecoveryView() {
     language,
     loading,
     modelAttemptReconciliations,
-    openProject,
     openSession,
     permissionSessions,
     recover,
@@ -182,6 +181,38 @@ function useTaskRecoveryView() {
 type TaskRecoveryView = ReturnType<typeof useTaskRecoveryView>
 
 function TaskRecoveryDrawer({ recovery }: { recovery: TaskRecoveryView }): React.JSX.Element {
+  const trigger = useRef<HTMLElement | null>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const [focused, setFocused] = useState(false)
+  const [selected, setSelected] = useState<RecoveryWorkItem>()
+  const rowTrigger = useRef<HTMLElement | null>(null)
+  const review = (item: RecoveryWorkItem) => {
+    rowTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setSelected(item)
+  }
+  const back = () => {
+    setSelected(undefined)
+    window.requestAnimationFrame(() => {
+      if (rowTrigger.current?.isConnected) rowTrigger.current.focus()
+      else closeButton.current?.focus()
+    })
+  }
+  useLayoutEffect(() => {
+    if (document.activeElement === closeButton.current) return
+    if (document.activeElement instanceof HTMLElement) trigger.current = document.activeElement
+    closeButton.current?.focus({ preventScroll: true })
+  }, [])
+  const dismiss = (): void => {
+    if (recovery.busyId !== null) return
+    recovery.close()
+    if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true })
+  }
+  // This is a non-modal drawer. Preserve normal Tab navigation into the workspace.
+  useKeyLayer({ active: focused, onEsc: () => {
+    if (recovery.busyId !== null) return
+    if (selected) back()
+    else dismiss()
+  } })
   const labels = taskRecoveryLabels(recovery.language, {
     attention: recovery.attentionCount,
     attempts: recovery.modelAttemptReconciliations.length,
@@ -192,7 +223,7 @@ function TaskRecoveryDrawer({ recovery }: { recovery: TaskRecoveryView }): React
   const failed = Boolean(recovery.error || recovery.attentionError || recovery.attentionActionError)
   return (
     <aside
-      className="task-recovery-drawer no-drag"
+      className="task-recovery-drawer eg-dialog-frame no-drag"
       data-task-recovery-drawer="true"
       data-task-recovery-attention-count={recovery.attentionCount}
       data-task-recovery-snapshot-count={recovery.recoverable.length}
@@ -200,76 +231,82 @@ function TaskRecoveryDrawer({ recovery }: { recovery: TaskRecoveryView }): React
       role="dialog"
       aria-modal="false"
       aria-labelledby="task-recovery-title"
+      onFocus={() => setFocused(true)}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}
     >
-      <header className="task-recovery-drawer-header">
-        <div>
-          <h2 id="task-recovery-title" className="modal-title">{labels.title}</h2>
+      <EGDialogHeader
+        className="task-recovery-drawer-header"
+        titleId="task-recovery-title"
+        title={labels.title}
+        closeRef={closeButton}
+        closeClassName="task-recovery-drawer-close"
+        closeLabel={labels.close}
+        disabled={recovery.busyId !== null}
+        onClose={dismiss}
+      />
+      <div className="task-recovery-drawer-body eg-dialog__body">
+        {selected && <Suspense fallback={<p role="status">{recovery.language === 'zh' ? '加载中…' : 'Loading…'}</p>}>
+          <RecoveryRun item={selected} zh={recovery.language === 'zh'} onBack={back}
+            busy={recovery.busyId !== null} setBusyId={recovery.setBusyId} />
+        </Suspense>}
+        <div hidden={!!selected}>
           <p className="task-recovery-subtitle">{labels.subtitle}</p>
-        </div>
-        <button
-          type="button"
-          className="icon-btn task-recovery-drawer-close"
-          aria-label={labels.close}
-          title={labels.close}
-          disabled={recovery.busyId !== null}
-          onClick={recovery.close}
-        >
-          <span aria-hidden="true">×</span>
-        </button>
-      </header>
+          {[recovery.error, recovery.attentionError, recovery.attentionActionError].map((message, index) =>
+            message && <EGNotice variant="error" role="alert" key={index} icon={<CircleAlert size={16} />}
+              className="task-recovery-notice">{message}</EGNotice>
+          )}
+          {recovery.loading && <div className="task-recovery-meta">{recovery.language === 'zh' ? '正在刷新恢复候选...' : 'Refreshing recovery candidates...'}</div>}
+          {recovery.attentionLoading && <div className="task-recovery-meta">{recovery.language === 'zh' ? '正在刷新工作流事项...' : 'Refreshing workflow attention...'}</div>}
+          {empty && settled && !failed && <div className="task-recovery-attention" role="status" data-task-recovery-empty="true">
+            <header><h3>{labels.emptyTitle}</h3></header>
+            <p className="task-recovery-meta">{labels.emptyDescription}</p>
+          </div>}
 
-      <div className="task-recovery-drawer-body">
-        {recovery.error && <div className="notice notice-error task-recovery-notice">{recovery.error}</div>}
-        {recovery.attentionError && <div className="notice notice-error task-recovery-notice">{recovery.attentionError}</div>}
-        {recovery.attentionActionError && <div className="notice notice-error task-recovery-notice">{recovery.attentionActionError}</div>}
-        {recovery.loading && <div className="task-recovery-meta">{recovery.language === 'zh' ? '正在刷新恢复候选...' : 'Refreshing recovery candidates...'}</div>}
-        {recovery.attentionLoading && <div className="task-recovery-meta">{recovery.language === 'zh' ? '正在刷新工作流事项...' : 'Refreshing workflow attention...'}</div>}
-        {empty && settled && !failed && <div className="task-recovery-attention" role="status" data-task-recovery-empty="true">
-          <header><h3>{labels.emptyTitle}</h3></header>
-          <p className="task-recovery-meta">{labels.emptyDescription}</p>
-        </div>}
-
-        <div className="task-recovery-list">
-          <WorkflowAttentionPanel
-            workItems={recovery.attentionWorkItems}
-            supervisorRuns={recovery.attentionSupervisorRuns}
-            permissionSessions={recovery.permissionSessions}
-            busyId={recovery.busyId}
-            onControlSupervisorRun={recovery.controlSupervisorRun}
-            onOpenProject={recovery.openProject}
-            onOpenSession={recovery.openSession}
-          />
-          <ModelAttemptRecoveryPanel
-            reconciliations={recovery.modelAttemptReconciliations}
-            snapshots={recovery.snapshots}
-            busyId={recovery.busyId}
-            setBusyId={recovery.setBusyId}
-          />
-          {recovery.recoverable.map((snapshot) => (
-            <TaskRecoveryItem
-              key={snapshot.id}
-              snapshot={snapshot}
-              modelAttemptBlocked={recovery.modelAttemptReconciliations.some((reconciliation) =>
-                modelAttemptMatchesSnapshot(reconciliation, snapshot)
-              )}
+          <div className="task-recovery-list">
+            <WorkflowAttentionPanel
+              zh={recovery.language === 'zh'}
+              workItems={recovery.attentionWorkItems}
+              supervisorRuns={recovery.attentionSupervisorRuns}
+              permissionSessions={recovery.permissionSessions}
               busyId={recovery.busyId}
-              onRecover={recovery.recover}
-              onRemove={recovery.remove}
-              onResolveEffect={recovery.resolveEffect}
-              onResolveFinalization={recovery.resolveFinalization}
+              onControlSupervisorRun={recovery.controlSupervisorRun}
+              onReview={review}
+              onOpenSession={recovery.openSession}
             />
-          ))}
+            <ModelAttemptRecoveryPanel
+              zh={recovery.language === 'zh'}
+              reconciliations={recovery.modelAttemptReconciliations}
+              snapshots={recovery.snapshots}
+              busyId={recovery.busyId}
+              setBusyId={recovery.setBusyId}
+            />
+            {recovery.recoverable.map((snapshot) => (
+              <TaskRecoveryItem
+                zh={recovery.language === 'zh'}
+                key={snapshot.id}
+                snapshot={snapshot}
+                modelAttemptBlocked={recovery.modelAttemptReconciliations.some((reconciliation) =>
+                  modelAttemptMatchesSnapshot(reconciliation, snapshot)
+                )}
+                busyId={recovery.busyId}
+                onRecover={recovery.recover}
+                onRemove={recovery.remove}
+                onResolveEffect={recovery.resolveEffect}
+                onResolveFinalization={recovery.resolveFinalization}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
-      <footer className="task-recovery-drawer-footer">
-        <button
-          className="btn btn-ghost"
+      <footer className="task-recovery-drawer-footer eg-dialog__foot">
+        <EGButton
+          variant="secondary"
           disabled={recovery.busyId !== null}
-          onClick={recovery.close}
+          onClick={dismiss}
         >
           {labels.later}
-        </button>
+        </EGButton>
       </footer>
     </aside>
   )
@@ -294,62 +331,77 @@ function taskRecoveryLabels(
     later: 'Review later',
     emptyTitle: 'No items need attention',
     emptyDescription: 'There are no pending permissions, model requests to reconcile, or recoverable tasks. Items that need review will appear here.',
-    subtitle: `${counts.snapshots} task snapshots, ${counts.attempts} model requests, and ${counts.attention} workflow items need review.`,
+    subtitle: [
+      `${counts.snapshots} task snapshot${counts.snapshots === 1 ? '' : 's'}`,
+      `${counts.attempts} model request${counts.attempts === 1 ? '' : 's'}`,
+      `${counts.attention} workflow item${counts.attention === 1 ? '' : 's'}`
+    ].join(' · '),
     title: 'Recovery Center'
   }
 }
 
 function WorkflowAttentionPanel({
+  zh,
   workItems,
   supervisorRuns,
   permissionSessions,
   busyId,
   onControlSupervisorRun,
-  onOpenProject,
+  onReview,
   onOpenSession
 }: {
+  zh: boolean
   workItems: readonly WorkItem[]
   supervisorRuns: readonly SupervisorRunRecord[]
   permissionSessions: Array<{ meta: { id: string; title?: string }; pendingPermissions: unknown[] }>
   busyId: string | null
   onControlSupervisorRun: (run: SupervisorRunRecord, action: SupervisorControlAction) => Promise<void>
-  onOpenProject: (projectId: string, workItemId?: string) => void
+  onReview: (item: RecoveryWorkItem) => void
   onOpenSession: (sessionId: string) => void
 }): React.JSX.Element | null {
   if (workItems.length === 0 && supervisorRuns.length === 0 && permissionSessions.length === 0) return null
   return (
     <section className="task-recovery-attention" aria-labelledby="workflow-attention-title">
-      <header><h3 id="workflow-attention-title">待处理工作流</h3></header>
+      <header><h3 id="workflow-attention-title">{zh ? '待处理工作流' : 'Workflows to review'}</h3></header>
       <div role="list">
         {permissionSessions.map((session) => (
           <div className="task-recovery-attention-row" role="listitem" key={`permission:${session.meta.id}`}>
-            <span className="task-recovery-attention-state">待审批</span>
-            <div><strong>{session.meta.title || session.meta.id}</strong><small>{session.pendingPermissions.length} 项权限请求</small></div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpenSession(session.meta.id)}>打开会话</button>
+            <span className="task-recovery-attention-state">{attentionStateLabel('waiting_approval', zh)}</span>
+            <div><strong>{session.meta.title || session.meta.id}</strong><small>
+              {zh ? `${session.pendingPermissions.length} 项权限请求` : `Permission requests: ${session.pendingPermissions.length}`}
+            </small></div>
+            <EGButton variant="secondary" size="sm" onClick={() => onOpenSession(session.meta.id)}>{zh ? '打开会话' : 'Open session'}</EGButton>
           </div>
         ))}
         {supervisorRuns.map((run) => (
           <div className="task-recovery-attention-row" role="listitem" key={`supervisor:${run.id}`}>
-            <span className="task-recovery-attention-state">{attentionStateLabel(run.status)}</span>
+            <span className="task-recovery-attention-state">{attentionStateLabel(run.status, zh)}</span>
             <div>
               <strong>{run.workItemId}</strong>
-              <small>{supervisorRunDetail(run)}</small>
+              <small>{supervisorRunDetail(run, zh)}</small>
             </div>
             <div className="task-recovery-attention-actions">
               <SupervisorRunControls
+                zh={zh}
                 run={run}
                 busy={busyId === `supervisor:${run.id}`}
                 onControl={onControlSupervisorRun}
               />
-              <button type="button" className="btn btn-ghost btn-sm" disabled={busyId !== null} onClick={() => onOpenProject(run.projectId, run.workItemId)}>打开项目</button>
+              <EGButton variant="secondary" size="sm" disabled={busyId !== null}
+                onClick={() => onReview({ projectId: run.projectId, workItemId: run.workItemId, goalId: run.goalId })}>
+                {zh ? '执行记录' : 'Execution records'}
+              </EGButton>
             </div>
           </div>
         ))}
         {workItems.map((item) => (
-          <div className="task-recovery-attention-row" role="listitem" key={`work-item:${item.id}`}>
-            <span className="task-recovery-attention-state">{attentionStateLabel(item.acceptance?.status === 'failed' ? 'acceptance_failed' : item.status)}</span>
+          <div className="task-recovery-attention-row" role="listitem" data-work-inbox-item={item.id} key={`work-item:${item.id}`}>
+            <span className="task-recovery-attention-state">{attentionStateLabel(item.acceptance?.status === 'failed' ? 'acceptance_failed' : item.status, zh)}</span>
             <div><strong>{item.title}</strong><small>{item.description || item.id}</small></div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpenProject(item.projectId, item.id)}>打开任务</button>
+            <EGButton variant="secondary" size="sm" disabled={busyId !== null} data-work-inbox-open-run
+              onClick={() => onReview({ projectId: item.projectId, workItemId: item.id, goalId: item.goalId })}>
+              {zh ? '执行记录' : 'Execution records'}
+            </EGButton>
           </div>
         ))}
       </div>
@@ -358,70 +410,72 @@ function WorkflowAttentionPanel({
 }
 
 function SupervisorRunControls({
+  zh,
   run,
   busy,
   onControl
 }: {
+  zh: boolean
   run: SupervisorRunRecord
   busy: boolean
   onControl: (run: SupervisorRunRecord, action: SupervisorControlAction) => Promise<void>
 }): React.JSX.Element | null {
-  const controls = supervisorControlsFor(run)
+  const controls = supervisorControlsFor(run, zh)
   if (controls.length === 0) return null
-  return <div className="task-recovery-supervisor-controls" aria-label={`Supervisor 运行 ${run.id} 操作`}>
+  return <div className="task-recovery-supervisor-controls" role="group"
+    aria-label={zh ? `Supervisor 运行 ${run.id} 操作` : `Controls for supervisor run ${run.id}`}>
     {controls.map((control) => (
-      <button
+      <EGButton
         key={control.action}
-        type="button"
-        className="btn btn-ghost btn-icon-sm"
+        variant={control.action === 'retry' ? 'approve' : 'text'}
+        size="sm"
+        icon={<control.Icon size={14} />}
         disabled={busy}
         onClick={() => void onControl(run, control.action)}
         title={control.label}
         aria-label={control.label}
-      >
-        <control.Icon size={14} aria-hidden="true" />
-      </button>
+      />
     ))}
   </div>
 }
 
-function supervisorControlsFor(run: SupervisorRunRecord): Array<{
+function supervisorControlsFor(run: SupervisorRunRecord, zh: boolean): Array<{
   action: SupervisorControlAction
   label: string
   Icon: LucideIcon
 }> {
   if (run.status === 'running' || run.status === 'waiting_approval') {
     return [
-      { action: 'pause', label: '暂停运行', Icon: CirclePause },
-      { action: 'cancel', label: '取消运行', Icon: Ban }
+      { action: 'pause', label: zh ? '暂停运行' : 'Pause run', Icon: CirclePause },
+      { action: 'cancel', label: zh ? '取消运行' : 'Cancel run', Icon: Ban }
     ]
   }
   if (run.status === 'queued' || run.status === 'paused' || run.status === 'blocked') {
     return [
-      { action: 'resume', label: '恢复运行', Icon: Play },
-      { action: 'cancel', label: '取消运行', Icon: Ban }
+      { action: 'resume', label: zh ? '恢复运行' : 'Resume run', Icon: Play },
+      { action: 'cancel', label: zh ? '取消运行' : 'Cancel run', Icon: Ban }
     ]
   }
   if (run.status === 'failed') {
-    return [{ action: 'retry', label: '授权重试', Icon: RotateCcw }]
+    return [{ action: 'retry', label: zh ? '授权重试' : 'Authorize retry', Icon: RotateCcw }]
   }
   return []
 }
 
-function supervisorRunDetail(run: SupervisorRunRecord): string {
+function supervisorRunDetail(run: SupervisorRunRecord, zh: boolean): string {
   const tokens = (run.usage?.input ?? 0) + (run.usage?.output ?? 0)
   const budget = run.budget?.maxTokens === undefined ? undefined : `${tokens}/${run.budget.maxTokens} tokens`
-  const retry = `${run.retryCount}/${run.maxRetries} 次重试`
+  const retry = `${run.retryCount}/${run.maxRetries} ${zh ? '次重试' : 'retries'}`
   return [run.error, budget, retry].filter((value): value is string => Boolean(value)).join(' · ') || `Supervisor Run ${run.id}`
 }
 
-function attentionStateLabel(status: string): string {
-  if (status === 'queued') return '待恢复'
-  if (status === 'paused') return '已暂停'
-  if (status === 'waiting_approval') return '待审批'
-  if (status === 'waiting_reconciliation') return '待对账'
-  if (status === 'verifying') return '待验收'
-  if (status === 'acceptance_failed') return '验收失败'
-  if (status === 'failed' || status === 'blocked') return '失败'
-  return '运行中'
+function attentionStateLabel(status: string, zh: boolean): string {
+  if (status === 'queued') return zh ? '待恢复' : 'Queued'
+  if (status === 'paused') return zh ? '已暂停' : 'Paused'
+  if (status === 'waiting_approval') return zh ? '待审批' : 'Awaiting approval'
+  if (status === 'waiting_reconciliation') return zh ? '待对账' : 'To reconcile'
+  if (status === 'verifying') return zh ? '待验收' : 'In review'
+  if (status === 'acceptance_failed') return zh ? '验收失败' : 'Review failed'
+  if (status === 'failed' || status === 'blocked') return zh ? '失败' : 'Failed'
+  return zh ? '运行中' : 'Running'
 }

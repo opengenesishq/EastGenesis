@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createDirectoryLinkFixture } from './lib/directory-link-fixture'
 import type { SessionMeta } from '../src/shared/types'
 import { PreparationPermissionStore } from '../src/main/permission/preparation-permission-store'
 import { preparationPaths, purgePreparationData } from '../src/main/data-lifecycle/preparation-data-files'
@@ -88,7 +89,7 @@ async function main() {
       assert.throws(() => validateProjectPreparation(projectId, value, runtime))
     }
     const unsafe = root(), external = root()
-    symlinkSync(external, join(unsafe, 'preparation-drafts'))
+    createDirectoryLinkFixture(external, join(unsafe, 'preparation-drafts'))
     assert.throws(() => importProjectPreparation(unsafe, projectId, slice, runtime), /not regular/)
     assert(!existsSync(preparationPaths(unsafe, sessionId).permission))
   })

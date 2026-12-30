@@ -1,9 +1,11 @@
+import { DisclosureSummary } from '../DisclosureSummary'
+import { EGActionIcon, EGButton, EGInput, EGSelect, EGTextarea } from '../../design-system'
 import { useMemo } from 'react'
 import type { TaskPlanRiskLevel, TaskPlanStateView, TaskPlanVersion } from '../../../../shared/types'
 import type { useT } from '../../i18n'
 import { useStore } from '../../store'
 import {
-  lineList,
+  dependencyList,
   newPlanStep,
   updatePlanStep,
   type PlanForm,
@@ -12,26 +14,30 @@ import {
 
 type Translator = ReturnType<typeof useT>
 
+// The plan also appears in a narrow panel on wide windows. Size columns to
+// the available space in the panel, independently of the viewport.
+const fieldGrid = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 132px), 1fr))',
+  gap: 'var(--eg-s2)'
+}
+
 interface TaskPlanEditorProps {
   t: Translator
   form: PlanForm
   setForm: PlanFormSetter
   state?: TaskPlanStateView
-  running: boolean
   busy: boolean
   canEdit: boolean
-  canApprove: boolean
-  error?: string
   onSave(): void
-  onApprove(): void
-  onApproveAndExecute(): void
-  onRevoke(): void
+  onCancel(): void
 }
 
 export default function TaskPlanEditor(props: TaskPlanEditorProps): React.JSX.Element {
   const current = props.state?.currentVersion
   return (
-    <div className="task-plan-body">
+    <form className="task-plan-body" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}
+      onSubmit={event => { event.preventDefault(); if (props.canEdit) props.onSave() }}>
       <TaskPlanObjective t={props.t} form={props.form} setForm={props.setForm} canEdit={props.canEdit} />
       <TaskPlanStepsEditor t={props.t} form={props.form} setForm={props.setForm} canEdit={props.canEdit} />
       <TaskPlanMetadataEditor
@@ -42,9 +48,8 @@ export default function TaskPlanEditor(props: TaskPlanEditorProps): React.JSX.El
         canEdit={props.canEdit}
       />
       {current && <TaskPlanHistory t={props.t} current={current} versions={props.state?.versions ?? []} />}
-      {props.error && <div className="task-plan-error" role="alert">{props.error}</div>}
-      <TaskPlanActions {...props} current={current} />
-    </div>
+      <TaskPlanActions {...props} />
+    </form>
   )
 }
 
@@ -52,8 +57,8 @@ function TaskPlanObjective({ t, form, setForm, canEdit }: EditorSectionProps): R
   return (
     <label className="task-plan-field task-plan-field-wide">
       <span>{t('taskPlanObjective')}</span>
-      <textarea
-        data-task-plan-objective="true"
+      <EGTextarea
+        data-task-plan-objective="true" required maxLength={20_000}
         value={form.objective}
         disabled={!canEdit}
         rows={2}
@@ -72,65 +77,67 @@ function TaskPlanStepsEditor({ t, form, setForm, canEdit }: EditorSectionProps):
   return (
     <div className="task-plan-steps">
       <div className="task-plan-section-heading">
-        <span>{t('taskPlanSteps')}</span>
-        <button type="button" className="icon-btn task-plan-add-step" disabled={!canEdit}
+        <span>{t('taskPlanSteps')} · {form.steps.length}</span>
+        <EGButton variant="ghost" size="sm" className="task-plan-add-step" style={{ width: 'auto', fontSize: 'inherit' }}
+          type="button" disabled={!canEdit}
           title={t('taskPlanAddStep')} aria-label={t('taskPlanAddStep')}
           onClick={() => setForm((value) => ({ ...value, steps: [...value.steps, newPlanStep(value.steps.length + 1)] }))}>
-          +
-        </button>
+          {t('taskPlanAddStep')}
+        </EGButton>
       </div>
       {form.steps.map((step, index) => (
-        <div className="task-plan-step" key={step.key}>
-          <input data-task-plan-step-id={index} aria-label={t('taskPlanStepId')} title={t('taskPlanStepId')}
-            value={step.id} disabled={!canEdit}
-            onChange={(event) => updatePlanStep(setForm, index, { id: event.target.value })} />
-          <input data-task-plan-step-title={index} aria-label={t('taskPlanStepTitle')}
-            placeholder={t('taskPlanStepTitle')} value={step.title} disabled={!canEdit}
-            onChange={(event) => updatePlanStep(setForm, index, { title: event.target.value })} />
-          <input aria-label={t('taskPlanDependencies')} placeholder={t('taskPlanDependencies')}
-            value={step.dependsOn} disabled={!canEdit}
-            data-dependencies-valid={lineList(step.dependsOn).every((id) => stepIds.has(id))}
-            onChange={(event) => updatePlanStep(setForm, index, { dependsOn: event.target.value })} />
-          <button type="button" className="icon-btn task-plan-remove-step"
-            disabled={!canEdit || form.steps.length === 1} title={t('taskPlanRemoveStep')}
-            aria-label={t('taskPlanRemoveStep')}
-            onClick={() => setForm((value) => ({
-              ...value,
-              steps: value.steps.filter((_, itemIndex) => itemIndex !== index)
-            }))}>
-            ×
-          </button>
-          <textarea aria-label={t('taskPlanStepDescription')} placeholder={t('taskPlanStepDescription')}
-            value={step.description} disabled={!canEdit} rows={2}
-            onChange={(event) => updatePlanStep(setForm, index, { description: event.target.value })} />
-          <textarea aria-label={t('taskPlanStepArtifacts')} placeholder={t('taskPlanStepArtifacts')}
-            value={step.expectedArtifacts} disabled={!canEdit} rows={2}
-            onChange={(event) => updatePlanStep(setForm, index, { expectedArtifacts: event.target.value })} />
-          <textarea aria-label={t('taskPlanStepDataEgress')} placeholder={t('taskPlanStepDataEgress')}
-            value={step.dataEgress} disabled={!canEdit} rows={2}
-            onChange={(event) => updatePlanStep(setForm, index, { dataEgress: event.target.value })} />
-          <label className="task-plan-step-inline">
-            <span>{t('taskPlanStepRisk')}</span>
-            <select value={step.riskLevel} disabled={!canEdit}
-              onChange={(event) => updatePlanStep(setForm, index, {
-                riskLevel: event.target.value as TaskPlanRiskLevel
-              })}>
-              <option value="low">{t('taskPlanRiskLow')}</option>
-              <option value="medium">{t('taskPlanRiskMedium')}</option>
-              <option value="high">{t('taskPlanRiskHigh')}</option>
-              <option value="critical">{t('taskPlanRiskCritical')}</option>
-            </select>
-          </label>
-          <label className="task-plan-step-inline">
-            <span>{t('taskPlanStepCost')}</span>
-            <input type="number" min="0" step="0.01" value={step.estimatedCostUsd} disabled={!canEdit}
-              onChange={(event) => updatePlanStep(setForm, index, { estimatedCostUsd: event.target.value })} />
-          </label>
-          <details className="task-plan-history" style={{ gridColumn: '1 / -1' }}>
-            <summary>{english ? 'Role responsibility (optional)' : '角色职责（可选）'}{step.role ? ` · ${step.role}` : ''}</summary>
+        <div className="task-plan-step" key={step.key} role="group"
+          aria-label={`${english ? 'Step' : '步骤'} ${index + 1}`}
+          style={{ gridTemplateColumns: 'minmax(0, 1fr)', borderTop: '1px solid var(--border)', paddingTop: 'var(--eg-s2)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'min(26%, 96px) minmax(0, 1fr) auto', gap: 'var(--eg-s2)', alignItems: 'center' }}>
+            <EGInput bare data-task-plan-step-id={index} required maxLength={200} aria-label={t('taskPlanStepId')} title={t('taskPlanStepId')}
+              value={step.id} disabled={!canEdit}
+              onChange={(event) => updatePlanStep(setForm, index, { id: event.target.value })} />
+            <EGInput bare data-task-plan-step-title={index} required maxLength={500} aria-label={t('taskPlanStepTitle')}
+              placeholder={t('taskPlanStepTitle')} value={step.title} disabled={!canEdit}
+              onChange={(event) => updatePlanStep(setForm, index, { title: event.target.value })} />
+            <EGButton variant="text" size="sm" icon={<EGActionIcon name="remove" />} className="task-plan-remove-step" type="button"
+              disabled={!canEdit || form.steps.length === 1} title={t('taskPlanRemoveStep')}
+              aria-label={t('taskPlanRemoveStep')}
+              onClick={() => setForm((value) => ({
+                ...value,
+                steps: value.steps.filter((_, itemIndex) => itemIndex !== index)
+              }))} />
+          </div>
+          <div style={fieldGrid}>
             <label className="task-plan-field">
-              <span>{english ? 'Original role ID' : '原职责角色 ID'}</span>
-              <input data-task-plan-step-role={index} value={step.role ?? ''} maxLength={200} disabled={!canEdit}
+              <span>{t('taskPlanDependencies')}</span>
+              <EGInput bare aria-label={t('taskPlanDependencies')} value={step.dependsOn.replace(/\n/g, ', ')} disabled={!canEdit}
+                data-dependencies-valid={dependencyList(step.dependsOn).every((id) => stepIds.has(id))}
+                onChange={(event) => updatePlanStep(setForm, index, { dependsOn: event.target.value })} />
+            </label>
+            <PlanRisk t={t} label={t('taskPlanStepRisk')} value={step.riskLevel} disabled={!canEdit}
+              onChange={riskLevel => updatePlanStep(setForm, index, { riskLevel })} />
+            <label className="task-plan-field">
+              <span>{t('taskPlanStepCost')}</span>
+              <EGInput bare type="number" min="0" max="1000000" step="0.000001" value={step.estimatedCostUsd} disabled={!canEdit}
+                onChange={(event) => updatePlanStep(setForm, index, { estimatedCostUsd: event.target.value })} />
+            </label>
+          </div>
+          <label className="task-plan-field">
+            <span>{t('taskPlanStepDataEgress')}</span>
+            <EGTextarea aria-label={t('taskPlanStepDataEgress')} value={step.dataEgress} disabled={!canEdit}
+              rows={step.dataEgress ? 2 : 1}
+              onChange={(event) => updatePlanStep(setForm, index, { dataEgress: event.target.value })} />
+          </label>
+          <details style={{ fontSize: 'var(--eg-fs-sm)', color: 'var(--eg-text-dim)', overflowWrap: 'anywhere' }}>
+            <DisclosureSummary style={{ cursor: 'pointer' }}>
+              {english ? 'Description, artifacts and role' : '说明、预期产物与角色职责'}{step.role ? ` · ${step.role}` : ''}
+            </DisclosureSummary>
+            <div style={{ ...fieldGrid, marginBlock: 'var(--eg-s2)' }}>
+              <PlanTextField label={t('taskPlanStepDescription')} value={step.description} disabled={!canEdit}
+                onChange={description => updatePlanStep(setForm, index, { description })} />
+              <PlanTextField label={t('taskPlanStepArtifacts')} value={step.expectedArtifacts} disabled={!canEdit}
+                onChange={expectedArtifacts => updatePlanStep(setForm, index, { expectedArtifacts })} />
+            </div>
+            <label className="task-plan-field">
+              <span>{english ? 'Original role ID (optional)' : '原职责角色 ID（可选）'}</span>
+              <EGInput bare data-task-plan-step-role={index} value={step.role ?? ''} maxLength={200} disabled={!canEdit}
                 placeholder={english ? 'Use automatic assignment' : '留空使用自动分工'}
                 onChange={event => updatePlanStep(setForm, index, { role: event.target.value || undefined })}
                 onBlur={event => updatePlanStep(setForm, index, { role: event.target.value.trim() || undefined })} />
@@ -144,37 +151,49 @@ function TaskPlanStepsEditor({ t, form, setForm, canEdit }: EditorSectionProps):
   )
 }
 
+function PlanRisk({ t, label, value, disabled, onChange }: {
+  t: Translator
+  label: string
+  value: TaskPlanRiskLevel
+  disabled: boolean
+  onChange(value: TaskPlanRiskLevel): void
+}): React.JSX.Element {
+  return (
+    <label className="task-plan-field">
+      <span>{label}</span>
+      <EGSelect native value={value} disabled={disabled} onChange={event => onChange(event.target.value as TaskPlanRiskLevel)}>
+        <option value="low">{t('taskPlanRiskLow')}</option>
+        <option value="medium">{t('taskPlanRiskMedium')}</option>
+        <option value="high">{t('taskPlanRiskHigh')}</option>
+        <option value="critical">{t('taskPlanRiskCritical')}</option>
+      </EGSelect>
+    </label>
+  )
+}
+
 function TaskPlanMetadataEditor({ t, form, setForm, canEdit, current }: MetadataProps): React.JSX.Element {
   const update = (patch: Partial<PlanForm>): void => setForm((value) => ({ ...value, ...patch }))
   return (
-    <div className="task-plan-grid">
+    <div className="task-plan-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 248px), 1fr))' }}>
       <PlanTextField label={t('taskPlanArtifacts')} value={form.expectedArtifacts} disabled={!canEdit}
         onChange={(expectedArtifacts) => update({ expectedArtifacts })} />
       <PlanTextField label={t('taskPlanDataEgress')} value={form.dataEgress} disabled={!canEdit}
         onChange={(dataEgress) => update({ dataEgress })} />
       <PlanTextField label={t('taskPlanAcceptance')} value={form.acceptanceCriteria} disabled={!canEdit}
         marker="acceptance" onChange={(acceptanceCriteria) => update({ acceptanceCriteria })} />
-      <div className="task-plan-inline-fields">
-        <label className="task-plan-field">
-          <span>{t('taskPlanRisk')}</span>
-          <select value={form.riskLevel} disabled={!canEdit}
-            onChange={(event) => update({ riskLevel: event.target.value as TaskPlanRiskLevel })}>
-            <option value="low">{t('taskPlanRiskLow')}</option>
-            <option value="medium">{t('taskPlanRiskMedium')}</option>
-            <option value="high">{t('taskPlanRiskHigh')}</option>
-            <option value="critical">{t('taskPlanRiskCritical')}</option>
-          </select>
-        </label>
+      <div className="task-plan-inline-fields" style={fieldGrid}>
+        <PlanRisk t={t} label={t('taskPlanRisk')} value={form.riskLevel} disabled={!canEdit}
+          onChange={riskLevel => update({ riskLevel })} />
         <label className="task-plan-field">
           <span>{t('taskPlanCost')}</span>
-          <input type="number" min="0" step="0.01" value={form.estimatedCostUsd} disabled={!canEdit}
+          <EGInput bare type="number" min="0" max="1000000" step="0.000001" value={form.estimatedCostUsd} disabled={!canEdit}
             onChange={(event) => update({ estimatedCostUsd: event.target.value })} />
         </label>
       </div>
       {current && (
         <label className="task-plan-field task-plan-field-wide">
-          <span>{t('taskPlanChangeReason')}</span>
-          <input data-task-plan-change-reason="true" value={form.changeReason} disabled={!canEdit}
+          <span>{t('taskPlanChangeReason')} *</span>
+          <EGInput bare data-task-plan-change-reason="true" required maxLength={1000} pattern=".*\S.*" value={form.changeReason} disabled={!canEdit}
             onChange={(event) => update({ changeReason: event.target.value })} />
         </label>
       )}
@@ -186,7 +205,7 @@ function PlanTextField({ label, value, disabled, marker, onChange }: PlanTextFie
   return (
     <label className="task-plan-field">
       <span>{label}</span>
-      <textarea value={value} disabled={disabled} rows={2}
+      <EGTextarea aria-label={label} value={value} disabled={disabled} rows={2} required={marker === 'acceptance'}
         data-task-plan-acceptance={marker === 'acceptance' ? 'true' : undefined}
         onChange={(event) => onChange(event.target.value)} />
     </label>
@@ -196,7 +215,8 @@ function PlanTextField({ label, value, disabled, marker, onChange }: PlanTextFie
 function TaskPlanHistory({ t, current, versions }: HistoryProps): React.JSX.Element {
   return (
     <details className="task-plan-history">
-      <summary>{t('taskPlanHistory')} · {current.digest}</summary>
+      <DisclosureSummary>{t('taskPlanHistory')} · v{current.version}</DisclosureSummary>
+      <div>{current.digest}</div>
       <ol>
         {[...versions].reverse().map((version) => (
           <li key={version.id}>v{version.version} · {version.source} · {version.digest}</li>
@@ -206,24 +226,14 @@ function TaskPlanHistory({ t, current, versions }: HistoryProps): React.JSX.Elem
   )
 }
 
-function TaskPlanActions(props: TaskPlanEditorProps & { current?: TaskPlanVersion }): React.JSX.Element {
-  return (
-    <div className="task-plan-actions">
-      <button type="button" className="btn" data-task-plan-save="true" disabled={!props.canEdit}
-        onClick={props.onSave}>{props.t('taskPlanSaveVersion')}</button>
-      {props.state?.approvalStatus === 'approved' && props.current ? (
-        <button type="button" className="btn" disabled={props.running || props.busy}
-          onClick={props.onRevoke}>{props.t('taskPlanRevoke')}</button>
-      ) : (
-        <button type="button" className="btn" data-task-plan-approve="true" disabled={!props.canApprove}
-          onClick={props.onApprove}>{props.t('taskPlanApprove')}</button>
-      )}
-      <button type="button" className="btn btn-primary" data-task-plan-approve-execute="true"
-        disabled={!props.canApprove} onClick={props.onApproveAndExecute}>
-        {props.t('taskPlanApproveExecute')}
-      </button>
-    </div>
-  )
+function TaskPlanActions(props: TaskPlanEditorProps): React.JSX.Element {
+  const english = useStore(state => state.settings.language) === 'en'
+  return <div className="task-plan-actions">
+    <EGButton variant="ghost" size="sm" data-task-plan-cancel disabled={props.busy}
+      onClick={props.onCancel}>{english ? 'Cancel' : '取消'}</EGButton>
+    <EGButton variant="primary" size="sm" data-task-plan-save="true" type="submit"
+      disabled={!props.canEdit}>{props.t('taskPlanSaveVersion')}</EGButton>
+  </div>
 }
 
 interface EditorSectionProps {

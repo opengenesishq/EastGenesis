@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { EGButton } from '../../design-system'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useKeyLayer } from '../../hooks/use-focus-trap'
 import { useStore } from '../../store'
 import { routingFormTarget, sessionRoutingForm, sessionRoutingLabel } from './session-routing-form'
 import SessionRoutingFields from './SessionRoutingFields'
@@ -19,6 +21,23 @@ function TaskModelPicker({ sessionId, onClose }: {
   const [error, setError] = useState('')
   const [control, setControl] = useState(() => sessionRoutingForm(meta))
   const [notice, setNotice] = useState('')
+  const panel = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const [focused, setFocused] = useState(false)
+  useLayoutEffect(() => {
+    if (panel.current?.contains(document.activeElement)) return
+    const focusedElement = document.activeElement
+    opener.current = focusedElement instanceof HTMLElement && focusedElement !== document.body
+      ? focusedElement
+      : panel.current?.closest('.chat')?.querySelector<HTMLElement>('.composer-model-trigger') ?? null
+    panel.current?.focus({ preventScroll: true })
+  }, [])
+  const dismiss = (): void => {
+    onClose()
+    if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+  }
+  // An inline panel must not consume Esc in the draft or in a later dialog.
+  useKeyLayer({ active: focused, onEsc: dismiss })
   const inFlight = useRef(false)
   const mounted = useRef(true)
   // Meta events clone routingControl even when only progress/cost changes.
@@ -60,7 +79,10 @@ function TaskModelPicker({ sessionId, onClose }: {
       }
     }
   }
-  return <div className="composer-pending-inputs session-routing-picker" data-session-model-picker={sessionId}>
+  return <div className="composer-pending-inputs session-routing-picker" data-session-model-picker={sessionId}
+    ref={panel} role="region" tabIndex={-1} aria-label={zh ? '模型与路由' : 'Models & routing'}
+    onFocus={() => setFocused(true)}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
     <div className="session-routing-heading">
       <div>
         <strong>{zh ? '模型与路由' : 'Models & routing'}</strong>
@@ -73,10 +95,10 @@ function TaskModelPicker({ sessionId, onClose }: {
         </p>}
       </div>
       <div className="routing-settings-links">
-        <button type="button" className="btn btn-ghost btn-sm" data-routing-settings-link="routing"
-          onClick={() => useStore.getState().setShowSettings(true, 'routing')}>{zh ? '自定义路由' : 'Routing rules'}</button>
-        <button type="button" className="btn btn-ghost btn-sm" data-routing-settings-link="providers"
-          onClick={() => useStore.getState().setShowSettings(true, 'providers')}>{zh ? '厂商与模型' : 'Providers & models'}</button>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" data-routing-settings-link="routing"
+          onClick={() => useStore.getState().setShowSettings(true, 'routing')}>{zh ? '自定义路由' : 'Routing rules'}</EGButton>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" data-routing-settings-link="providers"
+          onClick={() => useStore.getState().setShowSettings(true, 'providers')}>{zh ? '厂商与模型' : 'Providers & models'}</EGButton>
       </div>
     </div>
     <SessionRoutingFields value={control} providers={providers} engine={meta?.engine} zh={zh}
@@ -90,9 +112,9 @@ function TaskModelPicker({ sessionId, onClose }: {
     </p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
-    <button type="button" className="btn btn-primary" disabled={busy || running || !meta ||
+    <EGButton variant="primary" type="button" className="btn btn-primary" disabled={busy || running || !meta ||
       (JSON.stringify(control) === JSON.stringify(sessionRoutingForm(meta)) && meta.modelChange?.state !== 'prepared')} onClick={() => void apply()}>
-      {busy ? (zh ? '保存交接中…' : 'Saving handoff…') : (zh ? '应用到后续对话' : 'Apply to subsequent turns')}</button>
-    <button type="button" className="btn" onClick={onClose}>{zh ? '收起' : 'Dismiss'}</button>
+      {busy ? (zh ? '保存交接中…' : 'Saving handoff…') : (zh ? '应用到后续对话' : 'Apply to subsequent turns')}</EGButton>
+    <EGButton variant="secondary" type="button" className="btn" onClick={dismiss}>{zh ? '收起' : 'Dismiss'}</EGButton>
   </div>
 }

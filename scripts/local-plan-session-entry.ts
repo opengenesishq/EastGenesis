@@ -16,6 +16,7 @@ import { readTranscriptEntriesStrict, transcriptFile } from '../src/main/transcr
 import { archiveConversationLedgerFromJsonl, restoreConversationLedgerJsonlFromArchive } from '../src/main/task/conversation-ledger-archive'
 import { archiveConversationLedgerEntries, conversationLedgerArchiveIdentity, selectCurrentConversationLedgerEntries, verifyConversationLedgerArchive } from '../src/main/task/conversation-ledger-store'
 import { mutateTaskSnapshotDatabase, readTaskSnapshotDatabase } from '../src/main/task/task-snapshot'
+import { verifyLocalPlanHistory } from './local-plan-history-checks'
 
 const root = process.argv[2]
 if (!root) throw new Error('fixture root is required')
@@ -220,11 +221,13 @@ async function verifyLegacyArchiveColdStart(): Promise<void> {
   })
   assert.equal(await restoreConversationLedgerJsonlFromArchive(identity.sdkSessionId, root), true)
   assert.deepEqual(readTranscriptEntriesStrict(identity.sdkSessionId), archived)
+  const historyChecks = await verifyLocalPlanHistory(root)
   assert.equal(fetchCalls, 0)
   console.log(JSON.stringify({ status: 'passed', fetchCalls, checks: [
     'an independent cold process opens the legacy archive through the real task-store readiness gate',
     'legacy archive migration and transcript recovery preserve sealed events across processes',
-    'legacy read-only validation neither mutates schema nor accepts an empty Provider identity'
+    'legacy read-only validation neither mutates schema nor accepts an empty Provider identity',
+    ...historyChecks
   ] }))
 }
 

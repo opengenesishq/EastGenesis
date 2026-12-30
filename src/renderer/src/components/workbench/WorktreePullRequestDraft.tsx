@@ -1,3 +1,5 @@
+import { DisclosureSummary } from '../DisclosureSummary'
+import { EGButton, EGInput, EGTextarea } from '../../design-system'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { WorktreePullRequestResult } from '../../../../shared/types'
 import type { WorktreePullRequestDraft as Draft, WorktreePullRequestDraftPreparation } from '../../../../shared/worktree-pr-draft-types'
@@ -82,8 +84,8 @@ export default function WorktreePullRequestDraft({ sessionId, onClose, onResult 
     <header className="worktree-pr-draft-header">
       <div><h3>准备 PR/MR</h3><p>核对提交与差异，编辑标题和说明，然后推送并创建。</p></div>
       <div className="worktree-pr-draft-actions">
-        <button className="btn btn-ghost btn-sm" disabled={!idle} onClick={() => void load()}>刷新差异</button>
-        <button className="btn btn-ghost btn-sm" disabled={!idle} onClick={onClose}>收起</button>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={!idle} onClick={() => void load()}>刷新差异</EGButton>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={!idle} onClick={onClose}>收起</EGButton>
       </div>
     </header>
     {!idle && <p role="status">{busy === 'load' ? '正在读取本地提交…' : busy === 'save' ? '正在保存草稿…' : '正在处理原提交记录…'}</p>}
@@ -95,7 +97,7 @@ export default function WorktreePullRequestDraft({ sessionId, onClose, onResult 
         <div><dt>来源分支</dt><dd><code>{snapshot.binding.branch}</code> · <code>{snapshot.headSha.slice(0, 12)}</code></dd></div>
       </dl>
       <label className="worktree-pr-draft-field">目标分支
-        <input data-pr-draft-base value={baseBranch} list={branchList} disabled={!idle || locked} spellCheck={false}
+        <EGInput bare data-pr-draft-base value={baseBranch} list={branchList} disabled={!idle || locked} spellCheck={false}
           onChange={event => { setBaseBranch(event.target.value); edited.current = true }} />
         <datalist id={branchList}>{[...new Set(snapshot.branches.map(branch => branch.name))].map(branch => <option key={branch} value={branch} />)}</datalist>
       </label>
@@ -103,17 +105,17 @@ export default function WorktreePullRequestDraft({ sessionId, onClose, onResult 
       {baseChanged && <div className="notice notice-info">目标分支已改动，请先刷新差异再保存。</div>}
       {snapshot.baseUnavailable && <div className="notice notice-info">{snapshot.baseUnavailable}</div>}
       <label className="worktree-pr-draft-field">标题
-        <input data-pr-draft-title value={title} maxLength={256} disabled={!idle || locked} onChange={event => { setTitle(event.target.value); edited.current = true }} />
+        <EGInput bare data-pr-draft-title value={title} maxLength={256} disabled={!idle || locked} onChange={event => { setTitle(event.target.value); edited.current = true }} />
       </label>
       <label className="worktree-pr-draft-field">说明
-        <textarea data-pr-draft-body value={body} maxLength={200000} rows={8} disabled={!idle || locked}
+        <EGTextarea data-pr-draft-body value={body} maxLength={200000} rows={8} disabled={!idle || locked}
           onChange={event => { setBody(event.target.value); edited.current = true }} />
       </label>
-      <details className="worktree-pr-draft-detail" open><summary>本次 PR 的已提交内容 · {snapshot.commitCount} 个提交</summary>
+      <details className="worktree-pr-draft-detail" open><DisclosureSummary>本次 PR 的已提交内容 · {snapshot.commitCount} 个提交</DisclosureSummary>
         {snapshot.commits.length ? <ul>{snapshot.commits.map(commit => <li key={commit.sha}><code>{commit.sha.slice(0, 8)}</code> {commit.subject}</li>)}</ul> : <p>尚无可比较的提交。</p>}
         {snapshot.commitsTruncated && <p>仅显示最近 100 个提交。</p>}
       </details>
-      <details className="worktree-pr-draft-detail"><summary>文件与差异 · {snapshot.files.length}{snapshot.filesTruncated ? '+' : ''} 个文件</summary>
+      <details className="worktree-pr-draft-detail"><DisclosureSummary>文件与差异 · {snapshot.files.length}{snapshot.filesTruncated ? '+' : ''} 个文件</DisclosureSummary>
         <ul>{snapshot.files.map(file => <li key={file.path}><code>{file.path}</code> <span>{file.added === null ? '二进制' : `+${file.added} / −${file.removed}`}</span></li>)}</ul>
         {snapshot.diff ? <pre className="worktree-pr-draft-diff">{snapshot.diff}</pre> : <p>没有已提交文件差异。</p>}
         {(snapshot.diffTruncated || snapshot.filesTruncated) && <p>预览已截断；保存的差异摘要覆盖完整读取结果。</p>}
@@ -126,15 +128,15 @@ export default function WorktreePullRequestDraft({ sessionId, onClose, onResult 
         <b>{submissionLabels[status]}</b>
         {draft?.submission?.error && <p>{draft.submission.error}</p>}
         <code>{draft?.submission?.phase === 'pr' ? draft.submission.prOperationId : draft?.submission?.pushOperationId}</code>
-        {locked && <button className="btn btn-ghost btn-sm" onClick={openRecovery}>打开恢复记录</button>}
+        {locked && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={openRecovery}>打开恢复记录</EGButton>}
       </div>}
       {result?.ok && result.created && /^https?:\/\//i.test(result.url) && <p><a href={result.url} target="_blank" rel="noreferrer">打开已创建的 PR/MR</a></p>}
       {result?.ok && !result.created && <p>{result.message}</p>}
       <div className="worktree-pr-draft-actions">
-        <button className="btn btn-ghost" disabled={!idle || locked || !verified || baseChanged || !title.trim()}
-          onClick={() => void save()}>保存草稿{status === 'prepared' || status === 'pushed' ? '并停止原提交' : ''}</button>
-        <button className="btn btn-primary" disabled={!idle || !draft || (!readExisting && (!verified || !draftMatches || baseChanged || !canStart || status === 'failed'))}
-          onClick={() => void submit()}>{readExisting ? '核对原提交' : status === 'pushed' ? '继续创建 PR/MR' : '推送并创建 PR/MR'}</button>
+        <EGButton variant="ghost" className="btn btn-ghost" disabled={!idle || locked || !verified || baseChanged || !title.trim()}
+          onClick={() => void save()}>保存草稿{status === 'prepared' || status === 'pushed' ? '并停止原提交' : ''}</EGButton>
+        <EGButton variant="primary" className="btn btn-primary" disabled={!idle || !draft || (!readExisting && (!verified || !draftMatches || baseChanged || !canStart || status === 'failed'))}
+          onClick={() => void submit()}>{readExisting ? '核对原提交' : status === 'pushed' ? '继续创建 PR/MR' : '推送并创建 PR/MR'}</EGButton>
       </div>
     </>}
   </section>

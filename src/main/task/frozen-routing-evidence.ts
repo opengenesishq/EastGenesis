@@ -1,16 +1,19 @@
 import type { TaskRunRecord, TaskSnapshotRecord } from '../../shared/types'
+import type { WorkflowEventRecord } from '../../shared/workflow-types'
+import { hasOnlyLocalPlanningObjective } from './planning-objective-message'
 import type { WorkflowLedgerDatabase } from './workflow-ledger-db'
 import { FrozenRoutingPolicyError } from './frozen-routing-policy'
 import { readRuns } from './workflow-ledger-query'
 import { verifyModelAttemptLedger } from './model-attempt-store'
 
-export function assertFrozenRunUnstarted(db: WorkflowLedgerDatabase, run: TaskRunRecord, snapshots: TaskSnapshotRecord[], messageId: string): void {
+export function assertFrozenRunUnstarted(db: WorkflowLedgerDatabase, run: TaskRunRecord, snapshots: TaskSnapshotRecord[],
+  messageId: string, events: readonly WorkflowEventRecord[]): void {
   assertPristineRun(run)
   if (hasPhysicalEvidence(db, run.id)) alreadyStarted('This Run already has model or effect evidence.')
   for (const snapshot of snapshots) {
     if (!snapshot.run) alreadyStarted('Recovery snapshot has no Run.')
     assertPristineRun(snapshot.run)
-    assertPriorConversation(db, run, snapshot, messageId)
+    assertPriorConversation(db, run, snapshot, messageId, events)
   }
 }
 
@@ -35,7 +38,8 @@ function hasRow(db: WorkflowLedgerDatabase, sql: string, runId: string): boolean
   try { statement.bind([runId]); return statement.step() } finally { statement.free() }
 }
 
-function assertPriorConversation(db: WorkflowLedgerDatabase, run: TaskRunRecord, snapshot: TaskSnapshotRecord, messageId: string): void {
+function assertPriorConversation(db: WorkflowLedgerDatabase, run: TaskRunRecord, snapshot: TaskSnapshotRecord,
+  messageId: string, events: readonly WorkflowEventRecord[]): void {
   if (snapshot.replayCandidate || snapshot.execution.lastUserMessageId === messageId) alreadyStarted('A submitted user message cannot acquire a new policy.')
   const hasSubmittedUserMessage = snapshot.transcript.some(({ event }) => event.kind === 'user-message')
   if (snapshot.transcript.some(({ event }) => event.kind === 'user-message' && event.messageId === messageId)) {
@@ -45,6 +49,7 @@ function assertPriorConversation(db: WorkflowLedgerDatabase, run: TaskRunRecord,
   // events. Those events do not establish a prior conversation and must not
   // force a completed predecessor before the first canonical user message.
   if (!hasSubmittedUserMessage && snapshot.execution.lastUserMessageId === undefined) return
+  if (hasOnlyLocalPlanningObjective(snapshot, events)) return
   const end = Math.max(snapshot.execution.lastSeq, ...snapshot.transcript.map((entry) => entry.seq))
   if (end === 0 && snapshot.eventCount === 0 && snapshot.transcript.length === 0) return
   // A timestamp/renderer cursor is not proof: only a completed canonical prior Run

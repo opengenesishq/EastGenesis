@@ -1,5 +1,6 @@
+import { DisclosureSummary } from './DisclosureSummary'
+import { EGButton } from '../design-system'
 import type {
-  AgentEvent,
   EffectRecord,
   TaskDagFinalizationResolution,
   TaskDagFinalizationView,
@@ -10,7 +11,12 @@ import {
   TaskDagFinalizationRecoveryPanel
 } from './TaskDagFinalizationRecoveryPanel'
 
+import {
+  effectStatus, generationLabel, ledgerEventLabel, recoveryTime, shortId, snapshotReason, snapshotStatus
+} from './task-recovery-labels'
+
 interface TaskRecoveryItemProps {
+  zh: boolean
   snapshot: TaskSnapshotRecord
   modelAttemptBlocked?: boolean
   busyId: string | null
@@ -43,6 +49,7 @@ export function isTaskSnapshotRecoverable(
 }
 
 export function TaskRecoveryItem({
+  zh,
   snapshot,
   modelAttemptBlocked = false,
   busyId,
@@ -60,13 +67,14 @@ export function TaskRecoveryItem({
     <div className="task-recovery-row">
       <div className="task-recovery-main">
         <div className="task-recovery-title">{snapshot.title}</div>
-        <div className="task-recovery-meta">{snapshotSubtitle(snapshot)}</div>
-        {replay && <div className="task-recovery-meta">续跑: {replay}</div>}
-        <div className="task-recovery-meta">{snapshot.reason} · {formatTime(snapshot.updatedAt)}</div>
-        <RecoveryBoundary snapshot={snapshot} />
-        <RecoveryTimeline snapshot={snapshot} />
+        <div className="task-recovery-meta">{snapshotSubtitle(snapshot, zh)}</div>
+        {replay && <div className="task-recovery-meta">{zh ? '待续内容' : 'Draft to resume'} · {replay}</div>}
+        <div className="task-recovery-meta">{snapshotReason(snapshot.reason, zh)} · {recoveryTime(snapshot.updatedAt, zh)}</div>
+        <RecoveryBoundary snapshot={snapshot} zh={zh} />
+        <RecoveryTimeline snapshot={snapshot} zh={zh} />
         {unresolvedEffects.length > 0 && (
           <EffectRecoveryPanel
+            zh={zh}
             snapshot={snapshot}
             effects={unresolvedEffects}
             disabled={disabled}
@@ -75,6 +83,7 @@ export function TaskRecoveryItem({
         )}
         {finalization && (
           <TaskDagFinalizationRecoveryPanel
+            zh={zh}
             finalization={finalization}
             disabled={disabled}
             onResolve={onResolveFinalization}
@@ -82,8 +91,7 @@ export function TaskRecoveryItem({
         )}
       </div>
       <div className="task-recovery-actions">
-        <button
-          className="btn btn-primary btn-sm"
+        <EGButton variant="approve" size="sm"
           disabled={
             disabled ||
             modelAttemptBlocked ||
@@ -93,23 +101,22 @@ export function TaskRecoveryItem({
           }
           onClick={() => void onRecover(snapshot)}
         >
-          {recoveryActionLabel(busyId, snapshot, unresolvedEffects, modelAttemptBlocked)}
-        </button>
-        <button
-          className="btn btn-ghost btn-sm"
+          {recoveryActionLabel(busyId, snapshot, unresolvedEffects, modelAttemptBlocked, zh)}
+        </EGButton>
+        <EGButton variant="danger" size="sm"
           disabled={
             disabled || modelAttemptBlocked || unresolvedEffects.length > 0 || Boolean(finalization)
           }
           onClick={() => void onRemove(snapshot)}
         >
-          删除
-        </button>
+          {zh ? '删除' : 'Delete'}
+        </EGButton>
       </div>
     </div>
   )
 }
 
-function RecoveryBoundary({ snapshot }: { snapshot: TaskSnapshotRecord }): React.JSX.Element {
+function RecoveryBoundary({ snapshot, zh }: { snapshot: TaskSnapshotRecord; zh: boolean }): React.JSX.Element {
   const effects = snapshot.run?.effects ?? []
   const confirmed = effects.filter((effect) => effect.status === 'confirmed').length
   const pending = effects.filter((effect) =>
@@ -119,47 +126,47 @@ function RecoveryBoundary({ snapshot }: { snapshot: TaskSnapshotRecord }): React
   const context = snapshot.meta.responsesContext
   const ledger = snapshot.conversationLedger
   return (
-    <div className="task-recovery-boundary" aria-label="恢复边界">
-      <div className="task-recovery-section-heading">恢复边界</div>
+    <div className="task-recovery-boundary" aria-label={zh ? '恢复边界' : 'Recovery details'}>
+      <div className="task-recovery-section-heading">{zh ? '恢复边界' : 'Recovery details'}</div>
       <div className="task-recovery-boundary-grid">
-        <span>本地转录</span>
-        <strong>{snapshot.transcript.length} 条 · seq {snapshot.execution.lastSeq}</strong>
-        <span>账本完整性</span>
+        <span>{zh ? '本地转录' : 'Local transcript'}</span>
+        <strong>{snapshot.transcript.length} {zh ? '条 · 序号' : 'events · seq'} {snapshot.execution.lastSeq}</strong>
+        <span>{zh ? '账本完整性' : 'Ledger integrity'}</span>
         <strong>
           {!ledger
-            ? '旧快照 · 恢复时重新校验'
+            ? (zh ? '旧快照 · 恢复时重新校验' : 'Older snapshot · verify on recovery')
             : ledger.valid
-              ? `${ledger.mode === 'sealed' ? '已封链' : ledger.mode === 'legacy' ? 'legacy' : '空账本'}${ledger.headDigest ? ` · ${shortId(ledger.headDigest)}` : ''}`
-              : `校验失败 · ${ledger.error ?? '未知错误'}`}
+              ? `${ledger.mode === 'sealed' ? (zh ? '已封链' : 'Sealed') : ledger.mode === 'legacy' ? (zh ? '旧版' : 'Legacy') : (zh ? '空账本' : 'Empty')}${ledger.headDigest ? ` · ${shortId(ledger.headDigest)}` : ''}`
+              : [zh ? '校验失败' : 'Verification failed', ledger.error ?? (zh ? '未知错误' : 'Unknown error')].join(' · ')}
         </strong>
-        <span>服务端上下文</span>
+        <span>{zh ? '服务端上下文' : 'Server context'}</span>
         <strong>
           {context
-            ? `${context.providerId} / ${context.model} · 第 ${context.generation} 代`
-            : '无可安全复用的服务端游标'}
+            ? `${context.providerId} / ${context.model} · ${generationLabel(context.generation, zh)}`
+            : (zh ? '无可安全复用的服务端游标' : 'No safe server cursor to reuse')}
         </strong>
-        <span>Checkpoint</span>
-        <strong>{checkpoint ? shortId(checkpoint) : '无'}</strong>
-        <span>外部效果</span>
-        <strong>{confirmed} 已确认 · {pending} 待收敛</strong>
+        <span>{zh ? '检查点' : 'Checkpoint'}</span>
+        <strong>{checkpoint ? shortId(checkpoint) : (zh ? '无' : 'None')}</strong>
+        <span>{zh ? '外部效果' : 'External actions'}</span>
+        <strong>{confirmed} {zh ? '已确认' : 'confirmed'} · {pending} {zh ? '待核对' : 'pending'}</strong>
       </div>
       {effects.length > 0 && (
         <details className="task-recovery-effect-ledger">
-          <summary>Effect 账本 ({effects.length})</summary>
+          <DisclosureSummary>{zh ? '外部操作记录' : 'Action ledger'} ({effects.length})</DisclosureSummary>
           <ul>
             {effects.slice(-8).map((effect) => {
               const evidence = effect.evidence[effect.evidence.length - 1]
               return (
                 <li key={effect.id}>
-                  <strong>{effect.toolName} · {effect.status}</strong>
+                  <strong>{effect.toolName} · {effectStatus(effect.status, zh)}</strong>
                   <span>
-                    第 {effect.generation} 代
-                    {effect.lease ? ` · lease ${shortId(effect.lease.id)} / fence ${effect.lease.fencingToken}` : ' · 无活动 lease'}
+                    {generationLabel(effect.generation, zh)}
+                    {effect.lease ? ` · ${zh ? '租约' : 'lease'} ${shortId(effect.lease.id)} / ${zh ? '序号' : 'fence'} ${effect.lease.fencingToken}` : (zh ? ' · 无活动租约' : ' · No active lease')}
                   </span>
                   <span>
                     {evidence
-                      ? `evidence ${evidence.kind} · ${shortId(evidence.digest)}`
-                      : '无 evidence'}
+                      ? `${zh ? '凭据' : 'Evidence'} ${evidence.kind} · ${shortId(evidence.digest)}`
+                      : (zh ? '无执行凭据' : 'No evidence')}
                   </span>
                 </li>
               )
@@ -171,25 +178,25 @@ function RecoveryBoundary({ snapshot }: { snapshot: TaskSnapshotRecord }): React
   )
 }
 
-function RecoveryTimeline({ snapshot }: { snapshot: TaskSnapshotRecord }): React.JSX.Element | null {
+function RecoveryTimeline({ snapshot, zh }: { snapshot: TaskSnapshotRecord; zh: boolean }): React.JSX.Element | null {
   const entries = snapshot.transcript
-    .filter((entry) => ledgerEventLabel(entry.event) !== null)
+    .filter((entry) => ledgerEventLabel(entry.event, zh) !== null)
     .slice(-10)
   if (entries.length === 0) return null
   return (
     <details className="task-recovery-timeline">
-      <summary>最近事件 ({entries.length})</summary>
+      <DisclosureSummary>{zh ? '最近事件' : 'Recent events'} ({entries.length})</DisclosureSummary>
       <ol>
         {entries.map((entry) => (
           <li key={entry.eventId ?? `${entry.seq}-${entry.event.kind}`}>
             <div className="task-recovery-timeline-head">
-              <strong>{ledgerEventLabel(entry.event)}</strong>
-              <span>seq {entry.seq} · {formatTime(entry.occurredAt ?? snapshot.updatedAt)}</span>
+              <strong>{ledgerEventLabel(entry.event, zh)}</strong>
+              <span>{zh ? '序号' : 'seq'} {entry.seq} · {recoveryTime(entry.occurredAt ?? snapshot.updatedAt, zh)}</span>
             </div>
             {(entry.causationId || entry.correlationId) && (
               <div className="task-recovery-event-links">
-                {entry.causationId && <span title={entry.causationId}>原因 {shortId(entry.causationId)}</span>}
-                {entry.correlationId && <span title={entry.correlationId}>链路 {shortId(entry.correlationId)}</span>}
+                {entry.causationId && <span title={entry.causationId}>{zh ? '原因' : 'Cause'} {shortId(entry.causationId)}</span>}
+                {entry.correlationId && <span title={entry.correlationId}>{zh ? '链路' : 'Trace'} {shortId(entry.correlationId)}</span>}
               </div>
             )}
           </li>
@@ -199,56 +206,14 @@ function RecoveryTimeline({ snapshot }: { snapshot: TaskSnapshotRecord }): React
   )
 }
 
-function ledgerEventLabel(event: AgentEvent): string | null {
-  const routingLabel = routingLedgerEventLabel(event)
-  if (routingLabel) return routingLabel
-  switch (event.kind) {
-    case 'init': return `执行器恢复 · ${event.model || '默认模型'}`
-    case 'status': return `状态 · ${event.status}${event.error ? ' · 错误' : ''}`
-    case 'meta': return event.meta.responsesContext
-      ? `服务端上下文 · 第 ${event.meta.responsesContext.generation} 代`
-      : '会话元数据更新'
-    case 'user-message': return '用户消息'
-    case 'assistant-message': return event.blocks.some((block) => block.type === 'tool_use')
-      ? '模型请求工具' : '模型回复'
-    case 'tool-start': return `工具开始 · ${event.name}`
-    case 'tool-result': return `工具${event.isError ? '失败' : '完成'} · ${shortId(event.toolUseId)}`
-    case 'permission-request': return `等待审批 · ${event.request.toolName}`
-    case 'permission-resolved': return `审批${event.behavior === 'allow' ? '允许' : '拒绝'}`
-    case 'turn-result': return event.isError ? '本轮失败' : '本轮完成'
-    case 'checkpoint': return `Checkpoint · ${shortId(event.messageId)}`
-    case 'checkpoint-restore': return `恢复 Checkpoint · ${shortId(event.messageId)}`
-    case 'hook-event': return event.event === 'context-compressed' ? '上下文压缩边界' : `运行事件 · ${event.event}`
-    case 'subagent-result': return `子任务${event.status === 'done' ? '完成' : '失败'}`
-    case 'task-dag-update': return 'DAG 状态更新'
-    case 'text-delta':
-    case 'thinking-delta': return null
-    default: return null
-  }
-}
-
-function routingLedgerEventLabel(event: AgentEvent): string | undefined {
-  switch (event.kind) {
-    case 'routing': return `路由 · ${event.providerName ?? event.providerId} / ${event.model}`
-    case 'failover': return `Provider 切换 · ${event.fromName} → ${event.toName}`
-    case 'provider-key-failover': return `Key 切换 · ${event.fromKeyLabel} → ${event.toKeyLabel}`
-    case 'provider-model-failover': return `模型切换 · ${event.fromModel} → ${event.toModel}`
-    case 'provider-protocol-failover': return `协议降级 · Responses → Chat Completions`
-    case 'provider-recovery-exhausted': return `等待人工接管 · ${event.providerName} / ${event.model}`
-    default: return undefined
-  }
-}
-
-function shortId(value: string): string {
-  return value.length > 12 ? `${value.slice(0, 8)}...` : value
-}
-
 function EffectRecoveryPanel({
+  zh,
   snapshot,
   effects,
   disabled,
   onResolve
 }: {
+  zh: boolean
   snapshot: TaskSnapshotRecord
   effects: EffectRecord[]
   disabled: boolean
@@ -256,29 +221,27 @@ function EffectRecoveryPanel({
 }): React.JSX.Element {
   return (
     <div className="task-recovery-effects">
-      <div className="task-recovery-effect-heading">等待外部状态对账 ({effects.length})</div>
+      <div className="task-recovery-effect-heading">{zh ? '等待核对外部操作' : 'External actions to review'} ({effects.length})</div>
       {effects.map((effect) => (
         <div key={effect.id} className="task-recovery-effect-row">
           <div className="task-recovery-effect-copy">
             <strong>{effect.toolName}</strong>
-            <span>{effectTargetLabel(effect)}</span>
-            <small>{effect.error || '自动查询无法得到唯一结论，已禁止重放。'}</small>
+            <span>{effectTargetLabel(effect, zh)}</span>
+            <small>{effect.error || (zh ? '自动查询无法得到唯一结论，已禁止重放。' : 'The outcome is uncertain. Automatic replay is blocked.')}</small>
           </div>
           <div className="task-recovery-effect-actions">
-            <button
-              className="btn btn-ghost btn-sm"
+            <EGButton variant="ghost" size="sm"
               disabled={disabled}
               onClick={() => void onResolve(snapshot, effect, 'confirmed_applied')}
             >
-              确认已执行
-            </button>
-            <button
-              className="btn btn-ghost btn-sm"
+              {zh ? '确认已执行' : 'Confirm applied'}
+            </EGButton>
+            <EGButton variant="ghost" size="sm"
               disabled={disabled}
               onClick={() => void onResolve(snapshot, effect, 'confirmed_not_applied')}
             >
-              确认未执行
-            </button>
+              {zh ? '确认未执行' : 'Confirm not applied'}
+            </EGButton>
           </div>
         </div>
       ))}
@@ -286,20 +249,12 @@ function EffectRecoveryPanel({
   )
 }
 
-function formatTime(value: number): string {
-  try {
-    return new Date(value).toLocaleString()
-  } catch {
-    return String(value)
-  }
-}
-
-function snapshotSubtitle(snapshot: TaskSnapshotRecord): string {
+function snapshotSubtitle(snapshot: TaskSnapshotRecord, zh: boolean): string {
   const bits = [
     snapshot.projectPath,
-    snapshot.run?.operation ? '交互操作' : snapshot.execution.status,
-    `${snapshot.transcript.length} 条记录`,
-    `seq ${snapshot.execution.lastSeq}`
+    snapshot.run?.operation ? (zh ? '交互操作' : 'Interactive action') : snapshotStatus(snapshot.execution.status, zh),
+    `${snapshot.transcript.length} ${zh ? '条记录' : 'entries'}`,
+    `${zh ? '序号' : 'seq'} ${snapshot.execution.lastSeq}`
   ]
   return bits.filter(Boolean).join(' · ')
 }
@@ -310,31 +265,32 @@ function replaySummary(snapshot: TaskSnapshotRecord): string | null {
   return text.length > 96 ? `${text.slice(0, 95)}...` : text
 }
 
-function effectTargetLabel(effect: EffectRecord): string {
+function effectTargetLabel(effect: EffectRecord, zh: boolean): string {
   if (effect.target.kind === 'file_content') return effect.target.relativePath
   if (effect.target.kind === 'git_commit') return `${effect.target.branch} @ ${effect.target.preHead.slice(0, 8)}`
   if (effect.target.kind === 'git_merge') return `${effect.target.destinationRef} <- ${effect.target.sourceRef}`
   if (effect.target.kind === 'git_push') return `${effect.target.remote}/${effect.target.branch}`
   if (effect.target.kind === 'worktree_patch_apply') {
-    return `${effect.target.changedPaths.length} files · ${effect.target.patchSha256.slice(0, 12)}`
+    return `${effect.target.changedPaths.length} ${zh ? '个文件' : 'files'} · ${effect.target.patchSha256.slice(0, 12)}`
   }
   if (effect.target.kind === 'code_forge_patch') {
-    return `${effect.target.changedPaths.length} files · artifact ${effect.target.patchSha256.slice(0, 12)}`
+    return `${effect.target.changedPaths.length} ${zh ? '个文件' : 'files'} · ${zh ? '产物' : 'artifact'} ${effect.target.patchSha256.slice(0, 12)}`
   }
   if (effect.target.kind === 'pull_request_create') {
     return `${effect.target.projectPath}: ${effect.target.sourceBranch} -> ${effect.target.baseBranch}`
   }
-  return '无自动查询器'
+  return zh ? '无法自动核对' : 'No automatic check available'
 }
 
 function recoveryActionLabel(
   busyId: string | null,
   snapshot: TaskSnapshotRecord,
   unresolvedEffects: EffectRecord[],
-  modelAttemptBlocked: boolean
+  modelAttemptBlocked: boolean,
+  zh: boolean
 ): string {
-  if (busyId === snapshot.id) return '恢复中'
-  if (modelAttemptBlocked) return '等待模型请求处置'
-  if (unresolvedEffects.length > 0) return '等待对账'
-  return snapshot.run?.operation !== undefined ? '仅支持对账' : '恢复'
+  if (busyId === snapshot.id) return zh ? '恢复中' : 'Restoring'
+  if (modelAttemptBlocked) return zh ? '等待模型请求处置' : 'Review model request first'
+  if (unresolvedEffects.length > 0) return zh ? '等待对账' : 'Review required'
+  return snapshot.run?.operation !== undefined ? (zh ? '仅支持对账' : 'Review only') : (zh ? '恢复' : 'Restore')
 }

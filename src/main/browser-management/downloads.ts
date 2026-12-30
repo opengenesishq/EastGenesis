@@ -1,6 +1,6 @@
 import type { BrowserWindow, DownloadItem, Event, WebContents } from 'electron'
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync, rmSync, statSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { BrowserDownloadRecord } from '../../shared/browser-preferences-types'
 import type { BrowserTabTarget } from '../../shared/browser-tab-types'
@@ -68,8 +68,8 @@ export class BrowserDownloads {
     })
     item.once('done', (_event, state) => { this.finish(active, state) })
     const preferences = this.store.getPreferences().preferences
-    const suggested = join(preferences.downloadDirectory, filename)
-    if (preferences.askDownloadLocation) {
+    if (preferences.askDownloadLocation || !preferences.downloadDirectory) {
+      const suggested = preferences.downloadDirectory ? join(preferences.downloadDirectory, filename) : filename
       void this.host.chooseFile(tab.owner, suggested).then(destination => {
         if (active.ending) return
         if (!destination) { this.cancel(active, 'cancelled'); return }
@@ -81,6 +81,7 @@ export class BrowserDownloads {
   private resume(active: ActiveDownload, rawDestination: string): void {
     try {
       if (active.ending || !this.allowed(active.tab, active.urls) || !active.tab.isCurrent(active.target, false)) throw new Error('下载归属或站点规则已变化。')
+      if (!isAbsolute(rawDestination)) throw new Error('下载位置必须是绝对路径。')
       const directory = realpathSync(dirname(rawDestination)), info = statSync(directory)
       if (!info.isDirectory()) throw new Error('下载位置不可用。')
       const destination = join(directory, basename(rawDestination))

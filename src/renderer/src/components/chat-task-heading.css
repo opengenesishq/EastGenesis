@@ -1,0 +1,51 @@
+/* The main window and a detached task reserve different amounts of space
+   for window controls. Measure the actual header, excluding those controls. */
+.chat-header { container: chat-bar / inline-size; }
+/* Keep the 44px host height with a 24px target and a 16px status line. */
+:is(#desktop-task-header, .task-window-main) header.chat-header { padding-block: 2px; }
+@media (pointer: coarse) {
+  /* The 44px menu button fills the row. Keep both lines of the title available. */
+  :is(#desktop-task-header, .task-window-main) header.chat-header { padding-block: 0; }
+}
+@media (pointer: coarse) and (width < 336px) {
+  /* At 320px four 44px targets and Sources leave 116px for the task. */
+  .desktop-view-header:has(.chat-header) { gap: 0; padding-inline: 0; }
+  #desktop-task-header header.chat-header { gap: 0; }
+  #desktop-task-header .chat-heading .workbench-task-status { gap: var(--eg-s1); }
+  .desktop-view-header #workbench-layout-controls-slot .workbench-layout-controls { gap: 0; }
+}
+.chat-heading .chat-title.eg-btn {
+  min-width: min(100%, var(--eg-h-sm));
+  max-width: 100%;
+  padding-inline: 0;
+  font-size: var(--eg-fs-base);
+}
+.task-window-main .chat-heading .chat-title { font-size: var(--eg-fs-base); }
+.task-window-main .chat-heading .workbench-task-status { font-size: var(--eg-fs-sm); }
+.task-window-main .chat-heading .workbench-task-status .status-dot { width: var(--eg-s2); height: var(--eg-s2); }
+.chat-heading .chat-title.eg-btn:focus-visible {
+  outline: var(--eg-row-focus);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.chat-full-title { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.chat-full-title:focus-visible { outline: var(--eg-row-focus); }
+.chat-heading .status-dot.status-approval { background: var(--eg-warning-text); }
+.modern-workbench.workbench-split .chat-heading .workbench-task-status > span:last-child { display: inline; }
+.chat-header [data-task-sources-launcher] > .eg-btn__icon { display: none; }
+
+@container chat-bar (width < 360px) {
+  :is(#desktop-task-header, .task-window-main) .chat-heading .workbench-task-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .chat-heading .chat-title.eg-btn { height: 24px; }
+  .chat-heading .workbench-task-status { line-height: var(--eg-fs-sub); }
+}
+
+@container chat-bar (width < 240px) {
+  .chat-header [data-task-sources-launcher] { width: var(--eg-h-sm); padding-inline: 0; }
+  .chat-header [data-task-sources-launcher] > .eg-btn__icon { display: inline-flex; }
+  .chat-header [data-task-sources-launcher] > .eg-btn__label { display: none; }
+}

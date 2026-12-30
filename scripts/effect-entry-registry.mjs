@@ -80,7 +80,7 @@ const queryable = (effectTargets, owner) => contract(
 const readOnlyToolNames = [
   'browser_automation_status', 'browser_screenshot', 'browser_wait_for', 'china_notify',
   'draft_skill', 'find_file', 'genesis_orchestrate', 'get_dependencies', 'git_diff',
-  'git_status', 'gitee_prepare', 'gui_list_windows', 'gui_screenshot', 'list_dir',
+  'git_status', 'gitee_prepare', 'gui_list_windows', 'gui_point', 'gui_screenshot', 'list_dir',
   'list_skills', 'load_skill', 'memory_search', 'read_file', 'route_model', 'run_skill',
   'search_code', 'search_symbol', 'task_decompose', 'view',
   'inspect_media', 'inspect_office_artifact', 'plan_office_revision'
@@ -98,12 +98,22 @@ const durableToolNames = [
 ]
 
 const readOnlyIpcChannels = [
+  'activity:list', 'activity:record', 'activity:resolve', 'browser-management:downloads',
+  'browser-management:history', 'browser-management:preferences', 'browser-management:site',
+  'browser-tabs:list', 'environment:runtimes', 'feedback:appInfo', 'feedback:preview', 'local-dev-server:get',
+  'local-sites:list', 'local-sites:resolve', 'mcp-oauth:get', 'memory:legacyPreview', 'memory:preferencesRead',
+  'memory:retentionPreview', 'memory:retentionRead', 'migration-subscriptions:list', 'migration-subscriptions:preview',
+  'migration:history', 'migration:rollback-preview', 'plugin-catalog:list', 'preparationPermission:get',
+  'routine-inbox:list', 'routine-inbox:read', 'routine-inbox:resolve', 'sessionInputs:list',
+  'side-chat:get', 'side-chat:list', 'sites:local-preview-get', 'task-sources:list', 'task-sources:read',
+  'task-window:state', 'taskBudget:get', 'taskExecutionAuthority:get', 'temporary-task:files', 'temporary-task:state',
+  'workspace-behavior:editors', 'worktrees:handoff-state', 'wsl:inspect', 'wsl:validate-directory',
   'assistantSearch:getAttempt', 'attachments:ocr', 'browser:listAnnotations', 'browser:observe', 'dialog:pickDirectory',
   'dataRetention:evaluatePurge', 'dataRetention:get', 'dataRetention:pending',
   'engines:list', 'files:intelligence',
-  'git:status', 'history:list', 'learning:list',
+  'git:status', 'history:list', 'history:offlineRecord', 'learning:list',
   'memory:layeredExport', 'memory:layeredList', 'memory:layeredSearch', 'memory:read',
-  'migration:scan', 'modelAttempts:listReconciliations', 'notificationConnectors:list',
+  'migration:scan', 'modelAttempts:listReconciliations', 'taskCharges:list', 'taskCharges:month', 'notificationConnectors:list',
   'plugins:authorize', 'plugins:reveal', 'plugins:scan', 'preview:listAnnotations', 'projectContext:read',
   'projectContext:template', 'projects:list', 'providers:fetchModels', 'providers:health',
   'permissions:grants:list',
@@ -114,7 +124,7 @@ const readOnlyIpcChannels = [
   'quickbar:getState', 'quickbar:getWindowContext', 'quickbar:pickFiles',
   'quickbar:readClipboard', 'routines:list', 'routines:listRuns', 'routines:listTemplates',
   'sessions:list', 'sessions:outboundContextPreview', 'sessions:pendingPermissions',
-  'sessions:suggestFiles', 'sessions:transcript',
+  'sessions:suggestFiles', 'sessions:transcript', 'sessions:revisionDraft', 'sessions:reviewSources',
   'settings-domain:get', 'settings-domain:routing:get', 'settings-domain:routing:preview', 'startSuggestions:get',
   'taskSnapshots:list', 'taskSnapshots:effectRecovery', 'terminals:list', 'transcripts:search', 'workflowLedger:diagnose',
   'workflowLedger:export', 'workflowLedger:list', 'workflowLedger:listArtifactEdges',
@@ -137,7 +147,7 @@ const durableIpcChannels = [
   'learning:approve', 'learning:delete', 'learning:reject', 'learning:revoke',
   'learning:rollback', 'memory:accept', 'memory:delete', 'memory:layeredArchive',
   'memory:layeredDelete', 'memory:layeredUpdate', 'memory:propose',
-  'modelAttempts:resolveReconciliation',
+  'modelAttempts:resolveReconciliation', 'taskCharges:confirm',
   'notificationConnectors:create', 'notificationConnectors:delete',
   'notificationConnectors:setDefault', 'plugins:approve', 'preview:prepare', 'preview:prepareVisual',
   'preview:saveAnnotation', 'projectContext:write', 'projects:delete', 'projects:update',
@@ -146,7 +156,7 @@ const durableIpcChannels = [
   'providers:delete', 'providers:update',
   'routines:create', 'routines:delete',
   'routines:markRun', 'routines:reviewRun', 'routines:update', 'sessions:close',
-  'sessions:create', 'sessions:rename', 'sessions:setModel', 'sessions:setRoutingControl', 'sessions:setPermissionMode',
+  'sessions:create', 'sessions:flushDraftStorage', 'sessions:rename', 'sessions:setModel', 'sessions:setRoutingControl', 'sessions:setPermissionMode',
   'settings-domain:routing:save', 'settings-domain:update', 'supervisor:invoke', 'taskSnapshots:delete', 'taskSnapshots:recover',
   'taskSnapshots:resolveDagFinalization', 'taskSnapshots:resolveEffect', 'taskSnapshots:recheckEffect',
   'workflowLedger:createArtifact', 'workflowLedger:createArtifactAcceptance', 'workflowLedger:createArtifactEdge',
@@ -159,6 +169,26 @@ const durableIpcChannels = [
 ]
 
 const opaqueIpcChannels = [
+  // For uncertain outcomes there is no general automatic retry contract.
+  'activity:mark', 'assistantSearch:authorize', 'assistantSearch:cancel', 'browser:open-workspace',
+  'browser-management:clear-history', 'browser-management:download-control', 'browser-management:save',
+  'browser-management:site-rule', 'browser-tabs:close', 'browser-tabs:create',
+  'history:archiveProject', 'knowledge:ask', 'knowledge:clear', 'knowledge:store',
+  'local-dev-server:start', 'local-dev-server:stop', 'local-sites:register', 'local-sites:preview',
+  'mcp-oauth:connect', 'mcp-oauth:disconnect', 'mcp-oauth:cancel', 'mcp-oauth:prepare',
+  'memory:legacyImport', 'memory:preferencesUpdate', 'memory:retentionSave',
+  'migration-subscriptions:apply', 'migration-subscriptions:check', 'migration-subscriptions:enabled',
+  'migration-subscriptions:subscribe', 'plugin-catalog:add-source', 'plugin-catalog:enable-source',
+  'plugin-catalog:cancel', 'plugin-catalog:install', 'plugin-catalog:prepare', 'plugin-catalog:reconcile',
+  'plugin-catalog:refresh', 'plugin-catalog:remove-source', 'pr-workspace:inspect', 'pr-workspace:list',
+  'pr-workspace:read', 'pr-workspace:prepare-review-draft', 'preparationPermission:grant', 'preparationPermission:revoke',
+  'routine-inbox:mark', 'session-goal-mode:clear', 'sessionInputs:apply', 'sessionInputs:cancel',
+  'sessionInputs:queue', 'side-chat:adopt', 'side-chat:close', 'side-chat:create', 'side-chat:interrupt',
+  'side-chat:send', 'sites:local-preview-start', 'sites:local-preview-stop', 'task-sources:url',
+  'taskExecutionAuthority:grant', 'taskExecutionAuthority:revoke', 'temporary-task:clean',
+  'temporary-task:end', 'temporary-task:finish', 'temporary-task:open', 'terminals:start-workspace',
+  'updater:check', 'updater:download', 'workspace-behavior:open-editor', 'worktree-pr-draft:prepare',
+  'worktree-pr-draft:save',
   'assistantSearch:search', 'attachments:copyDocument', 'browser:back', 'browser:close', 'browser:forward',
   'browser:navigate', 'browser:open',
   'browser:pickElement', 'browser:reload', 'migration:import', 'plugins:installLocal', 'plugins:probeMcp',
@@ -176,12 +206,15 @@ const opaqueIpcChannels = [
 ]
 
 const ephemeralIpcChannels = [
+  'browser-tabs:select', 'browser-tabs:visible', 'desktop-shortcuts:capture', 'task-window:open',
+  'task-window:pin', 'task-window:show-main',
   'browser:bounds',
   'permissions:grants:revoke',
   'quickbar:setVisible', 'terminals:resize'
 ]
 const directUserIpcChannels = [
-  'dataRetention:saveExport', 'workflowLedger:exportArtifact',
+  'browser-management:directory', 'feedback:export', 'workspace-behavior:choose-editor',
+  'dataRetention:saveExport', 'sessions:saveDraftCopy', 'workflowLedger:exportArtifact',
   'workflowLedger:exportArtifactManifest', 'workflowLedger:exportDeliveryIdentityBackup',
   'workflowLedger:exportDeliveryIdentityTrustBundle', 'workflowLedger:exportProjectDeliveryManifest',
   'workflowLedger:exportProjectDeliveryPackage', 'workflowLedger:importDeliveryIdentityTrustBundle',
@@ -214,6 +247,7 @@ const durableDigitalWorkerActions = [
 ]
 
 const readOnlyProjectWorkspaceActions = [
+  'institutions:context', 'institutions:preview',
   'authorization:get', 'collaborationInbox:list', 'comments:list', 'comments:listProject',
   'get', 'knowledge:preview', 'goals:get', 'goals:list', 'invitations:list', 'list',
   'members:get', 'members:list', 'sharedApprovals:get', 'sharedApprovals:list',
@@ -244,6 +278,10 @@ const durableSupervisorActions = [
 ]
 
 const readOnlyAppFeatureActions = [
+  'desktop-assist/list', 'desktop-assist/observe',
+  'studio-result/check_files', 'studio-result/rerun_preview', 'voice-input/prepare', 'provider-profile/native-preview',
+  'project-test/discover', 'project-test/activity', 'project-debug/discover', 'project-debug/get-state',
+  'project-refactor/preview-rename', 'project-refactor/recovery',
   'office-revision/inspect', 'office-revision/plan',
   'session-query/discover',
   'provider-profile/backups', 'provider-profile/backup-preview', 'provider-profile/native-backups',
@@ -257,6 +295,7 @@ const readOnlyAppFeatureActions = [
   'studio-result/audit', 'studio-result/get', 'task-plan/get'
 ]
 const durableAppFeatureActions = [
+  'task-plan/compile-mission',
   'provider-profile/export', 'provider-profile/native-codex-apply',
   'provider-profile/native-rollback',
   'provider-profile-sync/choose-directory', 'provider-profile-sync/disconnect',
@@ -273,7 +312,12 @@ const queryableAppFeatureActions = [
   'provider-profile-sync/s3-publish', 'provider-profile-sync/s3-apply',
   'provider-profile-sync/s3-history-apply'
 ]
-const opaqueAppFeatureActions = ['provider-profile-sync/webdav-test', 'provider-profile-sync/s3-test']
+const opaqueAppFeatureActions = [
+  'provider-profile-sync/webdav-test', 'provider-profile-sync/s3-test', 'provider-profile/native-apply',
+  'project-debug/launch', 'project-debug/control', 'project-debug/select-frame', 'project-debug/expand-variable',
+  'project-refactor/apply', 'project-refactor/rollback', 'project-refactor/dismiss-recovery',
+  'project-test/run', 'project-test/cancel', 'voice-input/cancel', 'voice-input/permission'
+]
 const readOnlyMediaActions = ['continuity:check', 'ffmpeg:get', 'get', 'job:reconcile', 'provider:list']
 const durableMediaActions = [
   'asset:adopt', 'asset:bind', 'asset:egress', 'asset:import', 'asset:purge',
@@ -285,7 +329,19 @@ const durableMediaActions = [
 ]
 const queryableMediaActions = ['job:advance', 'job:cancel', 'job:submit']
 
-export const EFFECT_ENTRY_REGISTRY = [
+const knownContracts = [
+  ...entries(tools(['browser_debug_snapshot', 'browser_read']), readOnlyTool),
+  ...entries(tools(['browser_debug_evaluate', 'web_search']), opaqueTool),
+  ...entries(ipc(['worktrees:handoff']), queryable(['workspace_handoff'], 'src/main/workspace-handoff.ts')),
+  ...entries(actions('projectWorkspace:invoke', ['goalTask:prepare', 'goalTask:start', 'institutions:apply']), opaqueIpc),
+  ...entries(actions('appFeatures:invoke', ['desktop-assist/start', 'desktop-assist/point', 'desktop-assist/release', 'desktop-assist/stop', 'desktop-assist/speech', 'desktop-assist/cancel-speech', 'desktop-assist/poll', 'desktop-assist/reopen', 'desktop-assist/practice', 'desktop-assist/stop-practice', 'desktop-assist/checklist', 'desktop-assist/checklist-poll', 'desktop-assist/practice-audio', 'desktop-assist/review-practice']),
+    contract('mutation', 'direct_user', 'never', 'src/main/ipc/desktop-assist-handlers.ts', 'User-owned window, offline audio processing or cancellation, never replayed.')),
+  ...entries(actions('appFeatures:invoke', ['voice-input/transcribe']), contract('mutation', 'direct_user', 'never',
+    'src/main/ipc/voice-input-handlers.ts', 'Only a fresh user recording can initiate transcription.')),
+  ...entries(ipc(['desktop-control:action']), contract('mutation', 'direct_user', 'never',
+    'src/main/desktop-assist/indicators.ts', 'Per-window isolated control can only show or stop its own task.')),
+  ...entries(actions('appFeatures:invoke', ['studio-result/rerun_confirm']),
+    delegatedIpc('confirmStudioResultRerun -> sessionManager.createManaged')),
   ...entries(tools(readOnlyToolNames), readOnlyTool),
   ...entries(tools(opaqueToolNames), opaqueTool),
   ...entries(tools(durableToolNames), durableTool),
@@ -369,3 +425,17 @@ export const EFFECT_ENTRY_REGISTRY = [
     'external:provider:anthropic-model-request', 'external:provider:openai-model-request'
   ], opaqueIpc)
 ]
+
+// Retain the prior contracts separately. A reintroduced handler or model
+// tool is discovered as unregistered and must be reviewed before reactivation.
+const inactive = new Set([
+  ...tools(['gui_screenshot', 'gui_activate_window', 'gui_hotkey',
+    'inspect_media', 'create_video_production', 'submit_media_job',
+    'advance_media_job', 'reconcile_media_job']),
+  ...ipc(['digitalWorker:invoke', 'quickbar:getState', 'quickbar:getWindowContext', 'quickbar:pickFiles',
+    'quickbar:readClipboard', 'quickbar:captureScreenshot', 'quickbar:prepareFiles', 'quickbar:setVisible']),
+  ...actions('digitalWorker:invoke', [...readOnlyDigitalWorkerActions, ...durableDigitalWorkerActions]),
+  ...actions('appFeatures:invoke', [...readOnlyMediaActions, ...durableMediaActions, ...queryableMediaActions].map(name => 'media/' + name))
+])
+export const INACTIVE_EFFECT_CONTRACTS = knownContracts.filter(entry => inactive.has(entry.id))
+export const EFFECT_ENTRY_REGISTRY = knownContracts.filter(entry => !inactive.has(entry.id))

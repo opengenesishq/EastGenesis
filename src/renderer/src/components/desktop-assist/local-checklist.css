@@ -1,0 +1,60 @@
+.da-step-help { display: grid; gap: var(--eg-s2); }
+.da-step-help .da-line { flex-wrap: wrap; }
+.da-step-review .da-single-target { display: flex; align-items: center; gap: var(--eg-s3); padding: 12px; border: 1px solid var(--eg-border); border-radius: var(--eg-r-card); background: var(--eg-bg-card); }
+.da-single-target > div:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.da-single-target small { display: block; margin-top: 4px; color: var(--eg-text-dim); }
+.da-single-map { flex: none; position: relative; width: 66px; height: 46px; border-radius: 8px; background: #192633; }
+.da-single-map i { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #74efbe; box-shadow: 0 0 0 4px #74efbe33; }
+.da-step-request { font-size: var(--eg-fs-md); line-height: 1.6; }
+.da-local { display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; }
+.da-plan { border: 1px solid var(--eg-border); padding: 9px 11px; border-radius: 10px; min-width: 0; }
+.da-plan .disclosure-summary { color: var(--eg-text); font-weight: 500; cursor: pointer; }
+.da-plan[open] .disclosure-summary, .da-plan[open] p { margin-bottom: 8px; }
+.da-plan .da-line { margin-block: 6px; gap: 8px; }
+.da-plan textarea { width: 100%; resize: vertical; }
+.da-plan [role=alert] { color: var(--eg-error-text); }
+.da-voice-option { display: flex; gap: 7px; align-items: center; }
+.da-word-list { display: block; overflow-wrap: anywhere; }
+.da-sound { display: grid; gap: 6px; padding: 10px; border-radius: 10px; border: 1px solid var(--eg-border); }
+.da-sound[data-live=true] strong::before { content: ""; display: inline-block; vertical-align: middle; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--eg-brand-red-text); }
+.da-sound .da-line { flex-wrap: wrap; }
+.da-next { display: flex; gap: 12px; align-items: center; border-radius: 10px; background: var(--eg-bg-subtle); padding: 12px; }
+.da-map { flex: none; width: 60px; height: 46px; background: #192633; border-radius: 8px; display: grid; grid-template-columns: repeat(5,1fr); padding: 5px; gap: 2px; }
+.da-map i { border-radius: 2px; background: #64849d66; }
+.da-map i[data-here=true] { background: #74efbe; box-shadow: 0 0 0 1px #74efbe; }
+.da-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.da-list-heading > span { white-space: nowrap; color: var(--eg-text-dim); font-variant-numeric: tabular-nums; }
+.da-local progress { width: 100%; height: 6px; border: none; appearance: none; }
+.da-local progress::-webkit-progress-bar { border-radius: 6px; background: var(--eg-bg-hover); }
+.da-local progress::-webkit-progress-value { border-radius: 6px; background: #118259; }
+.da-options, .da-marks {
+  border-radius: 10px;
+  border: 1px solid var(--eg-border);
+  overflow-y: auto;
+  max-height: min(34vh, 290px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.da-options > div, .da-marks > li { display: flex; align-items: center; gap: 8px; padding: 10px; min-width: 0; }
+.da-options > div + div, .da-marks > li + li { border-top: 1px solid var(--eg-border-soft); }
+.da-options > div[data-included=true], .da-marks > li[aria-current=step] { background: var(--eg-bg-subtle); }
+.da-options > div[data-pointed=true] { box-shadow: inset 3px 0 var(--eg-brand-red-text); }
+.da-options > div > label { cursor: pointer; flex: 1; display: flex; align-items: center; min-width: 0; gap: 9px; }
+.da-options :is(input,select), .da-marks svg { flex: none; }
+.da-options label small { margin-right: 8px; font-weight: 400; }
+.da-options span, .da-marks span { overflow-wrap: anywhere; min-width: 0; flex: 1; }
+.da-options select { width: auto; max-width: 48%; font-size: var(--eg-fs-sm); }
+.da-marks li[data-mark=matched] svg { color: var(--eg-text); }
+.da-marks li[data-mark=reverted] small, .da-marks li[data-mark=opposite] small { color: var(--eg-error-text); }
+.da-options > div > small, .da-marks small { max-width: 45%; overflow-wrap: anywhere; }
+.da-marks li[aria-current=step] svg, .da-marks li[data-mark=checking] small { color: var(--eg-brand-red-text); }
+.da-work:has(.da-local) .da-modes button { min-width: 0; }
+.da-initial-image { padding: 7px 10px; background: var(--eg-bg-card); border: 1px solid var(--eg-border); border-radius: 8px; }
+@media (max-width: 760px) {
+  .da-work:has(.da-local) .da-command { order: -1; }
+}
+@media (max-width: 420px) {
+  .da-modes button { font-size: var(--eg-fs-sm); }
+  .da-modes button > svg { display: none; }
+}

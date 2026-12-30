@@ -1,3 +1,5 @@
+import { moveViewTabFocus } from './view-tab-keys'
+import { EGButton, EGInput, EGSelect } from '../../design-system'
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   officePreviewUnit,
@@ -65,6 +67,7 @@ export interface OfficePreviewLabels {
 }
 
 export interface PreviewRendererProps {
+  displayedPath?: string
   preview?: PreviewRendererValue | null
   className?: string
   maxTextChars?: number
@@ -91,6 +94,7 @@ const DEFAULT_OFFICE_LABELS: OfficePreviewLabels = {
 
 export default function PreviewRenderer({
   preview,
+  displayedPath,
   className,
   maxTextChars = 80_000,
   maxCsvRows = 200,
@@ -120,7 +124,7 @@ export default function PreviewRenderer({
 
   const type = normalizePreviewType(preview)
   const path = stringValue(preview.path || preview.fullPath)
-  const subtitle = path || stringValue(preview.mime)
+  const subtitle = path && path === displayedPath ? '' : path || stringValue(preview.mime)
   const content = contentAsText(preview.content)
   const title = previewTitle(type, content, maxTextChars)
 
@@ -225,10 +229,8 @@ function Shell({
     <div className={['preview-renderer', className].filter(Boolean).join(' ')} style={styles.root}>
       <header className="workspace-diff-top">
         <div style={styles.headerText}>
-          <div className="workspace-diff-title">{title}</div>
-          <div className="workspace-diff-sub" title={subtitle}>
-            {subtitle}
-          </div>
+          <div className="workspace-diff-title" title={title}>{title}</div>
+          {subtitle && <div className="workspace-diff-sub" title={subtitle}>{subtitle}</div>}
         </div>
         {meta && <div style={styles.meta}>{meta}</div>}
       </header>
@@ -277,14 +279,15 @@ function TextPreview({
   return (
     <>
       <div style={styles.textToolbar}>
-        <input
+        <EGInput bare
           className="input"
           value={query}
           placeholder="Search content"
+          aria-label="Search content"
           style={styles.textSearchInput}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <button
+        <EGButton variant="ghost" size="sm"
           type="button"
           className="btn btn-ghost btn-sm"
           style={matchesOnly ? styles.activeToggle : undefined}
@@ -293,7 +296,7 @@ function TextPreview({
           onClick={() => setMatchesOnly((value) => !value)}
         >
           Matches
-        </button>
+        </EGButton>
         <span style={styles.tableSummary}>
           {search.query ? `${search.matchCount} matches` : `${search.lineCount} lines`}
         </span>
@@ -377,10 +380,11 @@ function CsvPreview({
         </div>
       )}
       <div style={styles.tableToolbar}>
-        <input
+        <EGInput bare
           className="input"
           value={filterText}
           placeholder="Filter rows"
+          aria-label="Filter rows"
           style={styles.tableFilter}
           onChange={(e) => setFilterText(e.target.value)}
         />
@@ -543,30 +547,28 @@ function OfficePreview({
       style={styles.officePreviewRoot}
     >
       <div style={styles.officeModeToolbar}>
-        <div aria-label={labels.modeLabel} role="tablist" style={styles.officeModeControl}>
-          <button
+        <div aria-label={labels.modeLabel} role="tablist" className="eg-view-tabs" onKeyDown={moveViewTabFocus}>
+          <EGButton bare
             aria-selected={activeMode === 'visual'}
-            className="btn btn-ghost btn-sm"
+            tabIndex={activeMode === 'visual' ? 0 : -1}
             data-office-preview-mode-option="visual"
             disabled={!visualReady}
             onClick={() => setSelection('visual')}
             role="tab"
-            style={activeMode === 'visual' ? styles.officeModeActive : undefined}
             type="button"
           >
             {labels.visual}
-          </button>
-          <button
+          </EGButton>
+          <EGButton bare
             aria-selected={activeMode === 'structure'}
-            className="btn btn-ghost btn-sm"
+            tabIndex={activeMode === 'structure' ? 0 : -1}
             data-office-preview-mode-option="structure"
             onClick={() => setSelection('structure')}
             role="tab"
-            style={activeMode === 'structure' ? styles.officeModeActive : undefined}
             type="button"
           >
             {labels.structure}
-          </button>
+          </EGButton>
         </div>
         {visualLoading && !visualReady && <span style={styles.officeVisualStatus}>{labels.loading}</span>}
       </div>
@@ -633,7 +635,7 @@ function OfficeStructurePreview({
   const section = model.sections[unit.index] ?? { title: unit.title, body: unit.body, rows: unit.rows }
   const navigation = (
     <div data-office-unit-navigation="1" style={styles.officeUnitNavigation}>
-      <button
+      <EGButton variant="ghost" size="sm"
         aria-label={labels.previousUnit}
         className="btn btn-ghost btn-sm"
         data-office-unit-action="previous"
@@ -643,8 +645,8 @@ function OfficeStructurePreview({
         type="button"
       >
         &lt;
-      </button>
-      <select
+      </EGButton>
+      <EGSelect native
         aria-label={labels.unitSelector}
         className="input"
         data-office-unit-selector="1"
@@ -657,11 +659,11 @@ function OfficeStructurePreview({
             {index + 1}. {item.title}
           </option>
         ))}
-      </select>
+      </EGSelect>
       <span data-office-unit-position="1" style={styles.officeUnitPosition}>
         {unit.position} / {unit.total}
       </span>
-      <button
+      <EGButton variant="ghost" size="sm"
         aria-label={labels.nextUnit}
         className="btn btn-ghost btn-sm"
         data-office-unit-action="next"
@@ -671,7 +673,7 @@ function OfficeStructurePreview({
         type="button"
       >
         &gt;
-      </button>
+      </EGButton>
     </div>
   )
 
@@ -913,6 +915,7 @@ const styles = {
   },
   textToolbar: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginBottom: 10
@@ -928,6 +931,7 @@ const styles = {
   },
   tableToolbar: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginBottom: 10
@@ -1053,21 +1057,6 @@ const styles = {
     justifyContent: 'space-between',
     gap: 10
   },
-  officeModeControl: {
-    flex: '0 0 auto',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 2,
-    padding: 2,
-    border: '1px solid var(--border)',
-    borderRadius: 7,
-    background: 'var(--bg-input)'
-  },
-  officeModeActive: {
-    borderColor: 'var(--border-strong)',
-    background: 'var(--bg-card)',
-    color: 'var(--text)'
-  },
   officeVisualStatus: {
     minWidth: 0,
     overflow: 'hidden',
@@ -1113,7 +1102,7 @@ const styles = {
     minWidth: 0,
     minHeight: 34,
     display: 'grid',
-    gridTemplateColumns: '32px minmax(120px, 1fr) auto 32px',
+    gridTemplateColumns: '32px minmax(0, 1fr) auto 32px',
     alignItems: 'center',
     gap: 6
   },

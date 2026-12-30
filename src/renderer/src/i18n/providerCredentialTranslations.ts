@@ -9,7 +9,7 @@ export const PROVIDER_CREDENTIAL_TRANSLATIONS: Record<string, TranslationEntry> 
   },
   providerCredentialMixedTag: { zh: '混合存储状态', en: 'Mixed storage state' },
   providerCredentialSessionNotice: {
-    zh: '此 Provider 的密钥仅保存在当前进程内，应用重启后失效。请在系统安全存储可用后重新输入并保存。',
+    zh: '此厂商的密钥仅保存在当前进程内，应用重启后失效。请在系统安全存储可用后重新输入并保存。',
     en: 'This Provider key is held only in the current process and will be lost when the app restarts. Re-enter and save it after secure storage becomes available.'
   },
   providerCredentialLegacyNotice: {
@@ -17,11 +17,11 @@ export const PROVIDER_CREDENTIAL_TRANSLATIONS: Record<string, TranslationEntry> 
     en: 'A legacy reversibly encoded key was found. It will migrate automatically when secure storage is available; re-entering it in the API key field now is recommended.'
   },
   providerCredentialUnavailableNotice: {
-    zh: '已保存的加密密钥当前无法解密，此 Provider 在本次运行不可用。请恢复系统安全存储或重新输入密钥。',
+    zh: '已保存的加密密钥当前无法解密，此厂商在本次运行不可用。请恢复系统安全存储或重新输入密钥。',
     en: 'The saved encrypted key cannot be decrypted right now, so this Provider is unavailable for this run. Restore secure storage or re-enter the key.'
   },
   providerCredentialMixedNotice: {
-    zh: '此 Provider 的密钥处于混合存储状态。请逐项检查仅本次运行、旧版待迁移或当前不可用的密钥。',
+    zh: '此厂商的密钥处于混合存储状态。请逐项检查仅本次运行、旧版待迁移或当前不可用的密钥。',
     en: 'This Provider has keys in mixed storage states. Review keys that are current-run only, pending legacy migration, or currently unavailable.'
   },
   providerCredentialMigrationNotice: {

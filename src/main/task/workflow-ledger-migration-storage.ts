@@ -159,7 +159,15 @@ function isMigrationJournal(value: unknown): value is WorkflowLedgerCanonicalMig
   const item = value as Partial<WorkflowLedgerCanonicalMigrationJournal>
   return hasJournalEnvelope(item) && hasJournalVersions(item) && hasJournalFiles(item) &&
     hasJournalTimestamps(item) && isValidTransitionHistory(item) && hasStatePayload(item) &&
-    hasConsistentSourceIdentity(item) && hasValidAcceptanceChangeImpact(item)
+    hasConsistentSourceIdentity(item) && hasValidAcceptanceChangeImpact(item) && hasValidGoalDue(item)
+}
+
+function hasValidGoalDue(item: Partial<WorkflowLedgerCanonicalMigrationJournal>): boolean {
+  const due = item.firstGoalDue
+  if (due === undefined) return true
+  return item.mode === 'shadow' && item.sourceKind === 'sqlite' && item.migrationPath === 'existing_current' &&
+    !item.acceptanceChangeImpact && !!due && isNonEmptyString(due.projectId) && isNonEmptyString(due.goalId) &&
+    isVersion(due.revision) && due.revision > 1 && isTimestamp(due.dueAt)
 }
 
 function hasValidAcceptanceChangeImpact(item: Partial<WorkflowLedgerCanonicalMigrationJournal>): boolean {

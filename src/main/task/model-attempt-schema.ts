@@ -631,9 +631,7 @@ function usageFromRow(row: Record<string, unknown>): ModelAttemptUsage | undefin
   const cacheReadTokens = nullableNumber(row.cache_read_tokens)
   const cacheWriteTokens = nullableNumber(row.cache_write_tokens)
   if ([inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens].every((value) => value === undefined)) return undefined
-  if (inputTokens === undefined || outputTokens === undefined) {
-    modelAttemptCorruption('Attempt usage columns are incomplete')
-  }
+  // Each column is nullable. The canonical payload must still match every observed count.
   return { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens }
 }
 

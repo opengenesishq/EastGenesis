@@ -21,7 +21,7 @@ const tempRoot = mkdtempSync(path.join(tmpdir(), 'caogen-goal-contract-'))
 const userDataDir = path.join(tempRoot, 'electron-user-data')
 const sourceOutDir = path.join(repoRoot, 'out')
 const isolatedOutDir = path.join(runDir, 'app', 'out')
-const mainEntry = path.join(isolatedOutDir, 'main', 'index.js')
+const mainEntry = path.join(runDir, 'app', 'goal-contract-electron.cjs')
 const electronBin = process.platform === 'win32'
   ? path.join(repoRoot, 'node_modules', 'electron', 'dist', 'electron.exe')
   : path.join(repoRoot, 'node_modules', '.bin', 'electron')
@@ -30,10 +30,10 @@ const PROJECT_NAME = `GOAL-001 Contract ${runId}`
 const CREATED_DRAFT = {
   title: 'Canonical Goal Contract',
   objective: 'Deliver a complete canonical Goal contract',
-  background: 'Created through the production Studio form',
+  background: 'Created through the production Project goals form',
   constraints: ['Preserve canonical identity', 'Fail closed on stale revisions'],
   successCriteria: ['Contract survives restart', 'Archive and restore preserve every field'],
-  acceptance: ['Studio writes through preload and main', 'Canonical readback matches the form'],
+  acceptance: ['Project goals writes through preload and main', 'Canonical readback matches the form'],
   forbiddenActions: ['Do not bypass revision checks', 'Do not mutate user data'],
   riskLevel: 'critical',
   dueDate: '2030-07-26',
@@ -45,10 +45,10 @@ const CREATED_DRAFT = {
 const EDITED_DRAFT = {
   title: 'Canonical Goal Contract Edited',
   objective: 'Deliver and verify the edited canonical Goal contract',
-  background: 'Edited through the production Studio form with revision CAS',
+  background: 'Edited through the production Project goals form with revision CAS',
   constraints: ['Preserve canonical identity', 'Reject stale revisions'],
   successCriteria: ['Edited contract survives restart', 'Archived restore retains every field'],
-  acceptance: ['Studio update uses optimistic concurrency', 'Canonical get returns the edited contract'],
+  acceptance: ['Project goals update uses optimistic concurrency', 'Canonical get returns the edited contract'],
   forbiddenActions: ['Never overwrite a concurrent writer', 'Never mutate real user data'],
   riskLevel: 'high',
   dueDate: '2031-08-15',
@@ -87,10 +87,10 @@ const report = {
   warnings: [],
   coverage: {
     verified: [
-      'required HTML validation prevents an invalid Studio Goal form from reaching persistence',
+      'required HTML validation prevents an invalid Project goals Goal form from reaching persistence',
       'negative Goal budget amount, zero maxRuns, and zero maxTokens are rejected by production preload and main IPC',
-      'complete Goal contract creation and editing through the production Studio renderer',
-      'revision increment plus stale-revision rejection for a concurrent Studio edit',
+      'complete Goal contract creation and editing through the production Project goals renderer',
+      'revision increment plus stale-revision rejection for a concurrent Project goals edit',
       'non-terminal archive rejection and draft-to-cancelled-to-archived lifecycle',
       'archived Goal and complete contract persistence across a full Electron restart',
       'restore to the pre-archive terminal status with revision and contract preservation',
@@ -112,14 +112,14 @@ try {
   assertBuildInputs()
   copyBuiltApp()
 
-  await runElectronPhase('studio-create-edit-archive', async (page) => {
-    await check('Studio creates an isolated ProjectWorkspace for Goal contract acceptance', async () => {
+  await runElectronPhase('project-and-goal-create', async (page) => {
+    await check('Project goals creates an isolated ProjectWorkspace for Goal contract acceptance', async () => {
       await waitForValue(async () => page.evaluate(() => {
         const button = document.querySelector('[data-studio-action="create-project-empty"], [data-studio-action="create-project"]')
         if (!(button instanceof HTMLButtonElement) || button.disabled) return false
         button.click()
         return true
-      }), Boolean, 30_000, 'waiting for an available Studio create-project action')
+      }), Boolean, 30_000, 'waiting for an available Project goals create-project action')
       await page.waitForSelector('[data-studio-form="project"]', { visible: true, timeout: 10_000 })
       await replaceValue(page, '[data-studio-form="project"] [name="projectName"]', PROJECT_NAME)
       await page.select('[data-studio-form="project"] [name="projectKind"]', 'software')
@@ -128,10 +128,10 @@ try {
         async () => (await canonicalProjects(page)).find((candidate) => candidate.name === PROJECT_NAME),
         Boolean,
         20_000,
-        'waiting for Studio-created ProjectWorkspace'
+        'waiting for Project goals-created ProjectWorkspace'
       )
       state.projectId = project.id
-      assert(project.status === 'active', `Studio-created project status mismatch: ${project.status}`)
+      assert(project.status === 'active', `Project goals-created project status mismatch: ${project.status}`)
       const templateGoals = await canonicalGoals(page, state.projectId, true)
       assert(templateGoals.length === 1, `software Project template Goal baseline mismatch: ${templateGoals.length}`)
       state.baselineGoalCount = templateGoals.length
@@ -204,7 +204,7 @@ try {
       assert((await canonicalGoals(page, state.projectId, true)).length === state.baselineGoalCount, 'rejected Goal input changed canonical Goal count')
     })
 
-    await check('Studio persists the complete Goal contract through preload and main', async () => {
+    await check('Project goals persists the complete Goal contract through preload and main', async () => {
       await page.click('[data-goal-action="create"]')
       const form = '[data-studio-form="goal"]'
       await page.waitForSelector(form, { visible: true, timeout: 10_000 })
@@ -215,7 +215,7 @@ try {
         async () => (await canonicalGoals(page, state.projectId, true)).find((candidate) => candidate.title === CREATED_DRAFT.title),
         Boolean,
         20_000,
-        'waiting for Studio-created Goal'
+        'waiting for Project goals-created Goal'
       )
       state.goalId = goal.id
       state.originalAcceptanceIds = goal.acceptance.map((item) => item.id)
@@ -228,29 +228,29 @@ try {
     })
   })
 
-  await runElectronPhase('studio-edit-archive', async (page) => {
-    await check('Studio edit increments revision and preserves Acceptance identities', async () => {
+  await runElectronPhase('goal-edit-archive', async (page) => {
+    await check('Project goals edit increments revision and preserves Acceptance identities', async () => {
       await openGoalAction(page, state.goalId, 'edit')
       const form = '[data-studio-form="goal-edit"]'
       await page.waitForSelector(form, { visible: true, timeout: 10_000 })
       await fillGoalForm(page, form, EDITED_DRAFT)
       const dueAt = await rendererDueAt(page, EDITED_DRAFT.dueDate)
       await page.click(`${form} button[type="submit"]`)
-      const goal = await waitForGoal(page, state.goalId, (candidate) => candidate.revision === 2, 'waiting for revision 2 after Studio edit')
+      const goal = await waitForGoal(page, state.goalId, (candidate) => candidate.revision === 2, 'waiting for revision 2 after Project goals edit')
       state.editedContract = contractExpectation(EDITED_DRAFT, dueAt, state.originalAcceptanceIds)
       assert(goal.title === EDITED_DRAFT.title, `edited Goal title mismatch: ${goal.title}`)
       assertGoalContract(goal, state.editedContract, 'edited Goal')
-      assertDeepEqual(goal.acceptance.map((item) => item.id), state.originalAcceptanceIds, 'Studio edit replaced Acceptance identities')
+      assertDeepEqual(goal.acceptance.map((item) => item.id), state.originalAcceptanceIds, 'Project goals edit replaced Acceptance identities')
       await page.waitForSelector(form, { hidden: true, timeout: 10_000 })
       await waitForGoalRow(page, state.goalId, 'draft', 2)
       await screenshot(page, '01-edited-goal-contract')
     })
 
-    await check('stale Studio edit fails CAS and cannot overwrite a concurrent canonical update', async () => {
+    await check('stale Project goals edit fails CAS and cannot overwrite a concurrent canonical update', async () => {
       await openGoalAction(page, state.goalId, 'edit')
       const form = '[data-studio-form="goal-edit"]'
       await page.waitForSelector(form, { visible: true, timeout: 10_000 })
-      await replaceValue(page, `${form} [data-goal-field="title"]`, 'Stale Studio overwrite must fail')
+      await replaceValue(page, `${form} [data-goal-field="title"]`, 'Stale Project goals overwrite must fail')
       const concurrent = await page.evaluate(async ({ id }) => {
         const current = await window.agentDesk.getProjectGoal(id)
         return window.agentDesk.updateProjectGoal(id, { createdBy: 'goal-contract-concurrent-writer' }, { expectedRevision: current.revision })
@@ -289,13 +289,13 @@ try {
       assert(canonical.status === 'draft', `rejected archive changed Goal status: ${canonical.status}`)
       assert(canonical.revision === 3, `rejected archive changed Goal revision: ${canonical.revision}`)
 
-      await page.click('[data-studio-form="goal-edit"] .pws-form-actions button[type="button"]')
+      await page.click('[data-studio-form="goal-edit"] .project-goal-actions button[type="button"]')
       await page.waitForSelector('[data-studio-form="goal-edit"]', { hidden: true, timeout: 10_000 })
       await page.click('[data-studio-action="refresh"]')
       await waitForGoalRow(page, state.goalId, 'draft', 3)
     })
 
-    await check('Studio performs draft to cancelled to archived with canonical revision checks', async () => {
+    await check('Project goals performs draft to cancelled to archived with canonical revision checks', async () => {
       await openGoalTransition(page, state.goalId, 'cancelled')
       const cancelled = await waitForGoal(page, state.goalId, (candidate) => candidate.status === 'cancelled' && candidate.revision === 4, 'waiting for cancelled Goal')
       assertGoalContract(cancelled, state.editedContract, 'cancelled Goal')
@@ -331,7 +331,7 @@ try {
       await screenshot(page, '04-archived-after-restart')
     })
 
-    await check('archived Studio row exposes restore only and restores the complete canonical Goal', async () => {
+    await check('archived Project goals row exposes restore only and restores the complete canonical Goal', async () => {
       await expandGoal(page, state.goalId)
       const controls = await page.$eval(`[data-goal-id="${state.goalId}"]`, (row) => ({
         edit: Boolean(row.querySelector('[data-goal-action="edit"]')),
@@ -364,7 +364,7 @@ try {
   })
 
   report.status = 'pass'
-  report.conclusion = 'GOAL-001 required gate passed through production Studio, preload, main IPC, canonical persistence, restart, and restore.'
+  report.conclusion = 'GOAL-001 required gate passed through production Project goals, preload, main IPC, canonical persistence, restart, and restore.'
 } catch (error) {
   report.status = 'fail'
   report.error = safeError(error)
@@ -395,10 +395,18 @@ async function runElectronPhase(name, execute) {
   const startedAt = Date.now()
   activeRuntime = await launchRuntime(name)
   try {
-    await enterStudio(activeRuntime.page)
+    await enterGoals(activeRuntime.page)
     await execute(activeRuntime.page)
     report.phases.push({ name, status: 'pass', durationMs: Date.now() - startedAt })
   } catch (error) {
+    report.failureView = await activeRuntime.page.evaluate(() => ({
+      api: typeof window.agentDesk?.getProjectGoal,
+      app: !!document.querySelector('.app'),
+      onboarding: !!document.querySelector('.first-launch-onboarding'),
+      launcher: !!document.querySelector('[data-open-goals]'),
+      dialog: document.querySelector('[role="dialog"]')?.innerText.slice(0, 500),
+      alerts: Array.from(document.querySelectorAll('[role="alert"]'), node => node.innerText.slice(0, 180))
+    })).catch(() => null)
     await screenshot(activeRuntime.page, `failure-${name}`).catch(() => undefined)
     report.phases.push({ name, status: 'fail', durationMs: Date.now() - startedAt, error: safeError(error) })
     throw error
@@ -410,11 +418,25 @@ async function runElectronPhase(name, execute) {
 
 async function launchRuntime(phase) {
   const port = await findFreePort(10160)
-  const child = spawn(electronBin, [`--remote-debugging-port=${port}`, mainEntry], {
+  const child = spawn(electronBin, [
+    '--disable-background-networking', '--disable-component-update', '--disable-sync',
+    '--disable-gpu', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows', '--force-device-scale-factor=1',
+    '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`, mainEntry
+  ], {
     cwd: repoRoot,
+    windowsHide: true,
     env: {
-      ...process.env,
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+        /^(path|pathext|systemroot|windir|comspec|programfiles(?:\(x86\))?|programw6432|homedrive|systemdrive|number_of_processors|processor_architecture|os|lang|programdata|allusersprofile|public)$/i.test(key))),
+      ...Object.fromEntries(['TEMP','TMP','APPDATA','LOCALAPPDATA','USERPROFILE','HOME'].map(key => {
+        const dir = path.join(tempRoot, key === 'HOME' ? 'USERPROFILE' : key)
+        mkdirSync(dir, { recursive: true })
+        return [key, dir]
+      })),
       CAOGEN_USER_DATA_DIR: userDataDir,
+      CAOGEN_DISABLE_GPU: '1',
+      ELECTRON_NO_ATTACH_CONSOLE: '1',
       CAOGEN_MEMORY_DIR: path.join(tempRoot, 'memory'),
       CAOGEN_PROJECT_WORKSPACE_READ_MODE: 'canonical',
       CAOGEN_CHINA_TOOL_CALL_PARITY: '',
@@ -427,16 +449,16 @@ async function launchRuntime(phase) {
       APPLE_API_KEY_ID: '',
       APPLE_API_ISSUER: ''
     },
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc']
   })
   const output = { stdout: '', stderr: '' }
   child.stdout.on('data', (chunk) => { output.stdout += chunk.toString() })
   child.stderr.on('data', (chunk) => { output.stderr += chunk.toString() })
   try {
     await waitForDebugPort(port, 30_000)
-    const browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${port}`, defaultViewport: null })
+    const browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${port}`, defaultViewport: null, protocolTimeout: 10_000 })
     const page = await waitForValue(
-      async () => (await browser.pages()).find((candidate) => !candidate.url().startsWith('devtools://')),
+      async () => (await browser.pages()).find((candidate) => candidate.url().includes('/renderer/index.html')),
       Boolean,
       30_000,
       'waiting for Electron renderer page'
@@ -445,83 +467,41 @@ async function launchRuntime(phase) {
       if (message.type() === 'error' || message.type() === 'warning') report.warnings.push(`${phase} console ${message.type()}: ${message.text()}`)
     })
     page.on('pageerror', (error) => report.warnings.push(`${phase} pageerror: ${error.message}`))
-    await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 })
     return { browser, child, output, page, phase }
   } catch (error) {
     await terminate(child)
+    report.warnings.push(`${phase} launch failed: ${output.stderr.slice(-1800)} ${output.stdout.slice(-800)}`)
     throw error
   }
 }
 
 async function stopRuntime(runtime) {
-  const browserClosed = await Promise.race([
-    runtime.browser.close().then(() => true).catch(() => false),
-    sleep(3000).then(() => false)
-  ])
-  const cleanExit = browserClosed ? await waitForChildExit(runtime.child, 2500) : null
+  await runtime.browser.disconnect()
+  if (runtime.child.connected) runtime.child.send('quit')
+  const cleanExit = await waitForChildExit(runtime.child, 6000)
   const exited = cleanExit ?? await terminate(runtime.child)
   if (runtime.output.stderr.trim()) report.warnings.push(`${runtime.phase} stderr tail:\n${runtime.output.stderr.trim().slice(-1500)}`)
   if (runtime.output.stdout.trim()) report.warnings.push(`${runtime.phase} stdout tail:\n${runtime.output.stdout.trim().slice(-800)}`)
   if (exited.signal) report.warnings.push(`${runtime.phase} Electron exited by signal ${exited.signal}`)
 }
 
-async function enterStudio(page) {
-  await page.waitForSelector('.app', { timeout: 30_000 })
-  await page.waitForFunction(() => typeof window.agentDesk?.getProjectGoal === 'function', { timeout: 30_000 })
-  // A fresh profile now shows the provider guide before the mode switcher.
-  // Dismiss that user-visible guide in the same way as the packaged UI gate,
-  // then continue through the normal Studio entry when the switcher exists.
-  const onboardingSkip = await page.$('.first-launch-onboarding button.btn-ghost')
-  if (onboardingSkip) {
-    await onboardingSkip.click()
-    await page.waitForFunction(() => !document.querySelector('.first-launch-onboarding'), { timeout: 15_000 })
+async function enterGoals(page) {
+  await page.waitForFunction(() => typeof window.agentDesk?.getProjectGoal === 'function' &&
+    document.querySelector('.app'), { polling: 100, timeout: 12_000 })
+  if (!state.projectId) {
+    await page.waitForSelector('.first-launch-onboarding-skip', { visible: true, timeout: 10_000 })
+    await page.click('.first-launch-onboarding-skip')
+    await page.waitForSelector('.first-launch-onboarding', { hidden: true, timeout: 10_000 })
   }
-  const studioAlreadyOpen = await page.$('[data-studio-view]')
-  if (!studioAlreadyOpen) {
-    const personalMenuSelector = '[data-sidebar-action="personal-menu"][aria-expanded="false"]'
-    if (await page.$(personalMenuSelector)) {
-      await page.locator(personalMenuSelector).click()
-      await page.waitForFunction(
-        () => document.querySelector('[data-sidebar-action="personal-menu"]')?.getAttribute('aria-expanded') === 'true',
-        { timeout: 10_000 }
-      )
-    }
-    const moreToolsSelector = '[data-workspace-more-tools]:not([open]) > summary'
-    if (await page.$(moreToolsSelector)) {
-      await page.locator(moreToolsSelector).click()
-      await page.waitForFunction(
-        () => Boolean(document.querySelector('[data-workspace-more-tools][open]')),
-        { timeout: 10_000 }
-      )
-    }
-    const studioModeSelector = '[data-experience-mode-option="studio"]'
-    await page.waitForSelector(studioModeSelector, { visible: true, timeout: 10_000 })
-    await page.locator(studioModeSelector).click()
-    await page.waitForFunction(
-      () => document.querySelector('[data-experience-mode="studio"]') || document.querySelector('[data-studio-view]'),
-      { timeout: 30_000 }
-    )
+  await page.waitForSelector('[data-open-goals]', { visible: true, timeout: 10_000 })
+  await page.click('[data-open-goals]')
+  await page.waitForSelector('[data-project-goals][aria-busy="false"]', { visible: true, timeout: 15_000 })
+  if (state.projectId) {
+    await page.waitForSelector('select[data-goal-project]', { timeout: 10_000 })
+    await page.select('select[data-goal-project]', state.projectId)
+    await page.waitForFunction(id => document.querySelector('[data-project-goals][aria-busy="false"]')
+      ?.getAttribute('data-project-goals') === id, { timeout: 15_000 }, state.projectId)
   }
-  await page.waitForSelector('[data-studio-view]', { visible: true, timeout: 30_000 })
-  // Studio now opens on the unified Work Inbox. ProjectWorkspaceStudio remains
-  // mounted behind its explicit Work tab, so a selector-only wait for a
-  // visible workspace would time out even though the renderer is healthy.
-  // Drive the same user-visible navigation path before exercising the Goal
-  // contract. This is a real renderer click; it does not bypass preload/main.
-  const workspaceVisible = await page.$eval('[data-project-workspace-studio]', (element) => {
-    const style = window.getComputedStyle(element)
-    const rect = element.getBoundingClientRect()
-    return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0
-  }).catch(() => false)
-  if (!workspaceVisible) {
-    await page.waitForSelector('[data-studio-section-option="work"]', { visible: true, timeout: 15_000 })
-    await page.click('[data-studio-section-option="work"]')
-  }
-  await page.waitForSelector('[data-project-workspace-studio]', { visible: true, timeout: 30_000 })
-  await page.waitForFunction(
-    () => document.querySelector('[data-project-workspace-studio]')?.getAttribute('aria-busy') === 'false',
-    { timeout: 90_000 }
-  )
 }
 
 async function check(name, execute) {
@@ -590,6 +570,7 @@ async function openGoalTransition(page, id, status) {
   const selector = `[data-goal-id="${id}"] [data-goal-transition="${status}"]`
   await waitForEnabled(page, selector)
   await page.click(selector)
+  await page.click(`[data-goal-id="${id}"] [data-goal-confirm="${status}"]`)
 }
 
 async function waitForEnabled(page, selector) {
@@ -604,6 +585,7 @@ async function waitForEnabled(page, selector) {
 }
 
 async function fillGoalForm(page, form, draft) {
+  await page.click(`${form} [data-goal-contract-options] > summary`)
   await replaceValue(page, `${form} [data-goal-field="title"]`, draft.title)
   await replaceValue(page, `${form} [data-goal-field="objective"]`, draft.objective)
   await replaceValue(page, `${form} [data-goal-field="background"]`, draft.background)
@@ -710,8 +692,8 @@ function assertBuildInputs() {
 }
 
 function copyBuiltApp() {
-  rmSync(isolatedOutDir, { recursive: true, force: true })
   mkdirSync(isolatedOutDir, { recursive: true })
+  cpSync(path.join(repoRoot, 'scripts', 'goal-contract-electron.cjs'), mainEntry)
   for (const directory of ['main', 'preload', 'renderer']) {
     cpSync(path.join(sourceOutDir, directory), path.join(isolatedOutDir, directory), { recursive: true })
   }
@@ -785,8 +767,8 @@ function writeReport() {
 
 function gitState() {
   try {
-    const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim()
-    const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], { cwd: repoRoot, encoding: 'utf8' }).trim()
+    const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+    const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
     return { commit, worktreeClean: status.length === 0, statusEntryCount: status ? status.split(/\r?\n/).length : 0 }
   } catch {
     return { commit: null, worktreeClean: null }

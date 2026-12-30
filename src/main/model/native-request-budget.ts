@@ -1,8 +1,13 @@
 import { assertNativeRequestContext, estimateNativeRequestUpperCost } from './native-request-cost'
 export { estimateNativeRequestUpperCost } from './native-request-cost'
 import { app } from 'electron'
-import type { AppSettings, HistoryEntry, SessionMeta } from '../../shared/types'
-import { calculateMonthlyBudgetSnapshot } from '../../shared/budget'
+import type { AppSettings, HistoryEntry, SessionMeta, ProviderModelProfile } from '../../shared/types'
+import type { ModelAttemptUsage } from '../../shared/model-attempt-types'
+import { estimateProviderCostUsd } from '../provider/providerAdvancedConfig'
+import { usageForPricing } from './provider-token-usage'
+import { ModelRouteError } from './model-route-error'
+import { monthlyObservations } from '../budget/monthly-request-usage'
+import { earlierBillingDeadline } from '../../shared/goal-billing-deadline'
 import { getSettings } from '../settings'
 import { listHistory } from '../history'
 import { listProviders } from '../providers'
@@ -16,6 +21,11 @@ import { canonicalRequestBudgets } from '../budget/canonical-request-budget'
 export interface NativeRequestBudgetInput {
   rootDir: string
   scope: RequestBudgetScope
+  /** Main-only, never serialized into the attempt or its receipts. */
+  refreshScope?: () => RequestBudgetScope
+  assertWire?: (body: unknown) => void
+  priceUsage?: (usage: ModelAttemptUsage, protocol: string) => number | undefined
+  target?: { providerId: string; model: string }
   estimatedUsd?: number
 }
 type BudgetMeta = Pick<SessionMeta, 'id' | 'sdkSessionId' | 'createdAt' | 'costUsd' | 'budgetUsd' | 'providerId' | 'driveMode' | 'goalId' | 'workspaceId' | 'workItemId'>
@@ -25,15 +35,48 @@ type BudgetMeta = Pick<SessionMeta, 'id' | 'sdkSessionId' | 'createdAt' | 'costU
 export function nativeRequestBudgetInput(input: {
   meta: BudgetMeta; providerId: string; model: string; body: unknown; rootDir?: string
 }): NativeRequestBudgetInput {
-  const providers = listProviders()
-  const provider = providers.find((item) => item.id === input.providerId)
-  const profile = findConfiguredModelProfile(input.model, provider?.advancedConfig?.modelProfiles)
+  const { providerId, model } = input
+  const provider = listProviders().find((item) => item.id === providerId)
+  const profile = findConfiguredModelProfile(model, provider?.advancedConfig?.modelProfiles)
+  const pricing = profile?.pricing && { ...profile.pricing }
+  const terms = billingTerms(profile)
+  const body = serializedBody(input.body)
   assertNativeRequestContext(input.body, profile?.contextWindow)
+  const rootDir = input.rootDir ?? app.getPath('userData')
+  const meta = { ...input.meta }
+  const scope = nativeBudgetScope(meta, { providerBudgetUsd: provider?.budgetUsd, rootDir })
+  let deadline = scope.billingDeadlineAt
   return {
-    rootDir: input.rootDir ?? app.getPath('userData'),
-    scope: nativeBudgetScope(input.meta, { providerBudgetUsd: provider?.budgetUsd, rootDir: input.rootDir }),
-    estimatedUsd: estimateNativeRequestUpperCost(input.body, profile?.pricing)
+    rootDir, scope, target: { providerId, model },
+    refreshScope: () => {
+      const current = listProviders().find(item => item.id === providerId)
+      if ((provider && !current) || billingTerms(findConfiguredModelProfile(model, current?.advancedConfig?.modelProfiles)) !== terms) {
+        throw new ModelRouteError('ROUTING_INVALID_BUDGET', '模型价格或窗口在排队期间发生变化，请重新核对后再试。')
+      }
+      const refreshed = nativeBudgetScope(meta, { providerBudgetUsd: current?.budgetUsd, rootDir })
+      deadline = earlierBillingDeadline(deadline, refreshed.billingDeadlineAt)
+      if (deadline !== undefined) refreshed.billingDeadlineAt = deadline
+      return refreshed
+    },
+    assertWire: wire => {
+      if (serializedBody(wire) !== body) throw new ModelRouteError('ROUTING_INVALID_BUDGET', '实际请求与费用预留不一致，已暂停发送。')
+    },
+    priceUsage: (usage, protocol) => {
+      const measured = usageForPricing(usage, protocol)
+      return measured ? estimateProviderCostUsd(pricing, measured) : undefined
+    },
+    estimatedUsd: estimateNativeRequestUpperCost(input.body, pricing)
   }
+}
+
+function serializedBody(body: unknown) {
+  return typeof body === 'string' ? body : JSON.stringify(body)
+}
+
+function billingTerms(profile: ProviderModelProfile | undefined): string {
+  const price = profile?.pricing
+  return JSON.stringify([profile?.contextWindow, price?.currency, price?.inputPerMillion, price?.outputPerMillion,
+    price?.cacheReadPerMillion, price?.cacheWritePerMillion])
 }
 
 export function nativeBudgetScope(meta: BudgetMeta, input: {
@@ -42,17 +85,21 @@ export function nativeBudgetScope(meta: BudgetMeta, input: {
   const settings = settingsForCaoGenDrive(input.settings ?? getSettings(), meta.driveMode)
   const history = input.history ?? listHistory()
   const current = { ...meta, costUsd: nonnegative(meta.costUsd) }
-  const monthly = calculateMonthlyBudgetSnapshot({ settings, history, currentSession: current })
   const council = councilBudgetConstraints(meta, history)
   const canonical = canonicalRequestBudgets(meta, history, input.rootDir ?? app.getPath('userData'))
   const aggregates = [...canonical.budgets, ...council.budgets]
   return {
+    ...(canonical.goal?.billingDeadlineAt === undefined ? {} : { billingDeadlineAt: canonical.goal.billingDeadlineAt }),
     ...(canonical.ids.length ? { aggregateBudgetIds: canonical.ids } : {}),
     ...(aggregates.length ? { aggregateBudgets: aggregates } : {}),
     sessionId: meta.id || 'session-creation-preview', sdkSessionId: meta.sdkSessionId,
+    ...(meta.workspaceId && meta.goalId && meta.workItemId && Number.isSafeInteger(meta.createdAt) ? {
+      taskOwner: { projectId: meta.workspaceId, goalId: meta.goalId, workItemId: meta.workItemId, createdAt: meta.createdAt }
+    } : {}),
     sessionTextCostUsd: current.costUsd,
     sessionLimitUsd: positive(meta.budgetUsd) ?? positive(input.providerBudgetUsd) ?? positive(settings.budgetUsdPerSession),
-    monthlyLimitUsd: positive(settings.budgetUsdPerMonth), monthlyTextSpentUsd: monthly.spentUsd,
+    monthlyLimitUsd: positive(settings.budgetUsdPerMonth), monthlyTextSpentUsd: 0,
+    monthlyObservations: monthlyObservations(history, [current]),
     observedSessions: [...history.map((entry) => ({ id: entry.id, sdkSessionId: entry.sdkSessionId, costUsd: nonnegative(entry.costUsd) })), ...council.observed,
       { id: current.id, sdkSessionId: current.sdkSessionId, costUsd: current.costUsd }].filter((entry) => entry.id)
   }

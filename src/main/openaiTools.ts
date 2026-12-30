@@ -42,6 +42,9 @@ import {
   CREATE_SPREADSHEET_TOOL
 } from './agent/tools/office-artifact'
 import { clipToolOutput } from './agent/tool-output'
+import { citationPage } from './agent/citation-pages'
+import { decisionPassages, type DecisionPassage } from './agent/decision-excerpts'
+import { repeatedCodeLines, type ReadPage } from './agent/read-context'
 import type { CodeForgeWorktreeContext } from './code-forge/delivery'
 import type { ToolProducedArtifactDescriptor } from './agent/tools/tool-types'
 import {
@@ -117,6 +120,13 @@ export interface ToolExecutionOptions {
   taskExecutionAuthorityRevision?: number
   /** Main-owned immutable input digest captured before command approval. */
   commandInputDigest?: string
+  fileReadSha256?: string
+  /** Non-model guard for a decision source whose contents must not silently change. */
+  acceptFileRead?: (path:string, sha256:string) => boolean
+  onFileRead?: (path:string, sha256:string, complete:boolean, page?:ReadPage, repeatedCode?:boolean) => void
+  citationFiles?: readonly string[]
+  onDecisionRead?: (source:string,digest:string,rows?:DecisionPassage[])=>void
+  assertCitations?: () => void
   preparationPermission?: PreparationToolPermission
   signal?: AbortSignal
   sandboxMode?: SandboxMode
@@ -246,12 +256,12 @@ export const OPENAI_CODING_TOOLS: ToolDefinition[] = [
           headings: {
             type: 'array',
             items: { type: 'string' },
-            description: '可选的一级标题列表'
+            description: '可选的一级标题列表。按章节提供时，与 paragraphs 逐项一一对应。'
           },
           paragraphs: {
             type: 'array',
             items: { type: 'string' },
-            description: '正文段落列表'
+            description: '正文段落列表。与标题等长时每段跟在对应标题下。'
           },
           source_refs: {
             type: 'array',
@@ -1025,7 +1035,39 @@ async function executeCodingToolWithHostPermit(name: string, args: Record<string
         if (stat.size > READ_MAX_BYTES) {
           return { ok: false, output: `文件过大(${stat.size} 字节 > ${READ_MAX_BYTES}),请用 bash 工具分段查看` }
         }
-        return { ok: true, output: clip(readFileSync(p, 'utf8')) }
+        const bytes = readFileSync(p)
+        const sha256 = createHash('sha256').update(bytes).digest('hex')
+        if (options.acceptFileRead && !options.acceptFileRead(p,sha256))
+          return {ok:false,output:'原始资料与此前确认的版本不同。未返回新内容，请让用户确认最新依据。'}
+        // Reading an OOXML/ZIP as UTF-8 pollutes the next model request and can
+        // silently consume the entire context budget. Report only its identity.
+        if (bytes.includes(0) || /\.(?:xlsx|docx|pptx|pdf|zip)$/i.test(p)) {
+          return { ok: true, output: JSON.stringify({ format: extname(p), binary: true,
+            bytes: bytes.length, sha256: 'sha256:'+sha256, contentIncluded: false,
+            note: '此工具仅核对二进制文件的长度和摘要，未读取单元格或正文。请按需使用对应的文档检查工具。' }) }
+        }
+        const citation=options.citationFiles?.find(file=>resolve(cwd,file)===p)
+        if (citation) {
+          const content = new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+          const {output,page} = citationPage(citation,content,args.page)
+          if(options.onDecisionRead){
+            const rows=page.total===1 ? decisionPassages(content) : undefined
+            const indexed=rows && JSON.stringify({source:citation,material:rows})
+            if(indexed && clip(indexed)===indexed) {
+              options.onDecisionRead(citation,sha256,rows)
+              options.onFileRead?.(p,sha256,true,page)
+              return {ok:true,output:indexed}
+            }
+            options.onDecisionRead(citation,sha256)
+          }
+          options.onFileRead?.(p,sha256,page.total===1,page)
+          return {ok:true,output}
+        }
+        if (args.page!==undefined && args.page!==1) return {ok:false,output:'此文件没有来源分页，请用 view 指定行号。'}
+        const content = bytes.toString('utf8')
+        const output = clip(content)
+        options.onFileRead?.(p, sha256, output === content, undefined, output === content && repeatedCodeLines(p,content))
+        return { ok: true, output }
       }
       case 'view': {
         const result = await runView(cwd, {
@@ -1064,6 +1106,7 @@ async function executeCodingToolWithHostPermit(name: string, args: Record<string
         const result = await runSearchReplace(cwd, {
           file_path: stringArg(args, 'file_path', 'path'),
           replacements: searchReplacementArgs(args.replacements),
+          readDigest: options.fileReadSha256,
           dry_run: args.dry_run === true
         }, {
           effectTarget: options.effectTarget?.kind === 'file_content' ? options.effectTarget : undefined,
@@ -1359,6 +1402,7 @@ async function localFileWrite(
   const assertPreparation = () => {
     options.assertFormalWriteAuthorized?.()
     assertResolvedTarget()
+    options.assertCitations?.()
     if (!options.preparationPermission) return
     if (!options.sessionMeta || !options.userDataRoot || !guard) throw new Error('准备区写入缺少当前任务、授权或冻结 Effect。')
     assertPreparationToolScope(options.sessionMeta, { cwd, preparation: options.preparationPermission }, options.userDataRoot)

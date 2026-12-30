@@ -28,7 +28,7 @@ export interface AnthropicMessagesTarget {
   timeouts?: ProviderRequestTimeouts
   credentialProvider: Pick<
     Provider,
-    'authMode' | 'baseUrl' | 'credentialMigrationRequired' | 'customHeaders' | 'credentialHeaderNames' | 'advancedConfig'
+    'authMode' | 'baseUrl' | 'credentialMigrationRequired' | 'customHeaders' | 'credentialHeaderNames' | 'advancedConfig' | 'connectionIdentity'
   >
   issueCredentialLease(scope: ProviderCredentialLeaseScope): ProviderCredentialLeaseSelection
   keyId?: string
@@ -69,7 +69,7 @@ export function resolveAnthropicMessagesTarget(
 
   const selection = dependencies.selectProviderCredential(provider)
   if (selection.authMode !== 'none' && !selection.available) {
-    throw new Error(`${provider.name} 缺少可用 API Key`)
+    throw new Error(`${provider.name} · ${selection.blockedReason ?? '当前连接凭据不可用，请检查连接设置'}。`)
   }
 
   const runtimeTarget = resolveProviderRuntimeTarget(provider, { appId: 'anthropic', model: input.model })

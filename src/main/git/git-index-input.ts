@@ -3,6 +3,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path'
 import type { EffectTarget } from '../../shared/types'
 import { inspectSingleFilePatch } from './git-patch-inspection'
 import { unsafeMergeConfigKeys } from './safe-git'
+import { isRuntimePath } from './runtime-paths'
 
 type GitIndexUpdateTarget = Extract<EffectTarget, { kind: 'git_index_update' }>
 
@@ -43,6 +44,9 @@ export function normalizeGitIndexRequest(
   if (request.operation === 'stage_all') return normalizeStageAll(repoRoot, request, commands)
   if (request.operation === 'apply_cached_hunk') return normalizeCachedHunk(repoRoot, request)
   const paths = normalizeLiteralPaths(repoRoot, request.cwd, request.paths, commands)
+  if (request.operation === 'stage_paths' && paths.some(isRuntimePath)) {
+    throw new Error('操作日志、索引和自动备份不能暂存。')
+  }
   return {
     operation: request.operation,
     paths,
@@ -89,6 +93,7 @@ function normalizeCachedHunk(
   const patch = normalizeGitIndexPatch(request.patch)
   const inspected = inspectSingleFilePatch(repoRoot, String(request.filePath ?? ''), patch)
   if (inspected.ok === false) throw new Error(inspected.error)
+  if (isRuntimePath(inspected.relativePath)) throw new Error('不能暂存运行记录。')
   return { operation: request.operation, paths: [inspected.relativePath], worktreeReadScope: 'paths', patch }
 }
 
@@ -155,7 +160,7 @@ function changedPaths(repoRoot: string, scopePath: string, commands: GitIndexInp
     paths.push(record.slice(3))
     if (record[0] === 'R' || record[0] === 'C') paths.push(records[++index] ?? '')
   }
-  return [...new Set(paths.filter(Boolean))].sort()
+  return [...new Set(paths.filter(file => file && !isRuntimePath(file)))].sort()
 }
 
 function assertNoExecutableGitFilters(repoRoot: string, commands: GitIndexInputCommands): void {

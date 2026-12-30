@@ -2,7 +2,11 @@ import { isConfirmedOfficeArtifactEffect, registerOfficeArtifactLifecycle } from
 export { deriveOfficeAcceptanceStatus, officeArtifactEffectHasOutputBinding } from './office-artifact-producer'
 import { isConfirmedOfficeRevisionEffect, registerOfficeRevisionLifecycle } from '../office-revision/producer'
 import { readFile } from 'node:fs/promises'
-import { basename, extname, relative, resolve, sep } from 'node:path'
+import { basename, extname } from 'node:path'
+import {
+  isConfirmedFileEffect, prepareConfirmedSourceChanges, resolvedFileArtifactPath,
+  type ConfirmedFileEffect as FileArtifactEffect
+} from './confirmed-source-changes'
 import type { EffectRecord, TaskRunRecord } from '../../shared/types'
 import type {
   WorkflowArtifactKind,
@@ -64,7 +68,7 @@ import { resolveArtifactProjectionAuthority } from './artifact-projection-author
 export async function registerConfirmedRunArtifactLifecycles(run: TaskRunRecord, rootDir?: string): Promise<ArtifactLifecycleRecord[]> {
   const effects = (run.effects ?? []).filter((effect) =>
     isConfirmedCodeForgePatchEffect(effect) || isConfirmedOfficeArtifactEffect(effect) || isConfirmedOfficeRevisionEffect(effect) ||
-    isConfirmedFileArtifactEffect(effect) || isConfirmedPullRequestEffect(effect) ||
+    isConfirmedFileEffect(effect) || isConfirmedPullRequestEffect(effect) ||
     isConfirmedIssueEffect(effect) || isConfirmedGitDeliveryEffect(effect) ||
     isConfirmedNotificationDeliveryEffect(effect) || isConfirmedMigrationOperationEffect(effect) ||
     isConfirmedProjectPortableExportEffect(effect) || isConfirmedProjectPortableImportEffect(effect) ||
@@ -88,9 +92,15 @@ export async function registerConfirmedRunArtifactLifecycles(run: TaskRunRecord,
     )
   }
   const authority = await resolveArtifactProjectionAuthority(workflowRun, workItem, rootDir)
-  const records: ArtifactLifecycleRecord[] = []
   for (const effect of effects) {
     assertCanonicalProducerEffect(effect, workflowRun)
+    assertEffectOwnership(run, effect)
+  }
+  const historical = authority.attachToStage
+    ? await prepareConfirmedSourceChanges(run, workflowRun, effects.filter(isConfirmedFileEffect), rootDir)
+    : undefined
+  const records: ArtifactLifecycleRecord[] = []
+  for (const effect of effects) {
     if (isConfirmedCodeForgePatchEffect(effect)) {
       records.push(await registerCodeForgePatchLifecycle(
         run, effect, workflowRun, authority.provenance, rootDir
@@ -99,7 +109,10 @@ export async function registerConfirmedRunArtifactLifecycles(run: TaskRunRecord,
     }
     const officeArtifact = await registerConfirmedOfficeOutput({ run, effect, workflowRun, provenance: authority.provenance, rootDir })
     if (officeArtifact) { records.push(officeArtifact); continue }
-    if (isConfirmedFileArtifactEffect(effect)) {
+    if (isConfirmedFileEffect(effect)) {
+      if (effect.target.expectedState === 'absent') continue
+      const prior = historical?.get(effect.id)
+      if (prior) { records.push(prior); continue }
       records.push(await registerFileArtifactLifecycle(
         run, effect, workflowRun, workItem, authority, rootDir
       ))
@@ -259,15 +272,6 @@ async function registerCodeForgePatchLifecycle(
   return registered.lifecycle
 }
 
-type FileArtifactEffect = EffectRecord & {
-  target: Extract<EffectRecord['target'], { kind: 'file_content' }>
-}
-
-function isConfirmedFileArtifactEffect(effect: EffectRecord): effect is FileArtifactEffect {
-  return effect.status === 'confirmed' && effect.target.kind === 'file_content' &&
-    (effect.target.expectedState ?? 'file') === 'file'
-}
-
 async function registerFileArtifactLifecycle(
   run: TaskRunRecord,
   effect: FileArtifactEffect,
@@ -318,16 +322,6 @@ async function registerFileArtifactLifecycle(
     throw new WorkflowLedgerCorruptionError(`confirmed file Artifact lifecycle is missing: ${binding.artifactId}`)
   }
   return lifecycle
-}
-
-function resolvedFileArtifactPath(effect: FileArtifactEffect): string {
-  const root = resolve(effect.target.rootPath)
-  const output = resolve(root, effect.target.relativePath)
-  const child = relative(root, output)
-  if (!child || child === '..' || child.startsWith(`..${sep}`)) {
-    throw new WorkflowLedgerCorruptionError(`confirmed file Artifact leaves its frozen root: ${effect.id}`)
-  }
-  return output
 }
 
 function inferFileArtifactKind(

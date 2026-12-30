@@ -38,7 +38,7 @@ try {
       builder.onResolve({ filter: /^electron$|(?:^|\/)(?:providers|settings|sessionManager|history|session-input-runtime|session-creation-journal|acceptance-quality-feedback)$/ }, args => ({ path: args.path === 'electron' ? 'electron' : args.path.split('/').at(-1), namespace: 'handoff-local-boundaries' }))
       builder.onLoad({ filter: /.*/, namespace: 'handoff-local-boundaries' }, args => ({ loader: 'js', contents: {
         electron: `module.exports = { app: { getPath: () => globalThis.${key}.root, isPackaged: false }, BrowserWindow: {} }`,
-        providers: `module.exports = { listProviders: () => globalThis.${key}.providers, getProvider: () => globalThis.${key}.providers[0], providerIsReady: () => true }`,
+        providers: `module.exports = { getProviderConnectionIdentity: id => ({ generationId: 'local-handoff-' + id, revision: 1 }), listProviders: () => globalThis.${key}.providers, getProvider: () => globalThis.${key}.providers[0], providerIsReady: () => true }`,
         settings: `module.exports = { getSettings: () => ({ failoverEnabled: true }) }`,
         sessionManager: `module.exports = { sessionManager: { list: () => [], get: () => undefined } }`,
         history: `module.exports = { listHistory: () => [] }`,
@@ -172,6 +172,7 @@ try {
     const locked = { id: 'context:locked', kind: 'workflow_context', label: 'Local source', dataClass: 'S2', egressPolicy: 'local_only', decision: 'included', digest: sha256('local') }
     const denied = { id: 'context:denied', kind: 'project_resource', label: 'Forbidden source', dataClass: 'S3', egressPolicy: 'deny', decision: 'excluded' }
     const initial = (await api.prepareOutboundContext({ meta: base, rootDir: root, payload: { text: 'Continue' }, additionalItems: [locked, denied] })).manifest
+    assert.match(initial.connectionDigest, /^sha256:[a-f0-9]{64}$/)
     const recovery = { id: 'context:model-recovery', kind: 'workflow_context', label: 'Recovery evidence', dataClass: 'S4', egressPolicy: 'allow', decision: 'included', digest: sha256('failure') }
     const appended = api.appendOutboundContextItems(initial, [recovery])
     assert.equal(appended.failoverAllowed, false); assert.equal(appended.blocked, true)

@@ -11,6 +11,19 @@ export interface BusinessLineExecutionDefaults {
   toolScope?: TaskStrategy
 }
 
+/** New tasks may inherit narrower limits from a draft or a business line.
+ * A review requirement never promotes a read-only task to planning. */
+export function initialPersonalTaskStrategy(
+  defaultStrategy: TaskStrategy,
+  line?: Pick<BusinessLineExecutionDefaults, 'toolScope' | 'acceptanceCriteria'>,
+  inherited?: TaskStrategy
+): TaskStrategy {
+  const limits = [defaultStrategy, line?.toolScope, inherited]
+  if (limits.includes('view')) return 'view'
+  if (limits.includes('plan') || line?.acceptanceCriteria?.length) return 'plan'
+  return 'execute'
+}
+
 export function parseBusinessLinePolicy(row: Record<string, unknown>): BusinessLineExecutionDefaults | null {
   if (!validBudget(row.taskBudgetUsd) || !validCapabilities(row.requiredCapabilities)) return null
   if (!validCriteria(row.acceptanceCriteria) || !validRole(row.roleInstructions)) return null

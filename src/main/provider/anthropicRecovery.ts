@@ -137,7 +137,9 @@ function recoverProviderKey(input: AnthropicRecoveryInput): AnthropicRecoveryRes
   const rotation = input.rotateProviderKey({
     providerId: current.providerId,
     failedKeyId: current.keyId,
+    expectedConnection: current.credentialProvider?.connectionIdentity,
     excludedKeyIds: triedKeyIds,
+    refusalOutcome: input.nativeRetryReason,
     reason: failure.label
   })
   if (!rotation || triedKeyIds.has(rotation.toKeyId)) return undefined
@@ -177,7 +179,8 @@ function recoverProviderModel(input: AnthropicRecoveryInput): AnthropicRecoveryR
   const ordered = configuredNextRetry(input.recovery, current)
   if (ordered && (!ordered.target || ordered.target.providerId !== current.providerId)) return undefined
   const provider = providers.find((candidate) =>
-    candidate.id === current.providerId && candidate.engine === (input.engineKind ?? 'anthropic') && candidate.hasToken
+    candidate.id === current.providerId && candidate.engine === (input.engineKind ?? 'anthropic')
+      && (candidate.credentialSelectable ?? candidate.hasToken)
   )
   if (!provider || !recoveryProviderAllowed(input, provider)) return undefined
   const models = resolvableModels(input, provider)
@@ -226,7 +229,7 @@ function recoverProvider(input: AnthropicRecoveryInput): AnthropicRecoveryResult
   if (!failure.switchable) return undefined
   const candidates = providers
     .filter((provider) => !ordered || ordered.target?.providerId === provider.id)
-    .filter((provider) => provider.engine === (input.engineKind ?? 'anthropic') && provider.hasToken)
+    .filter((provider) => provider.engine === (input.engineKind ?? 'anthropic') && (provider.credentialSelectable ?? provider.hasToken))
     .filter((provider) => recoveryProviderAllowed(input, provider))
     .filter((provider) => ordered || providerAllowedByOutboundContext(
       input.outboundContext,

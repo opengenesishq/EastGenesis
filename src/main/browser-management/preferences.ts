@@ -27,7 +27,9 @@ export function normalizeBrowserPreferences(value: unknown, validateDirectory = 
   if (Object.keys(raw).some(key => !['recordHistory', 'retentionDays', 'downloadDirectory', 'askDownloadLocation', 'defaultSiteAccess', 'siteRules'].includes(key)) ||
     typeof raw.recordHistory !== 'boolean' || typeof raw.askDownloadLocation !== 'boolean' || !Number.isSafeInteger(raw.retentionDays) ||
     Number(raw.retentionDays) < 1 || Number(raw.retentionDays) > 365 || typeof raw.downloadDirectory !== 'string' ||
-    !isAbsolute(raw.downloadDirectory) || raw.downloadDirectory.includes('\0') || !Array.isArray(raw.siteRules) || raw.siteRules.length > 500) throw new Error('浏览器设置字段无效。')
+    (raw.downloadDirectory !== '' && !isAbsolute(raw.downloadDirectory)) || raw.downloadDirectory.includes('\0') ||
+    !Array.isArray(raw.siteRules) || raw.siteRules.length > 500) throw new Error('浏览器设置字段无效。')
+  if (!raw.downloadDirectory && !raw.askDownloadLocation) throw new Error('请先选择下载目录，再关闭每次询问保存位置。')
   const access = (item: unknown): BrowserSiteAccess => { if (item !== 'allow' && item !== 'block') throw new Error('站点规则必须为允许或阻止。'); return item }
   const seen = new Set<string>()
   const siteRules = raw.siteRules.map((item: unknown): BrowserSiteRule => {
@@ -40,7 +42,7 @@ export function normalizeBrowserPreferences(value: unknown, validateDirectory = 
     return { origin, access: access(rule.access), downloads: rule.downloads === 'inherit' ? 'inherit' : access(rule.downloads) }
   })
   let directory = raw.downloadDirectory
-  if (validateDirectory) { directory = realpathSync(directory); if (!statSync(directory).isDirectory()) throw new Error('下载位置必须是现有目录。') }
+  if (validateDirectory && directory) { directory = realpathSync(directory); if (!statSync(directory).isDirectory()) throw new Error('下载位置必须是现有目录。') }
   return { recordHistory: raw.recordHistory, retentionDays: Number(raw.retentionDays), downloadDirectory: directory,
     askDownloadLocation: raw.askDownloadLocation, defaultSiteAccess: access(raw.defaultSiteAccess), siteRules }
 }

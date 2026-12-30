@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowUp,
-  LoaderCircle,
-  SlidersHorizontal
-} from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { EGButton, EGSelect, EGTextarea } from '../design-system'
+import { HeaderIcon } from './ChatHeaderIcons'
+import ComposerAction from './composer/ComposerAction'
+import ComposerMenu from './composer/ComposerMenu'
+import { ComposerSurface, ComposerToolbar, ComposerModelLabel } from './composer/ComposerSurface'
 import { modelOptionsForProvider, useStore } from '../store'
 import { useT } from '../i18n'
 import { matchesDesktopShortcut } from '../desktop-keyboard'
@@ -14,16 +14,18 @@ import type {
   TaskStrategy
 } from '../../../shared/types'
 import { useExperienceProjection } from './experience/ExperienceProjection'
-import { startWelcomeTask } from './experience/welcome-personal-task'
+import { startWelcomeLocalPlan, startWelcomeTask, useWelcomeReceiptOrigin, welcomeTaskStrategy } from './experience/welcome-personal-task'
 import PersonalTaskRecoveryPanel from './experience/PersonalTaskRecoveryPanel'
 import { PersonalTaskSubmissionError } from '../lib/personal-task-submission'
 import AssistantStartNotice from './experience/AssistantStartNotice'
 import FirstLaunchProviderOnboarding from './experience/FirstLaunchProviderOnboarding'
 import { useAutosizeTextarea } from './useAutosizeTextarea'
 import VoiceDraftInput from './VoiceDraftInput'
+import { DesktopAssistButton } from './desktop-assist/DesktopAssist'
 import {
   assistantSafeStartError,
   hasAvailableCompute,
+  welcomeCredentialIssue,
   welcomeSessionOptions,
   welcomeValidationKey,
   welcomeWorkspaceValidationKey,
@@ -37,6 +39,7 @@ import {
 import './welcome-simple.css'
 
 type WelcomeStoreState = ReturnType<typeof useStore.getState>
+const ProjectGoals = lazy(() => import('./studio/ProjectGoals'))
 type WelcomeProjection = ReturnType<typeof useExperienceProjection>
 
 function useLocalComputeActivation(
@@ -91,13 +94,17 @@ function welcomeRecoveryKind(validationKey: string): WelcomeRecoveryKind | null 
 }
 
 interface WelcomeStartActionsInput {
+  localPlan: boolean
+  localBlock: string
+  captureOrigin: () => () => boolean
+  canChoosePlan: boolean
+  canLeavePlan: boolean
   projection: WelcomeProjection
   sessionDraft: WelcomeSessionDraft
   text: string
-  taskStrategy: TaskStrategy
   computeAvailable: boolean
   ensureLocalCompute: (startInstalled?: boolean) => Promise<LocalComputeActivationResult>
-  startSessionWithPrompt: WelcomeStoreState['startSessionWithPrompt']
+  startSessionWithPrompt: typeof startWelcomeTask
   refreshProviders: WelcomeStoreState['refreshProviders']
 }
 
@@ -132,15 +139,14 @@ function useWelcomeSubmitAction(
   feedback: WelcomeStartFeedback
 ) {
   const t = useT()
-  return async (
-    promptInput = input.text,
-    selectedStrategy = input.taskStrategy
-  ): Promise<void> => {
-    const prompt = promptInput.trim()
-    if (!prompt || busy) return
+  return async (): Promise<void> => {
+    const prompt = input.text.trim()
+    if (!prompt || busy || input.localBlock) return
+    const isCurrent = input.captureOrigin()
     await runFirstTaskSubmissionExclusive(async () => {
+      if (!isCurrent()) return
       feedback.setBusy(true)
-      const draft = { ...input.sessionDraft, taskStrategy: selectedStrategy }
+      const draft = input.sessionDraft
       // A work folder is optional context; the first screen always stays in
       // the single assistant conversation path.
       const effectiveProjection: WelcomeProjection = 'assistant'
@@ -150,6 +156,13 @@ function useWelcomeSubmitAction(
           feedback.setError(t(workspaceValidationKey))
           feedback.setRecoveryKind('workspace')
           feedback.setComputeReason(null)
+          return
+        }
+        if (input.localPlan) {
+          feedback.setError('')
+          feedback.setRecoveryKind(null)
+          feedback.setComputeReason(null)
+          await startWelcomeLocalPlan(prompt, isCurrent)
           return
         }
         let available = input.computeAvailable
@@ -170,7 +183,7 @@ function useWelcomeSubmitAction(
         feedback.setComputeReason(null)
         const savedDraft = JSON.stringify(useStore.getState().welcomeDraft)
         const options = welcomeSessionOptions(effectiveProjection, draft, prompt)
-        const candidateSessionId = await input.startSessionWithPrompt(options, prompt)
+        const candidateSessionId = await input.startSessionWithPrompt(options, prompt, isCurrent)
         patchFirstTaskOnboardingRecord({
           candidateSessionId,
           // The first screen no longer has preset workflows; every request
@@ -178,8 +191,9 @@ function useWelcomeSubmitAction(
           presetKey: 'custom',
           startedAt: Date.now()
         })
-        if (JSON.stringify(useStore.getState().welcomeDraft) === savedDraft) useStore.getState().clearWelcomeDraft()
+        if (options.forkFromSdkSessionId && JSON.stringify(useStore.getState().welcomeDraft) === savedDraft) useStore.getState().clearWelcomeDraft()
       } catch (err) {
+        if (!isCurrent()) return
         const safeKey = err instanceof PersonalTaskSubmissionError ? null : assistantSafeStartError(input.projection, err)
         feedback.setError(safeKey ? t(safeKey) : err instanceof Error ? err.message : String(err))
         feedback.setRecoveryKind(safeStartRecoveryKind(safeKey))
@@ -250,6 +264,12 @@ function useWelcomeStartActions(input: WelcomeStartActionsInput) {
 
   return {
     busy,
+    localPlan: input.localPlan,
+    localBlock: input.localBlock,
+    captureOrigin: input.captureOrigin,
+    canChoosePlan: input.canChoosePlan,
+    canLeavePlan: input.canLeavePlan,
+    taskStrategy: input.sessionDraft.taskStrategy,
     clearError,
     computeReason,
     error,
@@ -304,92 +324,119 @@ function WelcomeComposerBar({
   computeAvailable,
   fixedModelOptions,
   modelOptions,
-  localComputeStatus,
+  primary,
   onOpenSettings,
   providers,
-  welcome,
-  welcomeDraft
+  welcome
 }: {
   actions: WelcomeStartActions
   computeAvailable: boolean
   fixedModelOptions: WelcomeModelOptions
   modelOptions: WelcomeModelOptions
-  localComputeStatus: ReturnType<typeof useLocalComputeActivation>['localComputeStatus']
+  primary: Pick<React.ComponentProps<typeof ComposerAction>, 'action' | 'busy' | 'onClick' | 'labelOverride'>
   onOpenSettings: () => void
   providers: WelcomeStoreState['providers']
   welcome: WelcomeDraftController
-  welcomeDraft: WelcomeStoreState['welcomeDraft']
 }): React.JSX.Element {
   const zh = useStore(state => state.settings.language === 'zh')
   const voiceDraftId = useRef(`draft:${crypto.randomUUID()}`)
-  const awaitingModel = !computeAvailable && localComputeStatus !== 'ready'
-  const hasAutomaticRoute = computeAvailable
-  const hasModelOptions = fixedModelOptions.length > 0 || hasAutomaticRoute
-  // The default is automatic routing. Keep that choice visible in the one
-  // sentence surface instead of rendering an empty select while silently
-  // sending with `auto`.
-  const selectedModel = !hasModelOptions
-    ? ''
-    : welcome.routingMode === 'fixed' && fixedModelOptions.some(option => option.value === welcome.model)
-      ? welcome.model
-      : AUTO_MODEL
+  const t = useT()
+  const strategyLabel = t(({ view: 'taskStrategyView', plan: 'taskStrategyPlan', execute: 'taskStrategyExecute' } as const)[actions.taskStrategy])
+  const strategyHint = t(({ view: 'taskStrategyViewDescription', plan: 'taskStrategyPlanDescription', execute: 'taskStrategyExecuteDescription' } as const)[actions.taskStrategy])
+  const hasFixedModels = fixedModelOptions.length > 0
+  // A stable "first fixed model" keeps the Fixed-model option re-selectable
+  // when the user switches modes without re-picking a specific model.
+  const firstFixedModel = fixedModelOptions[0]?.value ?? ''
+  const selectedProvider = providers.find(provider => provider.id === welcome.providerId)?.name
+  const scopeLabel = primary.labelOverride ? (zh ? '暂不可用' : 'Unavailable')
+    : !computeAvailable ? (zh ? '未连接' : 'Not connected') : welcome.routingMode === 'global' ? (zh ? '跨厂商自动' : 'Across providers')
+    : welcome.routingMode === 'provider' ? (zh ? '厂商内自动' : 'In provider')
+      : welcome.model || (zh ? '固定模型' : 'Fixed model')
+  const scopeHintText = welcome.routingMode === 'global'
+    ? (zh ? '跨厂商自动 · 主线路不可用将切换到备用线路' : 'Across providers · falls back to backup when primary fails')
+    : welcome.routingMode === 'provider'
+      ? (zh ? '仅当前厂商 · 主线路' : 'Current provider only')
+      : hasFixedModels
+        ? (zh ? `固定模型 · ${welcome.model}` : `Fixed model · ${welcome.model}`)
+        : ''
   return (
-    <div className="welcome-composer-bar">
-      <div className="welcome-model-picker" data-welcome-model-picker>
-          {providers.length > 1 && <select
-            className="welcome-model-select welcome-provider-select"
-            data-welcome-routing-control="provider"
-            aria-label={zh ? '选择模型厂商' : 'Choose provider'}
-            value={welcome.providerId}
-            onChange={(event) => welcome.setProvider(event.target.value)}
-          >
-            <option value="" disabled>{zh ? '选择厂商' : 'Choose provider'}</option>
-            {providers.map(provider => <option key={provider.id} value={provider.id} disabled={!provider.ready}>{provider.name}{provider.ready ? '' : ` · ${zh ? '未配置' : 'not configured'}`}</option>)}
-          </select>}
-          <select
-            className="welcome-model-select"
-            data-welcome-routing-control="model"
-            aria-label={zh ? '选择模型' : 'Choose model'}
-            value={selectedModel}
-            disabled={!hasModelOptions}
-            onChange={(event) => {
-              const model = event.target.value
-              welcome.update({
-                computeSelectionSource: 'user',
-                routingMode: model === AUTO_MODEL ? (welcome.providerId ? 'provider' : 'global') : 'fixed',
-                model
-              })
-            }}
-          >
-            <option value="" disabled>{hasModelOptions ? (zh ? '选择模型' : 'Choose a model') : (zh ? '先连接模型' : 'Connect a model first')}</option>
-            {hasModelOptions && modelOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-      </div>
-      <button type="button" className="welcome-advanced-trigger" aria-label={zh ? '打开模型设置' : 'Open model settings'} title={zh ? '模型与连接设置' : 'Model and connection settings'} onClick={onOpenSettings}><SlidersHorizontal size={15} aria-hidden="true" /></button>
-      <VoiceDraftInput contextId={voiceDraftId.current} disabled={actions.busy}
+    <ComposerToolbar surface="welcome">
+      {computeAvailable && primary.action === 'send' && <EGButton variant="ghost" className="welcome-advanced-trigger"
+        aria-label={zh ? '打开模型设置' : 'Open model settings'} title={zh ? '模型与连接设置' : 'Model and connection settings'}
+        onClick={onOpenSettings} icon={<HeaderIcon name="modelSettings" />} />}
+      <span className="welcome-task-strategy" role="status" data-welcome-task-strategy={actions.taskStrategy}
+        title={strategyHint} aria-label={`${t('taskStrategy')} · ${strategyLabel}`}>{strategyLabel}</span>
+      {computeAvailable && !actions.localPlan && selectedProvider && welcome.routingMode !== 'global' &&
+        <span className="welcome-provider-name" title={selectedProvider}>{selectedProvider}</span>}
+      {actions.localPlan ? <div className="welcome-local-actions">
+        {actions.canLeavePlan && <EGButton variant="text" size="sm" data-welcome-leave-plan disabled={actions.busy}
+          onClick={() => { actions.clearError(); welcome.update({ localPlanOnly: undefined }) }}>
+          {zh ? '返回' : 'Back'}
+        </EGButton>}
+        <EGButton variant="text" size="sm" data-welcome-connect disabled={actions.busy} onClick={onOpenSettings}>
+          {zh ? '连接模型' : 'Connect model'}
+        </EGButton>
+      </div> : actions.canChoosePlan ? <EGButton variant="text" size="sm" data-welcome-choose-plan disabled={actions.busy}
+        onClick={() => { actions.clearError(); welcome.update({ localPlanOnly: true }) }}>
+        {zh ? '本地规划' : 'Plan locally'}
+      </EGButton> : <div className="welcome-model-picker" data-welcome-model-picker>
+        <ComposerMenu
+          className="welcome-model-menu"
+          label={`${zh ? '选择模型与路由' : 'Choose model and routing'} · ${scopeLabel}`}
+          trigger={<ComposerModelLabel label={scopeLabel} />}
+        >
+          <div className="welcome-model-options">
+            {welcome.routingMode === 'provider' && providers.length > 1 && (
+              <EGSelect native
+                className="welcome-model-select welcome-provider-select"
+                data-welcome-routing-control="provider"
+                aria-label={zh ? '选择模型厂商' : 'Choose provider'}
+                value={welcome.providerId}
+                onChange={(event) => welcome.setProvider(event.target.value)}
+              >
+                <option value="" disabled>{zh ? '选择厂商' : 'Choose provider'}</option>
+                {providers.map(provider => {
+                  const available = hasAvailableCompute([provider])
+                  const reason = provider.credentialSelectable === false && provider.credentialRouteReason
+                  return <option key={provider.id} value={provider.id} disabled={!available}>{provider.name}
+                    {available ? '' : ' · ' + (reason || (zh ? '暂不可用' : 'Unavailable'))}</option>
+                })}
+              </EGSelect>
+            )}
+            {welcome.routingMode === 'fixed' && (
+              <EGSelect native
+                className="welcome-model-select"
+                data-welcome-routing-control="model"
+                aria-label={zh ? '选择模型' : 'Choose model'}
+                value={welcome.model}
+                disabled={!hasFixedModels}
+                onChange={(event) => welcome.update({ computeSelectionSource: 'user', routingMode: 'fixed', model: event.target.value })}
+              >
+                <option value="" disabled>{hasFixedModels ? (zh ? '选择模型' : 'Choose a model') : (zh ? '先连接模型' : 'Connect a model first')}</option>
+                {hasFixedModels && modelOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </EGSelect>
+            )}
+            <div className="welcome-scope-control" data-welcome-routing-control="scope" role="group" aria-label={zh ? '模型调度范围' : 'Routing scope'}>
+              <EGButton bare type="button" className={`welcome-scope-option${welcome.routingMode === 'provider' ? ' is-active' : ''}`} data-welcome-scope="provider" aria-pressed={welcome.routingMode === 'provider'} disabled={!computeAvailable} onClick={() => welcome.setRoutingMode('provider', firstFixedModel)}>{zh ? '厂商内自动' : 'In provider'}</EGButton>
+              <EGButton bare type="button" className={`welcome-scope-option${welcome.routingMode === 'global' ? ' is-active' : ''}`} data-welcome-scope="global" aria-pressed={welcome.routingMode === 'global'} disabled={!computeAvailable} onClick={() => welcome.setRoutingMode('global', firstFixedModel)}>{zh ? '跨厂商自动' : 'Across providers'}</EGButton>
+              <EGButton bare type="button" className={`welcome-scope-option${welcome.routingMode === 'fixed' ? ' is-active' : ''}`} data-welcome-scope="fixed" aria-pressed={welcome.routingMode === 'fixed'} disabled={!hasFixedModels} onClick={() => welcome.setRoutingMode('fixed', firstFixedModel)}>{zh ? '固定模型' : 'Fixed model'}</EGButton>
+            </div>
+            <div className="welcome-scope-hint" data-welcome-scope-preview>{scopeHintText}</div>
+          </div>
+        </ComposerMenu>
+      </div>}
+      {!actions.localPlan && <DesktopAssistButton text={welcome.text} providerId={welcome.providerId} model={welcome.model} disabled={actions.busy}/>}
+      {!actions.localPlan && <VoiceDraftInput contextId={voiceDraftId.current} disabled={actions.busy}
         onOpenSettings={() => useStore.getState().setShowSettings(true, 'voice')}
         onInsert={transcript => {
           const current = useStore.getState().welcomeDraft.text
           welcome.update({ text: current ? `${current}\n${transcript}` : transcript })
-        }} />
-      <button
-        type="button"
-        className={`welcome-send${awaitingModel ? ' welcome-send-connect' : ''}`}
-        aria-label={awaitingModel ? (zh ? '连接模型' : 'Connect a model') : (zh ? '发送并执行' : 'Send and run')}
-        title={awaitingModel ? (zh ? '连接模型后继续当前任务' : 'Connect a model to continue') : (zh ? '发送并执行' : 'Send and run')}
-        disabled={actions.busy || (!awaitingModel && !welcome.text.trim()) || (!computeAvailable && localComputeStatus === 'checking')}
-        onClick={() => {
-          if (awaitingModel) onOpenSettings()
-          else void actions.submit(undefined, 'execute')
-        }}
-      >
-        {awaitingModel
-          ? <span>{zh ? '连接模型' : 'Connect model'}</span>
-          : actions.busy
-            ? <LoaderCircle className="welcome-send-spinner" size={17} aria-hidden="true" />
-            : <ArrowUp size={17} strokeWidth={2.2} aria-hidden="true" />}
-      </button>
-    </div>
+        }} />}
+      <ComposerAction
+        surface="welcome" {...primary}
+        disabled={!!actions.localBlock || (primary.action !== 'connect' && !welcome.text.trim())}
+      />
+    </ComposerToolbar>
   )
 }
 
@@ -400,7 +447,6 @@ function WelcomeComposer({
   modelOptions,
   localComputeStatus,
   onBrowse,
-  onKeyDown,
   onOpenSettings,
   providers,
   textareaRef,
@@ -413,7 +459,6 @@ function WelcomeComposer({
   modelOptions: WelcomeModelOptions
   localComputeStatus: ReturnType<typeof useLocalComputeActivation>['localComputeStatus']
   onBrowse: () => void
-  onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void
   onOpenSettings: () => void
   providers: WelcomeStoreState['providers']
   textareaRef: React.RefObject<HTMLTextAreaElement>
@@ -422,18 +467,35 @@ function WelcomeComposer({
 }): React.JSX.Element {
   const t = useT()
   const zh = useStore(state => state.settings.language === 'zh')
+  const shortcuts = useStore(state => state.settings.desktopShortcuts)
+  const issue = welcomeCredentialIssue(providers, welcome.providerId, welcome.routingMode)
+  const awaitingModel = !!issue || (!computeAvailable && localComputeStatus !== 'ready')
+  const busy = actions.busy || (!actions.localPlan && !computeAvailable && localComputeStatus === 'checking')
+  const activate = (): void => {
+    if (busy || actions.localBlock) return
+    if (awaitingModel && !actions.localPlan) onOpenSettings()
+    else void actions.submit()
+  }
+  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (!matchesDesktopShortcut(event.nativeEvent, 'sendMessage', shortcuts)) return
+    event.preventDefault()
+    if (!event.repeat && welcome.text.trim()) activate()
+  }
+
   useAutosizeTextarea(textareaRef, welcome.text)
   return (
     <div className="welcome-compose-dock">
-      <div className="welcome-composer">
+      <ComposerSurface surface="welcome">
         {welcomeDraft.forkFromSdkSessionId ? <div className="welcome-fork-source">{t('conversationForkSource', { title: welcomeDraft.forkSourceTitle ?? t('conversation') })}</div> : null}
-        <textarea
+        <EGTextarea
           ref={textareaRef}
+          aria-label={zh ? '新任务' : 'New task'}
           className="welcome-composer-input"
-          placeholder={zh ? '告诉 EastGenesis 你要完成什么，按 Enter 直接开始…' : 'Tell EastGenesis what to do, then press Enter to start…'}
+          placeholder={zh ? '输入任务或问题…' : 'Describe a task or ask a question…'}
           value={welcome.text}
           rows={1}
-          onChange={(event) => welcome.update({ text: event.target.value })}
+          onChange={(event) => welcome.update({ text: event.target.value, ...(actions.localPlan ? { localPlanOnly: true } : {}) })}
           onKeyDown={onKeyDown}
           data-composer-autosize="true"
           autoFocus
@@ -443,22 +505,30 @@ function WelcomeComposer({
           computeAvailable={computeAvailable}
           fixedModelOptions={fixedModelOptions}
           modelOptions={modelOptions}
-          localComputeStatus={localComputeStatus}
+          primary={{ action: actions.localPlan ? 'local-plan' : awaitingModel ? 'connect' : 'send', busy, onClick: activate,
+            labelOverride: actions.localPlan ? (zh ? '生成本地计划' : 'Create local plan') :
+              issue ? (zh ? '连接设置' : 'Settings') : undefined }}
           onOpenSettings={onOpenSettings}
           providers={providers}
           welcome={welcome}
-          welcomeDraft={welcomeDraft}
         />
-      </div>
-      <PersonalTaskRecoveryPanel refreshKey={actions.busy} />
+      </ComposerSurface>
+      {actions.localPlan && <p id="welcome-local-note" data-welcome-local-note data-welcome-local-blocked={!!actions.localBlock || undefined} role="status">
+        {actions.localBlock || (zh ? '只在本机生成待审核计划，不发送给模型，也不执行任务。' : 'Creates a plan locally for review. Nothing is sent to a model or executed.')}
+      </p>}
+      <PersonalTaskRecoveryPanel refreshKey={actions.busy} captureOrigin={actions.captureOrigin} />
       <AssistantStartNotice
         busy={actions.busy}
         computeReason={actions.computeReason}
-        error={actions.error}
-        recoveryKind={actions.recoveryKind}
+        error={actions.error || (actions.localPlan ? '' : issue) || ''}
+        recoveryKind={actions.error ? actions.recoveryKind : issue ? 'provider' : null}
+        configurationInComposer={!!issue && !actions.error}
         onChooseWorkspace={onBrowse}
         onOpenSettings={onOpenSettings}
-        onRetry={() => void actions.retryCompute()}
+        onRetry={() => {
+          if (issue && !actions.error) void useStore.getState().refreshProviders().catch(() => {})
+          else void actions.retryCompute()
+        }}
       />
     </div>
   )
@@ -466,6 +536,8 @@ function WelcomeComposer({
 
 /** 首屏打开即输入，任务策略决定后端派生的权限模式。 */
 export default function WelcomeView(): React.JSX.Element {
+  const [goalsOpen, setGoalsOpen] = useState(false)
+  const captureOrigin = useWelcomeReceiptOrigin(goalsOpen)
   const t = useT()
   const projection = useExperienceProjection()
   const settings = useStore((state) => state.settings)
@@ -486,18 +558,41 @@ export default function WelcomeView(): React.JSX.Element {
     preferInitialProject: projection !== 'assistant'
   })
   const { text } = welcome
-  // The first screen is intentionally a direct-execution surface. Advanced
-  // planning remains available inside an active task, but never blocks the
-  // first sentence a user sends from here.
-  const taskStrategy: TaskStrategy = 'execute'
+  const strategy = welcomeTaskStrategy(settings, welcomeDraft)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const computeAvailable = hasAvailableCompute(providers)
+  const issue = welcomeCredentialIssue(providers, welcome.providerId, welcome.routingMode)
+  const availableForDraft = computeAvailable && !issue
+  const personalText = !welcomeDraft.forkFromSdkSessionId && !welcomeDraft.forkCheckpointId &&
+    !welcome.cwd && (!welcomeDraft.projectChoice || welcomeDraft.projectChoice === '__unassigned__')
+  const supportsLocalPlan = personalText && strategy !== 'view'
+  const offline = providersLoaded && !availableForDraft
+  // An offline draft stays offline when a folder, policy or provider changes.
+  const localPlan = !!welcomeDraft.localPlanOnly || (supportsLocalPlan && offline && strategy === 'plan')
+  const zh = settings.language === 'zh'
+  const localBlock = !localPlan ? '' : strategy === 'view'
+    ? (zh ? '当前只能查看，无法生成计划。草稿已保留，未发送。' : 'View only. Your draft is saved locally and has not been sent.')
+    : !personalText ? (zh ? '本地规划仅支持个人文本任务。草稿已保留，未发送。' : 'Local planning requires a personal text task. Your draft was not sent.')
+    : text.trim().length > 20_000 ? (zh ? '请将目标缩短到 2 万字以内。草稿未发送。' : 'Shorten the goal to 20,000 characters or fewer. Nothing was sent.')
+    : ''
+  const taskStrategy = localPlan && supportsLocalPlan ? 'plan' : strategy
+  useEffect(() => {
+    if (localPlan && text.trim() && !welcomeDraft.localPlanOnly) welcome.update({ localPlanOnly: true })
+  }, [localPlan, text, welcomeDraft.localPlanOnly, welcome.update])
+  const retryAt = Math.min(...providers.map(provider => provider.credentialRetryAt ?? Infinity))
+  useEffect(() => {
+    if (!Number.isFinite(retryAt)) return
+    // Refresh the local catalog only. Retrying a message needs user input.
+    const timer = window.setTimeout(() => { void refreshProviders().catch(() => {}) }, Math.max(100, retryAt - Date.now() + 50))
+    return () => window.clearTimeout(timer)
+  }, [retryAt, refreshProviders])
   const { localComputeStatus, ensureLocalCompute } = useLocalComputeActivation(
     projection,
     providersLoaded,
     computeAvailable,
     activateLocalCompute,
-    welcome.update
+    welcome.update,
+    !issue && !localPlan
   )
   const sessionDraft = buildWelcomeSessionDraft(
     welcome,
@@ -505,10 +600,14 @@ export default function WelcomeView(): React.JSX.Element {
     taskStrategy
   )
   const actions = useWelcomeStartActions({
+    localPlan,
+    localBlock,
+    captureOrigin,
+    canChoosePlan: offline && supportsLocalPlan && strategy === 'execute',
+    canLeavePlan: !supportsLocalPlan || strategy === 'execute' || availableForDraft,
     projection,
     sessionDraft,
     text,
-    taskStrategy,
     computeAvailable,
     ensureLocalCompute,
     startSessionWithPrompt,
@@ -523,33 +622,30 @@ export default function WelcomeView(): React.JSX.Element {
     actions.clearError()
   }
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (!matchesDesktopShortcut(event.nativeEvent, 'sendMessage', settings.desktopShortcuts)) return
-    event.preventDefault()
-    void actions.submit()
-  }
-
   return (
     <div className="welcome welcome-hero welcome-simple-shell">
       <FirstLaunchProviderOnboarding />
       <div className="welcome-stage">
         <div className="welcome-hero-inner">
           <h1 className="welcome-ask" data-welcome-heading="true">{t('welcomeAsk')}</h1>
-          <p className="welcome-ask-hint">{t('welcomeAskHint')}</p>
-        <WelcomeComposer
-          actions={actions}
-          computeAvailable={computeAvailable}
-          fixedModelOptions={fixedModelOptions}
-          modelOptions={modelOptions}
-          localComputeStatus={localComputeStatus}
-          onBrowse={() => void browse()}
-          onKeyDown={onKeyDown}
-          onOpenSettings={() => setShowSettings(true, 'providers', 'welcome-provider-recovery')}
-          providers={providers}
-          textareaRef={taRef}
-          welcome={welcome}
-          welcomeDraft={welcomeDraft}
-        />
+          <WelcomeComposer
+            actions={actions}
+            computeAvailable={computeAvailable}
+            fixedModelOptions={fixedModelOptions}
+            modelOptions={modelOptions}
+            localComputeStatus={localComputeStatus}
+            onBrowse={() => void browse()}
+            onOpenSettings={() => setShowSettings(true, 'providers', 'welcome-provider-recovery')}
+            providers={providers}
+            textareaRef={taRef}
+            welcome={welcome}
+            welcomeDraft={welcomeDraft}
+          />
+          <EGButton variant="text" size="sm" data-open-goals aria-haspopup="dialog"
+            onClick={() => setGoalsOpen(true)}>{settings.language === 'zh' ? '项目目标' : 'Project goals'}</EGButton>
+          {goalsOpen && <Suspense fallback={null}>
+            <ProjectGoals zh={settings.language === 'zh'} initialObjective={text} onClose={() => setGoalsOpen(false)} />
+          </Suspense>}
         </div>
       </div>
     </div>

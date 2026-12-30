@@ -35,6 +35,12 @@ export function registerTaskExecutionAuthorityIpc(): void {
             // Revocation must succeed even if an unrelated Run cannot save
             // its snapshot. The private revoked record is the write barrier.
             const result = store.revoke(before, input, actor)
+            // Settle only the affected native requests before yielding to another
+            // window. A broadcast failure cannot roll back a committed revocation.
+            try {
+              const session = sessionManager.get(id)
+              if (session?.meta === before) session.invalidateRevokedPermissions?.(result.revision)
+            } catch { console.error('[Task authority] Revoked access; approval synchronization failed') }
             try { await sessionManager.requireTaskExecutionAuthority(id) }
             catch (error) { console.error('[Task authority] Revoked access; Session synchronization failed', error) }
             writeSessionAuditLog({ ...before, taskStrategy: 'plan' }, {

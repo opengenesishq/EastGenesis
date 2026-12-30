@@ -20,6 +20,8 @@ import {
   isTranscriptEntry
 } from './task-snapshot-validation'
 import { verifyConversationLedgerEntries } from '../transcript'
+import { isUnroutedLocalPlan } from '../session-local-plan'
+import { planningObjectiveMessageId } from './planning-objective-message'
 
 export interface BuildTaskSnapshotInput {
   meta: SessionMeta
@@ -54,7 +56,8 @@ export function buildTaskSnapshot(input: BuildTaskSnapshotInput): TaskSnapshotRe
   }
   const worktree = worktreeFromMeta(input.meta)
   const projectPath = input.meta.sourceCwd ?? input.meta.cwd
-  const replayCandidate = replayCandidateFromTranscript(transcript, input.meta.status, now)
+  // Local planning records the objective as a user message without sending it.
+  const replayCandidate = isUnroutedLocalPlan(input.meta) ? undefined : replayCandidateFromTranscript(transcript, input.meta.status, now, input.meta.id)
   const conversationLedger = verifyConversationLedgerEntries(transcript)
   if (!conversationLedger.valid) {
     throw new Error(`Canonical Conversation Ledger 校验失败:${conversationLedger.error ?? 'unknown integrity error'}`)
@@ -121,7 +124,8 @@ function latestTranscriptIds(transcript: TranscriptEntry[]): {
 function replayCandidateFromTranscript(
   transcript: TranscriptEntry[],
   status: SessionStatus,
-  now: number
+  now: number,
+  sessionId: string
 ): TaskSnapshotReplayCandidate | undefined {
   if (status !== 'starting' && status !== 'running' && status !== 'error') return undefined
   for (let index = transcript.length - 1; index >= 0; index -= 1) {
@@ -131,9 +135,13 @@ function replayCandidateFromTranscript(
     const text = event.text.trim()
     const messageId = event.messageId?.trim()
     if (!text || !messageId) return undefined
+    // Locking a model later does not turn the synthetic objective into a send.
+    if (event.payloadDigest === undefined && event.attachments === undefined &&
+        messageId === planningObjectiveMessageId(sessionId, event.text)) return undefined
     const completedAfterUser = transcript
       .slice(index + 1)
-      .some((next) => next.event.kind === 'turn-result' && next.event.isError === false)
+      .some((next) => next.event.kind === 'turn-result' &&
+        (next.event.isError === false || next.event.contextOverflow !== undefined))
     if (completedAfterUser) return undefined
     return {
       messageId,

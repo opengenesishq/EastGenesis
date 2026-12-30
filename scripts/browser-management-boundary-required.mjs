@@ -30,9 +30,15 @@ class Item extends EventEmitter {
   cancel() { this.cancelled = true; this.emit('done', {}, 'cancelled') }
 }
 globalThis[fixture] = {
-  electron: { app: { getPath: name => name === 'downloads' ? outputs : root }, ipcMain: { handle: (name, fn) => handlers.set(name, fn) },
+  electron: { app: { getPath(name) {
+    if (name === 'downloads') throw new Error("Failed to get 'downloads' path")
+    return root
+  } }, ipcMain: { handle: (name, fn) => handlers.set(name, fn) },
     BrowserWindow: { fromWebContents: sender => owners.get(sender.id), getAllWindows: () => [...owners.values()] },
-    dialog: { showSaveDialog: async () => ({ canceled: false, filePath: await choose() }), showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
+    dialog: {
+      showSaveDialog: async (_owner, options) => ({ canceled: false, filePath: await choose(options.defaultPath) }),
+      showOpenDialog: async (_owner, options) => { assert.equal(options.defaultPath, undefined); return { canceled: true, filePaths: [] } }
+    },
     shell: { showItemInFolder: path => revealed.push(path) } }
 }
 try {
@@ -52,7 +58,14 @@ try {
   registerBrowserManagementIpc({ manager, getSessionMeta: id => ['task-one','task-two'].includes(id) ? { id, status: 'idle' } : undefined })
   const invoke = (channel, id, ...args) => Promise.resolve().then(() => handlers.get(`browser-management:${channel}`)(event(id), ...args))
   const initial = await invoke('preferences', 1)
+  assert.equal(initial.preferences.downloadDirectory, '')
+  assert.equal(initial.preferences.askDownloadLocation, true)
+  assert.equal(await invoke('directory', 1), null)
+  await assert.rejects(invoke('save', 1, { expectedRevision: initial.revision, preferences: { ...initial.preferences, askDownloadLocation: false } }), /下载目录/)
+  await assert.rejects(invoke('save', 1, { expectedRevision: initial.revision, preferences: { ...initial.preferences, downloadDirectory: 'relative' } }), /字段无效/)
   await invoke('save', 1, { expectedRevision: initial.revision, preferences: { ...initial.preferences, recordHistory: true } })
+  assert.deepEqual(new BrowserManagementStore(store.root, '').getPreferences(), store.getPreferences())
+  pass('missing OS downloads folder keeps settings usable and requires a location for every save')
   for (const [contextId, tabId] of [['task-one','tab-one'],['task-two','tab-two']]) store.recordVisit({ contextId, scopeKind: 'task', tabId, contextEpoch: 'epoch-one', navigationRevision: 1, url: 'https://fixture.invalid/path?secret=never-save', title: contextId })
   const mainList = await invoke('history', 1, { limit: 100 }), taskList = await invoke('history', 2)
   assert.equal(mainList.items.length, 2); assert.equal(taskList.items.length, 1); assert.equal(taskList.items[0].contextId, 'task-one')
@@ -69,7 +82,7 @@ try {
   await assert.rejects(invoke('site', 3, target), /其他任务/)
   pass('current-site shortcut rejects stale selection and another task')
   let resolvePick
-  choose = () => new Promise(resolve => { resolvePick = resolve })
+  choose = suggested => { assert.equal(suggested, 'file.txt'); return new Promise(resolve => { resolvePick = resolve }) }
   const tab = { contextId: 'task-one', tabId: 'tab-one', owner: owners.get(1), contents: { getURL: () => 'https://fixture.invalid/page', isDestroyed: () => false }, target: () => ({ ...target }), isCurrent: () => live, error() {} }
   const cancelled = new Item(), nativeEvent = { preventDefault() { throw new Error('unexpected block') } }
   service.downloads.begin(nativeEvent, cancelled, tab)
@@ -97,6 +110,19 @@ try {
   await invoke('download-control', 2, { id: completed.id, action: 'reveal' }); assert.equal(revealed[0], completed.savePath)
   await invoke('download-control', 2, { id: completed.id, action: 'remove-record' }); assert.equal(readFileSync(completed.savePath, 'utf8'), 'fixture')
   pass('download actions enforce task scope and record removal preserves the output file')
+  choose = async () => 'relative.txt'
+  service.downloads.begin(nativeEvent, new Item(), tab); await new Promise(resolve => setImmediate(resolve))
+  assert.equal(store.listDownloads()[0].state, 'interrupted')
+  assert.match(store.listDownloads()[0].error, /绝对路径/)
+  pass('a relative save-dialog result cannot write to the current working directory')
+  const prefs = store.getPreferences()
+  const chosen = await invoke('save', 1, { expectedRevision: prefs.revision, preferences: { ...prefs.preferences, downloadDirectory: outputs, askDownloadLocation: false } })
+  const reopened = new BrowserManagementService(new BrowserManagementStore(store.root, ''), { chooseFile() { throw new Error('Should use the saved directory') }, reveal() {} })
+  assert.deepEqual(reopened.store.getPreferences(), chosen)
+  reopened.downloads.begin(nativeEvent, new Item(), tab)
+  assert.equal(reopened.store.listDownloads()[0].state, 'completed')
+  assert.equal(readFileSync(join(outputs, 'file.txt'), 'utf8'), 'fixture')
+  pass('an explicitly saved directory works after restart without the OS downloads folder')
   const corruptRoot = join(root, 'corrupt'); mkdirSync(corruptRoot); writeFileSync(join(corruptRoot, 'preferences.json'), '{bad')
   assert.throws(() => new BrowserManagementStore(corruptRoot, outputs).getPreferences(), /无法读取/)
   pass('unreadable policy fails closed instead of silently allowing websites')

@@ -8,6 +8,7 @@ import type {
   ProviderApiKeyInput,
   ProviderApiKeyUpdateInput,
   ProviderAuthMode,
+  ProviderCredentialBlockCode,
   ProviderInput,
   ProviderGenerationProbeInput,
   ProviderGenerationProbeResult,
@@ -18,12 +19,16 @@ import type {
 } from '../shared/types'
 import { recordProbeFailure, recordProbeSuccess } from './scheduler'
 import {
+  credentialIssueMessage,
   normalizeProviderCredentialPolicy,
   normalizeProviderCredentialRoutingMode,
   pickNextProviderKey,
-  selectProviderKey
+  selectProviderKey,
+  type ProviderCredentialIssue
 } from './providerKeyRouting'
 import { providerCredentialMetrics } from './provider/providerCredentialMetrics'
+import { resolveProviderAuthorizationAccountSelection } from './provider/providerAuthorizationAccountService'
+import { resolveProviderRuntimeTarget } from './provider/providerRuntimeTarget'
 import {
   applyKeyUpdates,
   cleanKeyLabel,
@@ -250,17 +255,19 @@ function activeProviderKey(provider: Provider, keys = normalizedProviderKeys(pro
   return providerKeyDecision(provider, keys).key
 }
 
-function providerKeyDecision(provider: Provider, keys = normalizedProviderKeys(provider)) {
+function providerKeyDecision(provider: Provider, keys = normalizedProviderKeys(provider),
+  metrics = providerCredentialMetrics(provider.id, keys)) {
   return selectProviderKey(keys, {
     activeKeyId: provider.activeKeyId?.trim(),
     routingMode: normalizeProviderCredentialRoutingMode(provider.credentialRoutingMode),
-    metrics: providerCredentialMetrics(provider.id, keys),
+    metrics,
     available: (key) => keyIsAvailable(provider.id, key)
   })
 }
 
 export function activeKeyIdFor(provider: Provider, keys: ProviderApiKey[], requestedId?: string): string | undefined {
   const activeId = requestedId?.trim() || provider.activeKeyId?.trim()
+  if (provider.credentialRoutingMode === 'manual') return keys.find((key) => key.id === activeId)?.id
   const enabledKeys = keys.filter((key) => !key.disabled && keyIsAvailable(provider.id, key))
   return enabledKeys.find((key) => key.id === activeId)?.id ?? enabledKeys[0]?.id
 }
@@ -353,30 +360,58 @@ export interface ProviderCredentialLeaseSelection {
   authMode: ProviderAuthMode
   available: boolean
   routeReason?: string
+  blockedCode?: ProviderCredentialBlockCode
+  blockedReason?: string
+  retryAt?: number
+  refusalOutcome?: ProviderApiKey['lastFailureOutcome']
   lease?: ProviderCredentialLease
 }
 
-export function selectProviderCredential(provider: Provider | undefined): ProviderCredentialLeaseSelection {
-  if (!provider) {
-    return { providerId: '', authMode: 'api-key', available: false }
-  }
-  const authMode = providerAuthMode(provider)
-  if (authMode === 'none') {
-    return { providerId: provider.id, authMode, available: true }
-  }
-  if (provider.credentialMigrationRequired === true) {
-    return { providerId: provider.id, authMode, available: false }
-  }
-  const decision = providerKeyDecision(provider)
-  const active = decision.key
+function unavailableCredential(provider: Provider | undefined, issue: ProviderCredentialIssue): ProviderCredentialLeaseSelection {
+  const blockedReason = credentialIssueMessage(issue)
   return {
-    providerId: provider.id,
-    keyId: active?.id,
-    keyLabel: active?.label,
-    authMode,
-    available: Boolean(active),
-    routeReason: decision.reason
+    providerId: provider?.id ?? '', authMode: providerAuthMode(provider), available: false,
+    blockedCode: issue.code, blockedReason, routeReason: blockedReason,
+    retryAt: issue.retryAt, refusalOutcome: issue.outcome
   }
+}
+
+/** The same decision enforces selection, exact-ID binding and redemption. An
+ * exact binding never silently picks a different credential. */
+function credentialSelection(provider: Provider, keys: ProviderApiKey[], expectedKeyId?: string,
+  decision?: ReturnType<typeof providerKeyDecision>): ProviderCredentialLeaseSelection {
+  const authMode = providerAuthMode(provider)
+  if (authMode === 'none') return expectedKeyId === undefined
+    ? { providerId: provider.id, authMode, available: true }
+    : unavailableCredential(provider, { code: 'binding_changed' })
+  if (provider.credentialMigrationRequired) return unavailableCredential(provider, { code: 'migration' })
+  const route = decision ?? providerKeyDecision(provider, keys)
+  const requested = expectedKeyId?.trim()
+  if (expectedKeyId !== undefined) {
+    if (!requested) return unavailableCredential(provider, { code: 'binding_changed' })
+    const issue = route.issues.get(requested)
+    if (issue) return unavailableCredential(provider, issue)
+    if (provider.credentialRoutingMode === 'manual' && route.key?.id !== requested) {
+      return unavailableCredential(provider, { code: 'manual' })
+    }
+  }
+  const key = requested ? keys.find((item) => item.id === requested) : route.key
+  if (!key) return unavailableCredential(provider, requested ? { code: 'binding_changed' } : route.issue ?? { code: 'missing' })
+  return { providerId: provider.id, keyId: key.id, keyLabel: key.label, authMode, available: true,
+    routeReason: requested ? '使用请求绑定的精确凭据' : route.reason }
+}
+
+export function selectProviderCredential(provider: Provider | undefined): ProviderCredentialLeaseSelection {
+  if (!provider) return unavailableCredential(provider, { code: 'binding_changed' })
+  return credentialSelection(provider, normalizedProviderKeys(provider))
+}
+
+function currentCredentialProvider(provider: Provider): Provider | undefined {
+  const expected = provider.connectionIdentity
+  if (!expected) return provider
+  const current = getProvider(provider.id)
+  return current?.connectionIdentity?.generationId === expected.generationId
+    && current.connectionIdentity.revision === expected.revision ? current : undefined
 }
 
 export function issueProviderCredentialLease(
@@ -385,33 +420,21 @@ export function issueProviderCredentialLease(
   options: ProviderCredentialLeaseOptions = {},
   expectedKeyId?: string
 ): ProviderCredentialLeaseSelection {
-  const authMode = providerAuthMode(provider)
-  if (authMode === 'none') return { providerId: provider.id, authMode, available: true }
-  if (provider.credentialMigrationRequired === true) {
-    return { providerId: provider.id, authMode, available: false }
-  }
-  const keys = normalizedProviderKeys(provider)
-  const requestedId = expectedKeyId?.trim()
-  const decision = providerKeyDecision(provider, keys)
-  const key = requestedId
-    ? keys.find((candidate) => candidate.id === requestedId
-      && !candidate.disabled
-      && keyIsAvailable(provider.id, candidate))
-    : decision.key
-  const selection: ProviderCredentialLeaseSelection = {
-    providerId: provider.id,
-    keyId: key?.id,
-    keyLabel: key?.label,
-    authMode,
-    available: Boolean(key),
-    routeReason: requestedId ? '使用请求绑定的精确凭据' : decision.reason
-  }
+  const current = currentCredentialProvider(provider)
+  if (!current) return unavailableCredential(provider, { code: 'binding_changed' })
+  const keys = normalizedProviderKeys(current)
+  const selection = credentialSelection(current, keys, expectedKeyId)
+  const key = keys.find((candidate) => candidate.id === selection.keyId)
   if (!key) return selection
   const lease = issueStoredProviderCredentialLease(
     { providerId: provider.id, keyId: key.id },
     { encryptedToken: key.encryptedToken, sessionOnly: key.sessionOnly },
     scope,
-    options
+    { ...options, stillAllowed: () => {
+      const fresh = currentCredentialProvider(current)
+      if (!fresh || options.stillAllowed?.() === false) return false
+      return credentialSelection(fresh, normalizedProviderKeys(fresh), key.id).available
+    } }
   )
   return { ...selection, lease }
 }
@@ -444,8 +467,12 @@ export interface ProviderKeyRotation {
 interface ProviderKeyRotationInput {
   providerId: string
   failedKeyId?: string
+  expectedConnection?: Provider['connectionIdentity']
+  /** A confirmed refusal still cools the key when no retries are permitted. */
+  recordOnly?: boolean
   excludedKeyIds?: ReadonlySet<string>
   reason: string
+  refusalOutcome?: ProviderApiKey['lastFailureOutcome']
   now?: number
 }
 
@@ -478,6 +505,7 @@ export function recordProviderKeySuccess(providerId: string, keyId: string | und
     const next = { ...key, lastUsedAt: now }
     delete next.lastFailureAt
     delete next.lastFailureReason
+    delete next.lastFailureOutcome
     return next
   })
 }
@@ -499,14 +527,18 @@ function rotateProviderKeyLocked(
   input: ProviderKeyRotationInput, list: Provider[], index: number
 ): ProviderKeyRotation | null {
   const provider = list[index]
+  const expected = input.expectedConnection
+  if (expected && (expected.generationId !== provider.connectionIdentity?.generationId ||
+      expected.revision !== provider.connectionIdentity.revision)) return null
   const now = input.now ?? Date.now()
   const keys = normalizedProviderKeys(provider)
   const failedKeyId = input.failedKeyId || activeProviderKey(provider, keys)?.id
   const failed = keys.find((key) => key.id === failedKeyId)
+  if (!failed || (provider.credentialRoutingMode === 'manual' && provider.activeKeyId !== failed.id)) return null
   const marked = keys.map((key) => key.id === failedKeyId
-    ? { ...key, lastFailureAt: now, lastFailureReason: input.reason.trim().slice(0, 80) }
+    ? { ...key, lastFailureAt: now, lastFailureReason: input.reason.trim().slice(0, 80), lastFailureOutcome: input.refusalOutcome }
     : key)
-  const next = pickNextProviderKey(marked.filter((key) => keyIsAvailable(provider.id, key)), {
+  const next = input.recordOnly ? undefined : pickNextProviderKey(marked.filter((key) => keyIsAvailable(provider.id, key)), {
     activeKeyId: provider.activeKeyId,
     failedKeyId,
     excludedKeyIds: input.excludedKeyIds,
@@ -528,7 +560,7 @@ function rotateProviderKeyLocked(
     providerStore.replace(list)
     throw error
   }
-  if (!failed || !next) return null
+  if (!next) return null
   return {
     providerId: provider.id, providerName: provider.name,
     fromKeyId: failed.id, fromKeyLabel: failed.label,
@@ -536,14 +568,31 @@ function rotateProviderKeyLocked(
   }
 }
 
+function providerViewSelection(provider: Provider, keys: ProviderApiKey[],
+  decision?: ReturnType<typeof providerKeyDecision>): ProviderCredentialLeaseSelection {
+  if (provider.engine === 'openai' && provider.authorization?.provider && provider.authorization.status === 'authorized') {
+    try {
+      const target = resolveProviderRuntimeTarget(provider, { appId: 'openai' })
+      const account = resolveProviderAuthorizationAccountSelection(provider, target.accountId)
+      return { providerId: provider.id, authMode: providerAuthMode(provider), available: Boolean(account.account),
+        routeReason: account.reason, blockedCode: account.account ? undefined : 'authorization' }
+    } catch {
+      return unavailableCredential(provider, { code: 'authorization' })
+    }
+  }
+  return credentialSelection(provider, keys, undefined, decision)
+}
+
 export function toView(p: Provider): ProviderView {
   const keys = normalizedProviderKeys(p)
   const credentialsUsable = providerAuthMode(p) !== 'none' && p.credentialMigrationRequired !== true
   const metrics = providerCredentialMetrics(p.id, keys)
-  const decision = credentialsUsable ? providerKeyDecision(p, keys) : undefined
+  const decision = credentialsUsable ? providerKeyDecision(p, keys, metrics) : undefined
+  const selection = providerViewSelection(p, keys, decision)
   const active = decision?.key
   const apiKeys = keys.map((key) => {
     const credential = credentialStateFor(p.id, key)
+    const issue = decision?.issues.get(key.id)
     return {
       id: key.id,
       label: key.label,
@@ -558,7 +607,9 @@ export function toView(p: Provider): ProviderView {
       policy: normalizeProviderCredentialPolicy(key.policy),
       monthlySpendUsd: metrics.get(key.id)?.monthlySpendUsd ?? 0,
       balanceRemainingUsd: metrics.get(key.id)?.balanceRemainingUsd,
-      routingBlockedReason: decision?.blocked.get(key.id)
+      routingBlockedReason: issue ? credentialIssueMessage(issue) : undefined,
+      routingBlockedCode: issue?.code,
+      routingRetryAt: issue?.retryAt
     }
   })
   const keyCount = apiKeys.filter((key) => !key.disabled && key.available).length
@@ -572,6 +623,9 @@ export function toView(p: Provider): ProviderView {
     models: p.models,
     authMode: providerAuthMode(p),
     ready: providerAuthMode(p) === 'none' || keyCount > 0,
+    credentialSelectable: selection.available,
+    credentialBlockedCode: selection.blockedCode,
+    credentialRetryAt: selection.retryAt,
     engine: resolveProviderEngine(p),
     customHeaders: customHeaders || undefined,
     credentialHeaderNames,
@@ -583,10 +637,13 @@ export function toView(p: Provider): ProviderView {
     createdAt: p.createdAt,
     hasToken: keyCount > 0,
     keyCount,
+    selectableKeyCount: p.credentialRoutingMode === 'manual' ? Number(Boolean(active))
+      : apiKeys.filter((key) => key.available && !key.routingBlockedCode).length,
+    configuredKeyId: keys.find((key) => key.id === p.activeKeyId)?.id,
     activeKeyId: active?.id,
     activeKeyLabel: active?.label,
     credentialRoutingMode: normalizeProviderCredentialRoutingMode(p.credentialRoutingMode),
-    credentialRouteReason: decision?.reason,
+    credentialRouteReason: selection.routeReason,
     apiKeys,
     credentialStorage,
     credentialMigrationRequired: p.credentialMigrationRequired === true
@@ -623,8 +680,8 @@ function updateProviderKeyRuntime(
   const next = {
     ...provider,
     apiKeys,
-    activeKeyId: active?.id,
-    encryptedToken: active?.encryptedToken ?? ''
+    activeKeyId: active?.id ?? provider.activeKeyId,
+    encryptedToken: active?.encryptedToken ?? provider.encryptedToken
   }
   try {
     withProviderStoreMutation('保存 Provider 密钥运行状态', {}, () => {
@@ -783,7 +840,8 @@ function updateProviderConnection(id: string, patch: Partial<ProviderInput>, ide
   return withProviderStoreMutation('更新 Provider', {}, () => {
     try {
       const apiKeys = updatedProviderKeys(id, prev, patch, fields, nextEngine, authMode)
-      const activeKeyId = activeKeyIdFor(prev, apiKeys, patch.activeKeyId)
+      const activeKeyId = activeKeyIdFor({ ...prev, credentialRoutingMode: patch.credentialRoutingMode ?? prev.credentialRoutingMode },
+        apiKeys, patch.activeKeyId)
       const next = mergeProviderPatch(prev, { ...patch, authMode }, fields, apiKeys, activeKeyId,
         { normalizeBudget, resolveProviderEngine })
       next.authorization = authorization

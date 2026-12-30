@@ -22,11 +22,20 @@ const MAX_FILE_BYTES = 128 * 1024 * 1024
 const MAX_CHECK_BYTES = 512 * 1024 * 1024
 const CHECK_EVENT = 'workflow.studio.result.files.checked'
 
+/** Main-process only. Keyed by existing Artifact ID, never by a renderer path. */
+export interface ConfirmedSourceChange {
+  path: string
+  beforeDigest: string
+  afterDigest: string | null
+  afterBytes: number
+}
+
 /** Main-process Session only. A full result cannot be loaded while its old Acceptance references changed bytes. */
 export async function checkStudioResultFiles(
   session: Pick<SessionMeta, 'id' | 'workspaceId' | 'goalId' | 'workItemId'>,
   rootDir?: string,
-  now = Date.now()
+  now = Date.now(),
+  confirmed?: ReadonlyMap<string, ConfirmedSourceChange>
 ): Promise<StudioResultFileCheck> {
   const projectId = session.workspaceId
   if (!projectId || !Number.isFinite(now)) {
@@ -52,9 +61,13 @@ export async function checkStudioResultFiles(
     const heads = currentArtifactLineageLeafIds(artifacts)
     const runIds = new Set(readRuns(db).filter(run => run.projectId === projectId &&
       (session.workItemId ? run.workItemId === session.workItemId : session.goalId ? run.goalId === session.goalId : true)).map(run => run.id))
-    const selected = artifacts.filter(artifact => heads.has(artifact.id) && (artifactRefs.has(artifact.id) ||
+    const selected = artifacts.filter(artifact => heads.has(artifact.id) &&
+      (!confirmed || (confirmed.has(artifact.id) && artifact.workItemId === session.workItemId)) && (artifactRefs.has(artifact.id) ||
       Boolean(artifact.workItemId && itemIds.has(artifact.workItemId)) || Boolean(artifact.runId && runIds.has(artifact.runId)) ||
       (!session.workItemId && Boolean(session.goalId && artifact.goalId === session.goalId)) || (!session.goalId && !session.workItemId)))
+    if (confirmed && (!session.workItemId || selected.length !== confirmed.size)) {
+      throw new Error('STUDIO_FILE_CHECK_STALE: changed output is no longer current')
+    }
     if (selected.length > 500) throw new Error('STUDIO_FILE_CHECK_LIMIT: too many current artifacts')
     const files: StudioResultFileObservation[] = []
     let remainingBytes = MAX_CHECK_BYTES
@@ -62,6 +75,7 @@ export async function checkStudioResultFiles(
       const record = findArtifactLifecycle(db, artifact.id)
       const base = { artifactId: artifact.id, expectedDigest: artifact.digest }
       if (!record || record.storageKind !== 'source_ref' || !record.sourceRef || findArtifactPurge(db, artifact.id)) {
+        if (confirmed) throw new Error('STUDIO_FILE_CHECK_STALE: output has no live local source')
         files.push({ ...base, state: 'not_checkable', reason: 'no_local_source' })
         continue
       }
@@ -74,7 +88,16 @@ export async function checkStudioResultFiles(
           location.path !== record.sourceRef || location.checksum !== record.digest || location.sizeBytes !== record.sizeBytes) {
         throw new Error('STUDIO_FILE_CHECK_INTEGRITY: source path differs from its immutable location')
       }
+      const expected = confirmed?.get(artifact.id)
+      if (expected && (expected.path !== record.sourceRef || expected.beforeDigest !== record.digest)) {
+        throw new Error('STUDIO_FILE_CHECK_STALE: output does not match the confirmed precondition')
+      }
       const observed = await observeLocalFile(record.sourceRef, Math.min(MAX_FILE_BYTES, remainingBytes))
+      if (expected && (expected.afterDigest === null
+        ? !('reason' in observed && observed.reason === 'missing')
+        : !('digest' in observed && observed.digest === expected.afterDigest && observed.bytesRead === expected.afterBytes))) {
+        throw new Error('STUDIO_FILE_CHECK_STALE: output no longer matches the confirmed result')
+      }
       remainingBytes -= observed.bytesRead
       files.push('digest' in observed
         ? { ...base, state: observed.digest === artifact.digest ? 'unchanged' : 'modified', observedDigest: observed.digest }

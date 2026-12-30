@@ -34,6 +34,8 @@ interface ToolPermissionRequest {
   input: Record<string, unknown>
   cwd: string
   now?: number
+  /** Supplied by the native desktop owner. Never read this binding from model input. */
+  desktopWindow?: { app: string; title: string }
 }
 
 interface PermissionRule {
@@ -766,12 +768,14 @@ function requestNetworkHost(request: ToolPermissionRequest): string | undefined 
 }
 
 function requestGuiApplication(request: ToolPermissionRequest): string | undefined {
+  if (request.desktopWindow && request.toolName.startsWith('gui_')) return request.desktopWindow.app
   return guiActionUsesWindowTarget(request)
     ? optionalStringField(request.input.processName)
     : undefined
 }
 
 function requestGuiWindow(request: ToolPermissionRequest): string | undefined {
+  if (request.desktopWindow && request.toolName.startsWith('gui_')) return request.desktopWindow.title
   return guiActionUsesWindowTarget(request)
     ? optionalStringField(request.input.title)
     : undefined
@@ -899,7 +903,7 @@ function matchesRiskPaths(
   return mode === 'any' ? paths.some(matches) : paths.every(matches)
 }
 
-function wildcardMatch(pattern: string, value: string, relativeGlob = false): boolean {
+export function wildcardMatch(pattern: string, value: string, relativeGlob = false): boolean {
   if (pattern === '*' && !relativeGlob) return true
   const doubleStarPlaceholder = '\u0000'
   const recursiveDirectoryPlaceholder = '\u0001'

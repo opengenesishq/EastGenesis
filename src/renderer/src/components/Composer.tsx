@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, ChevronDown, LoaderCircle, Plus, ShieldCheck } from 'lucide-react'
-import { modelOptionsForProvider, useStore } from '../store'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { HeaderIcon } from './ChatHeaderIcons'
+import { EGButton, EGTextarea } from '../design-system'
+import ComposerMenu from './composer/ComposerMenu'
+import ComposerAction from './composer/ComposerAction'
+import ComposerOverflowNotice from './composer/ComposerOverflowNotice'
+import { sessionRoutingForm, sessionRoutingLabel } from './composer/session-routing-form'
+import { modelOptionsForProvider, useStore, type SessionState } from '../store'
 import { useT } from '../i18n'
 import { matchesDesktopShortcut } from '../desktop-keyboard'
-import type { DocumentAttachmentView, ImageAttachmentView, SessionMeta } from '../../../shared/types'
+import { useKeyLayer } from '../hooks/use-focus-trap'
+import type { DocumentAttachmentView, ImageAttachmentView, SendMessagePayload } from '../../../shared/types'
 import DocumentAttachmentTray from './DocumentAttachmentTray'
 import ImageAttachmentTray from './ImageAttachmentTray'
-import { OutboundContextPreview, useOutboundContextPreview } from './OutboundContextPreview'
+import { OutboundContextPreview, OutboundContextWarning, useOutboundContextPreview } from './OutboundContextPreview'
 import {
   filterCommandItems,
   type CommandDescriptor
@@ -28,10 +34,13 @@ import PreparationPermission from './composer/PreparationPermission'
 import TaskExecutionAuthority from './composer/TaskExecutionAuthority'
 import './composer/session-inputs.css'
 import { useAutosizeTextarea } from './useAutosizeTextarea'
-import { COMPOSER_DRAFTS_DELETED_EVENT, isDeletedComposerDraft } from '../store/composer-draft-persistence'
+import { COMPOSER_DRAFTS_DELETED_EVENT, draftWriteFailed, exceedsComposerStorageLimit, isDeletedComposerDraft, subscribeDraftPersistence } from '../store/composer-draft-persistence'
 import VoiceDraftInput from './VoiceDraftInput'
-import './composer/desktop-composer.css'
+import { DesktopAssistButton } from './desktop-assist/DesktopAssist'
+import { ComposerSurface, ComposerToolbar, ComposerModelLabel } from './composer/ComposerSurface'
+import { lastTurnWasLocalReview } from './experience/task-display'
 import { COMPOSER_DRAFT_ADDED_EVENT, takeComposerDraftAdditions } from '../store/composer-draft-inbox'
+import { cancelPendingComposerRecovery, clearComposerOverflow, composerOverflow, subscribeComposerOverflow } from '../store/composer-send-recovery'
 
 interface Mention {
   start: number
@@ -43,21 +52,37 @@ interface ComposerImageAttachment extends ImageAttachmentView {
   previewUrl?: string
 }
 
-type OutboundReceiverMeta = Pick<SessionMeta, 'providerId' | 'model' | 'projectId' | 'workspaceId'>
+// The shared empty arrays are immutable by convention. Regenerating them on
+// each render schedules another preview every time the previous one resolves.
+const NO_IMAGES: ComposerImageAttachment[] = []
+const NO_DOCUMENTS: DocumentAttachmentView[] = []
 
 function useComposerOutboundPreview(
   sessionId: string | null,
-  meta: OutboundReceiverMeta | undefined,
+  session: SessionState | undefined,
   text: string,
   attachments: ComposerImageAttachment[],
-  documents: DocumentAttachmentView[]
+  documents: DocumentAttachmentView[],
+  overflowId?: string
 ) {
+  const meta = session?.meta
+  const failover = useStore(state => state.settings.failoverEnabled)
+  const provider = useStore(state => state.providers.find(item => item.id === meta?.providerId))
+  const revision = useStore(state => state.projectWorkspaces.find(item => item.id === (meta?.workspaceId ?? meta?.projectId))?.revision)
   const images = useMemo(
     () => attachments.map<ImageAttachmentView>(({ name: _name, previewUrl: _previewUrl, ...image }) => image),
     [attachments]
   )
-  const receiverKey = [meta?.providerId, meta?.model, meta?.projectId, meta?.workspaceId].join('\u0000')
-  return { images, ...useOutboundContextPreview({ sessionId, receiverKey, text, images, documents }) }
+  const receiverKey = JSON.stringify([
+    meta?.providerId, meta?.model, meta?.projectId, meta?.workspaceId, meta?.engine, meta?.routingScope,
+    meta?.routingControl, meta?.modelChange?.digest, meta?.modelRoutingDecision?.decisionDigest,
+    session?.effectiveModel, session?.lastRouteSeq, failover, revision, overflowId,
+    provider?.engine, provider?.baseUrl, provider?.name, provider?.openaiProtocol, provider?.models,
+    provider?.createdAt, provider?.configuredKeyId, provider?.authorization?.accountId,
+    provider?.advancedConfig?.endpoints, provider?.advancedConfig?.appBindings,
+    provider?.advancedConfig?.modelProfiles?.map(({ model, aliases }) => [model, aliases])
+  ])
+  return useOutboundContextPreview({ sessionId, receiverKey, providerId: meta?.providerId, model: meta?.model, text, images, documents })
 }
 
 /** 定位光标处正在输入的 @提及(@ 在行首或空白后,且其后无空白) */
@@ -106,7 +131,11 @@ function filePath(file: File): string | undefined {
 let imageAttachmentDrafts: Record<string, ComposerImageAttachment[]> = {}
 let documentAttachmentDrafts: Record<string, DocumentAttachmentView[]> = {}
 
-export default function Composer({ running, onModelRequest }: { running: boolean; onModelRequest?(sessionId: string): void }): React.JSX.Element {
+export default function Composer({ running, onModelRequest, modelOpen }: {
+  running: boolean
+  onModelRequest?(sessionId: string | null): void
+  modelOpen?: boolean
+}): React.JSX.Element {
   const t = useT()
   const projection = useExperienceProjection()
   const sendMessage = useStore((s) => s.sendMessage)
@@ -128,8 +157,20 @@ export default function Composer({ running, onModelRequest }: { running: boolean
   const theme = useStore((s) => s.settings.theme)
   const zh = useStore((s) => s.settings.language === 'zh')
   const activeId = useStore((s) => s.activeId)
-  const [text, setText] = useSessionComposerDraft(activeId)
+  const [text, setText, clearSubmitted] = useSessionComposerDraft(activeId)
+  const overflow = useSyncExternalStore(subscribeComposerOverflow, () => composerOverflow(activeId))
+  const overflowNoticeId = useId()
+  const unsaved = useSyncExternalStore(subscribeDraftPersistence, () => !!activeId && draftWriteFailed(activeId))
   const activeSession = useStore((s) => (s.activeId ? s.sessions[s.activeId] : undefined))
+  const afterLocalReview = !!activeSession && lastTurnWasLocalReview(activeSession.items)
+  const interrupt = useStore(s => s.interrupt)
+  const routing = sessionRoutingForm(activeSession?.meta)
+  const localPlan = activeSession?.meta.providerId === '' && activeSession.meta.taskStrategy === 'plan'
+  const modelLabel = localPlan ? (zh ? '选择模型' : 'Choose model') : routing.kind === 'auto'
+    ? (routing.scope?.kind ?? activeSession?.meta.routingScope) === 'global'
+      ? (zh ? '跨厂商自动' : 'Across providers')
+      : (zh ? '厂商内自动' : 'In provider')
+    : activeSession ? sessionRoutingLabel(activeSession.meta, zh) : t('autoRoute')
   const providers = useStore((s) => s.providers)
   const pluginRegistry = useStore((s) => s.workbench.pluginRegistry)
   const pluginRegistryLoading = useStore((s) => s.workbench.pluginRegistryLoading)
@@ -148,21 +189,30 @@ export default function Composer({ running, onModelRequest }: { running: boolean
   const [documentsBySession, setDocumentsBySession] = useState<Record<string, DocumentAttachmentView[]>>(
     () => documentAttachmentDrafts
   )
-  const [attachmentError, setAttachmentError] = useState<string | null>(null)
+  const [issue, setIssue] = useState<{ sessionId: string | null; message: string }>()
   const [ocrBusyId, setOcrBusyId] = useState<string | null>(null)
   const [uploadingAttachment, setUploadingAttachment] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const [modelRequestSessionId, setModelRequestSessionId] = useState<string | null>(null)
+  const modelExpanded = modelOpen ?? (!!activeId && modelRequestSessionId === activeId)
   const [requirementRevision, setRequirementRevision] = useState<{ sessionId: string; text: string }>()
   const currentSessionId = useRef(activeId)
   currentSessionId.current = activeId
-  const attachments = activeId ? attachmentsBySession[activeId] ?? [] : []
-  const documents = activeId ? documentsBySession[activeId] ?? [] : []
+  const attachmentError = issue?.sessionId === activeId ? issue.message : null
+  const setAttachmentError = (message: string | null): void => {
+    if (currentSessionId.current === activeId) setIssue(message ? { sessionId: activeId, message } : undefined)
+  }
+  const attachments = (activeId && attachmentsBySession[activeId]) || NO_IMAGES
+  const documents = (activeId && documentsBySession[activeId]) || NO_DOCUMENTS
+  const attachmentCount = attachments.length + documents.length
+  const attachLabel = attachmentCount > 1
+    ? t('outboundAddAttachmentCount', { n: attachmentCount }) : t('addAttachment')
   const sessionInputs = useSessionInputs(activeId, running)
-  const hasPendingInputs = !sessionInputs.ready || sessionInputs.records.some((record) => !['applied', 'requirements_applied', 'goal_revised', 'cancelled'].includes(record.phase))
+  const hasPendingInputs = sessionInputs.records.some((record) => !['applied', 'requirements_applied', 'goal_revised', 'cancelled'].includes(record.phase))
   const localInput = sessionInputIntent(text, attachments.length > 0 || documents.length > 0) !== 'message'
-  const localSubmission = localInput || running || hasPendingInputs
-  const outbound = useComposerOutboundPreview(activeId, activeSession?.meta, text, attachments, documents)
+  const documentOnlyPrompt = t('documentOnlyPrompt')
+  const outbound = useComposerOutboundPreview(activeId, activeSession,
+    text.trim() || (documents.length > 0 ? documentOnlyPrompt : ''), attachments, documents, overflow?.detail?.messageId ?? overflow?.unverifiedId)
   useAutosizeTextarea(textareaRef, text)
 
   useEffect(() => {
@@ -170,6 +220,7 @@ export default function Composer({ running, onModelRequest }: { running: boolean
     const receive = (): void => {
       const additions = takeComposerDraftAdditions(activeId)
       if (!additions.length) return
+      cancelPendingComposerRecovery(activeId)
       const extraText = additions.map(item => item.payload.text.trim()).filter(Boolean).join('\n\n')
       if (extraText) setText(current => [current.trimEnd(), extraText].filter(Boolean).join('\n\n'))
       setAttachmentsBySession(current => {
@@ -275,6 +326,18 @@ export default function Composer({ running, onModelRequest }: { running: boolean
   })
   const slashMatches = slashQuery === null ? [] : filterCommandItems(slashQuery, slashCommands)
   const slashOpen = slashQuery !== null && slashMatches.length > 0
+  const activeSlash = useRef<HTMLButtonElement>(null)
+  const activeMention = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const row = slashOpen ? activeSlash.current : activeMention.current
+    const popup = row?.parentElement
+    if (!row || !popup) return
+    // Scroll only the popup, keeping the caret and the surrounding conversation in place.
+    if (row.offsetTop < popup.scrollTop) popup.scrollTop = row.offsetTop
+    else if (row.offsetTop + row.offsetHeight > popup.scrollTop + popup.clientHeight) {
+      popup.scrollTop = row.offsetTop + row.offsetHeight - popup.clientHeight
+    }
+  }, [slashOpen, slashIndex, mentionOpen, activeIndex])
 
   useEffect(() => {
     if (!shouldLoadProjectedPluginRegistry(projection, slashQuery) || pluginRegistryLoading) return
@@ -309,21 +372,50 @@ export default function Composer({ running, onModelRequest }: { running: boolean
   const clearAttachments = (): void => {
     for (const attachment of attachments) revokePreview(attachment.previewUrl)
     if (!activeId) return
-    setAttachmentsBySession((current) => ({ ...current, [activeId]: [] }))
-    setDocumentsBySession((current) => ({ ...current, [activeId]: [] }))
+    // An addition may arrive from a different panel while IPC is pending.
+    if (attachments.length) setAttachmentsBySession(current => ({
+      ...current, [activeId]: (current[activeId] ?? []).filter(item => !attachments.includes(item))
+    }))
+    if (documents.length) setDocumentsBySession(current => ({
+      ...current, [activeId]: (current[activeId] ?? []).filter(item => !documents.includes(item))
+    }))
   }
 
+  const localSubmission = localInput || (!documents.length && !attachments.length &&
+    slashCommands.some(command => command.title.toLowerCase() === text.trim().toLowerCase()))
+  const saving = !localSubmission && (running || hasPendingInputs)
+  // If a capacity refusal races the task status, a saved recovery draft must
+  // never arm the user's normal automatic follow-up behavior.
+  const manualOnly = saving && (sessionInputs.behavior === 'manual' || outbound.manifest?.blocked === true ||
+    (!!overflow && !overflow.staged))
+  const restrictedDraft = documents.some(document => document.dataClass === 'S3')
+  const submissionBlocked = !activeId || !activeSession ||
+    (!localSubmission && (localPlan || (!sessionInputs.ready && !!sessionInputs.error) ||
+      (!manualOnly && (restrictedDraft || (!outbound.pending && !outbound.allowed)))))
+  const needsCheck = !localSubmission && (!sessionInputs.ready || (!manualOnly && outbound.pending))
+  // A click/Enter is good for this exact payload and decision only. Replacing
+  // it or switching from send to save must not authorize a different action.
+  const submission = useMemo(() => ({}), [
+    outbound.request, text, running, hasPendingInputs, manualOnly, sessionInputs.behavior, localSubmission, uploadingAttachment, overflow
+  ])
+  const [pendingSubmission, setPendingSubmission] = useState<object>()
+  const checking = pendingSubmission === submission
+  useKeyLayer({ active: checking, onEsc: () => setPendingSubmission(undefined) })
+  const checkedPayload = (payload: SendMessagePayload): SendMessagePayload => manualOnly
+    ? payload : { ...payload, outboundPreviewDigest: outbound.manifest?.outboundPreviewDigest }
   const { attachmentsDisabled, sendDisabled, submit: submitWithHelper } = useComposerSubmission({
     attachments,
     documents,
     running,
     uploadingAttachment,
     text,
-    documentOnlyPrompt: t('documentOnlyPrompt'),
+    documentOnlyPrompt,
     slashCommands,
     runSlashCommand,
-    sendMessage: (payload) => hasPendingInputs ? sessionInputs.queue(payload) : sendMessage(payload, activeId ?? undefined),
-    queueMessage: sessionInputs.queue,
+    sendMessage: (payload) => hasPendingInputs ? sessionInputs.queue(checkedPayload(payload), manualOnly) : sendMessage(checkedPayload(payload), activeId ?? undefined, {
+      text, images: attachments.map(({ previewUrl: _url, ...image }) => image), documents
+    }),
+    queueMessage: (payload) => sessionInputs.queue(checkedPayload(payload), manualOnly),
     runLocalControl: async (text) => {
       const intent = sessionInputIntent(text)
       if (intent === 'message') return false
@@ -335,20 +427,36 @@ export default function Composer({ running, onModelRequest }: { running: boolean
     },
     onAccepted: () => {
       // This setter is bound to the submitted Session, including after navigation.
-      setText('')
+      clearSubmitted(text)
       clearAttachments()
+      if (activeId && overflow && !overflow.staged) clearComposerOverflow(activeId, overflow)
       if (currentSessionId.current === activeId) {
         setMention(null)
         setSuggestions([])
       }
     },
     onError: (message) => {
-      if (currentSessionId.current === activeId) setAttachmentError(message || null)
+      if (currentSessionId.current !== activeId) return
+      setAttachmentError(message || null)
+      // A rejection can mean another window changed the selected receiver.
+      // Refresh the check only. Never replay the failed click.
+      if (message && !manualOnly) outbound.retry()
     }
   })
 
+  useEffect(() => {
+    if (!pendingSubmission || (checking && needsCheck && !submissionBlocked)) return
+    setPendingSubmission(undefined)
+    if (checking && !sendDisabled && !submissionBlocked && (manualOnly || outbound.allowed)) void submitWithHelper()
+  }, [pendingSubmission, checking, needsCheck, submissionBlocked, sendDisabled, manualOnly, outbound.allowed, submitWithHelper])
+
   const submit = async (): Promise<void> => {
-    if (!localSubmission && outbound.rejectBlockedSend()) return
+    if (sendDisabled || submissionBlocked || checking) return
+    if (needsCheck) {
+      setPendingSubmission(submission)
+      outbound.checkNow()
+      return
+    }
     await submitWithHelper()
   }
 
@@ -363,6 +471,7 @@ export default function Composer({ running, onModelRequest }: { running: boolean
       setAttachmentError(t('attachmentNothingSelected'))
       return
     }
+    cancelPendingComposerRecovery(targetSessionId)
     setAttachmentError(null)
     setUploadingAttachment(true)
     try {
@@ -428,6 +537,7 @@ export default function Composer({ running, onModelRequest }: { running: boolean
   const attachSuggestedFile = async (path: string): Promise<void> => {
     if (!activeId) return
     const targetSessionId = activeId
+    cancelPendingComposerRecovery(targetSessionId)
     setAttachmentError(null)
     setUploadingAttachment(true)
     try {
@@ -592,80 +702,97 @@ export default function Composer({ running, onModelRequest }: { running: boolean
         <div className="slash-popup">
           <div className="mention-hint">{t('slashHint')}</div>
           {slashMatches.map((cmd, i) => (
-            <button
+            <EGButton bare
               key={cmd.id}
+              ref={i === slashIndex ? activeSlash : undefined}
+              title={cmd.hint}
               className={`slash-item ${i === slashIndex ? 'active' : ''}`}
-              onMouseEnter={() => setSlashIndex(i)}
+              onMouseMove={() => setSlashIndex(i)}
               onClick={() => runSlashCommand(cmd)}
             >
               <span className="slash-title">{cmd.title}</span>
               <span className="slash-desc">{cmd.hint}</span>
-            </button>
+            </EGButton>
           ))}
         </div>
       )}
       {mentionOpen && (
         <div className="mention-popup">
-          <div className="mention-hint">@ 引用文件 · ↑↓ 选择 · Enter 插入</div>
+          <div className="mention-hint">{zh ? '@ 引用文件 · ↑↓ 选择 · Enter 插入' : '@ files · ↑↓ choose · Enter insert'}</div>
           {suggestions.map((path, i) => (
-            <button
+            <EGButton bare
               key={path}
+              ref={i === activeIndex ? activeMention : undefined}
+              title={path}
               className={`mention-item ${i === activeIndex ? 'active' : ''}`}
-              onMouseEnter={() => setActiveIndex(i)}
+              onMouseMove={() => setActiveIndex(i)}
               onClick={() => applySuggestion(path)}
             >
               {path}
-            </button>
+            </EGButton>
           ))}
         </div>
       )}
-      <ImageAttachmentTray
-        attachments={attachments.map((attachment) => ({
-          id: attachment.id,
-          name: attachment.name,
-          bytes: attachment.bytes,
-          thumbnailUrl: attachment.previewUrl,
-          mimeType: attachment.mime
-        }))}
-        disabled={attachmentsDisabled}
-        ocrBusyId={ocrBusyId}
-        onOcr={(id) => void runOcr(id)}
-        onRemove={(id) =>
-          activeId && setAttachmentsBySession((current) => {
-            const existing = current[activeId] ?? []
-            const target = existing.find((item) => item.id === id)
-            revokePreview(target?.previewUrl)
-            return { ...current, [activeId]: existing.filter((item) => item.id !== id) }
-          })
-        }
-      />
-      <DocumentAttachmentTray
-        attachments={documents}
-        disabled={attachmentsDisabled}
-        onRemove={(id) => {
-          if (!activeId) return
-          setDocumentsBySession((current) => ({
-            ...current,
-            [activeId]: (current[activeId] ?? []).filter((item) => item.id !== id)
-          }))
-        }}
-      />
-      {attachmentError && <div className="composer-error">{attachmentError}</div>}
-      {activeSession?.meta.executionEnvironment?.kind === 'wsl' && <div className="settings-hint" data-task-execution-environment="wsl">
-        WSL2 · {activeSession.meta.executionEnvironment.distribution} · {activeSession.meta.executionEnvironment.guestCwd}
-      </div>}
-      <SessionInputQueue
-        zh={zh}
-        records={sessionInputs.records} running={running} busy={sessionInputs.busy} error={sessionInputs.error}
-        onApply={sessionInputs.apply} onCancel={sessionInputs.cancel} onRefresh={sessionInputs.refresh}
-      />
-      {running && <SessionFollowUpSelect value={sessionInputs.behavior} onChange={sessionInputs.setBehavior} zh={zh} />}
-      {modelRequestSessionId && modelRequestSessionId === activeId && <SessionModelPicker
-        key={activeId} sessionId={activeId} onClose={() => setModelRequestSessionId(null)} />}
-      {requirementRevision?.sessionId === activeId && <TaskRequirementRevision key={activeId}
-        sessionId={requirementRevision.sessionId} initialText={requirementRevision.text} onClose={() => setRequirementRevision(undefined)} />}
-      {(outbound.manifest?.blocked || outbound.error) && <OutboundContextPreview manifest={outbound.manifest} error={outbound.error} />}
-      <div className="composer-row">
+      <div className="composer-extras">
+        {(running || documents.length > 0 || attachments.length > 0) && (
+          <div className="composer-draft-tools">
+            {running && <SessionFollowUpSelect value={sessionInputs.behavior} onChange={sessionInputs.setBehavior} zh={zh} />}
+            {(documents.length > 0 || attachments.length > 0) && <div className="composer-attachments">
+              <DocumentAttachmentTray
+                attachments={documents}
+                disabled={attachmentsDisabled}
+                onRemove={(id) => {
+                  if (!activeId) return
+                  setDocumentsBySession((current) => ({
+                    ...current,
+                    [activeId]: (current[activeId] ?? []).filter((item) => item.id !== id)
+                  }))
+                }}
+              />
+              <ImageAttachmentTray
+                attachments={attachments.map((attachment) => ({
+                  id: attachment.id,
+                  name: attachment.name,
+                  bytes: attachment.bytes,
+                  thumbnailUrl: attachment.previewUrl,
+                  mimeType: attachment.mime
+                }))}
+                disabled={attachmentsDisabled}
+                ocrBusyId={ocrBusyId}
+                onOcr={(id) => void runOcr(id)}
+                onRemove={(id) =>
+                  activeId && setAttachmentsBySession((current) => {
+                    const existing = current[activeId] ?? []
+                    const target = existing.find((item) => item.id === id)
+                    revokePreview(target?.previewUrl)
+                    return { ...current, [activeId]: existing.filter((item) => item.id !== id) }
+                  })
+                }
+              />
+            </div>}
+          </div>
+        )}
+        {attachmentError && <div className="composer-error">{attachmentError}</div>}
+        {activeSession?.meta.executionEnvironment?.kind === 'wsl' && <div className="settings-hint" data-task-execution-environment="wsl">
+          WSL2 · {activeSession.meta.executionEnvironment.distribution} · {activeSession.meta.executionEnvironment.guestCwd}
+        </div>}
+        <SessionInputQueue
+          zh={zh}
+          records={sessionInputs.records} running={running} busy={sessionInputs.busy} error={sessionInputs.error}
+          onApply={sessionInputs.apply} onCancel={sessionInputs.cancel} onRefresh={sessionInputs.refresh}
+        />
+        {modelRequestSessionId && modelRequestSessionId === activeId && <SessionModelPicker
+          key={activeId} sessionId={activeId} onClose={() => setModelRequestSessionId(null)} />}
+        {requirementRevision?.sessionId === activeId && <TaskRequirementRevision key={activeId}
+          sessionId={requirementRevision.sessionId} initialText={requirementRevision.text} onClose={() => setRequirementRevision(undefined)} />}
+      </div>
+      <OutboundContextWarning preview={outbound} localPlan={localPlan}
+        hasDraft={Boolean(text.trim() || attachments.length || documents.length)} />
+      {activeId && <ComposerOverflowNotice key={activeId} sessionId={activeId} notice={overflow} unsaved={unsaved} id={overflowNoticeId}
+        input={textareaRef} text={text} images={attachments} documents={documents} zh={zh} busy={attachmentsDisabled || checking}
+        onModel={() => (onModelRequest ?? setModelRequestSessionId)(activeId)} />}
+      <ComposerSurface surface="composer">
+        {/* The shared attachment button opens this hidden native file picker. */}
         <input
           ref={fileInputRef}
           className="composer-file-input"
@@ -679,75 +806,86 @@ export default function Composer({ running, onModelRequest }: { running: boolean
             event.currentTarget.value = ''
           }}
         />
-        <textarea
+        <EGTextarea
           ref={textareaRef}
+          aria-describedby={overflow || unsaved || exceedsComposerStorageLimit(text) ? overflowNoticeId : undefined}
+          aria-label={running ? t('composerSaveAddition') : zh ? '追问' : 'Follow up'}
           className="composer-input"
           placeholder={running ? sessionInputs.behavior === 'queue'
             ? zh ? '补充要求，本轮结束后自动继续…' : 'Add a follow-up for the next turn…'
             : sessionInputs.behavior === 'pause_and_apply'
               ? zh ? '补充要求，安全暂停后应用…' : 'Add a follow-up to apply after a safe pause…'
               : zh ? '保存补充要求，稍后手动继续…' : 'Save an addition to continue manually…'
-            : t('composerPlaceholder')}
+            : afterLocalReview ? (zh ? '写下你的选择，可注明事项编号和具体值…' : 'Enter your choice, including the item ID and value if applicable…')
+              : t('composerPlaceholder')}
           value={text}
           rows={1}
           onChange={(e) => {
             setText(e.target.value)
             syncMention(e.target)
           }}
-          onKeyUp={(e) => syncMention(e.currentTarget)}
+          onKeyUp={(e) => {
+            // Edits are handled by onChange. Only caret navigation can reopen a dismissed @ suggestion here.
+            if (!e.nativeEvent.isComposing && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+              syncMention(e.currentTarget)
+            }
+          }}
           onClick={(e) => syncMention(e.currentTarget)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           data-composer-autosize="true"
           autoFocus
         />
-        <div className="composer-controls">
-        <button
-          type="button"
-          className="composer-attach"
-          aria-label={t('addAttachment')}
-          title={t('addAttachment')}
-          disabled={!activeId || attachmentsDisabled}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Plus size={18} strokeWidth={1.9} aria-hidden="true" />
-        </button>
-          {activeId && <details className="composer-permission-menu">
-            <summary><ShieldCheck size={15} /><span>{zh ? '权限' : 'Permissions'}</span><ChevronDown size={12} /></summary>
+        <ComposerToolbar surface="composer">
+          <EGButton variant="ghost" className="composer-attach"
+            aria-label={attachLabel} title={attachLabel}
+            data-attachment-count={attachmentCount > 1 ? attachmentCount : undefined}
+            disabled={!activeId || attachmentsDisabled} onClick={() => fileInputRef.current?.click()}
+            icon={<HeaderIcon name="attach" />} />
+          {activeId && <ComposerMenu className="composer-permission-menu" label={zh ? '权限' : 'Permissions'}
+            trigger={<><HeaderIcon name="permissions" /><span>{zh ? '权限' : 'Permissions'}</span></>}>
             <div className="composer-permission-popover">
               <PreparationPermission key={activeId} sessionId={activeId} running={running} />
               <TaskExecutionAuthority key={`authority:${activeId}`} sessionId={activeId} running={running} />
             </div>
-          </details>}
-          {outbound.manifest && !outbound.manifest.blocked && !outbound.error && <details className="composer-context-menu">
-            <summary>{zh ? '上下文' : 'Context'}</summary>
-            <div className="composer-context-popover"><OutboundContextPreview manifest={outbound.manifest} error={null} /></div>
-          </details>}
-          <button type="button" className="composer-model-trigger" title={zh ? '选择模型与路由' : 'Choose model and routing'}
-            disabled={!activeId} onClick={() => activeId && (onModelRequest ?? setModelRequestSessionId)(activeId)}>
-            <span>{activeSession?.meta.model && activeSession.meta.model !== 'auto' ? activeSession.meta.model : t('autoRoute')}</span><ChevronDown size={13} />
-          </button>
-        {activeId && <VoiceDraftInput key={activeId} contextId={activeId}
-          disabled={attachmentsDisabled}
-          onOpenSettings={() => useStore.getState().setShowSettings(true, 'voice')}
-          onInsert={transcript => {
-            if (currentSessionId.current !== activeId) return
-            setText(current => current ? `${current}\n${transcript}` : transcript)
-            textareaRef.current?.focus()
+          </ComposerMenu>}
+          {activeSession &&
+            <ComposerMenu className={outbound.pending ? 'composer-context-checking' : 'composer-context-menu'}
+              label={outbound.pending ? t('outboundChecking') : zh ? '会话上下文与本次外发' : 'Session context and outbound preview'}
+              trigger={<><HeaderIcon name="context" /><span data-pressure={activeSession.meta.contextPressure}>
+                {zh ? '上下文' : 'Context'}{outbound.pending ? '…' : ''}
+              </span></>}>
+              <OutboundContextPreview meta={activeSession.meta} compressed={activeSession.hasContextCompression} preview={outbound} />
+            </ComposerMenu>}
+          <EGButton bare type="button" className="composer-model-trigger"
+            aria-label={`${zh ? '选择模型与路由' : 'Choose model and routing'} · ${modelLabel}`} title={modelLabel}
+            disabled={!activeId} aria-expanded={modelExpanded}
+            onClick={() => activeId && (onModelRequest ?? setModelRequestSessionId)(modelExpanded ? null : activeId)}>
+            <ComposerModelLabel label={modelLabel} />
+          </EGButton>
+          {activeId && <DesktopAssistButton key={`desktop-${activeId}`} text={text} model={activeSession?.meta.model}
+            providerId={activeSession?.meta.providerId} disabled={attachmentsDisabled || running}/>}
+          {activeId && <VoiceDraftInput key={activeId} contextId={activeId}
+            disabled={attachmentsDisabled}
+            onOpenSettings={() => useStore.getState().setShowSettings(true, 'voice')}
+            onInsert={transcript => {
+              if (currentSessionId.current !== activeId) return
+              setText(current => current ? `${current}\n${transcript}` : transcript)
+              textareaRef.current?.focus()
+            }} />}
+          {running && <ComposerAction surface="composer" action="stop" onClick={() => {
+            setPendingSubmission(undefined)
+            void interrupt()
           }} />}
-        <button
-          className="btn btn-primary composer-send"
-          aria-label={uploadingAttachment ? zh ? '添加中' : 'Adding' : running && !localInput ? zh ? '保存补充要求' : 'Save addition' : t('send')}
-          title={uploadingAttachment ? zh ? '添加中' : 'Adding' : running && !localInput ? zh ? '保存补充要求' : 'Save addition' : t('send')}
-          onClick={() => void submit()}
-          disabled={sendDisabled || (!localSubmission && outbound.sendDisabled(false))}
-        >
-          {uploadingAttachment
-            ? <LoaderCircle className="composer-send-spinner" size={17} aria-hidden="true" />
-            : <ArrowUp size={17} strokeWidth={2.2} aria-hidden="true" />}
-        </button>
-        </div>
-      </div>
+          {(!running || text.trim() || attachments.length > 0 || documents.length > 0 || uploadingAttachment) &&
+            <ComposerAction surface="composer" action={saving ? 'save' : 'send'}
+              labelOverride={checking ? t('outboundCheckingShort') : manualOnly ? t('outboundSaveOnly')
+                : needsCheck && !saving && !restrictedDraft ? t('outboundCheckAndSend') : undefined}
+              busy={uploadingAttachment || checking}
+              onClick={() => void submit()}
+              disabled={sendDisabled || submissionBlocked} />}
+        </ComposerToolbar>
+      </ComposerSurface>
     </div>
   )
 }

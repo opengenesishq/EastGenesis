@@ -1,5 +1,7 @@
+import { EGActionIcon, EGButton, EGTextarea } from '../design-system'
 import { useEffect, useRef, useState } from 'react'
-import { Mic, Square, X, RotateCcw, Settings2 } from 'lucide-react'
+import { HeaderIcon } from './ChatHeaderIcons'
+import { Square, RotateCcw, Settings2 } from 'lucide-react'
 import type { VoiceDraftApi, VoiceInputPreparation } from '../../../shared/voice-input-types'
 import { VOICE_INPUT_MAX_BYTES, VOICE_INPUT_MAX_DURATION_MS } from '../../../shared/voice-input-types'
 import './voice-draft-input.css'
@@ -7,6 +9,8 @@ import { useStore } from '../store'
 
 export interface VoiceDraftInputProps {
   api?: VoiceDraftApi
+  local?: 'command'|'dictate'
+  commands?: readonly string[]
   language?: 'zh' | 'en'
   /** Use the current task id, or a stable id for the unsent new-task draft. */
   contextId: string
@@ -18,7 +22,7 @@ export interface VoiceDraftInputProps {
 type Phase = 'idle' | 'starting' | 'recording' | 'ready' | 'transcribing' | 'preview'
 
 /** Audio exists only in memory. Inserting text never submits the task. */
-export default function VoiceDraftInput({ contextId, disabled, onInsert, onOpenSettings, onOpenChange, api: suppliedApi, language }: VoiceDraftInputProps): React.JSX.Element {
+export default function VoiceDraftInput({ contextId, disabled, onInsert, onOpenSettings, onOpenChange, api: suppliedApi, language, local, commands }: VoiceDraftInputProps): React.JSX.Element {
   const defaultLanguage = useStore((state) => state.settings.language)
   const zh = (language ?? defaultLanguage) !== 'en'
   const api = suppliedApi ?? window.agentDesk
@@ -78,7 +82,9 @@ export default function VoiceDraftInput({ contextId, disabled, onInsert, onOpenS
     const id = generation.current
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('当前环境无法录音，请检查麦克风权限或使用桌面应用。')
+      if (local && !suppliedApi) throw new Error('本机语音不可用。')
       const target = await api.prepareVoiceInput(contextId)
+      const limit = Math.min(VOICE_INPUT_MAX_DURATION_MS,target.maxDurationMs||VOICE_INPUT_MAX_DURATION_MS)
       if (!current(id)) { void api.cancelVoiceInput(target.preparationId); return }
       prepared.current = target; setPreparation(target)
       if (!await api.requestVoiceMicrophonePermission()) throw new Error('麦克风权限未开启，请在系统隐私设置中允许 EastGenesis 使用麦克风。')
@@ -105,7 +111,7 @@ export default function VoiceDraftInput({ contextId, disabled, onInsert, onOpenS
       }
       recording.onstop = (): void => {
         if (!current(id)) return
-        duration.current = Math.min(VOICE_INPUT_MAX_DURATION_MS, Math.max(100, performance.now() - began))
+        duration.current = Math.min(limit, Math.max(100, performance.now() - began))
         stopMicrophone(); recorder.current = null
         if (!chunks.length) { setPhase('idle'); setError('没有录到声音，请重新录制。'); return }
         setAudio(new Blob(chunks, { type: recording.mimeType })); setElapsed(duration.current); setPhase('ready')
@@ -113,9 +119,9 @@ export default function VoiceDraftInput({ contextId, disabled, onInsert, onOpenS
       recording.start(250); setPhase('recording')
       timer.current = setInterval(() => {
         if (!current(id)) return
-        const ms = Math.min(VOICE_INPUT_MAX_DURATION_MS, performance.now() - began)
+        const ms = Math.min(limit, performance.now() - began)
         setElapsed(ms)
-        if (ms >= VOICE_INPUT_MAX_DURATION_MS && recording.state !== 'inactive') recording.stop()
+        if (ms >= limit && recording.state !== 'inactive') recording.stop()
       }, 200)
     } catch (cause) {
       if (!current(id)) return
@@ -137,7 +143,7 @@ export default function VoiceDraftInput({ contextId, disabled, onInsert, onOpenS
     } catch (cause) {
       if (!current(id)) return
       setPhase('ready'); setError(cause instanceof Error ? cause.message : '语音转写失败，可重试。')
-      setWarning('录音仍保留在当前窗口，手动重试可能产生新的转写费用。')
+      if(!local)setWarning('录音仍保留在当前窗口，手动重试可能产生新的转写费用。')
     }
   }
   function insert(): void {
@@ -145,27 +151,29 @@ export default function VoiceDraftInput({ contextId, disabled, onInsert, onOpenS
     onInsert(text.trim()); reset(true)
   }
   return <div className="voice-draft-input" data-voice-draft-input>
-    <button type="button" className="btn btn-ghost btn-icon-sm" data-voice-start disabled={disabled}
-      title={tr('听写到草稿', 'Dictate into draft')} aria-label={tr('听写到草稿', 'Dictate into draft')} aria-expanded={open} onClick={() => { if (open) reset(true); else void start() }}><Mic size={16} /></button>
+    <EGButton variant="text" size="sm" icon={<HeaderIcon name="dictate" />} type="button" className="btn btn-ghost btn-icon-sm" data-voice-start disabled={disabled}
+      title={tr('听写到草稿', 'Dictate into draft')} aria-label={tr('听写到草稿', 'Dictate into draft')} aria-expanded={open} onClick={() => { if (open) reset(true); else void start() }} />
     {open && <section className="voice-draft-panel" data-voice-phase={phase} role="region" aria-label={tr('语音输入到当前草稿', 'Voice input for the current draft')}>
-      <header><strong>{tr('语音输入', 'Voice input')}</strong><button type="button" className="btn btn-ghost btn-icon-sm" aria-label={tr('关闭语音输入', 'Close voice input')} data-voice-close onClick={() => reset(true)}><X size={15} /></button></header>
+      <header><strong>{tr('语音输入', 'Voice input')}</strong><EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={tr('关闭语音输入', 'Close voice input')} data-voice-close onClick={() => reset(true)} /></header>
       {preparation && <p className="voice-draft-target">{preparation.providerName} · {preparation.model}</p>}
-      <p className="voice-draft-hint">{tr('转写后先预览，确认插入当前草稿；发送由你操作。', 'Preview and insert the transcription into your draft. You choose when to send.')}</p>
+      <p className="voice-draft-hint">{local==='command' ? commands?.join(' · ') :
+        tr('转写后先预览，确认插入当前草稿，发送由你操作。', 'Preview and insert the transcription into your draft. You choose when to send.')}</p>
+      {local && <p className="voice-draft-hint">{tr('仅在此设备处理录音。不会发送任务或批准操作。','Audio stays on this device. Voice cannot send or approve actions.')}</p>}
       {phase === 'starting' && <p role="status">{tr('正在准备麦克风…', 'Preparing microphone…')}</p>}
-      {phase === 'recording' && <div className="voice-draft-recording" role="status"><span className="voice-draft-dot" />{tr('正在录音', 'Recording')} {Math.floor(elapsed / 1000)} / 120 {tr('秒', 's')}</div>}
+      {phase === 'recording' && <div className="voice-draft-recording" role="status"><span className="voice-draft-dot" />{tr('正在录音', 'Recording')} {Math.floor(elapsed / 1000)} / {(preparation?.maxDurationMs ?? VOICE_INPUT_MAX_DURATION_MS)/1000} {tr('秒', 's')}</div>}
       {audioUrl && <audio controls src={audioUrl} aria-label={tr('回听当前录音', 'Play current recording')} />}
       {phase === 'transcribing' && <p role="status">{tr('正在转写，可关闭取消…', 'Transcribing. Close to cancel…')}</p>}
-      {phase === 'preview' && <label>{tr('转写预览', 'Transcription preview')}<textarea className="input" data-voice-preview value={text} maxLength={32_000} onChange={(event) => setText(event.target.value)} rows={5} /></label>}
+      {phase === 'preview' && <label>{tr('转写预览', 'Transcription preview')}<EGTextarea className="input" data-voice-preview readOnly={local==='command'} value={text} maxLength={32_000} onChange={(event) => setText(event.target.value)} rows={5} /></label>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {warning && <p className="voice-draft-hint">{warning}</p>}
       <footer>
-        {phase === 'recording' && <button type="button" className="btn btn-primary btn-sm" data-voice-stop onClick={() => recorder.current?.stop()}><Square size={13} />{tr('停止录音', 'Stop recording')}</button>}
-        {phase === 'ready' && <button type="button" className="btn btn-primary btn-sm" data-voice-transcribe disabled={disabled} onClick={() => void transcribe()}>{tr('转成文字', 'Transcribe')}</button>}
-        {phase === 'preview' && <button type="button" className="btn btn-primary btn-sm" data-voice-insert disabled={disabled || !text.trim()} onClick={insert}>{tr('插入当前草稿', 'Insert into draft')}</button>}
-        {['idle', 'ready', 'preview'].includes(phase) && <button type="button" className="btn btn-ghost btn-sm" data-voice-retry-record disabled={disabled} onClick={() => void start()}><RotateCcw size={13} />{audio ? tr('重新录音', 'Record again') : tr('开始录音', 'Start recording')}</button>}
-        {onOpenSettings && phase !== 'recording' && phase !== 'starting' && phase !== 'transcribing' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { reset(true); onOpenSettings() }}><Settings2 size={13} />{tr('语音设置', 'Voice settings')}</button>}
+        {phase === 'recording' && <EGButton variant="primary" size="sm" icon={<Square size={13} />} type="button" className="btn btn-primary btn-sm" data-voice-stop onClick={() => recorder.current?.stop()}>{tr('停止录音', 'Stop recording')}</EGButton>}
+        {phase === 'ready' && <EGButton variant="primary" size="sm" type="button" className="btn btn-primary btn-sm" data-voice-transcribe disabled={disabled} onClick={() => void transcribe()}>{tr('转成文字', 'Transcribe')}</EGButton>}
+        {phase === 'preview' && <EGButton variant="primary" size="sm" type="button" className="btn btn-primary btn-sm" data-voice-insert disabled={disabled || !text.trim()} onClick={insert}>{local==='command'?tr('应用口令','Apply command'):tr('插入当前草稿', 'Insert into draft')}</EGButton>}
+        {['idle', 'ready', 'preview'].includes(phase) && <EGButton variant="secondary" size="sm" icon={<RotateCcw size={13} />} type="button" className="btn btn-ghost btn-sm" data-voice-retry-record disabled={disabled} onClick={() => void start()}>{audio ? tr('重新录音', 'Record again') : tr('开始录音', 'Start recording')}</EGButton>}
+        {onOpenSettings && phase !== 'recording' && phase !== 'starting' && phase !== 'transcribing' && <EGButton variant="secondary" size="sm" icon={<Settings2 size={13} />} type="button" className="btn btn-ghost btn-sm" onClick={() => { reset(true); onOpenSettings() }}>{tr('语音设置', 'Voice settings')}</EGButton>}
       </footer>
-      {phase === 'ready' && <p className="voice-draft-hint">{tr('点击转写会把本次录音交给上方厂商处理，按该厂商规则计费。', 'Transcribing uploads this recording to the provider above. Their billing terms apply.')}</p>}
+      {!local && phase === 'ready' && <p className="voice-draft-hint">{tr('点击转写会把本次录音交给上方厂商处理，按该厂商规则计费。', 'Transcribing uploads this recording to the provider above. Their billing terms apply.')}</p>}
     </section>}
   </div>
 }

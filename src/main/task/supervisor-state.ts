@@ -28,6 +28,7 @@ import type {
 } from '../../shared/supervisor-types'
 import { SUPERVISOR_SCHEMA_VERSION } from '../../shared/supervisor-types'
 import type { GoalBudget } from '../../shared/project-workspace-types'
+import { isBillingDeadlineAt } from '../../shared/goal-billing-deadline'
 import type { TaskRunStatus, UsageTotals } from '../../shared/types'
 
 const STORE_FILE_NAME = 'supervisor-state.json'
@@ -133,7 +134,12 @@ export class SupervisorStateStore {
       .map(clone)
   }
 
-  async createRun(input: SupervisorRunInput, options: SupervisorMutationOptions = {}): Promise<SupervisorRunRecord> {
+  /** Rebinding a historical Run is local bookkeeping. Only dispatch consumes authorization. */
+  assertDispatchDeadline(budget?: GoalBudget): void {
+    assertSupervisorBillingDeadline(budget?.billingDeadlineAt, this.now())
+  }
+
+  async createRun(input: SupervisorRunInput, options: SupervisorMutationOptions & { forDispatch?: boolean } = {}): Promise<SupervisorRunRecord> {
     const projectId = requiredId(input.projectId, 'projectId')
     const workItemId = requiredId(input.workItemId, 'workItemId')
     const goalId = input.goalId === undefined ? undefined : requiredId(input.goalId, 'goalId')
@@ -151,6 +157,7 @@ export class SupervisorStateStore {
       if (document.runs.some((run) => run.id === id)) {
         throw new SupervisorStateError('already_exists', `run ${id} already exists`)
       }
+      if (options.forDispatch) this.assertDispatchDeadline(budget)
       assertGoalBudgetAllowsNewRun(document, goalId, budget)
       const createdAt = normalizeTimestamp(input.createdAt, now, 'createdAt')
       const run: SupervisorRunRecord = {
@@ -198,6 +205,7 @@ export class SupervisorStateStore {
             `run ${run.id} cannot authorize a turn from ${run.status}`
           )
         }
+        this.assertDispatchDeadline(run.budget)
         assertGoalBudgetAllowsTurn(document, run)
         return clone(run)
       }
@@ -510,6 +518,7 @@ export class SupervisorStateStore {
       if (run.retryCount >= run.maxRetries) {
         throw new SupervisorStateError('retry_limit', `run ${run.id} exhausted ${run.maxRetries} retries`)
       }
+      this.assertDispatchDeadline(run.budget)
       assertGoalBudgetAllowsRetry(document, run)
       const from = run.status
       run.status = 'queued'
@@ -809,6 +818,10 @@ function normalizeGoalBudget(value: GoalBudget | undefined): GoalBudget | undefi
   const budget: GoalBudget = {}
   if (value.amount !== undefined) budget.amount = nonNegativeFinite(value.amount, 'Goal budget amount')
   if (value.currency !== undefined) budget.currency = requiredText(value.currency, 'Goal budget currency').toUpperCase()
+  if (value.billingDeadlineAt !== undefined) {
+    if (!isBillingDeadlineAt(value.billingDeadlineAt)) throw new SupervisorStateError('invalid_input', '目标的收费截止时间无效。')
+    budget.billingDeadlineAt = value.billingDeadlineAt
+  }
   if (value.maxTokens !== undefined) budget.maxTokens = positiveLimit(value.maxTokens, 'Goal budget maxTokens')
   if (value.maxRuns !== undefined) budget.maxRuns = positiveLimit(value.maxRuns, 'Goal budget maxRuns')
   if (value.maxConcurrentRuns !== undefined) {
@@ -870,6 +883,17 @@ function positiveLimit(value: unknown, label: string): number {
 
 function emptyRunUsage(): SupervisorRunUsage {
   return { input: 0, output: 0, cacheRead: 0, cacheCreation: 0, costUsd: 0, turns: 0 }
+}
+
+function assertSupervisorBillingDeadline(deadline: number | undefined, now: number): void {
+  if (deadline === undefined) return
+  if (!isBillingDeadlineAt(deadline) || !Number.isFinite(now)) {
+    throw new SupervisorStateError('invalid_input', '任务的收费截止时间无法核对。')
+  }
+  if (now >= deadline) {
+    throw new SupervisorStateError('budget_exhausted', '已到任务的收费截止时间，未发送新请求。请核对目标预算后再开始新运行。',
+      { constraint: 'billing_deadline' })
+  }
 }
 
 function assertGoalBudgetAllowsNewRun(
@@ -1229,11 +1253,21 @@ async function writeDocument(filePath: string, document: SupervisorStateDocument
   } finally {
     await handle.close().catch(() => undefined)
   }
-  try {
-    await rename(temporary, filePath)
-  } catch (error) {
-    await unlink(temporary).catch(() => undefined)
-    throw error
+  // On Windows a concurrent listRuns reader can briefly block replacement.
+  // Keep the writer lock and retry only the rename of the same synced bytes.
+  const maxAttempts = process.platform === 'win32' ? 5 : 1
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await rename(temporary, filePath)
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (attempt >= maxAttempts || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) {
+        await unlink(temporary).catch(() => undefined)
+        throw error
+      }
+      await sleep(20 * attempt)
+    }
   }
 }
 

@@ -1,3 +1,4 @@
+import { EGButton } from '../../design-system'
 import { useEffect, useRef, useState } from 'react'
 import type { PluginRegistryItem } from '../../../../shared/plugin-registry-types'
 import type { McpOAuthState } from '../../../../shared/mcp-oauth-types'
@@ -55,8 +56,8 @@ export default function MigrationServiceFollowup({ targetPaths }: { targetPaths:
     : { connected: 'Authorized', disconnected: 'No account connected', authorization_required: 'Reauthorization required', unsupported: 'Review process environment configuration', ready: 'Ready to authorize', authorizing: 'Waiting for browser consent', error: 'Review connection' }
   return <section className="migration-service-followup">
     <p className="settings-hint">{zh ? '导入不会转移凭据。检查此记录关联的当前 MCP 配置，再按服务要求补充授权；本地进程或静态密钥服务需要人工配置。' : 'Credentials are not imported. Review the current MCP configuration associated with this record, then authorize its services. Local processes and static-key services require manual configuration.'}</p>
-    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void inspect()}>{zh ? '查看服务连接' : 'Review service connections'}</button>
+    <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void inspect()}>{zh ? '查看服务连接' : 'Review service connections'}</EGButton>
     {message && <p role="status">{message}</p>}
-    {items.map(item => <div className="migration-service-row" key={item.id}><div><strong>{item.name}</strong><small>{states[item.id] ? labels[states[item.id]] : zh ? '先批准内容并启用，再检查授权' : 'Approve and enable before checking authorization'}</small><code>{item.path}</code></div><button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void open(item)}>{zh ? '授权与配置' : 'Authorization and configuration'}</button></div>)}
+    {items.map(item => <div className="migration-service-row" key={item.id}><div><strong>{item.name}</strong><small>{states[item.id] ? labels[states[item.id]] : zh ? '先批准内容并启用，再检查授权' : 'Approve and enable before checking authorization'}</small><code>{item.path}</code></div><EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void open(item)}>{zh ? '授权与配置' : 'Authorization and configuration'}</EGButton></div>)}
   </section>
 }

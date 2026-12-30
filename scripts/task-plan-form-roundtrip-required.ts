@@ -33,6 +33,22 @@ try {
     const roundtrip = taskPlanDraftFromForm(form)
     assert.deepEqual(roundtrip.steps.map(contractFields), original.steps.map(contractFields))
   })
+  check('commas separate dependency IDs but stay intact in acceptance, artifact and egress text', () => {
+    const changed = planFormFromVersion(original)
+    changed.acceptanceCriteria = 'Include source, date and owner\r\n核对签收，检查验收'
+    changed.expectedArtifacts = 'Report, final.pdf'
+    changed.dataEgress = 'Recipient, region and duration'
+    changed.steps[0].expectedArtifacts = 'Draft, v1.md'
+    changed.steps[0].dataEgress = 'Region, purpose'
+    changed.steps.at(-1)!.dependsOn = 'one, two，three\nfour'
+    const converted = taskPlanDraftFromForm(changed)
+    assert.deepEqual(converted.acceptanceCriteria, ['Include source, date and owner', '核对签收，检查验收'])
+    assert.deepEqual(converted.expectedArtifacts, ['Report, final.pdf'])
+    assert.deepEqual(converted.dataEgress, ['Recipient, region and duration'])
+    assert.deepEqual(converted.steps[0].expectedArtifacts, ['Draft, v1.md'])
+    assert.deepEqual(converted.steps[0].dataEgress, ['Region, purpose'])
+    assert.deepEqual(converted.steps.at(-1)!.dependsOn, ['one', 'two', 'three', 'four'])
+  })
   check('editing prose then saving, approving and reopening retains roles and acceptance for execution', () => {
     updatePlanStep(setForm, 0, { title: 'API UI 测试 发布 文档', description: '修改说明，不改变岗位职责。' })
     form.changeReason = '修改展示文字'

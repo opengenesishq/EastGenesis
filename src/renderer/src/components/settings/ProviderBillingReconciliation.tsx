@@ -1,5 +1,6 @@
-import { CheckCircle2, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { EGActionIcon, EGButton, EGInput, EGSelect } from '../../design-system'
+import { CheckCircle2, Plus, TriangleAlert } from 'lucide-react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import type {
   ProviderBillingReconciliationView,
   ProviderBillingStatementSource
@@ -27,8 +28,8 @@ function ProviderBillingScope({
 }: Props): React.JSX.Element {
   const t = useT()
   const data = useBillingData(providerId, t)
-  const editor = useBillingEditor({ providerId, period, data, t })
   const providerName = providers.find((provider) => provider.id === providerId)?.name ?? providerId
+  const editor = useBillingEditor({ providerId, providerName, period, data, t })
 
   return (
     <section className="provider-billing-reconciliation" data-provider-billing-reconciliation aria-label={t('providerBillingTitle')}>
@@ -39,8 +40,8 @@ function ProviderBillingScope({
       {providerId && data.capability && !data.capability.supported && !editor.editing && (
         <div className="field-hint">{t('providerBillingSyncNotConfigured')}</div>
       )}
-      {providerId && !editor.editing && data.rows.length === 0 && !data.loading && (
-        <div className="provider-billing-empty">{t('providerBillingEmpty')}</div>
+      {providerId && !editor.editing && data.rows.length === 0 && !data.loading && !data.error && (
+        <div className="provider-billing-empty" role="status">{t('providerBillingEmpty')}</div>
       )}
       {data.rows.length > 0 && (
         <div className="provider-billing-list">
@@ -85,7 +86,7 @@ function useBillingData(providerId: string, t: Translate) {
 
 type BillingData = ReturnType<typeof useBillingData>
 
-function useBillingEditor({ providerId, period, data, t }: { providerId: string; period: { from: number; to: number }; data: BillingData; t: Translate }) {
+function useBillingEditor({ providerId, providerName, period, data, t }: { providerId: string; providerName: string; period: { from: number; to: number }; data: BillingData; t: Translate }) {
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState('')
   const [periodStart, setPeriodStart] = useState(toLocalInput(period.from))
@@ -95,8 +96,10 @@ function useBillingEditor({ providerId, period, data, t }: { providerId: string;
   const numericAmount = Number(amount)
   const startTimestamp = new Date(periodStart).getTime()
   const endTimestamp = new Date(periodEnd).getTime()
-  const valid = amount.trim() !== '' && Number.isFinite(numericAmount) && numericAmount >= 0 && numericAmount <= 1_000_000_000
-    && Number.isFinite(startTimestamp) && Number.isFinite(endTimestamp) && endTimestamp > startTimestamp
+  const validAmount = amount.trim() !== '' && Number.isFinite(numericAmount) && numericAmount >= 0 && numericAmount <= 1_000_000_000 &&
+    Number(numericAmount.toFixed(6)) === numericAmount
+  const validPeriod = Number.isFinite(startTimestamp) && Number.isFinite(endTimestamp) && endTimestamp > startTimestamp
+  const valid = validAmount && validPeriod
   useEffect(() => {
     if (editing) return
     setPeriodStart(toLocalInput(period.from))
@@ -116,7 +119,11 @@ function useBillingEditor({ providerId, period, data, t }: { providerId: string;
     }
   }
   const remove = async (statementId: string): Promise<void> => {
-    if (!window.confirm(t('providerBillingRemoveConfirm'))) return
+    const statement = data.rows.find(row => row.statement.id === statementId && row.statement.providerId === providerId)?.statement
+    if (!statement || data.loading || !window.confirm(t('providerBillingRemoveConfirm', {
+      name: providerName, amount: formatUsageCost(statement.billedCostUsd),
+      period: `${formatDateTime(statement.periodStart)} – ${formatDateTime(statement.periodEnd)}`
+    }))) return
     prepare()
     try {
       await window.agentDesk.removeProviderBillingStatement(providerId, statementId); await data.reload()
@@ -141,7 +148,7 @@ function useBillingEditor({ providerId, period, data, t }: { providerId: string;
       data.setLoading(false)
     }
   }
-  return { editing, notice, periodStart, periodEnd, amount, source, valid, setEditing, setPeriodStart, setPeriodEnd, setAmount, setSource, save, remove, syncOfficialBill }
+  return { editing, notice, periodStart, periodEnd, amount, source, valid, validAmount, validPeriod, setEditing, setPeriodStart, setPeriodEnd, setAmount, setSource, save, remove, syncOfficialBill }
 }
 
 type BillingEditor = ReturnType<typeof useBillingEditor>
@@ -151,23 +158,28 @@ function BillingHeader({ providerId, providerName, period, data, editor }: { pro
   return <div className="provider-billing-head">
     <div><h4>{t('providerBillingTitle')}</h4><p>{providerId ? providerName : t('providerBillingSelectProvider')}</p></div>
     <div className="provider-billing-actions">
-      {data.capability?.supported && <button type="button" className="btn btn-secondary btn-sm provider-billing-sync" disabled={!providerId || data.loading || Math.min(period.to, Date.now()) <= period.from} onClick={() => void editor.syncOfficialBill()}><RefreshCw size={14} aria-hidden="true" className={data.loading ? 'provider-usage-spin' : ''} />{data.loading ? t('providerBillingSyncing') : t('providerBillingSync')}</button>}
-      <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerBillingRefresh')} title={t('providerBillingRefresh')} disabled={!providerId || data.loading} onClick={() => void data.reload()}><RefreshCw size={14} aria-hidden="true" className={data.loading ? 'provider-usage-spin' : ''} /></button>
-      <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerBillingAdd')} title={t('providerBillingAdd')} disabled={!providerId || data.loading} onClick={() => editor.setEditing((value) => !value)}><Plus size={14} aria-hidden="true" /></button>
+      {data.capability?.supported && <EGButton variant="secondary" size="sm" type="button" className="btn btn-secondary btn-sm provider-billing-sync" disabled={!providerId || data.loading || Math.min(period.to, Date.now()) <= period.from} onClick={() => void editor.syncOfficialBill()}><EGActionIcon name={data.loading ? 'loading' : 'refresh'} />{data.loading ? t('providerBillingSyncing') : t('providerBillingSync')}</EGButton>}
+      <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={data.loading ? 'loading' : 'refresh'} />} type="button" aria-label={t('providerBillingRefresh')} title={t('providerBillingRefresh')} disabled={!providerId || data.loading} onClick={() => void data.reload()} />
+      <EGButton variant="ghost" size="sm" icon={<Plus size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerBillingAdd')} title={t('providerBillingAdd')} disabled={!providerId || data.loading} onClick={() => editor.setEditing((value) => !value)} />
     </div>
   </div>
 }
 
 function BillingForm({ editor, loading }: { editor: BillingEditor; loading: boolean }): React.JSX.Element {
   const t = useT()
+  const id = useId()
+  const periodError = editor.validPeriod ? undefined : id + '-period'
+  const amountError = !editor.amount || editor.validAmount ? undefined : id + '-amount'
   return <div className="provider-billing-form">
-    <label><span>{t('providerBillingPeriodStart')}</span><input className="input" type="datetime-local" value={editor.periodStart} onChange={(event) => editor.setPeriodStart(event.target.value)} /></label>
-    <label><span>{t('providerBillingPeriodEnd')}</span><input className="input" type="datetime-local" value={editor.periodEnd} onChange={(event) => editor.setPeriodEnd(event.target.value)} /></label>
-    <label><span>{t('providerBillingAmount')}</span><input className="input" type="number" min="0" max="1000000000" step="0.000001" value={editor.amount} onChange={(event) => editor.setAmount(event.target.value)} /></label>
-    <label><span>{t('providerBillingSource')}</span><select className="select" value={editor.source} onChange={(event) => editor.setSource(event.target.value as ProviderBillingStatementSource)}>{(['provider-api', 'provider-console', 'invoice', 'balance-export', 'other'] as const).map((value) => <option key={value} value={value} disabled={value === 'provider-api'}>{t(`providerBillingSource_${value}`)}</option>)}</select></label>
+    <label><span>{t('providerBillingPeriodStart')}</span><EGInput bare className="input" type="datetime-local" required disabled={loading} error={!!periodError} aria-describedby={periodError} value={editor.periodStart} onChange={(event) => editor.setPeriodStart(event.target.value)} /></label>
+    <label><span>{t('providerBillingPeriodEnd')}</span><EGInput bare className="input" type="datetime-local" required disabled={loading} error={!!periodError} aria-describedby={periodError} value={editor.periodEnd} onChange={(event) => editor.setPeriodEnd(event.target.value)} /></label>
+    <label><span>{t('providerBillingAmount')}</span><EGInput bare className="input" type="number" required disabled={loading} error={!!amountError} aria-describedby={amountError} min="0" max="1000000000" step="0.000001" value={editor.amount} onChange={(event) => editor.setAmount(event.target.value)} /></label>
+    <label><span>{t('providerBillingSource')}</span><EGSelect native className="select" value={editor.source} onChange={(event) => editor.setSource(event.target.value as ProviderBillingStatementSource)}>{(['provider-api', 'provider-console', 'invoice', 'balance-export', 'other'] as const).map((value) => <option key={value} value={value} disabled={value === 'provider-api'}>{t(`providerBillingSource_${value}`)}</option>)}</EGSelect></label>
+    {periodError && <span role="alert" id={periodError} className="field-hint-warning">{t('providerBillingPeriodInvalid')}</span>}
+    {amountError && <span role="alert" id={amountError} className="field-hint-warning">{t('providerBillingAmountInvalid')}</span>}
     <div className="provider-billing-form-actions">
-      <button type="button" className="btn btn-ghost btn-sm" disabled={loading} onClick={() => editor.setEditing(false)}>{t('cancel')}</button>
-      <button type="button" className="btn btn-primary btn-sm" disabled={loading || !editor.valid} onClick={() => void editor.save()}>{t('save')}</button>
+      <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={loading} onClick={() => editor.setEditing(false)}>{t('cancel')}</EGButton>
+      <EGButton variant="primary" size="sm" type="button" className="btn btn-primary btn-sm" disabled={loading || !editor.valid} onClick={() => void editor.save()}>{t('save')}</EGButton>
     </div>
   </div>
 }
@@ -183,6 +195,10 @@ function BillingReconciliationRow({
 }): React.JSX.Element {
   const t = useT()
   const StatusIcon = row.status === 'matched' ? CheckCircle2 : TriangleAlert
+  const knownCost = row.localRequests > 0 && row.pricedRequests > 0
+  const unknown = t('providerUsageOutcome_unknown')
+  const incomplete = row.usageTruncated || row.unpricedRequests > 0
+  const local = formatUsageCost(row.localCostUsd)
   return (
     <article className={`provider-billing-row is-${row.status}`} data-provider-billing-status={row.status}>
       <div className="provider-billing-row-status">
@@ -195,8 +211,8 @@ function BillingReconciliationRow({
       </div>
       <div className="provider-billing-values">
         <BillingValue label={t('providerBillingOfficial')} value={formatUsageCost(row.statement.billedCostUsd)} />
-        <BillingValue label={t('providerBillingLocal')} value={formatUsageCost(row.localCostUsd)} />
-        <BillingValue label={t('providerBillingDifference')} value={signedCost(row.differenceUsd)} />
+        <BillingValue label={t('providerBillingLocal')} value={!knownCost ? unknown : incomplete ? t('providerUsagePartial', { value: local }) : local} />
+        <BillingValue label={t('providerBillingDifference')} value={knownCost && !incomplete ? signedCost(row.differenceUsd) : unknown} />
         <BillingValue label={t('providerBillingRequests')} value={String(row.localRequests)} />
       </div>
       {row.incompleteReasons.length > 0 && (
@@ -204,16 +220,17 @@ function BillingReconciliationRow({
           {row.incompleteReasons.map((reason) => <span key={reason}>{t(`providerBillingReason_${reason}`)}</span>)}
         </div>
       )}
-      <button
+      <EGButton
+        variant="danger"
+        size="sm"
+        icon={<EGActionIcon name="remove" />}
         type="button"
-        className="icon-btn provider-billing-remove"
+        className="provider-billing-remove"
         aria-label={t('providerBillingRemove')}
         title={t('providerBillingRemove')}
         disabled={disabled}
         onClick={() => void onRemove(row.statement.id)}
-      >
-        <Trash2 size={14} aria-hidden="true" />
-      </button>
+      />
     </article>
   )
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { EGButton, EGCheck, EGInput } from '../../design-system'
+import { useEffect, useId, useState } from 'react'
 import type {
   MigrationApplyResult,
   MigrationAsset,
@@ -11,6 +12,7 @@ import MigrationSubscriptions from './MigrationSubscriptions'
 
 export default function MigrationManager({ defaultDirectory }: { defaultDirectory?: string }): React.JSX.Element {
   const t = useT()
+  const directoryId = useId()
   const [directory, setDirectory] = useState('')
   const [scan, setScan] = useState<MigrationScan | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -87,17 +89,18 @@ export default function MigrationManager({ defaultDirectory }: { defaultDirector
     <div className="migration-manager" data-migration-manager>
       <h3 className="settings-h3">{t('migrateTitle')}</h3>
       <p className="settings-hint">{t('migrateHint')}</p>
-      <label className="field-label">{t('migrateProjectDirOptional')}</label>
+      <label className="field-label" htmlFor={directoryId}>{t('migrateProjectDirOptional')}</label>
       <div className="field-row">
-        <input
+        <EGInput bare
           className="input"
+          id={directoryId}
           value={directory}
           placeholder={t('migrateConversationPlaceholder')}
           onChange={(event) => setDirectory(event.target.value)}
         />
-        <button className="btn btn-ghost" data-migration-scan disabled={busy} onClick={() => void runScan()}>
+        <EGButton variant="ghost" className="btn btn-ghost" data-migration-scan disabled={busy} onClick={() => void runScan()}>
           {busy ? t('migrateScanning') : t('migrateScan')}
-        </button>
+        </EGButton>
       </div>
       {scan && <MigrationScanResults scan={scan} picked={picked} busy={busy} onToggle={toggle} onImport={runImport} />}
       {message && <div className="notice notice-info migrate-result" data-migration-result>{message}</div>}
@@ -137,14 +140,14 @@ function MigrationScanResults({
         </div>
       )}
       {scan.assets.length > 0 && (
-        <button
+        <EGButton variant="primary"
           className="btn btn-primary"
           data-migration-apply
           disabled={busy || picked.size === 0}
           onClick={() => void onImport()}
         >
           {busy ? t('migrateImporting') : t('migrateImport', { n: picked.size })}
-        </button>
+        </EGButton>
       )}
     </>
   )
@@ -167,8 +170,8 @@ function MigrationAssetRow({
       data-migration-kind={asset.kind}
       data-migration-risk={asset.risk}
     >
-      <input
-        type="checkbox"
+      <EGCheck bare
+       
         checked={checked}
         disabled={!asset.importable}
         onChange={() => onToggle(asset.id)}

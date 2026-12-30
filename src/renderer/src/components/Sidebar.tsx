@@ -1,10 +1,15 @@
 import SidebarTaskList from './SidebarTaskList'
-import { memo, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type * as React from 'react'
-import { Bell, Ellipsis, Search } from 'lucide-react'
+import { History, Search } from 'lucide-react'
+import { EGActionIcon, EGButton, EGInput } from '../design-system'
+import { useKeyLayer } from '../hooks/use-focus-trap'
+import { desktopShortcutPlatform } from '../desktop-keyboard'
+import { formatShortcut, shortcutFor } from '../../../shared/desktop-shortcuts'
 import { useStore } from '../store'
 import { activityForSession, useActivityStore, useActivitySubscription } from '../store/activity-store'
 import './studio/activity-center.css'
+import './sidebar-navigation.css'
 import { useT } from '../i18n'
 import { formatCost, formatTime } from '../format'
 import { APP_ICON_URL, APP_NAME } from '../brand'
@@ -15,9 +20,13 @@ import { modelAttemptMatchesSnapshot } from './ModelAttemptRecoveryPanel'
 import { isTaskSnapshotRecoverable } from './TaskRecoveryItem'
 import { useSidebarResize } from './useSidebarResize'
 import { DisclosureChevron } from './DisclosureChevron'
+import { HeaderIcon } from './ChatHeaderIcons'
 import SidebarPrimaryAction from './SidebarPrimaryAction'
 import SidebarFooter from './SidebarFooter'
-import { restoreComposerFocus, SidebarPanelIcon } from './SidebarControls'
+import { restoreComposerFocus } from './SidebarControls'
+import { PanelToggle } from './PanelToggle'
+import { useHistoryNavigation } from './useHistoryNavigation'
+import { firstPublicRequest, taskDisplayTitle } from './experience/task-display'
 import type { ActiveSidebarEntry, SidebarEntry } from './sidebar-project-groups'
 
 const STATUS_LABEL_KEY: Record<SessionStatus, string> = {
@@ -37,6 +46,7 @@ interface MenuState {
   x: number
   y: number
   entry: SidebarEntry
+  trigger: HTMLElement
 }
 
 function entryTitle(entry: SidebarEntry): string {
@@ -48,10 +58,12 @@ function entryPath(entry: SidebarEntry): string {
   return record.sourceCwd ?? record.cwd
 }
 
-function activateByKeyboard(e: React.KeyboardEvent, action: () => void): void {
-  if (e.key !== 'Enter' && e.key !== ' ') return
-  e.preventDefault()
-  action()
+function shortHistoryTime(timestamp: number): string {
+  const date = new Date(timestamp)
+  if (!Number.isFinite(date.getTime())) return ''
+  return date.toDateString() === new Date().toDateString()
+    ? date.toTimeString().slice(0, 5)
+    : `${date.getMonth() + 1}/${date.getDate()}`
 }
 
 function highlightSnippet(snippet: string, query: string): React.ReactNode {
@@ -72,9 +84,11 @@ interface SidebarProps {
   language: 'zh' | 'en'
   /** Kept for AppListView compatibility; mode switching is intentionally removed. */
   onExperienceModeChange: (mode: ExperienceMode) => void
+  /** A narrow drawer always opens at full width, without persisting its temporary state. */
+  onDrawerClose?: () => void
 }
 
-function Sidebar({ experienceMode, language, onExperienceModeChange }: SidebarProps): React.JSX.Element {
+function Sidebar({ experienceMode, language, onExperienceModeChange, onDrawerClose }: SidebarProps): React.JSX.Element {
   const t = useT()
   useActivitySubscription()
   // AppListView still owns the legacy mode state. Reading it here avoids making
@@ -83,6 +97,7 @@ function Sidebar({ experienceMode, language, onExperienceModeChange }: SidebarPr
   void onExperienceModeChange
 
   const activitySnapshot = useActivityStore(state => state.snapshot)
+  const activityVisible = useActivityStore(state => state.visible)
   const activityError = useActivityStore(state => state.error)
   const markActivity = (sessionId: string, read: boolean): void => {
     const state = useActivityStore.getState()
@@ -102,9 +117,7 @@ function Sidebar({ experienceMode, language, onExperienceModeChange }: SidebarPr
   const setSidebarQuery = useStore(state => state.setSidebarQuery)
   const transcriptSearchResults = useStore(state => state.transcriptSearchResults)
   const transcriptSearchLoading = useStore(state => state.transcriptSearchLoading)
-  const openTranscriptSearchHit = useStore(state => state.openTranscriptSearchHit)
   const selectSession = useStore(state => state.selectSession)
-  const resumeFromHistory = useStore(state => state.resumeFromHistory)
   const forkFromHistory = useStore(state => state.forkFromHistory)
   const renameSession = useStore(state => state.renameSession)
   const renameHistoryEntry = useStore(state => state.renameHistoryEntry)
@@ -127,9 +140,57 @@ function Sidebar({ experienceMode, language, onExperienceModeChange }: SidebarPr
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [showAllRecent, setShowAllRecent] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [statusMessage, setStatusMessage] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
+  const editingRow = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const searchTrigger = useRef<HTMLButtonElement>(null)
+  const collapseTrigger = useRef<HTMLButtonElement>(null)
   const { sidebarWidth, patchLayout, startSidebarResize } = useSidebarResize(layout, updateSettings)
+  const inDrawer = Boolean(onDrawerClose)
+  const collapsed = !inDrawer && layout.sidebarCollapsed && !searchOpen
+  const searchVisible = !collapsed && (searchOpen || Boolean(query))
+  const openSearch = useCallback((): void => {
+    setSearchOpen(true)
+    requestAnimationFrame(() => {
+      searchRef.current?.focus()
+      searchRef.current?.select()
+    })
+  }, [])
+  const closeSearch = (): void => {
+    if (query) setSidebarQuery('')
+    setSearchOpen(false)
+    const next = layout.sidebarCollapsed && !inDrawer ? collapseTrigger : searchTrigger
+    next.current?.focus()
+  }
+  useLayoutEffect(() => {
+    window.addEventListener('eastgenesis:sidebar-search', openSearch)
+    return () => window.removeEventListener('eastgenesis:sidebar-search', openSearch)
+  }, [openSearch])
+  // A search opened via a shortcut can temporarily reveal a collapsed sidebar.
+  useLayoutEffect(() => { setSearchOpen(false) }, [inDrawer, layout.sidebarCollapsed])
+  useKeyLayer({
+    active: searchVisible && searchFocused,
+    onEsc: () => query ? setSidebarQuery('') : closeSearch()
+  })
+  const restoreEntryFocus = (): void => {
+    const row = editingRow.current
+    requestAnimationFrame(() => row?.querySelector<HTMLButtonElement>('.session-card-open')?.focus())
+  }
+  useKeyLayer({ active: Boolean(editing), onEsc: () => {
+    restoreEntryFocus()
+    setEditing(null)
+  } })
+
+  const { statusMessage, offlineDialog, resetNavigation, finishNavigation, openHistoryEntry, openSearchResult } =
+    useHistoryNavigation(language, () => {
+      if (layout.sidebarCollapsed) setSearchOpen(false)
+      onDrawerClose?.()
+    })
+  const toggleSidebar = (): void => {
+    if (onDrawerClose) return onDrawerClose()
+    if (layout.sidebarCollapsed && searchOpen) return setSearchOpen(false)
+    patchLayout({ sidebarCollapsed: !layout.sidebarCollapsed })
+  }
 
   const historyByActiveId = useMemo(() => {
     const map = new Map<string, HistoryEntry>()
@@ -198,17 +259,18 @@ function Sidebar({ experienceMode, language, onExperienceModeChange }: SidebarPr
     else void renameHistoryEntry(target.id, title)
   }
 
-  const showMenu = (event: React.MouseEvent, entry: SidebarEntry): void => {
+  const showMenu = (event: React.MouseEvent<HTMLDivElement>, entry: SidebarEntry): void => {
     event.preventDefault()
     event.stopPropagation()
-    setMenu({ x: event.clientX, y: event.clientY, entry })
+    const trigger = event.currentTarget.querySelector('button') ?? event.currentTarget
+    setMenu({ x: event.clientX, y: event.clientY, entry, trigger })
   }
 
   const showButtonMenu = (event: React.MouseEvent<HTMLButtonElement>, entry: SidebarEntry): void => {
     event.preventDefault()
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
-    setMenu({ x: rect.right - 4, y: rect.bottom + 4, entry })
+    setMenu({ x: rect.right - 4, y: rect.bottom + 4, entry, trigger: event.currentTarget })
   }
 
   const copyPath = (path: string): void => {
@@ -218,7 +280,7 @@ function Sidebar({ experienceMode, language, onExperienceModeChange }: SidebarPr
   const menuItemsFor = (entry: SidebarEntry): SessionMenuItem[] => {
     const title = entryTitle(entry)
     const path = entryPath(entry)
-    const historyEntry = entry.kind === 'history' ? entry.history : entry.history
+    const historyEntry = entry.history
     const items: SessionMenuItem[] = [{ key: 'rename', label: t('rename'), onClick: () => startRename(entry) }]
     const activity = activityForSession(activitySnapshot, entry.id)
     if (activity) items.push({
@@ -227,7 +289,10 @@ function Sidebar({ experienceMode, language, onExperienceModeChange }: SidebarPr
       onClick: () => markActivity(entry.id, activity.unread)
     })
     if (historyEntry) {
-      items.push({ key: 'fork-conversation', label: t('forkConversation'), onClick: () => forkFromHistory(historyEntry) })
+      items.push({ key: 'fork-conversation', label: t('forkConversation'), onClick: () => {
+        forkFromHistory(historyEntry)
+        finishNavigation()
+      } })
       items.push({ key: 'pin', label: historyEntry.pinned ? t('unpinSession') : t('pinSession'), onClick: () => void pinHistory(historyEntry.id, !historyEntry.pinned) })
       items.push({ key: 'archive', label: historyEntry.archived ? t('unarchiveSession') : t('archiveSession'), onClick: () => void archiveHistory(historyEntry.id, !historyEntry.archived) })
     }
@@ -241,132 +306,168 @@ function Sidebar({ experienceMode, language, onExperienceModeChange }: SidebarPr
         if (!window.confirm(message)) return
         if (entry.kind === 'active') void closeSession(entry.id)
         else void deleteHistoryEntry(entry.id)
-        restoreComposerFocus()
+        if (!inDrawer) restoreComposerFocus()
       }
     })
     return items
   }
 
-  const openHistoryEntry = async (entry: HistoryEntry): Promise<void> => {
-    try {
-      const current = useStore.getState().sessions
-      const exact = current[entry.id]
-      if (exact && exact.meta.status !== 'closed') {
-        selectSession(exact.meta.id)
-        return
-      }
-      const candidates = Object.values(current).filter(item => item.meta.status !== 'closed' && entry.sdkSessionId && item.meta.sdkSessionId === entry.sdkSessionId)
-      if (candidates.length > 1) throw new Error('这条历史对应多个运行，请从活动中心选择具体任务。')
-      if (candidates.length === 1) selectSession(candidates[0].meta.id)
-      else await resumeFromHistory(entry)
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : (language === 'zh' ? '任务暂时无法打开，请刷新后重试。' : 'This task could not be opened. Refresh and try again.'))
+  const renderSidebarEntry = (entry: SidebarEntry): React.ReactNode => {
+    if (editing?.kind === entry.kind && editing.id === entry.id) {
+      return (
+        <div key={entry.id} ref={editingRow} className="session-card session-card-editing">
+          <EGInput inputClassName="session-rename-input" aria-label={t('rename')} value={draftTitle} autoFocus
+            onChange={(event) => setDraftTitle(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+              restoreEntryFocus()
+              commitRename()
+            }}
+            onBlur={commitRename} />
+        </div>
+      )
     }
-  }
 
-  const renderTitle = (entry: SidebarEntry): React.ReactNode => {
-    const pinned = entry.kind === 'active' ? entry.history?.pinned : entry.history.pinned
+    const active = entry.kind === 'active'
+    const firstMessage = active ? firstPublicRequest(sessions[entry.id]?.items ?? []) : undefined
+    const title = active ? taskDisplayTitle(entry.meta.title, firstMessage) : entry.history.title
+    const selected = active && activeId === entry.id && !showNewSession && !activityVisible
+    const pending = active ? entry.pendingCount : 0
+    const detail = active ? formatCost(entry.meta.costUsd) : formatTime(entry.history.updatedAt)
+    const hint = active ? t(STATUS_LABEL_KEY[entry.meta.status]) : t('resumeSessionTitle', { cwd: entryPath(entry) })
+    const open = (): void => {
+      if (!active) return void openHistoryEntry(entry.history)
+      selectSession(entry.id)
+      markActivity(entry.id, true)
+      finishNavigation()
+    }
     return (
-      <span className="session-card-title">
-        {activityForSession(activitySnapshot, entry.id)?.unread && <span className="sidebar-unread-dot" title={language === 'zh' ? '未读' : 'Unread'}>●</span>}
-        {pinned && <span className="session-pin-mark" title={t('pinned')}>★</span>}
-        {entryTitle(entry)}
-      </span>
-    )
-  }
-
-  const renderEditingCard = (key: string): React.ReactNode => (
-    <div key={key} className="session-card session-card-editing">
-      <input className="input session-rename-input" value={draftTitle} autoFocus onChange={(event) => setDraftTitle(event.target.value)} onKeyDown={(event) => {
-        if (event.key === 'Enter') commitRename()
-        if (event.key === 'Escape') setEditing(null)
-      }} onBlur={commitRename} />
-    </div>
-  )
-
-  const renderActiveEntry = (entry: ActiveSidebarEntry): React.ReactNode => {
-    if (editing?.kind === 'active' && editing.id === entry.id) return renderEditingCard(entry.id)
-    return (
-      <div key={entry.id} className={`session-card ${activeId === entry.id ? 'active' : ''}`} data-session-id={entry.id} role="button" tabIndex={0}
-        onClick={() => { selectSession(entry.id); markActivity(entry.id, true) }}
-        onKeyDown={(event) => activateByKeyboard(event, () => { selectSession(entry.id); markActivity(entry.id, true) })}
-        onContextMenu={(event) => showMenu(event, entry)}>
-        <span className={`status-dot status-${entry.meta.status}`} title={t(STATUS_LABEL_KEY[entry.meta.status])} />
-        <span className="session-card-body">{renderTitle(entry)}<span className="session-card-sub">{formatCost(entry.meta.costUsd)}</span></span>
-        {entry.pendingCount > 0 && <span className="session-card-badge" title={t('awaitingApproval')}>{entry.pendingCount}</span>}
-        <button className="session-action session-card-more" title={t('moreActions')} aria-haspopup="menu" onClick={(event) => showButtonMenu(event, entry)}><Ellipsis size={16} aria-hidden="true" /></button>
+      <div key={entry.id} className={`session-card${active ? '' : ' history-card'}${selected ? ' active' : ''}`}
+        data-session-id={entry.id} onClick={open} onContextMenu={(event) => showMenu(event, entry)}>
+        <EGButton bare type="button" className="session-card-open" aria-current={selected ? 'page' : undefined}
+          title={`${title} · ${hint} · ${detail}`}>
+          {active
+            ? <span className={`status-dot status-${entry.meta.status}`} title={hint} />
+            : <History size={16} strokeWidth={1.8} className="history-icon" aria-hidden="true" />}
+          <span className="session-card-body">
+            <span className="session-card-title">
+              {activityForSession(activitySnapshot, entry.id)?.unread && <span className="sidebar-unread-dot" title={language === 'zh' ? '未读' : 'Unread'}>●</span>}
+              {entry.history?.pinned && <span className="session-pin-mark" title={t('pinned')}>★</span>}
+              {title}
+            </span>
+            {!active && <span className="session-card-sub">{shortHistoryTime(entry.history.updatedAt)}</span>}
+          </span>
+          {pending > 0 && <span className="session-card-badge" title={t('awaitingApproval')}>
+            {language === 'zh' ? '待确认' : 'Pending'} {pending}
+          </span>}
+        </EGButton>
+        <EGButton variant="text" size="sm" icon={<EGActionIcon name="more" />}
+          type="button" className="eg-btn--utility session-card-more" title={t('moreActions')}
+          aria-label={`${t('moreActions')} · ${title}`} aria-haspopup="menu"
+          aria-expanded={menu?.entry.kind === entry.kind && menu.entry.id === entry.id}
+          onClick={(event) => showButtonMenu(event, entry)} />
       </div>
     )
   }
-
-  const renderHistoryEntry = (entry: HistoryEntry): React.ReactNode => {
-    const ref: SidebarEntry = { kind: 'history', id: entry.id, history: entry }
-    if (editing?.kind === 'history' && editing.id === entry.id) return renderEditingCard(entry.id)
-    return (
-      <div key={entry.id} className="session-card history-card" data-session-id={entry.id} role="button" tabIndex={0}
-        title={t('resumeSessionTitle', { cwd: entry.sourceCwd ?? entry.cwd })}
-        onClick={() => void openHistoryEntry(entry)}
-        onKeyDown={(event) => activateByKeyboard(event, () => void openHistoryEntry(entry))}
-        onContextMenu={(event) => showMenu(event, ref)}>
-        <span className="history-icon">↻</span>
-        <span className="session-card-body">{renderTitle(ref)}<span className="session-card-sub">{formatTime(entry.updatedAt)}</span></span>
-        <button className="session-action session-card-more" title={t('moreActions')} aria-haspopup="menu" onClick={(event) => showButtonMenu(event, ref)}><Ellipsis size={16} aria-hidden="true" /></button>
-      </div>
-    )
-  }
-
-  const renderSidebarEntry = (entry: SidebarEntry): React.ReactNode => entry.kind === 'active' ? renderActiveEntry(entry) : renderHistoryEntry(entry.history)
 
   const renderSearchHit = (result: TranscriptSearchResult): React.ReactNode => {
     const first = result.hits[0]
     return (
-      <div key={result.sdkSessionId} className="session-card search-hit-card" role="button" tabIndex={0} title={t('resumeSessionTitle', { cwd: result.cwd })}
-        onClick={() => void openTranscriptSearchHit(result)} onKeyDown={(event) => activateByKeyboard(event, () => void openTranscriptSearchHit(result))}>
-        <span className="history-icon">⌕</span>
+      <EGButton bare key={result.sdkSessionId} type="button" className="session-card search-hit-card"
+        title={t('resumeSessionTitle', { cwd: result.cwd })} onClick={() => void openSearchResult(result)}>
+        <Search className="history-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
         <span className="session-card-body"><span className="session-card-title">{result.title}</span><span className="search-hit-snippet">{first ? highlightSnippet(first.snippet, query.trim()) : result.note}</span></span>
-      </div>
+      </EGButton>
     )
   }
 
   const archiveExpanded = archiveOpen || query.trim().length > 0
   const contentSearchActive = query.trim().length >= 2
   const searchPlaceholder = language === 'zh' ? '搜索任务与对话' : 'Search tasks and conversations'
+  const searchKey = shortcutFor('searchTasks', settings.desktopShortcuts)
+  const searchHint = searchKey ? `${searchPlaceholder} (${formatShortcut(searchKey, desktopShortcutPlatform())})` : searchPlaceholder
+  const toggleLabel = inDrawer ? t('closeSidebar') : collapsed ? t('expandSidebar') : t('collapseSidebar')
 
   return (
-    <aside className={`sidebar ${layout.sidebarCollapsed ? 'sidebar-collapsed' : ''}`} style={{ '--sidebar-width': `${layout.sidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH : sidebarWidth}px` } as React.CSSProperties}>
+    <aside className={`sidebar sidebar-navigation${collapsed ? ' sidebar-collapsed' : ''}`} data-platform={desktopShortcutPlatform()}
+      style={{ '--sidebar-width': `${collapsed ? SIDEBAR_COLLAPSED_WIDTH : sidebarWidth}px` } as React.CSSProperties}>
       <div className="sidebar-brand drag-region" data-brand="eastgenesis">
-        <span className="brand-mark" data-brand-logo="eastgenesis-app-icon" aria-hidden="true"><img src={APP_ICON_URL} alt="" /></span><span className="brand-name">{APP_NAME}</span>
-        <button type="button" className={`sidebar-header-action no-drag ${searchOpen || query ? 'is-active' : ''}`} aria-label={searchPlaceholder} aria-expanded={searchOpen || Boolean(query)} title={searchPlaceholder}
-          onClick={() => { const nextOpen = !searchOpen || Boolean(query); setSearchOpen(nextOpen); if (nextOpen) requestAnimationFrame(() => searchRef.current?.focus()) }}><Search size={15} strokeWidth={1.8} aria-hidden="true" /></button>
-        <button type="button" className="sidebar-collapse-toggle no-drag" aria-label={layout.sidebarCollapsed ? t('expandSidebar') : t('collapseSidebar')} title={layout.sidebarCollapsed ? t('expandSidebar') : t('collapseSidebar')} onClick={() => patchLayout({ sidebarCollapsed: !layout.sidebarCollapsed })}><SidebarPanelIcon collapsed={layout.sidebarCollapsed} /></button>
+        <span className="brand-mark" data-brand-logo="eastgenesis-app-icon" aria-hidden="true"><img src={APP_ICON_URL} alt="" /></span>
+        <span className="brand-name">{APP_NAME}</span>
+        <PanelToggle ref={collapseTrigger} edge="left" expanded={!collapsed} className="sidebar-collapse-toggle"
+          label={toggleLabel} onClick={toggleSidebar} />
       </div>
 
-      <nav className="sidebar-primary-nav" aria-label={language === 'zh' ? '主导航' : 'Primary navigation'} onClickCapture={() => useActivityStore.getState().setVisible(false)}>
-        <SidebarPrimaryAction newSessionActive={showNewSession} onNewSession={() => { useStore.getState().closePanel(); setShowNewSession(true) }} />
-        <button type="button" className="sidebar-nav-item" data-sidebar-action="activity" onClick={() => useActivityStore.getState().setVisible(true)}><Bell size={16} aria-hidden="true" /><span>{language === 'zh' ? '活动' : 'Activity'}</span>{Boolean(activitySnapshot?.unreadCount) && <strong className="sidebar-nav-badge">{activitySnapshot!.unreadCount}</strong>}</button>
-        {recoveryCount > 0 && <button type="button" className={`sidebar-nav-item sidebar-recovery ${showTaskRecovery ? 'is-active' : ''}`} aria-expanded={showTaskRecovery} aria-haspopup="dialog" data-sidebar-action="recovery-center" onClick={() => setShowTaskRecovery(true)}><span aria-hidden="true">↻</span><span>{t('recoveryCenter')}</span><strong className="sidebar-nav-badge">{recoveryCount}</strong></button>}
+      <nav className="sidebar-primary-nav" aria-label={t('primaryNavigation')}>
+        <SidebarPrimaryAction newSessionActive={!activityVisible && (showNewSession || !activeId)} onNewSession={() => {
+          useStore.getState().closePanel()
+          setShowNewSession(true)
+          finishNavigation()
+        }} />
+        <EGButton bare type="button" className={`sidebar-nav-item${activityVisible ? ' is-active' : ''}`} data-sidebar-action="activity"
+          aria-current={activityVisible ? 'page' : undefined} onClick={() => {
+            useActivityStore.getState().setVisible(true)
+            finishNavigation()
+          }}>
+          <HeaderIcon name="activity" /><span>{language === 'zh' ? '活动' : 'Activity'}</span>
+          {Boolean(activitySnapshot?.unreadCount) && <strong className="sidebar-nav-badge">{activitySnapshot!.unreadCount}</strong>}
+        </EGButton>
+        {recoveryCount > 0 && <EGButton bare type="button" className={`sidebar-nav-item sidebar-recovery ${showTaskRecovery ? 'is-active' : ''}`}
+          aria-expanded={showTaskRecovery} aria-haspopup="dialog" data-sidebar-action="recovery-center" onClick={() => {
+            useActivityStore.getState().setVisible(false)
+            finishNavigation()
+            setShowTaskRecovery(true)
+          }}>
+          <HeaderIcon name="history" /><span>{t('recoveryCenter')}</span><strong className="sidebar-nav-badge">{recoveryCount}</strong>
+        </EGButton>}
       </nav>
 
-      {activityError && <div className="activity-sidebar-error" role="alert">{language === 'zh' ? '活动未更新：' : 'Activity: '}{activityError}<button type="button" className="btn btn-ghost btn-sm" onClick={() => void useActivityStore.getState().refresh()}>{language === 'zh' ? '重试' : 'Retry'}</button></div>}
-      {statusMessage && <div className="sidebar-empty" role="status">{statusMessage}<button type="button" className="btn btn-ghost btn-sm" onClick={() => setStatusMessage('')}>{language === 'zh' ? '关闭' : 'Dismiss'}</button></div>}
-      <div className={`sidebar-search-wrap ${searchOpen || query ? 'is-open' : ''}`}><input ref={searchRef} className="input sidebar-search" value={query} placeholder={searchPlaceholder} onFocus={() => setSearchOpen(true)} onChange={(event) => setSidebarQuery(event.target.value)} /></div>
-
-      <div className="sidebar-scroll">
-        {pinnedEntries.length > 0 && <section className="sidebar-section"><div className="sidebar-section-title">{t('pinned')}</div><SidebarTaskList entries={pinnedEntries} activeId={activeId} renderEntry={renderSidebarEntry} /></section>}
-        <section className="sidebar-section sidebar-conversations-section" data-sidebar-assistant-sessions>
-          <div className="sidebar-section-title">{language === 'zh' ? '最近任务' : 'Recent tasks'}</div>
-          <SidebarTaskList entries={visibleRecentEntries} activeId={activeId} renderEntry={renderSidebarEntry} />
-          {recentEntries.length === 0 && <div className="sidebar-empty">{query ? (language === 'zh' ? '没有匹配的任务' : 'No matching tasks') : t('noSessions')}</div>}
-          {recentEntries.length > MAX_RECENT_TASKS && !query.trim() && <button type="button" className="sidebar-section-toggle sidebar-see-all" aria-expanded={showAllRecent} onClick={() => setShowAllRecent(value => !value)}><span>{showAllRecent ? (language === 'zh' ? '收起任务' : 'Show less') : `${language === 'zh' ? '查看全部任务' : 'Show all tasks'} · ${recentEntries.length}`}</span></button>}
-        </section>
-
-        {archivedEntries.length > 0 && <section className="sidebar-section"><button className="sidebar-section-toggle" aria-expanded={archiveExpanded} onClick={() => setArchiveOpen(value => !value)}><DisclosureChevron expanded={archiveExpanded} /><span>{t('archived')}</span><span className="sidebar-group-count">{archivedEntries.length}</span></button>{archiveExpanded && archivedEntries.map(entry => renderHistoryEntry(entry.history))}</section>}
-        {contentSearchActive && <section className="sidebar-section"><div className="sidebar-section-title">{t('contentSearchSection')}</div>{transcriptSearchResults.map(renderSearchHit)}{transcriptSearchResults.length === 0 && !transcriptSearchLoading && <div className="sidebar-empty">{t('contentSearchEmpty')}</div>}</section>}
+      <div className="sidebar-conversations-heading">
+        <span>{language === 'zh' ? '最近会话' : 'Recent conversations'}</span>
+        <EGButton ref={searchTrigger} variant="text" className="sidebar-header-action no-drag"
+          aria-label={searchPlaceholder} aria-expanded={searchVisible} aria-controls="sidebar-search"
+          title={searchHint} onClick={searchVisible ? closeSearch : openSearch} icon={<HeaderIcon name="search" />} />
+      </div>
+      <div className={`sidebar-search-wrap${searchVisible ? ' is-open' : ''}`} hidden={!searchVisible}>
+        <EGInput ref={searchRef} type="search" id="sidebar-search" inputClassName="sidebar-search"
+          aria-label={searchPlaceholder} autoComplete="off" placeholder={searchPlaceholder} value={query}
+          onFocus={() => { setSearchOpen(true); setSearchFocused(true) }}
+          onBlur={() => setSearchFocused(false)}
+          onChange={(event) => setSidebarQuery(event.target.value)} />
       </div>
 
-      <SidebarFooter language={language} settings={settings} onOpenSettings={() => setShowSettings(true, 'general')} />
-      <div className="sidebar-resize-handle no-drag" role="separator" aria-orientation="vertical" aria-label={t('resizeSidebar')} title={t('resizeSidebar')} onPointerDown={startSidebarResize} />
-      {menu && <SessionContextMenu x={menu.x} y={menu.y} items={menuItemsFor(menu.entry)} onClose={() => setMenu(null)} />}
+      <div className="sidebar-scroll">
+        {activityError && <div className="activity-sidebar-error" role="alert">{language === 'zh' ? '活动未更新：' : 'Activity: '}{activityError}<EGButton variant="text" size="sm" onClick={() => void useActivityStore.getState().refresh()}>{language === 'zh' ? '重试' : 'Retry'}</EGButton></div>}
+        {!offlineDialog && statusMessage && <div className="sidebar-empty" role="status">{statusMessage}<EGButton variant="text" size="sm" onClick={resetNavigation}>{language === 'zh' ? '关闭' : 'Dismiss'}</EGButton></div>}
+        {pinnedEntries.length > 0 && <section className="sidebar-section"><div className="sidebar-section-title">{t('pinned')}</div><SidebarTaskList language={language} entries={pinnedEntries} activeId={activeId} renderEntry={renderSidebarEntry} /></section>}
+        <section className="sidebar-section sidebar-conversations-section" data-sidebar-assistant-sessions>
+          <SidebarTaskList language={language} entries={visibleRecentEntries} activeId={activeId} renderEntry={renderSidebarEntry} />
+          {liveEntries.length === 0 && <div className="sidebar-empty">{query ? (language === 'zh' ? '没有匹配的任务' : 'No matching tasks') : t('noSessions')}</div>}
+          {recentEntries.length > MAX_RECENT_TASKS && !query.trim() && <EGButton bare type="button" className="sidebar-section-toggle sidebar-see-all" aria-expanded={showAllRecent} onClick={() => setShowAllRecent(value => !value)}>
+            <DisclosureChevron expanded={showAllRecent} />
+            <span>{showAllRecent ? (language === 'zh' ? '收起任务' : 'Show less') : `${language === 'zh' ? '查看全部任务' : 'Show all tasks'} · ${recentEntries.length}`}</span>
+          </EGButton>}
+        </section>
+        {archivedEntries.length > 0 && <section className="sidebar-section">
+          <EGButton bare type="button" className="sidebar-section-toggle" aria-expanded={archiveExpanded} onClick={() => setArchiveOpen(value => !value)}>
+            <DisclosureChevron expanded={archiveExpanded} /><span>{t('archived')}</span><span className="sidebar-group-count">{archivedEntries.length}</span>
+          </EGButton>
+          {archiveExpanded && archivedEntries.map(renderSidebarEntry)}
+        </section>}
+        {contentSearchActive && <section className="sidebar-section" aria-busy={transcriptSearchLoading}>
+          <div className="sidebar-section-title">{t('contentSearchSection')}</div>
+          {transcriptSearchResults.map(renderSearchHit)}
+          {transcriptSearchResults.length === 0 && !transcriptSearchLoading && <div className="sidebar-empty">{t('contentSearchEmpty')}</div>}
+        </section>}
+      </div>
+
+      <SidebarFooter language={language} settings={settings} onOpenSettings={(tab) => {
+        finishNavigation()
+        setShowSettings(true, tab)
+      }} />
+      {!inDrawer && <div className="sidebar-resize-handle no-drag" role="separator" aria-orientation="vertical" aria-label={t('resizeSidebar')} title={t('resizeSidebar')} onPointerDown={startSidebarResize} />}
+      {menu && <SessionContextMenu x={menu.x} y={menu.y} label={entryTitle(menu.entry)} trigger={menu.trigger} items={menuItemsFor(menu.entry)} onClose={() => setMenu(null)} />}
+      {offlineDialog}
     </aside>
   )
 }

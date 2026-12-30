@@ -1,3 +1,4 @@
+import { EGButton, EGInput } from '../../design-system'
 import { useEffect, useState } from 'react'
 import type { NotificationConnectorView } from '../../../../shared/types'
 import { useT } from '../../i18n'
@@ -74,11 +75,11 @@ export default function NotificationConnectorManager(): React.JSX.Element {
       <div className="notification-connector-form">
         <label className="field-label">
           {t('notificationConnectorName')}
-          <input className="input input-block" value={name} onChange={(event) => setName(event.target.value)} />
+          <EGInput bare className="input input-block" value={name} onChange={(event) => setName(event.target.value)} />
         </label>
         <label className="field-label notification-connector-wide">
           {t('notificationConnectorWebhook')}
-          <input
+          <EGInput bare
             className="input input-block"
             type="password"
             autoComplete="off"
@@ -88,7 +89,7 @@ export default function NotificationConnectorManager(): React.JSX.Element {
         </label>
         <label className="field-label">
           {t('notificationConnectorSecret')}
-          <input
+          <EGInput bare
             className="input input-block"
             type="password"
             autoComplete="off"
@@ -96,14 +97,14 @@ export default function NotificationConnectorManager(): React.JSX.Element {
             onChange={(event) => setSecret(event.target.value)}
           />
         </label>
-        <button
+        <EGButton variant="primary"
           type="button"
           className="btn btn-primary notification-connector-add"
           disabled={busy || !webhookUrl.trim()}
           onClick={() => void create()}
         >
           {t('notificationConnectorAdd')}
-        </button>
+        </EGButton>
       </div>
 
       {error && <div className="settings-save-error" role="alert">{error}</div>}
@@ -121,14 +122,14 @@ export default function NotificationConnectorManager(): React.JSX.Element {
             </div>
             <div className="notification-connector-actions">
               {!connector.isDefault && (
-                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void makeDefault(connector.id)}>
+                <EGButton variant="ghost" type="button" className="btn btn-ghost" disabled={busy} onClick={() => void makeDefault(connector.id)}>
                   {t('notificationConnectorMakeDefault')}
-                </button>
+                </EGButton>
               )}
               {connector.isDefault && <span className="notification-connector-default">{t('notificationConnectorDefault')}</span>}
-              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void remove(connector.id)}>
+              <EGButton variant="danger" type="button" className="btn btn-ghost" disabled={busy} onClick={() => void remove(connector.id)}>
                 {t('delete')}
-              </button>
+              </EGButton>
             </div>
           </div>
         ))}

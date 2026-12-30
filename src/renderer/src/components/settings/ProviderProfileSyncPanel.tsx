@@ -1,5 +1,6 @@
+import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
 import { useEffect, useMemo, useState } from 'react'
-import { Download, FolderSync, RefreshCw, Unplug, Upload, X } from 'lucide-react'
+import { Download, FolderSync, Unplug, Upload } from 'lucide-react'
 import type {
   ProviderProfileImportAction,
   ProviderProfileImportDecision,
@@ -151,16 +152,14 @@ function SyncHeader({ sync }: { sync: SyncController }): React.JSX.Element {
       <span>{status?.configured ? status.directoryName : t('providerSyncNotConfigured')}</span>
     </div>
     <div className="provider-sync-actions">
-      <button className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void sync.configure()}>
+      <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void sync.configure()}>
         <FolderSync size={14} aria-hidden="true" /> {status?.configured ? t('providerSyncChangeFolder') : t('providerSyncChooseFolder')}
-      </button>
+      </EGButton>
       {status?.configured && <>
-        <button className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void sync.inspect()}>
-          <RefreshCw size={14} aria-hidden="true" /> {busy === 'preview' ? t('providerSyncChecking') : t('providerSyncCheck')}
-        </button>
-        <button className="btn btn-ghost btn-icon-sm" title={t('providerSyncDisconnect')} aria-label={t('providerSyncDisconnect')} disabled={Boolean(busy)} onClick={() => void sync.disconnect()}>
-          <Unplug size={14} aria-hidden="true" />
-        </button>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void sync.inspect()}>
+          <EGActionIcon name={busy === 'preview' ? 'loading' : 'refresh'} /> {busy === 'preview' ? t('providerSyncChecking') : t('providerSyncCheck')}
+        </EGButton>
+        <EGButton variant="ghost" size="sm" icon={<Unplug size={14} aria-hidden="true" />} className="btn btn-ghost btn-icon-sm" title={t('providerSyncDisconnect')} aria-label={t('providerSyncDisconnect')} disabled={Boolean(busy)} onClick={() => void sync.disconnect()} />
       </>}
     </div>
   </div>
@@ -182,19 +181,17 @@ function SyncPreview({ sync }: { sync: SyncController }): React.JSX.Element | nu
   return <div className="provider-sync-preview">
     <div className="provider-sync-preview-head">
       <strong>{t('providerSyncPreviewTitle')}</strong>
-      <button className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => sync.setPreview(null)}>
-        <X size={14} aria-hidden="true" />
-      </button>
+      <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => sync.setPreview(null)} />
     </div>
     {preview.requiresConflictChoice && <p className="provider-profile-warning">{t('providerSyncConflictWarning')}</p>}
     {preview.importPreview && <SyncImportItems preview={preview} decisions={decisions} setDecisions={sync.setDecisions} busy={Boolean(busy)} />}
     <div className="provider-sync-preview-actions">
-      {preview.canPull && <button className="btn btn-ghost btn-sm" disabled={Boolean(busy) || selectedChanges === 0} onClick={() => void sync.pull()}>
+      {preview.canPull && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy) || selectedChanges === 0} onClick={() => void sync.pull()}>
         <Download size={14} aria-hidden="true" /> {busy === 'pull' ? t('providerSyncApplying') : t('providerSyncUseRemote')}
-      </button>}
-      {preview.canPublish && <button className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void sync.publish(overwriteRemote)}>
+      </EGButton>}
+      {preview.canPublish && <EGButton variant="approve" size="sm" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void sync.publish(overwriteRemote)}>
         <Upload size={14} aria-hidden="true" /> {busy === 'publish' ? t('providerSyncPublishing') : t('providerSyncUseLocal')}
-      </button>}
+      </EGButton>}
     </div>
   </div>
 }
@@ -219,7 +216,7 @@ function SyncImportItems({
             <strong>{item.name}</strong>
             <span>{item.changedFields.length > 0 ? t('providerProfileChangedFields', { fields: item.changedFields.join(', ') }) : t('providerProfileConflictNone')}</span>
           </div>
-          <select
+          <EGSelect native
             className="select provider-profile-action-select"
             aria-label={t('providerProfileActionFor', { name: item.name })}
             value={decisions[item.id] ?? item.defaultAction}
@@ -227,7 +224,7 @@ function SyncImportItems({
             onChange={(event) => setDecisions((current) => ({ ...current, [item.id]: event.target.value as ProviderProfileImportAction }))}
           >
             {item.allowedActions.map((action) => <option value={action} key={action}>{t(`providerProfileAction_${action}`)}</option>)}
-          </select>
+          </EGSelect>
         </div>
       ))}
     </div>

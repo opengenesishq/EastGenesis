@@ -74,8 +74,10 @@ export function buildStudioExecutionAudit(input: StudioAuditTimelineInput, snaps
     return missingModels.includes(run.id) || records.some(attempt => !attempt.executorReceipt)
   }).map(run => run.id)
   const tools = selected.runs.flatMap(run => run.taskRun.toolExecutions ?? [])
-  const permissions = tools.filter(tool => tool.permissionDecision === 'allow' || tool.permissionDecision === 'deny')
-  const missingPermissions = selected.runs.filter(run => (run.taskRun.toolExecutions ?? []).some(tool => !tool.permissionDecision)).map(run => run.id)
+  const hasPermissionRecord = (tool: ToolExecutionRecord) =>
+    !tool.permissionOutcome?.auditWriteFailed && Boolean(tool.permissionOutcome || tool.permissionDecision)
+  const permissions = tools.filter(hasPermissionRecord)
+  const missingPermissions = selected.runs.filter(run => (run.taskRun.toolExecutions ?? []).some(tool => !hasPermissionRecord(tool))).map(run => run.id)
   const coverage = (recorded: number, total: number, missingRunIds: string[]) => ({
     status: (recorded === 0 ? 'unavailable' : missingRunIds.length > 0 ? 'partial' : 'complete') as 'complete' | 'partial' | 'unavailable',
     recorded, total, missingRunIds
@@ -352,7 +354,8 @@ function toolItems(run: AggregateRun, aggregate: ProjectAggregateSnapshot): Stud
     occurredAt: tool.finishedAt ?? tool.updatedAt,
     category: 'tool',
     action: `tool.${tool.status}`,
-    status: tool.permissionDecision === 'deny' ? 'denied' : tool.status,
+    status: tool.effectStatus === 'waiting_reconciliation' ? 'waiting_reconciliation'
+      : (tool.permissionOutcome ? tool.permissionOutcome.finalDecision === 'denied' : tool.permissionDecision === 'deny') ? 'denied' : tool.status,
     actor: actorForRun(run, aggregate),
     projectId: aggregate.projectId,
     ...(run.goalId ? { goalId: run.goalId } : {}),
@@ -361,7 +364,11 @@ function toolItems(run: AggregateRun, aggregate: ProjectAggregateSnapshot): Stud
     entityType: 'tool_execution',
     entityId: tool.id,
     toolName: tool.toolName,
-    ...(tool.permissionDecision ? { reason: `permission:${tool.permissionDecision}`, permissionDecision: tool.permissionDecision } : {}),
+    toolUseId: tool.toolUseId,
+    ...(tool.permissionDecision ? { permissionDecision: tool.permissionDecision } : {}),
+    ...(tool.permissionOutcome ? { permissionOutcome: tool.permissionOutcome }
+      : tool.permissionDecision ? { reason: `permission:${tool.permissionDecision}` } : {}),
+    ...(tool.effectStatus ? { effectStatus: tool.effectStatus } : {}),
     ...(tool.requestId ? { requestId: tool.requestId } : {}),
     ...(tool.approvalResolvedEventId ? { approvalResolvedEventId: tool.approvalResolvedEventId } : {}),
     ...(tool.effectId ? { effectId: tool.effectId } : {}),

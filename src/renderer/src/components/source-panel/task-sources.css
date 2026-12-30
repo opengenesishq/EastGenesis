@@ -1,6 +1,7 @@
 .task-sources-panel { height: 100%; overflow: auto; padding: 18px 16px 28px; color: var(--text); }
-.task-sources-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.task-sources-heading h2 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+.task-sources-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--eg-s3); }
+.task-sources-heading h2 { margin: 0; font-size: var(--eg-fs-h3); font-weight: 600; }
+.task-sources-panel { overflow-wrap: anywhere; }
 .task-sources-heading p, .task-sources-note { margin: 4px 0 10px; color: var(--text-dim); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .task-sources-search { display: block; margin: 16px 0; }
 .task-sources-search input { width: 100%; }

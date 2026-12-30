@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync } from 'node:fs'
-import { isAbsolute, join, posix, relative, resolve } from 'node:path'
+import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import type { ProjectAggregatePortableFile, ProjectAggregateSnapshot, ProjectAggregatePortableTaskPlan } from '../../shared/project-aggregate-types'
 import type { ProjectSubmissionReceiptSlice, PortableSessionInput, PortableProjectGoalSubmission } from '../../shared/submission-receipt-portability-types'
 import type { SessionInputRecord } from '../../shared/session-input-types'
@@ -171,7 +171,9 @@ function materializedReceipts(rootDir: string, slice: ProjectSubmissionReceiptSl
 }
 
 function portablePayload(rootDir: string, record: SessionInputRecord): SendMessagePayload {
-  const convert = <T extends { path: string }>(value: T): T => ({ ...value, path: portablePath(relative(resolve(rootDir), resolve(value.path))) })
+  const convert = <T extends { path: string }>(value: T): T => ({
+    ...value, path: portablePath(relative(rootDir, value.path).split(sep).join('/'))
+  })
   return { ...record.payload,
     ...(record.payload.images ? { images: record.payload.images.map(convert) } : {}),
     ...(record.payload.documents ? { documents: record.payload.documents.map(convert) } : {}) }
@@ -321,7 +323,7 @@ function assertGoalSessionBinding(record: PortableProjectGoalSubmission, context
 }
 
 function assertRegularTarget(rootDir: string, path: string): boolean {
-  const root = resolve(rootDir), relativePath = portablePath(relative(root, path))
+  const root = resolve(rootDir), relativePath = portablePath(relative(root, path).split(sep).join('/'))
   let current = root
   const parts = relativePath.split('/')
   for (const [index, part] of parts.entries()) {

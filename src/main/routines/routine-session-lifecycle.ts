@@ -52,19 +52,22 @@ export function initializeRoutineSessionLifecycle(rootDir: string, workspaceRoot
   unsubscribe = sessionManager.subscribe((payload) => enqueueRoutineEvent(payload))
 }
 
-export function disposeRoutineSessionLifecycle(): void {
+export async function disposeRoutineSessionLifecycle(): Promise<void> {
   unsubscribe?.()
   unsubscribe = undefined
   installedRoot = undefined
   installedWorkspaceRoot = undefined
+  const pending = [...sessionQueues.values()]
   sessionQueues.clear()
+  await Promise.allSettled(pending)
 }
 
 function enqueueRoutineEvent(payload: SessionEventPayload): void {
   if (!installedRoot || !installedWorkspaceRoot || !isRoutineLifecycleEvent(payload)) return
+  const root = installedRoot, workspace = installedWorkspaceRoot
   const previous = sessionQueues.get(payload.sessionId) ?? Promise.resolve()
   const next = previous
-    .then(() => handleRoutineEvent(installedRoot!, installedWorkspaceRoot!, payload))
+    .then(() => handleRoutineEvent(root, workspace, payload))
     .catch((error) => console.error('[caogen] routine session lifecycle failed:', error))
     .finally(() => {
       if (sessionQueues.get(payload.sessionId) === next) sessionQueues.delete(payload.sessionId)
@@ -95,6 +98,15 @@ async function handleRoutineEvent(
   }
   if (event.kind === 'turn-result') {
     const currentRun = sessionManager.getTaskRun(payload.sessionId)
+    if (event.localOnly) {
+      await finalizeRoutineEvent(rootDir, workspaceRoot, record, {
+        succeeded: false,
+        error: '原任务需要用户选择，本轮没有可交付结果。',
+        workflowRunId: currentRun?.id,
+        observedAt: currentRun?.finishedAt ?? Date.now()
+      })
+      return
+    }
     const staged = await stageRoutineRunResult(rootDir, record.id, {
       workflowRunId: currentRun?.id,
       resultText: event.resultText,

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { anchoredLine } from '../read-context'
 import { access, lstat, open, stat } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { TextDecoder } from 'node:util'
@@ -19,10 +20,12 @@ const MAX_LEVENSHTEIN_CHARS = 4_000
 export interface SearchReplacementInput {
   old_str: string
   new_str: string
+  preceding_line?: string
   replace_all?: boolean
 }
 
 export interface SearchReplaceInput {
+  readDigest?:string
   file_path: string
   replacements: SearchReplacementInput[]
   dry_run?: boolean
@@ -176,12 +179,20 @@ export async function planSearchReplace(
 ): Promise<SearchReplacePlanResult> {
   const prepared = await prepareTextPlan(projectRoot, input.file_path)
   if (prepared.ok === false) return prepared
+  if (input.readDigest && input.readDigest!==prepared.originalSha256) {
+    return {ok:false,filePath:prepared.filePath,error:'文件已变化或上次读取不完整，请重新读取并核对原文。'}
+  }
   const replacements = validateReplacements(input.replacements)
   if (replacements.ok === false) return { ok: false, filePath: prepared.filePath, error: replacements.error }
 
   let nextContent = prepared.originalContent
   const applied: ReplacementResult[] = []
-  for (const [index, replacement] of replacements.value.entries()) {
+  for (const [index, requested] of replacements.value.entries()) {
+    const anchor=input.readDigest && replacements.value.length===1 && !requested.replace_all
+      ? anchoredLine(nextContent,requested.old_str,requested.new_str,requested.preceding_line) : undefined
+    if(requested.preceding_line!==undefined && !anchor)
+      return {ok:false,filePath:prepared.filePath,error:'请先完整读取当前文件，再提供能唯一定位改动行的上一整行原文。不可跨行、多处或批量替换。'}
+    const replacement=anchor??requested
     const contextCheck = validateReplacementContext(replacement)
     if (contextCheck.ok === false) {
       return { ok: false, filePath: prepared.filePath, error: `第 ${index + 1} 个 old_str 上下文不足:${contextCheck.error}` }
@@ -210,6 +221,11 @@ export async function planSearchReplace(
     const selected = replacement.replace_all === true ? resolved.matches : [resolved.matches[0]]
     applied.push(replacementResult(index, replacement.replace_all === true, nextContent, selected))
     nextContent = replaceResolvedMatches(nextContent, selected, replacement.new_str)
+  }
+  // A preview may legitimately show no difference. An actual edit with no
+  // net change must not acquire a confirmed effect or a successful readback.
+  if (!input.dry_run && nextContent === prepared.originalContent) {
+    return { ok: false, filePath: prepared.filePath, error: '替换后文件内容没有变化，未执行写入。' }
   }
   return completePlan(prepared, nextContent, applied)
 }
@@ -251,6 +267,10 @@ export function searchReplacementArgs(value: unknown): SearchReplacementInput[] 
     const replacement: SearchReplacementInput = {
       old_str: record.old_str,
       new_str: record.new_str
+    }
+    if (record.preceding_line !== undefined) {
+      if (typeof record.preceding_line!=='string') throw new Error('preceding_line 必须是原文字符串')
+      replacement.preceding_line=record.preceding_line
     }
     if (typeof record.replace_all === 'boolean') replacement.replace_all = record.replace_all
     return replacement
@@ -484,7 +504,7 @@ export function formatSearchReplaceResult(result: SearchReplaceResult): string {
   }
 
   const lines = [
-    result.dryRun ? 'search_replace dry_run 预览成功,未写入文件。' : 'search_replace 修改成功。',
+    result.dryRun ? 'search_replace dry_run 预览成功,未写入文件。若已明确授权实际修改并且范围无变化，用相同的 replacements 并设 dry_run=false 才会写入。若只需预览则停止。' : 'search_replace 修改成功。',
     `文件: ${result.filePath}`,
     `成功替换: ${result.successCount} 处`
   ]

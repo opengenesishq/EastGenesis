@@ -9,10 +9,16 @@ import { getSettings } from '../settings'
 import type { OpenAIProtocol, TaskDagRole, TaskDecomposeInput } from '../../shared/types'
 import type { ModelDagDecomposer, ModelDagPayload, ModelDagTaskPayload } from './task-decomposer'
 import { createNativeModelExecutorReceipt } from '../task/model-attempt-executor'
+import { findConfiguredModelProfile } from '../model/configured-model-profile'
+import { ModelRouteError } from '../model/model-route-error'
+import { NativeProviderHttpError } from '../model/native-http-refusal'
+import { openAiOutputLimit } from '../model/native-output-limit'
+import type { NativeRequestBudgetInput } from '../model/native-request-budget'
+import { messageUsage } from '../model/provider-token-usage'
+import { estimateModelAttemptCostUsd } from '../provider/modelAttemptCost'
 import {
   classifyRuntimeModelFailure,
   executePersistedModelAttempt,
-  modelAttemptUsage,
   ModelAttemptPersistenceError,
   type RuntimeModelAttemptDependencies
 } from '../task/model-attempt-runtime'
@@ -27,6 +33,8 @@ interface ProviderModelConfig {
   headers: Record<string, string>
   model: string
   protocol: OpenAIProtocol
+  contextWindow?: number
+  maxOutputTokens?: number
 }
 
 export interface ModelDagAttemptContext {
@@ -40,6 +48,7 @@ export interface ModelDagRuntimeDependencies {
   fetch: typeof fetch
   attempt?: Partial<RuntimeModelAttemptDependencies>
   preflight?: (input: ModelDagOutboundPreflightInput) => void | Promise<void>
+  budget?: (input: ModelDagOutboundPreflightInput) => NativeRequestBudgetInput
 }
 
 export interface ModelDagOutboundPreflightInput {
@@ -110,6 +119,8 @@ function configFromInput(input: TaskDecomposeInput): ProviderModelConfig {
       ...providerCredentialHeaders(provider, token)
     },
     model: runtimeTarget?.model || requestedModel,
+    contextWindow: findConfiguredModelProfile(runtimeTarget?.model || requestedModel, provider?.advancedConfig?.modelProfiles)?.contextWindow,
+    maxOutputTokens: provider?.advancedConfig?.runtime?.maxOutputTokens,
     protocol
   }
 }
@@ -208,7 +219,7 @@ function extractResponseText(json: unknown): string {
 async function fetchJson(
   url: string,
   config: ProviderModelConfig,
-  body: Record<string, unknown>,
+  payload: Record<string, unknown>,
   attemptContext: ModelDagAttemptContext | undefined,
   parse: (json: unknown) => ModelDagPayload,
   runtime: ModelDagRuntimeDependencies
@@ -225,22 +236,20 @@ async function fetchJson(
     controller.abort()
   }, MODEL_TIMEOUT_MS)
   try {
-    await runtime.preflight?.({
-      url,
-      providerId: config.providerId,
-      model: config.model,
-      protocol: config.protocol,
-      body
-    })
-    const result = await executePersistedModelAttempt({
-      ...attemptContext,
-      providerId: config.providerId,
-      model: config.model,
-      protocol: config.protocol === 'chat' ? 'openai.chat-completions' : 'openai.responses',
+    const protocol = config.protocol === 'chat' ? 'openai.chat-completions' : 'openai.responses'
+    const identity = { providerId: config.providerId, model: config.model, protocol }
+    const body = { ...payload, ...openAiOutputLimit(protocol, config.baseUrl, config.contextWindow, config.maxOutputTokens) }
+    const outbound = { url, ...identity, protocol: config.protocol, body }
+    await runtime.preflight?.({ ...outbound, body: structuredClone(body) })
+    const budgetScope = runtime.budget?.(outbound)
+    if (!budgetScope) throw new ModelRouteError('ROUTING_INVALID_BUDGET', '无法核对任务拆解预算，未发送请求。')
+    let usage: ReturnType<typeof extractAttemptUsage>
+    let costUsd: number | undefined
+    return await executePersistedModelAttempt({
+      ...attemptContext, ...identity, budgetScope,
       adapterVersion: 'model-dag-decomposer-v1',
       executorReceipt: createNativeModelExecutorReceipt('model_dag_decomposer', {
-        providerId: config.providerId, model: config.model,
-        protocol: config.protocol === 'chat' ? 'openai.chat-completions' : 'openai.responses', adapterVersion: 'model-dag-decomposer-v1'
+        ...identity, adapterVersion: 'model-dag-decomposer-v1'
       }),
       context: { url, body },
       routeReason: 'DAG decomposer selected configured reasoning model',
@@ -256,15 +265,20 @@ async function fetchJson(
         body: JSON.stringify(body),
         signal: controller.signal
       })
-      if (!res.ok) throw new Error(`模型拆解请求失败:${res.status} ${await res.text()}`)
+      if (!res.ok) {
+        void res.body?.cancel().catch(() => undefined)
+        throw new NativeProviderHttpError(res.status, '模型拆解请求失败，HTTP ' + res.status)
+      }
       const json = await res.json()
-      return { payload: parse(json), usage: extractAttemptUsage(json, config.protocol) }
+      // Preserve counters even when the model returned an invalid task graph.
+      usage = extractAttemptUsage(json)
+      costUsd = estimateModelAttemptCostUsd(identity, usage)
+      return parse(json)
     }, {
-      success: (value) => ({ usage: value.usage }),
-      failure: (error) => classifyRuntimeModelFailure(error, { timedOut }),
+      success: () => ({ usage, costUsd }),
+      failure: error => ({ ...classifyRuntimeModelFailure(error, { timedOut }), usage, costUsd }),
       dependencies: runtime.attempt
     })
-    return result.payload
   } finally {
     clearTimeout(timeout)
   }
@@ -329,21 +343,7 @@ function parseDagResponse(
   return parseDagPayload(text)
 }
 
-function extractAttemptUsage(json: unknown, protocol: OpenAIProtocol) {
+function extractAttemptUsage(json: unknown) {
   if (!json || typeof json !== 'object') return undefined
-  const usage = (json as Record<string, unknown>).usage as Record<string, unknown> | undefined
-  if (!usage) return undefined
-  const input = protocol === 'chat' ? usage.prompt_tokens : usage.input_tokens
-  const output = protocol === 'chat' ? usage.completion_tokens : usage.output_tokens
-  const detailsKey = protocol === 'chat' ? 'prompt_tokens_details' : 'input_tokens_details'
-  const details = usage[detailsKey] as Record<string, unknown> | undefined
-  return modelAttemptUsage({
-    input: numericUsage(input),
-    output: numericUsage(output),
-    cacheRead: numericUsage(details?.cached_tokens)
-  })
-}
-
-function numericUsage(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+  return messageUsage((json as Record<string, unknown>).usage)
 }

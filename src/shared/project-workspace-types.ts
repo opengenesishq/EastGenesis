@@ -287,6 +287,10 @@ export interface OutboundContextReceiverView {
 /** Serializable and content-free projection of one Provider-bound request. */
 export interface OutboundContextManifest {
   schemaVersion: 1
+  /** Stable across identical draft previews. Absent on engine-owned manifests. */
+  outboundPreviewDigest?: string
+  /** Opaque binding to the selected connection. Contains no account or credential identifier. */
+  connectionDigest?: string
   generatedAt: number
   sessionId: string
   projectId?: string
@@ -296,6 +300,16 @@ export interface OutboundContextManifest {
   receiver: OutboundContextReceiverView
   dataClasses: OutboundDataClass[]
   items: OutboundContextItemView[]
+  /** Native request assembly only. Omitted in the draft preview. These
+   * observations never grant permission or imply a complete inventory. */
+  requestSources?: {
+    phase: 'turn' | 'summary'
+    history: 'inline' | 'local_replay' | 'server_reference' | 'none'
+    instructions: boolean
+    editor?: boolean
+    summary?: boolean
+    toolResults?: boolean
+  }
   /** Remains partial until every engine-owned system/tool context is projected. */
   scopeCompleteness: 'partial' | 'complete'
   blocked: boolean
@@ -310,6 +324,8 @@ export type GoalRiskLevel = 'low' | 'medium' | 'high' | 'critical'
 export interface GoalBudget {
   amount?: number
   currency?: string
+  /** Absolute UTC milliseconds. Stops new billable calls independently of dueAt. */
+  billingDeadlineAt?: number
   maxTokens?: number
   maxRuns?: number
   /** Maximum non-terminal Runs owned by this Goal. Undefined means unlimited. */

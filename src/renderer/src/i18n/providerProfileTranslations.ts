@@ -7,7 +7,7 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerSyncChecking: { zh: '\u6b63\u5728\u68c0\u67e5...', en: 'Checking...' },
   providerSyncDisconnect: { zh: '\u65ad\u5f00\u540c\u6b65\u76ee\u5f55', en: 'Disconnect sync folder' },
   providerSyncSafety: {
-    zh: '\u53ef\u4f7f\u7528 OneDrive\u3001Dropbox\u3001iCloud \u6216 NAS \u540c\u6b65\u8be5\u76ee\u5f55\u3002\u53ea\u540c\u6b65 Provider\u3001\u534f\u8bae\u3001\u6a21\u578b\u3001\u8ba1\u8d39\u548c\u8def\u7531\u5143\u6570\u636e\uff1bAPI Key \u6c38\u4e0d\u5199\u5165\u540c\u6b65\u76ee\u5f55\u3002',
+    zh: '可使用 OneDrive、Dropbox、iCloud 或 NAS 同步该目录。只同步厂商、协议、模型、计费和路由元数据；API Key 永不写入同步目录。',
     en: 'Use a OneDrive, Dropbox, iCloud, or NAS folder. Providers, protocols, models, pricing, and routing metadata are synchronized; API keys are never written to the sync folder.'
   },
   providerSyncConfigured: { zh: '\u5df2\u8fde\u63a5\u540c\u6b65\u76ee\u5f55 {name}\u3002', en: 'Connected sync folder {name}.' },
@@ -22,9 +22,9 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerSyncUseLocal: { zh: '\u53d1\u5e03\u672c\u673a\u914d\u7f6e', en: 'Publish this device' },
   providerSyncApplying: { zh: '\u6b63\u5728\u5e94\u7528...', en: 'Applying...' },
   providerSyncPublishing: { zh: '\u6b63\u5728\u53d1\u5e03...', en: 'Publishing...' },
-  providerSyncPublished: { zh: '\u5df2\u53d1\u5e03 {n} \u4e2a Provider\uff0c\u5e76\u4fdd\u7559\u8fdc\u7aef\u5386\u53f2\u7248\u672c\u3002', en: 'Published {n} providers and retained a remote history version.' },
+  providerSyncPublished: { zh: '已发布 {n} 个厂商，并保留远端历史版本。', en: 'Published {n} providers and retained a remote history version.' },
   providerSyncPulled: { zh: '\u5df2\u5e94\u7528\u8fdc\u7aef\u53d8\u5316\uff1a\u65b0\u5efa {created}\uff0c\u66f4\u65b0 {updated}\u3002', en: 'Applied remote changes: {created} created, {updated} updated.' },
-  providerSyncLocalCount: { zh: '\u672c\u673a {n} \u4e2a Provider', en: '{n} local providers' },
+  providerSyncLocalCount: { zh: '本机 {n} 个厂商', en: '{n} local providers' },
   providerSyncCounts: { zh: '\u672c\u673a {local} \u00b7 \u8fdc\u7aef {remote}', en: 'Local {local} \u00b7 Remote {remote}' },
   providerSyncRelation_unconfigured: { zh: '\u672a\u914d\u7f6e', en: 'Not configured' },
   providerSyncRelation_remote_missing: { zh: '\u8fdc\u7aef\u5c1a\u65e0\u914d\u7f6e', en: 'Remote profile is empty' },
@@ -35,7 +35,7 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerSyncHistoryTitle: { zh: '\u8fdc\u7aef\u5386\u53f2', en: 'Remote history' },
   providerSyncHistoryBounded: { zh: '\u6700\u8fd1 20 \u4e2a\u4e0d\u53ef\u53d8\u7248\u672c', en: 'Latest 20 immutable revisions' },
   providerSyncHistoryEmpty: { zh: '\u8fdc\u7aef\u5c1a\u65e0\u5386\u53f2\u7248\u672c\u3002', en: 'No remote history revisions are available.' },
-  providerSyncHistoryProviders: { zh: '{n} \u4e2a Provider', en: '{n} providers' },
+  providerSyncHistoryProviders: { zh: '{n} 个厂商', en: '{n} providers' },
   providerSyncHistoryPreview: { zh: '\u9884\u89c8', en: 'Preview' },
   providerSyncHistoryApply: { zh: '\u6062\u590d\u6b64\u7248\u672c', en: 'Restore this revision' },
   providerSyncHistoryApplied: { zh: '\u5df2\u6062\u590d\u5386\u53f2\u7248\u672c\uff1a\u65b0\u5efa {created}\uff0c\u66f4\u65b0 {updated}\u3002', en: 'Restored history revision: {created} created, {updated} updated.' },
@@ -74,7 +74,7 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerWebDavUseLocal: { zh: '\u53d1\u5e03\u672c\u673a\u914d\u7f6e', en: 'Publish this device' },
   providerWebDavApplying: { zh: '\u6b63\u5728\u5e94\u7528...', en: 'Applying...' },
   providerWebDavPublishing: { zh: '\u6b63\u5728\u53d1\u5e03...', en: 'Publishing...' },
-  providerWebDavPublished: { zh: '\u5df2\u53d1\u5e03 {n} \u4e2a Provider \u5230 WebDAV\u3002', en: 'Published {n} providers to WebDAV.' },
+  providerWebDavPublished: { zh: '已发布 {n} 个厂商到 WebDAV。', en: 'Published {n} providers to WebDAV.' },
   providerWebDavPulled: { zh: '\u5df2\u5e94\u7528 WebDAV \u53d8\u5316\uff1a\u65b0\u5efa {created}\uff0c\u66f4\u65b0 {updated}\u3002', en: 'Applied WebDAV changes: {created} created, {updated} updated.' },
   providerS3Title: { zh: 'S3 \u5bf9\u8c61\u5b58\u50a8\u540c\u6b65', en: 'S3 object storage sync' },
   providerS3NotConfigured: { zh: '\u672a\u914d\u7f6e', en: 'Not configured' },
@@ -117,20 +117,20 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerS3UseLocal: { zh: '\u53d1\u5e03\u672c\u673a\u914d\u7f6e', en: 'Publish this device' },
   providerS3Applying: { zh: '\u6b63\u5728\u5e94\u7528...', en: 'Applying...' },
   providerS3Publishing: { zh: '\u6b63\u5728\u53d1\u5e03...', en: 'Publishing...' },
-  providerS3Published: { zh: '\u5df2\u53d1\u5e03 {n} \u4e2a Provider \u5230 S3\u3002', en: 'Published {n} providers to S3.' },
+  providerS3Published: { zh: '已发布 {n} 个厂商到 S3。', en: 'Published {n} providers to S3.' },
   providerS3Pulled: { zh: '\u5df2\u5e94\u7528 S3 \u53d8\u5316\uff1a\u65b0\u5efa {created}\uff0c\u66f4\u65b0 {updated}\u3002', en: 'Applied S3 changes: {created} created, {updated} updated.' },
   providerProfileImport: { zh: '导入', en: 'Import' },
   providerProfileExport: { zh: '导出', en: 'Export' },
   providerProfileSafetyHint: {
-    zh: 'Profile 只迁移 Provider、协议、模型和路由元数据，不导出或导入 API Key；应用前会自动创建本机私密备份。',
+    zh: '配置文件只迁移厂商、协议、模型和路由元数据。API Key 不会导入或导出。应用前会自动在本机创建私密备份。',
     en: 'Profiles move providers, protocols, models, and routing metadata only. API keys are never exported or imported, and a private local backup is created before applying changes.'
   },
-  providerProfileExported: { zh: '已导出 {n} 个 Provider，不含 API Key。', en: 'Exported {n} providers without API keys.' },
+  providerProfileExported: { zh: '已导出 {n} 个厂商，不含 API Key。', en: 'Exported {n} providers without API keys.' },
   providerProfileApplied: {
-    zh: 'Profile 已应用：新建 {created}、更新 {updated}、跳过 {skipped}。',
+    zh: '配置文件已应用：新建 {created}、更新 {updated}、跳过 {skipped}。',
     en: 'Profile applied: {created} created, {updated} updated, {skipped} skipped.'
   },
-  providerProfileRolledBack: { zh: '已回滚并恢复 {n} 个 Provider。', en: 'Rolled back and restored {n} providers.' },
+  providerProfileRolledBack: { zh: '已回滚并恢复 {n} 个厂商。', en: 'Rolled back and restored {n} providers.' },
   providerProfilePreviewTitle: { zh: '导入预览', en: 'Import preview' },
   providerProfilePreviewCounts: {
     zh: '新建 {create} · 更新 {update} · 跳过 {skip}',
@@ -141,7 +141,7 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerProfileCredentialSkipped: { zh: 'Key：跳过，不改变现有配置', en: 'Key: skipped; existing configuration is unchanged' },
   providerProfileCredentialNone: { zh: 'Key：本机服务无需密钥', en: 'Key: not required for this local service' },
   providerProfileCredentialMissing: {
-    zh: 'Key：Profile 不含密钥，应用后需单独录入',
+    zh: '配置文件不含密钥，应用后需单独录入',
     en: 'Key: profiles contain no secret; enter a key after applying'
   },
   providerProfileCredentialUnnamed: { zh: '未命名 Key', en: 'Unnamed key' },
@@ -163,23 +163,23 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerProfileAction_skip: { zh: '跳过', en: 'Skip' },
   providerProfileConflictNone: { zh: '未发现冲突', en: 'No conflict' },
   providerProfileConflict_same_provider: {
-    zh: '匹配现有 Provider：{target}',
+    zh: '匹配现有厂商：{target}',
     en: 'Matches existing provider: {target}'
   },
   providerProfileConflict_name: { zh: '名称冲突：{target}', en: 'Name conflict: {target}' },
   providerProfileConflict_target: { zh: '目标冲突：{target}', en: 'Endpoint conflict: {target}' },
   providerProfileConflictAmbiguous: {
-    zh: '匹配到多个现有 Provider，默认跳过',
+    zh: '匹配到多个现有厂商，默认跳过',
     en: 'Matches multiple existing providers and will be skipped by default'
   },
   providerProfileBackupBeforeApply: {
-    zh: '应用前自动备份现有配置；API Key 不写入 Profile 备份，回滚后可能需要重新录入。',
+    zh: '应用前自动备份现有配置；API Key 不写入配置文件备份，回滚后可能需要重新录入。',
     en: 'Existing configuration is backed up before applying. API keys are excluded and may require re-entry after rollback.'
   },
-  providerProfileApply: { zh: '应用 Profile', en: 'Apply profile' },
+  providerProfileApply: { zh: '应用配置文件', en: 'Apply profile' },
   providerProfileApplying: { zh: '正在应用…', en: 'Applying…' },
   providerProfileBackupsTitle: { zh: '最近备份', en: 'Recent backups' },
-  providerProfileBackupSummary: { zh: '{n} 个 Provider', en: '{n} providers' },
+  providerProfileBackupSummary: { zh: '{n} 个厂商', en: '{n} providers' },
   providerProfileSessionKeyWarning: {
     zh: '{n} 个仅本次会话 Key 不在磁盘备份中',
     en: '{n} session-only keys are not included in the disk backup'
@@ -206,17 +206,17 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerProfileRollingBack: { zh: '\u6b63\u5728\u56de\u9000...', en: 'Rolling back...' },
   providerProfileBackupReason_import: { zh: '\u5bfc\u5165\u524d', en: 'Before import' },
   providerProfileBackupReason_manual: { zh: '\u56de\u9000\u5b89\u5168\u70b9', en: 'Rollback safety point' },
-  'providerProfileBackupReason_provider-create': { zh: '\u65b0\u589e Provider \u524d', en: 'Before provider creation' },
-  'providerProfileBackupReason_provider-update': { zh: '\u7f16\u8f91 Provider \u524d', en: 'Before provider update' },
-  'providerProfileBackupReason_provider-delete': { zh: '\u5220\u9664 Provider \u524d', en: 'Before provider deletion' },
+  'providerProfileBackupReason_provider-create': { zh: '新增厂商前', en: 'Before provider creation' },
+  'providerProfileBackupReason_provider-update': { zh: '编辑厂商前', en: 'Before provider update' },
+  'providerProfileBackupReason_provider-delete': { zh: '删除厂商前', en: 'Before provider deletion' },
   providerProfileBackupDelete: { zh: '\u5220\u9664\u5907\u4efd', en: 'Delete backup' },
   providerProfileBackupDeleteConfirm: {
-    zh: '\u6c38\u4e45\u5220\u9664 {time} \u7684 Provider \u914d\u7f6e\u5907\u4efd\uff1f\u8be5\u64cd\u4f5c\u4e0d\u4f1a\u5220\u9664\u5f53\u524d Provider\u3002',
+    zh: '永久删除 {time} 的厂商配置备份？该操作不会删除当前厂商。',
     en: 'Permanently delete the Provider configuration backup from {time}? This does not delete current Providers.'
   },
-  providerProfileBackupDeleted: { zh: '\u5df2\u5220\u9664 Provider \u914d\u7f6e\u5907\u4efd\u3002', en: 'Provider configuration backup deleted.' },
+  providerProfileBackupDeleted: { zh: '已删除厂商配置备份。', en: 'Provider configuration backup deleted.' },
   providerProfileRollbackConfirm: {
-    zh: '回滚到 {time} 的 Provider 配置？当前配置会先自动备份。',
+    zh: '回滚到 {time} 的厂商配置？当前配置会先自动备份。',
     en: 'Roll back to the provider configuration from {time}? The current configuration will be backed up first.'
   },
   providerNativeModelsTitle: { zh: '补齐导入配置的模型', en: 'Get models for imported providers' },
@@ -245,8 +245,8 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
     zh: '\u6765\u6e90\uff1a{source} \u00b7 \u914d\u7f6e\uff1a{config} \u00b7 \u6388\u6743\uff1a{auth}',
     en: 'Source: {source} \u00b7 Config: {config} \u00b7 Auth: {auth}'
   },
-  providerNativeCodexTarget: { zh: '\u76ee\u6807 Provider', en: 'Target provider' },
-  providerNativeCodexNewProvider: { zh: '\u65b0\u5efa Provider', en: 'New provider' },
+  providerNativeCodexTarget: { zh: '目标厂商', en: 'Target provider' },
+  providerNativeCodexNewProvider: { zh: '新建厂商', en: 'New provider' },
   providerNativeCodexProtocol: { zh: 'API \u534f\u8bae', en: 'API protocol' },
   providerNativeCodexCredential: { zh: '\u51ed\u636e', en: 'Credential' },
   providerNativeCodexModels: { zh: '\u6a21\u578b', en: 'Models' },
@@ -256,7 +256,7 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
   providerNativeCodexIncoming: { zh: '\u5bfc\u5165\u540e', en: 'Incoming' },
   providerNativeCodexIgnored: { zh: '\u4ec5\u8bc6\u522b\u3001\u4e0d\u63a5\u7ba1\u7684 Codex \u914d\u7f6e', en: 'Detected Codex settings not managed by EastGenesis' },
   providerNativeCodexSafety: {
-    zh: '\u5e94\u7528\u524d\u4f1a\u91cd\u65b0\u6821\u9a8c\u6e90\u6587\u4ef6\u548c Provider\uff1b\u5bc6\u94a5\u4e0d\u4f1a\u8fdb\u5165\u9884\u89c8\u6216\u5907\u4efd\u3002',
+    zh: '应用前会重新校验源文件和厂商；密钥不会进入预览或备份。',
     en: 'Source files and the target provider are revalidated before apply. Secrets never enter the preview or backup.'
   },
   providerNativeCodexApply: { zh: '\u5e94\u7528 Codex \u914d\u7f6e', en: 'Apply Codex config' },
@@ -279,7 +279,7 @@ export const PROVIDER_PROFILE_TRANSLATIONS = {
     en: 'No importable API key was found. Configure a key separately after import.'
   },
   providerNativeWarning_ignored_sections: {
-    zh: '\u5df2\u5217\u51fa\u975e Provider \u7684客户端\u914d\u7f6e\uff0cEastGenesis \u4e0d\u4f1a\u81ea\u52a8\u5e94\u7528\u5b83\u4eec\u3002',
+    zh: '已列出非厂商的客户端配置，EastGenesis 不会自动应用它们。',
     en: 'Non-Provider client settings are listed but are not applied to EastGenesis.'
   },
   providerNativeWarning_existing_credential_preserved: {

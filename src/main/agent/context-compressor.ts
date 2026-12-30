@@ -1,4 +1,5 @@
-import type { ContextPressureLevel } from '../../shared/types'
+import type { ContextPressureLevel, ProviderModelProfile } from '../../shared/types'
+import { findConfiguredModelProfile } from '../model/configured-model-profile'
 
 export interface ContextMessage {
   role: 'user' | 'assistant' | 'tool' | 'system'
@@ -25,10 +26,101 @@ export interface CompressionBoundary {
   canCompress: boolean
 }
 
+// Never copy an exception message, response, URL or transcript into a diagnostic.
+// Only fixed stages and local counters can appear in the persisted hook event.
+const summaryStages = {
+  split: '无法分段',
+  prepare: '请求准备失败',
+  request: '请求未完成',
+  http: '服务返回错误',
+  body: '响应体未读完',
+  json: '响应格式无效',
+  empty: '未返回摘要正文',
+  interrupted: '摘要未完整生成',
+  verify: '结果核对失败',
+  merge: '合并核对失败'
+} as const
+
+export interface SummaryProgress {
+  depth: number
+  segment: number
+  stage: keyof typeof summaryStages
+  status?: number
+}
+
+export function summaryFailureDetail(progress: SummaryProgress): string {
+  const phase = progress.depth ? '合并第 ' + progress.depth + ' 轮' : '分段'
+  const where = progress.segment ? phase + '第 ' + progress.segment + ' 段' : phase
+  const status = progress.status
+  const code = status && Number.isInteger(status) && status >= 100 && status <= 599 ? '（HTTP ' + status + '）' : ''
+  return '未能生成摘要，' + where + summaryStages[progress.stage] + code + '。已保留原始对话并重新检查容量。'
+}
+
 export const DEFAULT_CONTEXT_WINDOW_TOKENS = 60_000
 export const CONTEXT_WARNING_RATIO = 0.8
 export const CONTEXT_AUTO_COMPRESS_RATIO = 0.9
 export const DEFAULT_KEEP_RECENT_MESSAGES = 12
+
+/** A local override can make an endpoint more conservative, never increase a
+ * declared limit. Re-evaluate on each route rather than reusing SessionMeta. */
+export function contextLimit(model: string, profiles?: ProviderModelProfile[]) {
+  const declared = profiles?.length ? findConfiguredModelProfile(model, profiles)?.contextWindow : undefined
+  const override = positiveInteger(process.env.CAOGEN_CONTEXT_WINDOW_TOKENS)
+  if (declared && Number.isSafeInteger(declared) && declared > 0) {
+    return { windowTokens: Math.min(declared, override ?? declared), declared: true }
+  }
+  return { windowTokens: inferContextWindowTokens(model), declared: false }
+}
+
+/** Feed every retained text span to the summarizer. Keep role markers, avoid
+ * sending inline media as encoded text and split only between code points. */
+export function* summarySegments(messages: readonly ContextMessage[], maxBytes: number): Generator<string> {
+  if (maxBytes < 64) throw new RangeError('上下文过小，无法生成历史摘要')
+  let chunk = ''
+  let remaining = maxBytes
+  for (const message of messages) {
+    const content = Array.isArray(message.content)
+      ? message.content.map(part => typeof part?.text === 'string' ? part.text : '[附件]').join('\n')
+      : typeof message.content === 'string' ? message.content : ''
+    const calls = message.tool_calls?.length ? '\n' + JSON.stringify(message.tool_calls) : ''
+    const text = '[' + message.role + '] ' + content + calls + '\n'
+    const bytes = Buffer.byteLength(JSON.stringify(text)) - 2
+    if (bytes <= remaining) {
+      chunk += text
+      remaining -= bytes
+      if (remaining < 8) {
+        yield chunk
+        chunk = ''
+        remaining = maxBytes
+      }
+      continue
+    }
+    let offset = 0
+    while (offset < text.length) {
+      // For JSON strings, escaped controls, quotes and backslashes cost more
+      // than their raw text. Binary search bounds work for very large turns.
+      let low = 0, high = Math.min(remaining, text.length - offset)
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2)
+        if (Buffer.byteLength(JSON.stringify(text.slice(offset, offset + mid))) - 2 <= remaining) low = mid
+        else high = mid - 1
+      }
+      let end = offset + low
+      if (end < text.length && end > offset && /[\uD800-\uDBFF]/.test(text[end - 1])) end--
+      const next = text.slice(offset, end)
+      chunk += next
+      remaining -= Buffer.byteLength(JSON.stringify(next)) - 2
+      offset = end
+      if (offset < text.length || remaining < 8) {
+        if (!chunk) throw new RangeError('摘要分段失败')
+        yield chunk
+        chunk = ''
+        remaining = maxBytes
+      }
+    }
+  }
+  if (chunk) yield chunk
+}
 
 /** 粗估上下文 token:对中英混排取 3 字符/token 的保守口径,额外计入工具调用参数。 */
 export function estimateContextTokens(messages: readonly ContextMessage[]): number {

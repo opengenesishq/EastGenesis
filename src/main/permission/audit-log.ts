@@ -15,12 +15,16 @@ import {
   realpathSync
 } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import type { SandboxMode, SessionMeta, ToolRiskLevel, ToolSemanticCapability } from '../../shared/types'
+import type { EffectStatus, SandboxMode, SessionMeta, ToolPermissionOutcome, ToolRiskLevel, ToolSemanticCapability } from '../../shared/types'
+import type { NativeToolDenialKind } from '../native-tool-denial-reason'
 import { redactSensitiveText, redactSensitiveValue } from '../security/secret-redaction'
 import { resolveWritableProjectPathSync } from '../utils/safe-project-path'
 
 export type AuditAction = 'allow' | 'deny' | 'ask' | 'execute'
-export type AuditSource = 'policy' | 'permission-mode' | 'task-strategy' | 'idempotency' | 'user' | 'local-execution'
+export type AuditSource = ToolPermissionOutcome['source'] | 'local-execution'
+export type AuditWriteResult =
+  | { ok: true }
+  | { ok: false; storage: 'workspace' | 'private'; code: 'permission-audit-write-failed' }
 
 export interface ToolAuditEvent {
   action: AuditAction
@@ -36,6 +40,20 @@ export interface ToolAuditEvent {
   modeUsed?: SandboxMode
   sandboxed?: boolean
   fallbackReason?: string
+  // AUD-01: 关联与意图结构化字段。预检未发生的流程不伪造 ID；界面按语言展示，日志仅保留脱敏摘要。
+  sessionId?: string
+  runId?: string
+  toolUseId?: string
+  requestId?: string
+  executionId?: string
+  effectId?: string
+  userDecision?: 'allow' | 'deny'
+  finalDecision?: 'allowed' | 'denied' | 'not-authorized'
+  reasonKind?: NativeToolDenialKind
+  stage?: 'preflight' | 'decision' | 'execution' | 'settlement'
+  effectStatus?: EffectStatus
+  decisionSource?: ToolPermissionOutcome['source']
+  auditWriteFailed?: boolean
 }
 
 interface AuditLogRecordV1 extends Omit<ToolAuditEvent, 'input' | 'message' | 'fallbackReason'> {
@@ -55,14 +73,26 @@ export function configurePermissionAuditUserDataRoot(userDataRoot: string): void
   configuredUserDataRoot = normalized
 }
 
-export function writeAuditLog(cwd: string, event: ToolAuditEvent): void {
+function auditFailure(storage: 'workspace' | 'private', event: ToolAuditEvent): AuditWriteResult {
+  const failure = { ok: false, storage, code: 'permission-audit-write-failed' } as const
+  // Filesystem errors include paths. Never forward them, tool arguments or grant data.
+  try {
+    console.warn('[permission-audit]', { ...failure, stage: event.stage, action: event.action })
+  } catch {
+    // A closed diagnostic stream must not leave an approval promise unresolved.
+  }
+  return failure
+}
+
+export function writeAuditLog(cwd: string, event: ToolAuditEvent): AuditWriteResult {
   try {
     const initialPath = resolveWritableProjectPathSync(cwd, '.caogen/audit.log')
     ensureAuditDirectory(dirname(initialPath.fullPath))
     const logPath = resolveWritableProjectPathSync(cwd, '.caogen/audit.log').fullPath
     writeAuditRecord(logPath, event)
+    return { ok: true }
   } catch {
-    // 审计失败不能打断 Agent 工具执行。
+    return auditFailure('workspace', event)
   }
 }
 
@@ -70,16 +100,17 @@ export function writeAuditLog(cwd: string, event: ToolAuditEvent): void {
 export function writeSessionAuditLog(
   meta: Pick<SessionMeta, 'id' | 'cwd'> & { taskStrategy?: SessionMeta['taskStrategy'] },
   event: ToolAuditEvent
-): void {
+): AuditWriteResult {
+  const record = { ...event, sessionId: meta.id }
   if (meta.taskStrategy === 'execute' || meta.taskStrategy === undefined) {
-    writeAuditLog(meta.cwd, event)
-    return
+    return writeAuditLog(meta.cwd, record)
   }
   try {
     const root = privateSessionAuditRoot(sessionAuditUserDataRoot())
-    writeAuditRecord(join(root, `${safeSessionId(meta.id)}.jsonl`), event)
+    writeAuditRecord(join(root, `${safeSessionId(meta.id)}.jsonl`), record)
+    return { ok: true }
   } catch {
-    // 私有审计失败同样不能扩大权限或打断只读模型响应。
+    return auditFailure('private', event)
   }
 }
 

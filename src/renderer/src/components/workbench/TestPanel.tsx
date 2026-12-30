@@ -1,4 +1,6 @@
-import { FlaskConical, Play, RefreshCw, Square } from 'lucide-react'
+import { PanelHeader, PanelRefresh } from './PanelHeader'
+import { EGActionIcon, EGButton } from '../../design-system'
+import { FlaskConical } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import type {
   ProjectTestRunResult
@@ -12,36 +14,21 @@ export default function TestPanel(): React.JSX.Element {
 
   return (
     <div className="test-panel" data-project-test-panel>
-      <header className="workspace-diff-top">
-        <div>
-          <div className="workspace-diff-title">{t('projectTestsTitle')}</div>
-          <div className="workspace-diff-sub">{t('projectTestsSubtitle')}</div>
-        </div>
-        <div className="workspace-diff-actions">
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon-sm"
-            aria-label={t('projectTestsRefresh')}
-            title={t('projectTestsRefresh')}
-            disabled={!tests.activeId || tests.loading || tests.runningHere}
-            onClick={() => void tests.refresh()}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-          </button>
-          {tests.runningHere && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon-sm"
-              aria-label={t('projectTestsCancel')}
-              title={t('projectTestsCancel')}
-              disabled={tests.cancelPending}
-              onClick={() => void tests.cancel()}
-            >
-              <Square size={13} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </header>
+      <PanelHeader title={t('projectTestsTitle')} subtitle={t('projectTestsSubtitle')}>
+        <PanelRefresh label={t('projectTestsRefresh')} loading={tests.loading} loadingLabel={t('projectTestsLoading')}
+          disabled={!tests.activeId || tests.runningHere} onClick={() => void tests.refresh()} />
+        {tests.runningHere && !tests.finalizing && (
+          <EGButton
+            variant="ghost" size="sm" type="button"
+            icon={<EGActionIcon name="stop" />}
+            aria-label={t('projectTestsCancel')}
+            title={t('projectTestsCancel')}
+            aria-busy={tests.cancelPending}
+            disabled={!tests.canCancel}
+            onClick={() => void tests.cancel()}
+          />
+        )}
+      </PanelHeader>
 
       {tests.error && <div className="notice notice-error test-panel-notice" role="alert">{tests.error}</div>}
       <div className="test-panel-body">
@@ -60,16 +47,15 @@ export default function TestPanel(): React.JSX.Element {
                       <strong>{command.label}</strong>
                       <span>{command.source}{command.default ? ` · ${t('projectTestsDefault')}` : ''}</span>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon-sm"
+                    <EGButton
+                      variant="ghost" size="sm" type="button"
+                      icon={<EGActionIcon name={running ? 'loading' : 'run'} />}
                       aria-label={`${t('projectTestsRun')}: ${command.label}`}
                       title={running ? t('projectTestsRunning') : t('projectTestsRun')}
+                      aria-busy={running}
                       disabled={Boolean(tests.runningCommandId)}
                       onClick={() => void tests.run(command)}
-                    >
-                      {running ? <RefreshCw className="test-spin" size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-                    </button>
+                    />
                   </div>
                 )
               })}
@@ -79,7 +65,11 @@ export default function TestPanel(): React.JSX.Element {
 
         <section className="test-result-section" aria-label={t('projectTestsOutput')}>
           <div className="test-section-label">{t('projectTestsOutput')}</div>
-          {!tests.result && <TestEmpty text={t('projectTestsNoResult')} />}
+          {!tests.result && <TestEmpty text={t(tests.runningHere
+            ? (tests.finalizing ? 'projectTestsFinalizing' : tests.cancelPending ? 'projectTestsStopping' : 'projectTestsRunning')
+            : tests.otherOutcome === 'cancelled' ? 'projectTestStatus_cancelled'
+              : tests.otherOutcome ? 'projectTestsCheckOrigin' : 'projectTestsNoResult')} />}
+          {tests.result && tests.stale && <div role="status" className="notice notice-info">{t('projectReviewTestsStale')}</div>}
           {tests.result && <TestResult result={tests.result} stream={tests.stream} onStream={tests.setStream} />}
         </section>
       </div>
@@ -119,7 +109,7 @@ function TestResult(props: {
       )}
       <div className="test-output-tabs" role="tablist" aria-label={t('projectTestsOutput')}>
         {(['stdout', 'stderr'] as const).map((name) => (
-          <button
+          <EGButton bare
             id={`project-test-output-tab-${name}`}
             type="button"
             role="tab"
@@ -132,7 +122,7 @@ function TestResult(props: {
             onKeyDown={(event) => handleOutputTabKeyDown(event, name, onStream)}
           >
             {t(name === 'stdout' ? 'projectTestsStdout' : 'projectTestsStderr')}
-          </button>
+          </EGButton>
         ))}
       </div>
       <pre id="project-test-output-panel" className="test-output" role="tabpanel"

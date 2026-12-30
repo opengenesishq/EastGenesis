@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url), repo = process.cwd()
 const root = mkdtempSync(join(tmpdir(), 'caogen-browser-search-')), data = join(root, 'user-data')
 try {
   mkdirSync(data)
-  symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'), 'dir')
+  symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
   const bundle = join(root, 'browser-search.cjs'), runner = join(root, 'runner.cjs')
   buildSync({ entryPoints: [resolve('scripts/browser-search-adapter-required.ts')], outfile: bundle,
     bundle: true, platform: 'node', format: 'cjs', target: 'node22', packages: 'external' })

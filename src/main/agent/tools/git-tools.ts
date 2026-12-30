@@ -14,6 +14,7 @@ import {
   type GitStatusOperationResult
 } from '../../git/git-helper'
 import type { EffectTarget, GitOperationResult } from '../../../shared/types'
+import { projectTestCommitReadiness } from '../../projectTestReviewGate'
 import { executeGitIndexEffectTarget } from '../../git/git-index-effect'
 import { executePullRequestEffectTarget } from '../../git/pull-request-effect'
 import { executeIssueEffectTarget } from '../../git/pull-request-effect'
@@ -139,7 +140,7 @@ export const GIT_TOOLS: ToolDefinition[] = [
     function: {
       name: 'git_commit',
       description:
-        '提交已暂存改动。不会自动 git add，不会隐式执行项目规则命令或 Git hooks；需要验证时先显式调用 bash。',
+        '提交已核对的暂存改动。项目有测试命令时，须先在当前会话的项目测试面板运行通过并核对暂存范围。不会自动暂存文件或运行测试、Git hooks。',
       parameters: {
         type: 'object',
         properties: {
@@ -229,8 +230,17 @@ export async function executeGitTool(
     case 'git_stage':
     case 'git_stage_all':
       return executeGitIndexTool(name, args, cwd, context.effectTarget)
-    case 'git_commit':
-      return stringifyResult(gitCommit(cwd, requiredString(args.message, 'message')))
+    case 'git_commit': {
+      if (!context.sessionId || context.effectTarget?.kind !== 'git_commit') {
+        return stringifyResult({ ok: false, error: '缺少当前会话或已核对的提交目标，请重新核对。' })
+      }
+      const review = await projectTestCommitReadiness(cwd, context.sessionId)
+      if (!review.ok) return stringifyResult(review)
+      if (args.projectTestRunId !== undefined && args.projectTestRunId !== review.runId) {
+        return stringifyResult({ ok: false, error: '项目测试记录不匹配，请重新核对。' })
+      }
+      return stringifyResult(gitCommit(cwd, requiredString(args.message, 'message'), context.effectTarget, review.runId))
+    }
     case 'git_push':
       return stringifyResult(gitPush(cwd, optionalString(args.branch)))
     case 'git_create_pr':

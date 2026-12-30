@@ -6,6 +6,7 @@ import type {
   ProviderAnthropicThinkingMode
 } from '../../../shared/provider-anthropic-runtime-types'
 import { useT } from '../i18n'
+import { EGButton, EGInput, EGSelect } from '../design-system'
 
 interface Props {
   value: ProviderAnthropicRuntimeConfig | undefined
@@ -53,9 +54,9 @@ export default function ProviderAnthropicRuntimeSection({ value, onChange }: Pro
           <div className="field-hint">{t('providerAnthropicRuntimeHint')}</div>
         </div>
         {value && Object.keys(value).length > 0 && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(undefined)}>
+          <EGButton variant="ghost" size="sm" type="button" onClick={() => onChange(undefined)}>
             {t('providerAnthropicRuntimeReset')}
-          </button>
+          </EGButton>
         )}
       </div>
       <div className="provider-runtime-grid">
@@ -135,10 +136,10 @@ function SelectField({
   return (
     <label className="provider-advanced-field">
       <span>{label}</span>
-      <select className="select" value={value} onChange={(event) => onChange(event.target.value)}>
+      <EGSelect native value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">{t('providerRuntimeInherit')}</option>
         {options.map((option) => <option key={option} value={option}>{optionLabel(option, t)}</option>)}
-      </select>
+      </EGSelect>
     </label>
   )
 }
@@ -156,15 +157,14 @@ function BooleanField({
   return (
     <label className="provider-advanced-field">
       <span>{label}</span>
-      <select
-        className="select"
+      <EGSelect native
         value={value === undefined ? '' : String(value)}
         onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value === 'true')}
       >
         <option value="">{t('providerRuntimeInherit')}</option>
         <option value="true">{t('providerRuntimeEnabled')}</option>
         <option value="false">{t('providerRuntimeDisabled')}</option>
-      </select>
+      </EGSelect>
     </label>
   )
 }
@@ -185,8 +185,7 @@ function NumberField({
   return (
     <label className="provider-advanced-number">
       <span>{label}</span>
-      <input
-        className="input"
+      <EGInput bare
         type="number"
         min={min}
         max={max}

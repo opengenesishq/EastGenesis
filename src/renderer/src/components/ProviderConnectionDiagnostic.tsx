@@ -1,5 +1,6 @@
 import type { ProviderModelFetchError } from '../../../shared/types'
 import { useT } from '../i18n'
+import { EGButton } from '../design-system'
 
 export default function ProviderConnectionDiagnostic({
   error,
@@ -46,9 +47,9 @@ export default function ProviderConnectionDiagnostic({
           ))}
         </ol>
       )}
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onAction}>
+      <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" onClick={onAction}>
         {t(`providerDiagnosticAction_${error.suggestedAction}`)}
-      </button>
+      </EGButton>
     </section>
   )
 }

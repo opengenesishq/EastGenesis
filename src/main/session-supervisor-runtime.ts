@@ -4,6 +4,10 @@ import { listTaskRuns as listPersistedTaskRuns, getTaskSnapshot } from './task/t
 import { isTaskRunTerminal, transitionTaskRun } from './task/task-run'
 import { recoverTaskExecutionState } from './task/task-execution'
 import { runHasUnresolvedEffects } from './task/effect-runtime'
+import { manualOverflowOnly } from './task/context-overflow-recovery'
+import { hasPersistedModelAttemptRecoveryBarrier } from './task/task-snapshot-recovery-lifecycle'
+import { readTaskBudget } from './budget/task-budget-projection'
+import { listHistory } from './history'
 import {
   executeSupervisorSessionControl,
   type SupervisorSessionControlBinding,
@@ -368,7 +372,16 @@ export class SessionSupervisorRuntime {
     })
     if (workerPolicyError) throw new SupervisorStateError('invalid_transition', workerPolicyError)
     const snapshot = await this.requireReplaySnapshot(taskRun)
-    if (request.action === 'resume' && buildTaskSnapshotReplayPrompts(snapshot).length === 0) {
+    if (manualOverflowOnly(snapshot)) {
+      const budget = readTaskBudget(binding.session.meta,
+        [...listHistory(), ...Array.from(this.sessions.values(), s => s.meta)], this.rootDir())
+      if (budget.state !== 'ready' || budget.remainingState === 'unknown' || budget.remainingState === 'exhausted') {
+        throw new SupervisorStateError('budget_exhausted',
+          '目标额度不足或费用待核对。请先在原任务的目标预算中核对费用，未消耗重试次数。')
+      }
+    }
+    if (request.action === 'resume' && buildTaskSnapshotReplayPrompts(snapshot).length === 0 &&
+        !await this.canResumeDraft(binding, snapshot, false)) {
       throw new SupervisorStateError('invalid_transition', `run ${taskRun.id} has no durable replay request`)
     }
   }
@@ -446,11 +459,34 @@ export class SessionSupervisorRuntime {
     }
   }
 
-  private async resumeExecution(binding: SupervisorSessionControlBinding): Promise<void> {
+  private async canResumeDraft(
+    binding: SupervisorSessionControlBinding, snapshot: TaskSnapshotRecord, committed: boolean
+  ): Promise<boolean> {
+    const { session, taskRun } = this.assertRuntimeBinding(binding)
+    const supervisor = await this.getStateStore().getRun(taskRun.id)
+    if (supervisor?.status !== (committed ? 'running' : 'queued') || !supervisor.retryCount ||
+        taskRun.status !== 'recovering' || snapshot.run?.id !== taskRun.id ||
+        session.pendingPermissions().length || session.meta.status === 'running' ||
+        session.meta.status === 'starting' || session.meta.status === 'closed' ||
+        !manualOverflowOnly(snapshot) ||
+        await hasPersistedModelAttemptRecoveryBarrier(snapshot, this.rootDir())) return false
+    const live = this.assertRuntimeBinding(binding)
+    return manualOverflowOnly({ ...snapshot, meta: live.session.meta, run: live.taskRun },
+      live.session.getTranscript()) && !live.session.pendingPermissions().length
+  }
+
+  private async resumeExecution(binding: SupervisorSessionControlBinding): Promise<void | 'manual_input_ready'> {
     const { taskRun } = this.assertRuntimeBinding(binding)
     const snapshot = await this.requireReplaySnapshot(taskRun)
     const prompts = buildTaskSnapshotReplayPrompts(snapshot)
     if (prompts.length === 0) {
+      if (await this.canResumeDraft(binding, snapshot, true)) {
+        this.assertRuntimeBinding(binding).session.emitSyntheticEvent?.({
+          kind: 'hook-event', event: 'draft-resend-ready',
+          detail: '已恢复输入。未自动重发超限消息，请核对草稿后手动发送。'
+        })
+        return 'manual_input_ready'
+      }
       throw new SupervisorStateError('invalid_transition', `run ${taskRun.id} has no durable replay request`)
     }
     const accepted = await this.replaySnapshot(taskRun.sessionId, prompts, {

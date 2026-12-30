@@ -17,7 +17,10 @@ import {
 } from './task-run'
 import {
   hasPendingTaskSteps,
-  reduceTaskExecutionEvent
+  isToolPermissionOutcome,
+  reduceTaskExecutionEvent,
+  resultEffectStatus,
+  toolStatusFromEffect
 } from './task-execution'
 import { hasUnresolvedEffects } from './effect-ledger'
 
@@ -87,7 +90,7 @@ export function reconcileSnapshotWithReceipts(snapshot: TaskSnapshotRecord): {
       }
       changed = run !== previous
     } else {
-      const reconciled = applyReceiptOnly(run, receipt)
+      const reconciled = applyReceiptOnly(run, receipt, snapshot.meta.cwd)
       run = reconciled.run
       changed = reconciled.changed
       successfulTerminal ||= reconciled.successfulTerminal
@@ -149,45 +152,43 @@ function receiptFromTranscriptEntry(entry: TranscriptEntry, fallbackAt: number):
   if (event.kind === 'tool-result') {
     receipt.toolUseId = event.toolUseId
     receipt.isError = event.isError
+    receipt.effectStatus = event.effectStatus
+    receipt.permissionOutcome = event.permissionOutcome
   } else if (event.kind === 'turn-result') {
     receipt.isError = event.isError
   } else if (event.kind === 'permission-resolved') {
     receipt.requestId = event.requestId
     receipt.behavior = event.behavior
+    receipt.permissionOutcome = event.permissionOutcome
   }
   return receipt
 }
 
 function applyReceiptOnly(
   run: TaskRunRecord,
-  receipt: EventReceipt
+  receipt: EventReceipt,
+  cwd: string
 ): { run: TaskRunRecord; changed: boolean; successfulTerminal: boolean } {
   if (receipt.kind === 'permission-resolved' && receipt.requestId) {
-    return {
-      run: {
-        ...run,
-        revision: run.revision + 1,
-        updatedAt: Math.max(run.updatedAt, receipt.occurredAt),
-        toolExecutions: (run.toolExecutions ?? []).map((execution) =>
-          execution.requestId === receipt.requestId
-            ? {
-                ...execution,
-                status: receipt.behavior === 'deny' ? 'cancelled' : 'approved',
-                permissionDecision: receipt.behavior,
-                approvalResolvedEventId: receipt.eventId,
-                lastEventId: receipt.eventId,
-                lastEventSeq: receipt.seq,
-                updatedAt: receipt.occurredAt,
-                finishedAt: receipt.behavior === 'deny' ? receipt.occurredAt : execution.finishedAt
-              }
-            : execution
-        )
-      },
-      changed: true,
-      successfulTerminal: false
+    const behavior = receipt.behavior
+    if (behavior !== 'allow' && behavior !== 'deny') return { run, changed: false, successfulTerminal: false }
+    const event: AgentEvent = {
+      kind: 'permission-resolved', requestId: receipt.requestId, behavior,
+      permissionOutcome: receipt.permissionOutcome
     }
+    // Use the same reducer so settling one request retains other pending approvals.
+    const next = reduceTaskExecutionEvent(run, event, cwd, receipt.occurredAt, receipt)
+    if (next === run) return { run, changed: false, successfulTerminal: false }
+    return { run: reduceTaskRunEvent(next, event, receipt.occurredAt), changed: true, successfulTerminal: false }
   }
   if (receipt.kind === 'tool-result' && receipt.toolUseId) {
+    const tool = run.toolExecutions?.find(item => item.toolUseId === receipt.toolUseId)
+    if (!tool || tool.resultEventId || (tool.lastEventSeq ?? -1) >= receipt.seq || typeof receipt.isError !== 'boolean') {
+      return { run, changed: false, successfulTerminal: false }
+    }
+    const effect = run.effects?.find(item => item.toolUseId === receipt.toolUseId)
+    const effectStatus = resultEffectStatus(effect?.status ?? tool.effectStatus, receipt.effectStatus)
+    const permissionOutcome = isToolPermissionOutcome(receipt.permissionOutcome) ? receipt.permissionOutcome : tool.permissionOutcome
     return {
       run: {
         ...run,
@@ -197,7 +198,9 @@ function applyReceiptOnly(
           execution.toolUseId === receipt.toolUseId
             ? {
                 ...execution,
-                status: receipt.isError ? 'failed' : 'succeeded',
+                status: toolStatusFromEffect(effectStatus, receipt.isError === true, permissionOutcome),
+                effectStatus,
+                permissionOutcome,
                 resultEventId: receipt.eventId,
                 lastEventId: receipt.eventId,
                 lastEventSeq: receipt.seq,

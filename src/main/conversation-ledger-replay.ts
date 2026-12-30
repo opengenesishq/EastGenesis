@@ -5,6 +5,8 @@ const PORTABLE_REPLAY_MAX_CHARS = 48_000
 const PORTABLE_REPLAY_TURN_MAX_CHARS = 16_000
 
 interface PortableReplayTurn {
+  exactUserDigest?: string
+  clippedUserSeq?: number
   units: string[]
   toolUnits: Map<string, number>
   eventCount: number
@@ -17,9 +19,13 @@ export interface PortableConversationReplay {
   attachmentCount: number
   characters: number
   toolResultsIncluded?: boolean
+  /** Local diagnostic only. It never expands the selected body or changes the neutral digest. */
+  omissions?: { turns: number; units: number; clippedUserSeqs: number[] }
 }
 
 export interface PortableConversationReplayOptions {
+  /** In-process provenance only. Never count hidden, clipped or altered text. */
+  onExactUser?: (digest: string) => void
   /** Exclude Provider routing identity so the same semantic ledger hashes equally across adapters. */
   providerNeutral?: boolean
 }
@@ -109,6 +115,64 @@ export function recordConfirmedToolReplay(
   return next
 }
 
+/** Keep the refusal in the immutable ledger, but never send a rejected draft
+ * as the next turn's history. Match the immediately preceding user event by
+ * ID and sequence, so a later retry of the same text remains independent. */
+export function rejectedDraftSequences(entries: TranscriptEntry[]): Set<number> {
+  const rejected = new Set<number>()
+  let user: { seq: number; id: string } | undefined
+  for (const { event, seq } of entries) {
+    if (event.kind === 'user-message') user = event.messageId ? { seq, id: event.messageId } : undefined
+    if (event.kind === 'tool-start' || event.kind === 'tool-result' || event.kind === 'permission-request') user = undefined
+    if (event.kind === 'turn-result') {
+      if (user && event.isError && event.subtype === 'routing-blocked' && user.id === event.messageId) rejected.add(user.seq)
+      user = undefined
+    }
+  }
+  return rejected
+}
+
+/** Filter by durable event metadata, even when replay starts halfway through a
+ * local clarification. Do not assume that the hook or turn result is retained.
+ * Always verify the full ledger before applying this outbound projection. */
+export function forModelHistory(entries: TranscriptEntry[]): TranscriptEntry[] {
+  return entries.filter(({event}) => !('localOnly' in event && event.localOnly))
+}
+
+/** Project only for model input. A failed stream may have displayed partial
+ * text locally. Keep the question and observed tool pairs, but never present
+ * that text as a completed assistant answer. A later standalone error (e.g.
+ * after rolling back a failed edit) must not invalidate a committed turn. */
+export function replayableTurnEntries(entries: TranscriptEntry[]): TranscriptEntry[] {
+  entries = forModelHistory(entries)
+  let projected: TranscriptEntry[] | undefined
+  let user = -1
+  for (let i = 0; i < entries.length; i++) {
+    const { event } = entries[i]
+    if (event.kind === 'user-message') user = i
+    if (event.kind !== 'turn-result' || user < 0) continue
+    const start = user
+    user = -1
+    if (!event.isError) continue
+    let partial = false
+    for (let j = start + 1; j < i; j++) {
+      const entry = entries[j]
+      if (entry.event.kind !== 'assistant-message' || !entry.event.blocks.some(block => block.type === 'text')) continue
+      projected ??= entries.slice()
+      projected[j] = { ...entry, event: { ...entry.event, blocks: entry.event.blocks.filter(block => block.type !== 'text') } }
+      partial = true
+    }
+    const question = entries[start]
+    if ((partial || event.subtype === 'interrupted') && question.event.kind === 'user-message') {
+      projected ??= entries.slice()
+      const status = event.subtype === 'interrupted' ? 'interrupted' : 'incomplete'
+      projected[start] = { ...question, event: { ...question.event,
+        text: question.event.text + '\n[turn_status: ' + status + ', no final answer]' } }
+    }
+  }
+  return projected ?? entries
+}
+
 /**
  * Converts the durable EastGenesis transcript into bounded, provider-neutral context.
  * Credential values and attachment bytes are never included.
@@ -119,6 +183,7 @@ export function buildPortableConversationReplay(
   options: PortableConversationReplayOptions = {}
 ): PortableConversationReplay | null {
   const turns: PortableReplayTurn[] = []
+  const rejected = rejectedDraftSequences(entries)
   let current: PortableReplayTurn | undefined
   const ensureTurn = (): PortableReplayTurn => {
     if (!current) {
@@ -128,19 +193,22 @@ export function buildPortableConversationReplay(
     return current
   }
 
-  for (const entry of entries) {
+  for (const entry of replayableTurnEntries(entries)) {
     const event = entry.event
     if (event.kind === 'user-message') {
       current = { units: [], toolUnits: new Map(), eventCount: 0, attachmentCount: 0 }
       turns.push(current)
       const isCurrent = Boolean(currentMessageId && event.messageId === currentMessageId)
-      if (!isCurrent) {
+      if (!isCurrent && !rejected.has(entry.seq)) {
         const attachments = (event.attachments ?? []).map((attachment) =>
           `${attachment.hash ?? attachment.id}:${attachment.mime}:${attachment.bytes}`
         )
         current.attachmentCount += attachments.length
         const suffix = attachments.length > 0 ? `\n[attachments] ${attachments.join(', ')}` : ''
-        current.units.push(`[user]\n${boundedReplayText(redactPortableReplayText(event.text), 4_000)}${suffix}`)
+        const plain = redactPortableReplayText(event.text)
+        if (plain.trim().length > 4_000) current.clippedUserSeq = entry.seq
+        else if (plain.trim() === event.text && entry.digest) current.exactUserDigest = entry.digest
+        current.units.push(`[user]\n${boundedReplayText(plain, 4_000)}${suffix}`)
         current.eventCount += 1
       }
       continue
@@ -153,7 +221,7 @@ export function buildPortableConversationReplay(
 
   const serialized = turns
     .map(serializePortableReplayTurn)
-    .filter((turn): turn is { text: string; eventCount: number; attachmentCount: number } => Boolean(turn))
+    .filter((turn): turn is NonNullable<typeof turn> => turn !== null)
   if (serialized.length === 0) return null
   const selected: typeof serialized = []
   let characters = 0
@@ -162,6 +230,14 @@ export function buildPortableConversationReplay(
     if (selected.length > 0 && characters + turn.text.length > PORTABLE_REPLAY_MAX_CHARS) break
     selected.unshift(turn)
     characters += turn.text.length
+  }
+  const omissions = {
+    turns: serialized.length - selected.length,
+    units: selected.reduce((n, turn) => n + turn.omittedUnits, 0),
+    clippedUserSeqs: selected.flatMap(turn => turn.clippedUserSeq === undefined ? [] : [turn.clippedUserSeq])
+  }
+  if (options.onExactUser) for (const turn of selected) {
+    if (turn.exactUserDigest) options.onExactUser(turn.exactUserDigest)
   }
   const body = selected.map((turn) => turn.text).join('\n\n')
   const text = [
@@ -172,6 +248,7 @@ export function buildPortableConversationReplay(
   ].join('\n\n')
   return {
     text,
+    ...(omissions.turns || omissions.units || omissions.clippedUserSeqs.length ? { omissions } : {}),
     eventCount: selected.reduce((sum, turn) => sum + turn.eventCount, 0),
     attachmentCount: selected.reduce((sum, turn) => sum + turn.attachmentCount, 0),
     characters: text.length
@@ -253,7 +330,9 @@ function appendPortableReplayRoutingEvent(
 
 export function portableConversationReplayDetail(replay: PortableConversationReplay): string {
   if (replay.toolResultsIncluded) return `从本地账本交接 ${replay.eventCount} 条历史记录，携带 ${replay.characters} 字符上下文；包含脱敏工具结果与历史权限决定，不转移权限、附件字节或协议专属思考。`
-  return `从本地会话账本恢复 ${replay.eventCount} 条脱敏语义事件、${replay.attachmentCount} 个附件引用，携带 ${replay.characters} 字符可移植上下文；原始工具输出和附件字节未外发。`
+  const gap = replay.omissions
+  const warning = gap ? ` 回放有省略（${gap.turns} 轮、${gap.units} 个片段${gap.clippedUserSeqs.length ? '，原文被截短 #' + gap.clippedUserSeqs.join('、#') : ''}），执行前请核对原文。` : ''
+  return `从本地会话账本恢复 ${replay.eventCount} 条脱敏语义事件、${replay.attachmentCount} 个附件引用，携带 ${replay.characters} 字符可移植上下文；原始工具输出和附件字节未外发。${warning}`
 }
 
 const SENSITIVE_FIELD = /(?:^|_)(?:api_key|authorization|access_token|refresh_token|token|secret|password|passwd|private_key|client_secret|cookie|session)(?:$|_)/i
@@ -301,7 +380,7 @@ function portableToolResultSummary(toolUseId: string, content: string, isError: 
 
 function serializePortableReplayTurn(
   turn: PortableReplayTurn
-): { text: string; eventCount: number; attachmentCount: number } | null {
+): { text: string; eventCount: number; attachmentCount: number; omittedUnits: number; clippedUserSeq?: number; exactUserDigest?: string } | null {
   if (turn.units.length === 0) return null
   const firstUser = turn.units[0].startsWith('[user]') ? turn.units[0] : undefined
   const selected: string[] = firstUser ? [firstUser] : []
@@ -315,6 +394,9 @@ function serializePortableReplayTurn(
   }
   return {
     text: selected.join('\n'),
+    clippedUserSeq: turn.clippedUserSeq,
+    exactUserDigest: firstUser ? turn.exactUserDigest : undefined,
+    omittedUnits: turn.units.length - selected.length,
     eventCount: Math.min(turn.eventCount, selected.length),
     attachmentCount: firstUser ? turn.attachmentCount : 0
   }

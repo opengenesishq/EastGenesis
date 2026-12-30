@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { EGButton } from '../design-system'
 import type { LegacyMemoryPreview, LegacyMemoryPreviewEntry } from '../../../shared/legacy-memory-import-types'
 
 export default function LegacyMemoryImportPanel({ sessionId, onImported, contributionAllowed = true }: {
@@ -55,13 +56,13 @@ export default function LegacyMemoryImportPanel({ sessionId, onImported, contrib
   return <div className="memory-group" data-legacy-memory-import="true">
     <div className="settings-section-head">
       <h4 className="settings-h3">旧目录记忆</h4>
-      <button className="btn btn-ghost btn-sm" disabled={loading || importing !== null} onClick={() => void load()}>
+      <EGButton type="button" variant="ghost" size="sm" disabled={loading || importing !== null} onClick={() => void load()}>
         {loading ? '读取中…' : preview ? '刷新旧记忆' : '查看旧记忆'}
-      </button>
+      </EGButton>
     </div>
     <p className="field-hint">查看当前任务目录中保存的旧记忆，逐条导入本项目后仍需确认。多个项目可共用目录，请核对内容的归属。</p>
-    {error && <div className="notice notice-error">{error}</div>}
-    {notice && <div className="notice notice-info">{notice}</div>}
+    {error && <div role="alert" className="notice notice-error">{error}</div>}
+    {notice && <div role="status" className="notice notice-info">{notice}</div>}
     {preview && <>
       <div className="field-hint">来源目录：{preview.sourceDirectory}</div>
       {preview.entries.length === 0 ? <div className="provider-empty">没有可导入的旧记忆</div> : <div className="provider-list">
@@ -73,10 +74,10 @@ export default function LegacyMemoryImportPanel({ sessionId, onImported, contrib
               {entry.sourceVersion ? ` · v${entry.sourceVersion}` : ''} · {entry.updatedAt}</div>
             {entry.reason && <div className="field-hint">原理由：{entry.reason}</div>}
           </div>
-          <div className="provider-row-actions"><button className="btn btn-ghost btn-sm"
+          <div className="provider-row-actions"><EGButton type="button" variant="approve" size="sm"
             disabled={!contributionAllowed || importing !== null || Boolean(entry.imported)} onClick={() => void importEntry(entry)}>
             {entry.imported ? importedLabel(entry.imported.status) : importing === entry.entryKey ? '导入中…' : '导入为待确认草稿'}
-          </button></div>
+          </EGButton></div>
         </div>)}
       </div>}
     </>}

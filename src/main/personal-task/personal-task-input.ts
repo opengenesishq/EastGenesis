@@ -4,7 +4,7 @@ import { isBusinessLineId } from '../../shared/business-line-types'
 
 const INPUT_KEYS = new Set([
   'clientRequestId', 'text', 'businessLineId', 'providerId', 'model',
-  'routingScope', 'driveMode', 'taskStrategy', 'budgetUsd'
+  'routingScope', 'driveMode', 'taskStrategy', 'budgetUsd', 'localPlanOnly'
 ])
 
 export class PersonalTaskSubmissionError extends Error {
@@ -36,6 +36,11 @@ export function normalizePersonalTaskInput(value: unknown): PersonalTaskSubmitIn
     ...optionalEnumField(raw, 'routingScope', ['fixed', 'provider', 'global'] as const),
     ...optionalEnumField(raw, 'driveMode', ['spark', 'core', 'forge', 'command', 'genesis'] as const),
     ...optionalEnumField(raw, 'taskStrategy', ['view', 'plan', 'execute'] as const)
+  }
+  if (raw.localPlanOnly !== undefined) {
+    if (raw.localPlanOnly !== true || input.taskStrategy !== 'plan' ||
+        input.providerId || input.model || input.routingScope) invalid('本地规划不能指定模型、连接或执行权限')
+    input.localPlanOnly = true
   }
   if (raw.budgetUsd !== undefined) {
     if (typeof raw.budgetUsd !== 'number' || !Number.isFinite(raw.budgetUsd) || raw.budgetUsd < 0) invalid('预算无效')

@@ -39,7 +39,7 @@ const DIRECT_USER: EffectEntryPolicy = {
   impact: 'external', effect: 'direct_user', replay: 'never'
 }
 
-export const EFFECT_ENTRY_INVENTORY_VERSION = 32
+export const EFFECT_ENTRY_INVENTORY_VERSION = 34
 
 export const IPC_EFFECT_ENTRY_POLICIES = mergePolicyGroups(
   policyGroup([
@@ -51,11 +51,11 @@ export const IPC_EFFECT_ENTRY_POLICIES = mergePolicyGroups(
     'engines:list',
     'files:intelligence',
     'git:status',
-    'history:list',
+    'history:list', 'history:offlineRecord',
     'learning:list',
     'memory:layeredExport', 'memory:layeredList', 'memory:layeredSearch', 'memory:read',
     'migration:scan',
-    'modelAttempts:listReconciliations',
+    'modelAttempts:listReconciliations', 'taskCharges:list', 'taskCharges:month',
     'notificationConnectors:list',
     'plugins:authorize', 'plugins:scan',
     'preview:listAnnotations', 'preview:prepare', 'preview:prepareVisual',
@@ -68,7 +68,7 @@ export const IPC_EFFECT_ENTRY_POLICIES = mergePolicyGroups(
     'providers:gateway:status', 'providers:health', 'providers:list', 'providers:usage',
     'routines:list', 'routines:listRuns', 'routines:listTemplates',
     'sessions:decomposeTask', 'sessions:list', 'sessions:outboundContextPreview', 'sessions:pendingPermissions',
-    'sessions:suggestFiles', 'sessions:transcript',
+    'sessions:suggestFiles', 'sessions:transcript', 'sessions:revisionDraft', 'sessions:reviewSources',
     'settings-domain:get', 'settings-domain:routing:get', 'settings-domain:routing:preview',
     'startSuggestions:get',
     'taskSnapshots:list', 'taskSnapshots:effectRecovery',
@@ -96,7 +96,7 @@ export const IPC_EFFECT_ENTRY_POLICIES = mergePolicyGroups(
     'learning:approve', 'learning:delete', 'learning:reject', 'learning:revoke', 'learning:rollback',
     'memory:accept', 'memory:delete', 'memory:layeredArchive', 'memory:layeredDelete',
     'memory:layeredUpdate', 'memory:propose',
-    'modelAttempts:resolveReconciliation',
+    'modelAttempts:resolveReconciliation', 'taskCharges:confirm',
     'notificationConnectors:create', 'notificationConnectors:delete',
     'notificationConnectors:setDefault',
     'permissions:grants:revoke',
@@ -108,7 +108,7 @@ export const IPC_EFFECT_ENTRY_POLICIES = mergePolicyGroups(
     'providers:billing:remove', 'providers:billing:save',
     'providers:create', 'providers:delete', 'providers:gateway:update', 'providers:update',
     'routines:create', 'routines:delete', 'routines:markRun', 'routines:reviewRun', 'routines:update',
-    'sessions:close', 'sessions:interrupt', 'sessions:permission', 'sessions:rename',
+    'sessions:close', 'sessions:flushDraftStorage', 'sessions:interrupt', 'sessions:permission', 'sessions:rename',
     'sessions:setModel', 'sessions:setRoutingControl', 'sessions:setPermissionMode',
     'settings-domain:update', 'settings-domain:routing:save',
     'supervisor:invoke',
@@ -160,7 +160,7 @@ export const IPC_EFFECT_ENTRY_POLICIES = mergePolicyGroups(
   }),
   policyGroup(['browser:bounds', 'browser:close'], LOCAL),
   policyGroup([
-    'dataRetention:saveExport',
+    'dataRetention:saveExport', 'sessions:saveDraftCopy',
     'dialog:pickDirectory',
     'plugins:reveal',
     'providers:gateway:copy-token',
@@ -171,7 +171,7 @@ export const IPC_EFFECT_ENTRY_POLICIES = mergePolicyGroups(
     'workflowLedger:importDeliveryIdentityTrustBundle', 'workflowLedger:restoreDeliveryIdentityBackup',
     'workflowLedger:saveProjectDeliveryPackageVerificationReceipt'
   ], DIRECT_USER),
-  policyGroup(['memory:taskAdd'], { impact: 'local', effect: 'direct_user', replay: 'never' }),
+  policyGroup(['memory:taskAdd', 'desktop-control:action'], { impact: 'local', effect: 'direct_user', replay: 'never' }),
   delegatedPolicyGroup({
     'routines:runNow': 'runRoutineNow',
     'sessions:create': 'sessionManager.create',
@@ -195,7 +195,7 @@ export const AGENT_TOOL_EFFECT_ENTRY_POLICIES = mergePolicyGroups(
     'browser_automation_status', 'browser_read', 'browser_screenshot', 'browser_wait_for', 'browser_debug_snapshot',
     'china_notify', 'draft_skill', 'find_file', 'genesis_orchestrate',
     'get_dependencies', 'git_diff', 'git_status', 'gitee_prepare',
-    'gui_list_windows', 'gui_screenshot', 'list_dir', 'list_skills', 'load_skill',
+    'gui_list_windows', 'gui_point', 'gui_screenshot', 'list_dir', 'list_skills', 'load_skill',
     'memory_search', 'read_file', 'route_model', 'run_skill', 'search_code',
     'search_symbol', 'task_decompose', 'view'
   ], READ_ONLY),
@@ -278,12 +278,15 @@ export const GATEWAY_ACTION_EFFECT_ENTRY_POLICIES = {
     ], LOCAL)
   ),
   'appFeatures:invoke': mergePolicyGroups(
-    policyGroup(['voice-input/transcribe'], DIRECT_USER),
+    policyGroup(['voice-input/transcribe', 'desktop-assist/start', 'desktop-assist/point', 'desktop-assist/release', 'desktop-assist/stop',
+      'desktop-assist/speech', 'desktop-assist/cancel-speech', 'desktop-assist/poll', 'desktop-assist/reopen',
+      'desktop-assist/practice', 'desktop-assist/stop-practice',
+      'desktop-assist/checklist', 'desktop-assist/checklist-poll', 'desktop-assist/practice-audio', 'desktop-assist/review-practice'], DIRECT_USER),
     policyGroup([
       'office-revision/inspect', 'office-revision/plan',
       'session-query/discover',
       'provider-profile/backups', 'provider-profile/backup-preview',
-      'voice-input/prepare', 'provider-profile/native-preview',
+      'voice-input/prepare', 'desktop-assist/list', 'desktop-assist/observe', 'provider-profile/native-preview',
       'provider-profile/native-backups', 'provider-profile/native-codex-preview',
       'provider-profile/preview',
       'provider-profile-sync/status', 'provider-profile-sync/preview',

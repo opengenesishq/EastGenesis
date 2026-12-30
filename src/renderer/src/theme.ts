@@ -39,6 +39,14 @@ export function previewDesktopTheme(mode: DesktopColorMode, colors: DesktopTheme
  */
 export function useThemeEffect(): void {
   const theme = useStore((s) => s.settings.theme)
+  const language = useStore((s) => s.settings.language)
+  useEffect(() => {
+    document.documentElement.lang = language === 'en' ? 'en' : 'zh-CN'
+  }, [language])
+  const density = useStore((s) => s.settings.layout.chatDensity)
+  useEffect(() => {
+    document.documentElement.dataset.density = density
+  }, [density])
   const fonts = useStore((s) => s.settings.desktopFonts)
   const personalization = useStore((s) => s.settings.desktopPersonalization)
 

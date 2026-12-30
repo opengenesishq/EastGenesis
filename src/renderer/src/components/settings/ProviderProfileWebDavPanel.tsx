@@ -1,5 +1,6 @@
+import { EGActionIcon, EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
 import { useEffect, useMemo, useState } from 'react'
-import { Cloud, Download, History, RefreshCw, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
+import { Cloud, Download, History, Save, ShieldCheck, Upload } from 'lucide-react'
 import type {
   ProviderProfileImportAction,
   ProviderProfileImportDecision,
@@ -156,12 +157,12 @@ function WebDavHeader({ webdav }: { webdav: WebDavController }): React.JSX.Eleme
   return <div className="provider-webdav-head">
     <div><h4><Cloud size={15} aria-hidden="true" /> {t('providerWebDavTitle')}</h4><span>{config?.endpointLabel ?? t('providerWebDavNotConfigured')}</span></div>
     <div className="provider-webdav-actions">
-      <button className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => webdav.setEditing(!webdav.editing)}>{t(webdav.editing ? 'cancel' : 'providerWebDavEdit')}</button>
+      <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => webdav.setEditing(!webdav.editing)}>{t(webdav.editing ? 'cancel' : 'providerWebDavEdit')}</EGButton>
       {config?.configured && <>
-        <button className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.testConnection()}><ShieldCheck size={14} aria-hidden="true" /> {busy === 'test' ? t('providerWebDavTesting') : t('providerWebDavTest')}</button>
-        <button className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.inspect()}><RefreshCw size={14} aria-hidden="true" /> {busy === 'preview' ? t('providerWebDavChecking') : t('providerWebDavCheck')}</button>
-        <button className="btn btn-ghost btn-sm" disabled={Boolean(busy) || webdav.history.busy} onClick={() => void webdav.history.toggle()}><History size={14} aria-hidden="true" /> {t('providerSyncHistoryTitle')}</button>
-        <button className="btn btn-ghost btn-icon-sm" title={t('providerWebDavRemove')} aria-label={t('providerWebDavRemove')} disabled={Boolean(busy)} onClick={() => void webdav.remove()}><Trash2 size={14} aria-hidden="true" /></button>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.testConnection()}><ShieldCheck size={14} aria-hidden="true" /> {busy === 'test' ? t('providerWebDavTesting') : t('providerWebDavTest')}</EGButton>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.inspect()}><EGActionIcon name={busy === 'preview' ? 'loading' : 'refresh'} /> {busy === 'preview' ? t('providerWebDavChecking') : t('providerWebDavCheck')}</EGButton>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy) || webdav.history.busy} onClick={() => void webdav.history.toggle()}><History size={14} aria-hidden="true" /> {t('providerSyncHistoryTitle')}</EGButton>
+        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="remove" />} title={t('providerWebDavRemove')} aria-label={t('providerWebDavRemove')} disabled={Boolean(busy)} onClick={() => void webdav.remove()} />
       </>}
     </div>
   </div>
@@ -171,15 +172,15 @@ function WebDavConfigForm({ webdav }: { webdav: WebDavController }): React.JSX.E
   const { t, draft, setDraft, config, busy } = webdav
   const patch = (value: Partial<WebDavDraft>): void => setDraft((current) => ({ ...current, ...value }))
   return <div className="provider-webdav-form">
-    <label><span>{t('providerWebDavUrl')}</span><input className="input" type="url" value={draft.baseUrl} placeholder="https://dav.example.com/remote.php/dav/files/name" disabled={Boolean(busy)} onChange={(event) => patch({ baseUrl: event.target.value })} /></label>
-    <label><span>{t('providerWebDavUsername')}</span><input className="input" value={draft.username} disabled={Boolean(busy)} onChange={(event) => patch({ username: event.target.value })} /></label>
-    <label><span>{t('providerWebDavPassword')}</span><input className="input" type="password" value={draft.password} placeholder={config?.passwordConfigured ? t('providerWebDavPasswordKeep') : ''} disabled={Boolean(busy) || draft.clearPassword} onChange={(event) => patch({ password: event.target.value })} /></label>
-    <label><span>{t('providerWebDavRemotePath')}</span><input className="input" value={draft.remotePath} disabled={Boolean(busy)} onChange={(event) => patch({ remotePath: event.target.value })} /></label>
-    <label className="provider-webdav-check"><input type="checkbox" checked={draft.autoSyncEnabled} disabled={Boolean(busy)} onChange={(event) => patch({ autoSyncEnabled: event.target.checked })} /><span>{t('providerWebDavAutoSync')}</span></label>
-    <label className="provider-webdav-check"><input type="checkbox" checked={draft.autoPullEnabled} disabled={Boolean(busy) || !draft.autoSyncEnabled} onChange={(event) => patch({ autoPullEnabled: event.target.checked })} /><span>{t('providerWebDavAutoPull')}</span></label>
-    <label><span>{t('providerWebDavInterval')}</span><input className="input" type="number" min={5} max={1440} value={draft.autoSyncIntervalMinutes} disabled={Boolean(busy) || !draft.autoSyncEnabled} onChange={(event) => patch({ autoSyncIntervalMinutes: Number(event.target.value) })} /></label>
-    {config?.passwordConfigured && <label className="provider-webdav-check"><input type="checkbox" checked={draft.clearPassword} disabled={Boolean(busy)} onChange={(event) => patch({ clearPassword: event.target.checked, password: '' })} /><span>{t('providerWebDavClearPassword')}</span></label>}
-    <div className="provider-webdav-form-actions"><button className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.save()}><Save size={14} aria-hidden="true" /> {busy === 'save' ? t('providerWebDavSaving') : t('save')}</button></div>
+    <label><span>{t('providerWebDavUrl')}</span><EGInput bare className="input" type="url" value={draft.baseUrl} placeholder="https://dav.example.com/remote.php/dav/files/name" disabled={Boolean(busy)} onChange={(event) => patch({ baseUrl: event.target.value })} /></label>
+    <label><span>{t('providerWebDavUsername')}</span><EGInput bare className="input" value={draft.username} disabled={Boolean(busy)} onChange={(event) => patch({ username: event.target.value })} /></label>
+    <label><span>{t('providerWebDavPassword')}</span><EGInput bare className="input" type="password" value={draft.password} placeholder={config?.passwordConfigured ? t('providerWebDavPasswordKeep') : ''} disabled={Boolean(busy) || draft.clearPassword} onChange={(event) => patch({ password: event.target.value })} /></label>
+    <label><span>{t('providerWebDavRemotePath')}</span><EGInput bare className="input" value={draft.remotePath} disabled={Boolean(busy)} onChange={(event) => patch({ remotePath: event.target.value })} /></label>
+    <label className="provider-webdav-check"><EGCheck bare checked={draft.autoSyncEnabled} disabled={Boolean(busy)} onChange={(event) => patch({ autoSyncEnabled: event.target.checked })} /><span>{t('providerWebDavAutoSync')}</span></label>
+    <label className="provider-webdav-check"><EGCheck bare checked={draft.autoPullEnabled} disabled={Boolean(busy) || !draft.autoSyncEnabled} onChange={(event) => patch({ autoPullEnabled: event.target.checked })} /><span>{t('providerWebDavAutoPull')}</span></label>
+    <label><span>{t('providerWebDavInterval')}</span><EGInput bare className="input" type="number" min={5} max={1440} value={draft.autoSyncIntervalMinutes} disabled={Boolean(busy) || !draft.autoSyncEnabled} onChange={(event) => patch({ autoSyncIntervalMinutes: Number(event.target.value) })} /></label>
+    {config?.passwordConfigured && <label className="provider-webdav-check"><EGCheck bare checked={draft.clearPassword} disabled={Boolean(busy)} onChange={(event) => patch({ clearPassword: event.target.checked, password: '' })} /><span>{t('providerWebDavClearPassword')}</span></label>}
+    <div className="provider-webdav-form-actions"><EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.save()}><Save size={14} aria-hidden="true" /> {busy === 'save' ? t('providerWebDavSaving') : t('save')}</EGButton></div>
   </div>
 }
 
@@ -198,12 +199,12 @@ function WebDavPreview({ webdav }: { webdav: WebDavController }): React.JSX.Elem
   if (!preview || preview.status.relation === 'in_sync') return null
   const overwrite = preview.status.relation === 'diverged' || preview.status.relation === 'remote_ahead'
   return <div className="provider-webdav-preview">
-    <div className="provider-webdav-preview-head"><div><strong>{t('providerWebDavPreview')}</strong><span>{t(`providerSyncRelation_${preview.status.relation}`)}</span></div><button className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => webdav.setPreview(null)}><X size={14} aria-hidden="true" /></button></div>
+    <div className="provider-webdav-preview-head"><div><strong>{t('providerWebDavPreview')}</strong><span>{t(`providerSyncRelation_${preview.status.relation}`)}</span></div><EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => webdav.setPreview(null)} /></div>
     {preview.requiresConflictChoice && <p className="provider-profile-warning">{t('providerWebDavConflict')}</p>}
     {preview.importPreview && <WebDavImportItems preview={preview} decisions={decisions} setDecisions={webdav.setDecisions} busy={Boolean(busy)} />}
     <div className="provider-webdav-preview-actions">
-      {preview.canPull && <button className="btn btn-ghost btn-sm" disabled={Boolean(busy) || selectedChanges === 0} onClick={() => void webdav.pull()}><Download size={14} aria-hidden="true" /> {t(busy === 'pull' ? 'providerWebDavApplying' : 'providerWebDavUseRemote')}</button>}
-      {preview.canPublish && <button className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.publish(overwrite)}><Upload size={14} aria-hidden="true" /> {t(busy === 'publish' ? 'providerWebDavPublishing' : 'providerWebDavUseLocal')}</button>}
+      {preview.canPull && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy) || selectedChanges === 0} onClick={() => void webdav.pull()}><Download size={14} aria-hidden="true" /> {t(busy === 'pull' ? 'providerWebDavApplying' : 'providerWebDavUseRemote')}</EGButton>}
+      {preview.canPublish && <EGButton variant="approve" size="sm" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void webdav.publish(overwrite)}><Upload size={14} aria-hidden="true" /> {t(busy === 'publish' ? 'providerWebDavPublishing' : 'providerWebDavUseLocal')}</EGButton>}
     </div>
   </div>
 }
@@ -217,7 +218,7 @@ function WebDavImportItems({ preview, decisions, setDecisions, busy }: {
   const t = useT()
   return <div className="provider-webdav-import-list">{preview.importPreview?.items.map((item) => <div className="provider-webdav-import-row" key={item.id}>
     <div><strong>{item.name}</strong><span>{item.changedFields.length ? t('providerProfileChangedFields', { fields: item.changedFields.join(', ') }) : t('providerProfileConflictNone')}</span></div>
-    <select className="select provider-profile-action-select" value={decisions[item.id] ?? item.defaultAction} disabled={busy} aria-label={t('providerProfileActionFor', { name: item.name })} onChange={(event) => setDecisions((current) => ({ ...current, [item.id]: event.target.value as ProviderProfileImportAction }))}>{item.allowedActions.map((action) => <option value={action} key={action}>{t(`providerProfileAction_${action}`)}</option>)}</select>
+    <EGSelect native className="select provider-profile-action-select" value={decisions[item.id] ?? item.defaultAction} disabled={busy} aria-label={t('providerProfileActionFor', { name: item.name })} onChange={(event) => setDecisions((current) => ({ ...current, [item.id]: event.target.value as ProviderProfileImportAction }))}>{item.allowedActions.map((action) => <option value={action} key={action}>{t(`providerProfileAction_${action}`)}</option>)}</EGSelect>
   </div>)}</div>
 }
 

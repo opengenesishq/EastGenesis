@@ -4,6 +4,7 @@ import { assertWorkspaceHandoffReady, restoreWorkspaceHandoff } from './workspac
 import { executeWorkspaceHandoffOperation } from './workspace-handoff-operation'
 import { terminalManager } from './terminal'
 import { app, BrowserWindow, powerSaveBlocker } from 'electron'
+import { bindDesktopSend, canSendDesktopTurn, endDesktopTurn, stopDesktopTurn } from './desktop-assist/runtime'
 import { join } from 'node:path'
 import { desktopWindowRole } from './desktop-window-registry'
 import type { EffectResolution, TaskEffectRecoveryView } from '../shared/effect-recovery-types'
@@ -23,8 +24,10 @@ import { configureAcceptanceQualityFeedback } from './model/acceptance-quality-f
 import { configureProviderHealthDir } from './providerHealth'
 import { SessionHistoryRepository } from './session-history-repository'
 import { getSettings } from './settings'
-import { calculateMonthlyBudgetSnapshot } from './model/monthly-budget'
+import { monthlyObservations, monthlyRequestUsage } from './budget/monthly-request-usage'
+import { readBudgetDocument } from './budget/request-budget-store'
 import { checkpointRestoreEffectBoundary } from './checkpoint-effect-boundary'
+import { checkpointPreviewChanged, claimCheckpointPreview, previewCheckpoint } from './checkpoint-preview'
 import { normalizeStableMessagePayload } from './stable-message-payload'
 import { withSessionOperationQueue } from './session-operation-queue'
 import { applySessionModelSwitch, applySessionRoutingControl } from './ipc/session-model-switch-handler'
@@ -34,7 +37,7 @@ import { assertPersistedSessionExecutionAllowed } from './session-execution-owne
 import { getTaskHostExecutionGate, taskHostSubject } from './task-handoff/execution-gate'
 import {
   cleanupTranscripts, readTranscriptEntries, readTranscriptEntriesStrict, restoreTranscriptIfMissing,
-  shouldPersistConversationLedgerEvent, transcriptForkSeedEntries
+  shouldPersistConversationLedgerEvent, transcriptForkSeedEntries, verifyConversationLedgerEntries
 } from './transcript'
 import { touchProject } from './projects'
 import { inspectManagedWorktreeRegistryRecord, managedWorktreeRecordForSession } from './worktrees'
@@ -45,7 +48,9 @@ import {
   type SessionCreationDraft, type SessionWorktreePlacement
 } from './session-create-lifecycle'
 import { prepareSessionIdentityForActivation } from './session-domain-activation'
-import { prepareIdentifiedSessionDraft, SessionResumeCreationGuard } from './session-creation-identity'
+import { prepareIdentifiedSessionDraft } from './session-creation-identity'
+import { SessionResumeCreationGuard } from './session-resume-guard'
+import { parseSessionConversationSource } from './session-conversation-source'
 import { authorizeOfficeRevisionSend } from './office-revision/intent'
 import { configureDigitalWorkerActionPolicyRoot } from './digital-worker/action-policy'
 import { digitalWorkerSendPolicyError } from './digital-worker/session-action-policy'
@@ -99,6 +104,8 @@ import { provisionDagChildSession } from './agent/dag-child-provisioner'
 import { createTaskRun, createSessionTaskRun, isTaskRunTerminal, transitionTaskRun } from './task/task-run'
 import { bindFrozenRunRoutingPolicy } from './task/frozen-routing-binding'
 import { frozenPolicyForSessionRun } from './task/frozen-routing-from-session'
+import { lastSuccessfulContinuationAttempt } from './task/frozen-routing-continuation'
+import { queryPersistedModelAttempts } from './task/model-attempt-api'
 import { assertFrozenRunRequestTarget, frozenRoutingPolicyForRun } from './task/frozen-routing-policy'
 import { getProvider, getProviderConnectionIdentity, listProviders, providerIsReady } from './providers'
 import { resolveProviderRuntimeTarget, resolveOpenAIProtocol } from './provider/providerRuntimeTarget'
@@ -117,6 +124,7 @@ import type { SupervisorSessionControlRequest, SupervisorSessionControlResult } 
 import { SupervisorStateError, SupervisorStateStore } from './task/supervisor-state'
 import {
   executeInteractiveOperationEffect,
+  executeInteractiveOperationEffectInSessionQueue,
   isInteractiveOperationSnapshot,
   type InteractiveOperationEffectOutcome
 } from './task/operation-effect-gateway'
@@ -124,18 +132,25 @@ import { assertAgentRecoverySnapshot, reconcileInteractiveOperationSnapshot } fr
 import { executeInteractiveOperationEffectRemoveWorktree } from './ipc/worktree-operation-handlers'
 import { decomposeTask } from './agent/task-decomposer'
 import { createModelDagDecomposer } from './agent/model-dag-decomposer'
+import { nativeRequestBudgetInput } from './model/native-request-budget'
 import {
+  assertOutboundAttachmentsCurrent,
   assertOutboundContextAllowed,
+  assertOutboundDraftCurrent,
   prepareOutboundContext
 } from './project-workspace/outbound-context-policy'
 import { buildDagTaskPrompt, TaskDagScheduler, type TaskDagSchedulerCallbacks } from './agent/dag-scheduler'
 import { TaskDagFinalizationCoordinator } from './task/dag-finalization-coordinator'
 import { requirePlanningTaskStrategy } from './task/task-strategy'
 import { redactSensitiveValue } from './security/secret-redaction'
+import { recordSessionPosition } from './session-permission-state'
 import { TaskPlanSessionCoordinator } from './task/task-plan-session-coordinator'
+import { cancelDependentProjectTests } from './task/project-test-lifetime'
 import { SessionStartCoordinator } from './session-start-coordinator'
 import { approvedTaskPlanToDag } from './task/task-plan-dag'
 import { createAutomaticTaskPlan } from './task/automatic-task-plan'
+import { planningObjectiveMessageId } from './task/planning-objective-message'
+import { isUnroutedLocalPlan } from './session-local-plan'
 import { unresolvedImportedSessionInputReason } from './data-lifecycle/submission-receipt-files'
 import { ModelCrossValidationRuntime } from './model/cross-validation-runtime'
 import { CouncilService } from './council/council-service'
@@ -164,6 +179,7 @@ import type {
   SessionMeta,
   RewindResult,
   SendMessagePayload,
+  ChatRevisionRequest,
   TaskSnapshotRecord,
   TaskSnapshotReason,
   TaskSnapshotSubtaskState,
@@ -217,6 +233,13 @@ import type { WorkflowAcceptanceFailureResult } from './task/workflow-acceptance
 
 const TASK_SNAPSHOT_RECONCILIATION_CONCURRENCY = 4
 
+type SessionSendOptions = {
+  modelAttemptRecoveryReplay?: boolean
+  supervisorControlReplay?: boolean
+  readOnlyGoalStart?: boolean
+  revision?: ChatRevisionRequest
+}
+
 type CheckpointOperationAttempt<T extends { error?: string }> = {
   phase: 'preflight' | 'executed'
   value: T
@@ -225,7 +248,8 @@ class SessionManager {
   private readonly sessions = new Map<string, Engine>()
   private readonly resumeCreationGuard = new SessionResumeCreationGuard(() =>
     [...this.sessions.values()].map((session) => session.meta))
-  private readonly sessionStarts = new SessionStartCoordinator((id) => this.sessions.get(id))
+  private readonly sessionStarts = new SessionStartCoordinator((id) =>
+    this.preservingSnapshotsOnDispose || this.closingSessions.has(id) ? undefined : this.sessions.get(id))
   private readonly taskPlans = new TaskPlanSessionCoordinator(
     (id) => this.sessions.get(id), () => app.getPath('userData'))
   private readonly taskRuns = taskRuntimeRegistry
@@ -340,6 +364,10 @@ class SessionManager {
 
   list(): SessionMeta[] { return [...this.sessions.values()].map((s) => ({ ...s.meta })) }
   get(id: string): Engine | undefined { return this.sessions.get(id) }
+  getPermissionEngine(id: string): Engine | undefined {
+    const engine = this.sessions.get(id)
+    return engine && this.isCurrentSendTarget(id, engine) ? engine : undefined
+  }
 
   async deleteHistorySession(idInput: string): Promise<boolean> {
     await this.whenInitialized()
@@ -396,16 +424,19 @@ class SessionManager {
     return true
   }
 
-  async rewindFiles(id: string, messageId: string, dryRun: boolean): Promise<RewindResult> {
+  async rewindFiles(id: string, messageId: string, dryRun: boolean, previewToken?: string): Promise<RewindResult> {
     const session = this.sessions.get(id)
     if (!session?.rewindFiles) return { canRewind: false, error: '会话不存在或引擎不支持' }
+    const current = () => this.isCurrentSendTarget(id, session)
+    const stale: RewindResult = { canRewind: false, error: checkpointPreviewChanged }
     if (dryRun) {
-      const attempt = await withSessionOperationQueue(
-        id,
-        () => this.rewindFilesAttempt(id, messageId, true)
-      )
-      return attempt.value
+      return withSessionOperationQueue(id, () => previewCheckpoint(
+        session, messageId, 'rewindFiles', current,
+        async () => (await this.rewindFilesAttempt(id, messageId, true)).value, stale
+      ))
     }
+    const valid = claimCheckpointPreview(session, messageId, 'rewindFiles', previewToken, current)
+    if (!valid) return stale
     const outcome = await executeInteractiveOperationEffect<CheckpointOperationAttempt<RewindResult>>({
       kind: 'checkpoint_restore',
       title: `恢复文件 checkpoint ${messageId}`,
@@ -414,7 +445,9 @@ class SessionManager {
       cwd: session.meta.cwd,
       toolName: 'checkpoint_restore',
       toolInput: { checkpointId: messageId, mode: 'code', legacy: true },
-      execute: () => this.rewindFilesAttempt(id, messageId, false),
+      execute: async () => valid()
+        ? this.rewindFilesAttempt(id, messageId, false)
+        : { phase: 'preflight', value: stale },
       isSuccess: checkpointOperationAttemptSucceeded,
       resultSummary: checkpointOperationAttemptSummary
     })
@@ -425,7 +458,8 @@ class SessionManager {
     id: string,
     messageId: string,
     mode: CheckpointRestoreMode,
-    dryRun: boolean
+    dryRun: boolean,
+    previewToken?: string
   ): Promise<CheckpointRestoreResult> {
     const session = this.sessions.get(id)
     if (!session?.restoreCheckpoint) {
@@ -437,14 +471,21 @@ class SessionManager {
         error: '会话不存在或引擎不支持'
       }
     }
-    if (dryRun) {
-      const attempt = await withSessionOperationQueue(
-        id,
-        () => this.restoreCheckpointAttempt(id, messageId, mode, true)
-      )
-      return attempt.value
+    const current = () => this.isCurrentSendTarget(id, session)
+    const stale: CheckpointRestoreResult = {
+      mode, checkpointId: messageId, canRewind: false, applied: false, error: checkpointPreviewChanged
     }
-    const outcome = await withSessionOperationQueue(id, () => executeInteractiveOperationEffect<CheckpointOperationAttempt<CheckpointRestoreResult>>({
+    if (dryRun) {
+      return withSessionOperationQueue(id, () => previewCheckpoint(
+        session, messageId, mode, current,
+        async () => (await this.restoreCheckpointAttempt(id, messageId, mode, true)).value, stale
+      ))
+    }
+    const valid = claimCheckpointPreview(session, messageId, mode, previewToken, current)
+    if (!valid) return stale
+    // The effect gateway already enters this session's queue and acquires its
+    // execution permit. Enqueuing around it would wait on our own restore.
+    const outcome = await executeInteractiveOperationEffect<CheckpointOperationAttempt<CheckpointRestoreResult>>({
       kind: 'checkpoint_restore',
       title: `恢复 ${mode} checkpoint ${messageId}`,
       sourceSessionId: id,
@@ -452,10 +493,10 @@ class SessionManager {
       cwd: session.meta.cwd,
       toolName: 'checkpoint_restore',
       toolInput: { checkpointId: messageId, mode },
-      execute: () => this.restoreCheckpointAttempt(id, messageId, mode, false),
+      execute: () => this.restoreCheckpointAttempt(id, messageId, mode, false, valid),
       isSuccess: checkpointOperationAttemptSucceeded,
       resultSummary: checkpointOperationAttemptSummary
-    }))
+    })
     return checkpointRestoreOutcome(outcome, messageId, mode)
   }
 
@@ -486,8 +527,15 @@ class SessionManager {
     id: string,
     messageId: string,
     mode: CheckpointRestoreMode,
-    dryRun: boolean
+    dryRun: boolean,
+    valid?: () => boolean,
+    dispatchRevision?: () => CheckpointRestoreResult
   ): Promise<CheckpointOperationAttempt<CheckpointRestoreResult>> {
+    const stale: CheckpointOperationAttempt<CheckpointRestoreResult> = {
+      phase: 'preflight',
+      value: { mode, checkpointId: messageId, canRewind: false, applied: false, error: checkpointPreviewChanged }
+    }
+    if (!dryRun && !valid?.()) return stale
     const session = this.sessions.get(id)
     if (!session?.restoreCheckpoint) {
       return {
@@ -529,6 +577,7 @@ class SessionManager {
     if (!dryRun && session.meta.modelChange) {
       assertSessionModelChangeReady(session.meta)
       const preview = await session.restoreCheckpoint(messageId, mode, true)
+      if (!valid?.()) return stale
       if (!preview.canRewind || preview.error || !preview.chat?.ok) return { phase: 'preflight', value: preview }
       if (!session.meta.sdkSessionId) throw new Error('模型交接缺少原会话身份，不能回溯。')
       const handoff = prepareSessionModelHandoffCheckpoint(session.meta, messageId,
@@ -540,10 +589,11 @@ class SessionManager {
         this.persistActiveSessions(true)
         this.persist(id)
         await this.writeTaskSnapshot(id, 'important-event', 0, undefined, undefined, true)
+        if (!valid?.()) return stale
         session.emitSyntheticEvent?.({ kind: 'meta', meta: { ...session.meta } })
       }
     }
-    const result = await session.restoreCheckpoint(messageId, mode, dryRun)
+    const result = dispatchRevision ? dispatchRevision() : await session.restoreCheckpoint(messageId, mode, dryRun)
     if (!dryRun && result.applied === true && !result.error) {
       await this.archiveCheckpointConversation(session)
     }
@@ -609,29 +659,30 @@ class SessionManager {
 
   async generateTaskPlan(id: string, input: TaskPlanGenerateInput): Promise<TaskPlanStateView> {
     const session = this.sessions.get(id)
-    if (!session) throw new Error('会话不存在')
+    if (!session || !this.isCurrentSendTarget(id, session)) throw new Error('会话不存在或正在关闭')
     if (input.expectedGoalRevision !== undefined) {
       if (!Number.isSafeInteger(input.expectedGoalRevision) || input.expectedGoalRevision < 1) throw new Error('目标要求版本无效')
       return this.taskPlans.refreshRequirements(id, input.expectedGoalRevision)
     }
-    const objective = typeof input?.objective === 'string' ? input.objective.replace(/\s+/g, ' ').trim() : ''
+    // Newlines can separate constraints. Preserve them in personal offline plans and their ledger.
+    const rawObjective = typeof input?.objective === 'string' ? input.objective.trim() : ''
+    const objective = session.meta.personalWorkspaceId && isUnroutedLocalPlan(session.meta)
+      ? rawObjective : rawObjective.replace(/\s+/g, ' ')
     if (!objective || objective.length > 20_000) throw new Error('工作流目标无效')
     const existing = this.taskPlans.get(id)
-    if (existing.currentVersion) {
-      const current = await this.taskPlans.createGeneratedVersion(id, { ...existing.currentVersion, objective })
-      this.recordPlanningObjective(session, objective)
-      return current
-    }
+    const draft = existing.currentVersion
+      ? { ...existing.currentVersion, objective }
+      : await createAutomaticTaskPlan(objective, session.meta.sourceCwd ?? session.meta.cwd)
+    if (!this.isCurrentSendTarget(id, session)) throw new Error('会话已变更，请重新打开计划')
+    // A rejected or unpersisted draft must never appear as a sent user turn.
+    const current = await this.taskPlans.createGeneratedVersion(id, draft)
+    if (!this.isCurrentSendTarget(id, session)) throw new Error('会话已变更，请重新打开计划')
     this.recordPlanningObjective(session, objective)
-    const draft = await createAutomaticTaskPlan(objective, session.meta.sourceCwd ?? session.meta.cwd)
-    return await this.taskPlans.createGeneratedVersion(id, draft)
+    return current
   }
 
   private recordPlanningObjective(session: Engine, objective: string): void {
-    const messageId = `plan-objective-${createHash('sha256')
-      .update(`caogen.plan-objective.v1\0${session.meta.id}\0${objective}`)
-      .digest('hex')
-      .slice(0, 32)}`
+    const messageId = planningObjectiveMessageId(session.meta.id, objective)
     if (session.getTranscript().some((entry) =>
       entry.event.kind === 'user-message' && entry.event.messageId === messageId)) return
     if (!session.emitSyntheticEvent) throw new Error('会话引擎不支持本地目标记录')
@@ -700,6 +751,10 @@ class SessionManager {
 
   async assertInteractiveExecutionAuthorized(id: string, action: string): Promise<void> {
     await this.taskPlans.assertInteractiveExecution(id, action)
+  }
+
+  projectTestAuthority(id: string) {
+    return this.taskPlans.projectTestAuthority(id)
   }
 
   subscribe(listener: (payload: SessionEventPayload) => void): () => void {
@@ -849,7 +904,8 @@ class SessionManager {
         const source = restoreModelChangeSourceRun(session.meta, persisted)
         if (source) this.taskRuns.set(sessionId, source)
       }
-      await (routingControl ? applySessionRoutingControl : applySessionModelSwitch)(session, value, {
+      const apply = routingControl ? applySessionRoutingControl : applySessionModelSwitch
+      await this.taskPlans.withFirstModelBinding(sessionId, () => apply(session, value, {
         rootDir: app.getPath('userData'), getRun: () => this.getTaskRun(sessionId),
         isCurrent: candidate => this.sessions.get(sessionId) === candidate,
         assertRecoveryAllowed: async () => {
@@ -862,13 +918,17 @@ class SessionManager {
           this.persistActiveSessions(true)
           this.persist(sessionId)
         }
-      })
+      }))
       if (session) session.emitSyntheticEvent?.({ kind: 'meta', meta: { ...session.meta } })
     })
   }
 
   /** Persist the latest TaskRun projection before a lifecycle consumer writes dependent records. */
   async persistTaskRunLifecycleBarrier(sessionId: string): Promise<TaskRunRecord | undefined> {
+    // A final engine event can precede the supervisor's durable observation.
+    // Wait on this session only, then read the current projection. Otherwise
+    // a manual resume right after a reply can remain queued until a later tick.
+    if (this.sessions.get(sessionId)?.meta.goalId) await this.supervisor.settleAcceptedSend(sessionId)
     const run = this.taskRuns.get(sessionId)
     if (!run) return undefined
     await this.writeTaskSnapshot(
@@ -1102,7 +1162,7 @@ class SessionManager {
     opts: CreateSessionOptions,
     lifecycle: ManagedSessionCreationOptions
   ): Promise<SessionMeta> {
-    const draft = await this.validatedSessionCreationDraft(opts, lifecycle.reservedSessionId)
+    const draft = await this.validatedSessionCreationDraft(opts, lifecycle.reservedSessionId, lifecycle.localPlanOnly)
     savePendingSessionCreation(draft)
     let placement: SessionWorktreePlacement
     try {
@@ -1120,12 +1180,12 @@ class SessionManager {
     }
   }
 
-  private async validatedSessionCreationDraft(opts: CreateSessionOptions, reservedSessionId?: string): Promise<SessionCreationDraft> {
+  private async validatedSessionCreationDraft(opts: CreateSessionOptions, reservedSessionId?: string, localPlanOnly?: true): Promise<SessionCreationDraft> {
     await restoreConversationLedgerJsonlFromArchive(
-      opts.resumeSdkSessionId ?? opts.forkFromSdkSessionId,
+      parseSessionConversationSource(opts)?.sdkSessionId,
       app.getPath('userData')
     )
-    const draft = prepareIdentifiedSessionDraft({ options: opts, reservedSessionId,
+    const draft = prepareIdentifiedSessionDraft({ options: opts, reservedSessionId, localPlanOnly,
       parentMeta: opts.parentSessionId ? this.sessions.get(opts.parentSessionId)?.meta : undefined,
       hasSession: (id) => this.sessions.has(id) })
     let baseMeta = await prepareSessionIdentityForActivation(
@@ -1209,8 +1269,19 @@ class SessionManager {
     draft: SessionCreationDraft,
     worktree: SessionWorktreePlacement
   ): { meta: SessionMeta; session: Engine } {
-    return preparePlacedSessionEngine(draft, worktree,
-      (event, seq, identity) => this.dispatch(draft.baseMeta.id, event, seq, identity))
+    const id = draft.baseMeta.id
+    const sdk = draft.opts.resumeSdkSessionId
+    // The preflight checked identity before awaiting placement and canonical
+    // ownership. A startup recovery can have installed the same task meanwhile.
+    if (this.sessions.has(id) || (sdk && [...this.sessions.values()].some(item => item.meta.sdkSessionId === sdk))) {
+      throw new Error('会话已在运行，请从任务列表打开原任务。')
+    }
+    let owner: Engine | undefined
+    const prepared = preparePlacedSessionEngine(draft, worktree, (event, seq, identity) => {
+      if (!owner || this.sessions.get(id) === owner) this.dispatch(id, event, seq, identity)
+    })
+    owner = prepared.session
+    return prepared
   }
 
   private acknowledgeSessionCreation(sessionId: string, strict = false): void {
@@ -1237,10 +1308,11 @@ class SessionManager {
   send(
     id: string,
     input: string | SendMessagePayload,
-    options: { modelAttemptRecoveryReplay?: boolean; supervisorControlReplay?: boolean; readOnlyGoalStart?: boolean } = {}
+    options: SessionSendOptions = {}
   ): Promise<boolean> {
     const meta = this.sessions.get(id)?.meta
     if (!meta) return Promise.resolve(false)
+    if (!canSendDesktopTurn(meta, typeof input === 'string' ? undefined : input.messageId)) return Promise.resolve(false)
     const hostGate = getTaskHostExecutionGate(app.getPath('userData'))
     const subject = taskHostSubject(meta)
     let claim
@@ -1259,10 +1331,23 @@ class SessionManager {
   private async performSend(
     id: string,
     input: string | SendMessagePayload,
-    options: { modelAttemptRecoveryReplay?: boolean; supervisorControlReplay?: boolean; readOnlyGoalStart?: boolean }
+    options: SessionSendOptions
   ): Promise<boolean> {
     let session = this.sessions.get(id)
-    if (!session) return false
+    if (!session || !this.isCurrentSendTarget(id, session)) return false
+    if (!canSendDesktopTurn(session.meta, typeof input === 'string' ? undefined : input.messageId)) return false
+    const original = session
+    if (typeof input !== 'string') assertOutboundDraftCurrent(original.meta, input)
+    const revision = options.revision
+    const valid = revision && claimCheckpointPreview(original, revision.checkpointId, 'chat', revision.previewToken,
+      () => this.isCurrentSendTarget(id, original))
+    if (revision) {
+      // A stale preview is local to the editing window. Reject it before
+      // creating a Run without marking the other window's healthy turn failed.
+      if (!valid?.() || !original.sendRevision) return false
+      const boundary = checkpointRestoreEffectBoundary(this.taskRuns.get(id), false)
+      if (!boundary.allowed) throw new Error(boundary.reason)
+    }
     const hostGate = getTaskHostExecutionGate(app.getPath('userData'))
     let hostClaim
     try { hostClaim = hostGate.claim(taskHostSubject(session.meta)) }
@@ -1303,7 +1388,7 @@ class SessionManager {
     if (!await this.taskPlans.authorizeSend(session)) return false
     const currentRun = this.taskRuns.get(id)
     const sendGateError = managedSessionSendGateError(this.taskSnapshotReplay.blocksOrdinarySend(id, options),
-      this.supervisor.blocksSend(id, currentRun, options.supervisorControlReplay === true))
+      this.supervisor.blocksSend(id, currentRun, options.supervisorControlReplay === true), session.meta.providerId)
     if (sendGateError) return this.rejectBeforeRun(session, sendGateError)
     const ownershipGateError = managedTaskRunSendGateError(session.meta, false, null)
     if (ownershipGateError) return this.rejectBeforeRun(session, ownershipGateError)
@@ -1330,7 +1415,7 @@ class SessionManager {
     await this.modelAttemptRecoveryGate.refreshBeforeSend(id)
     const modelAttemptDecision = this.modelAttemptRecoveryGate.decideSend(id, currentRun,
       Boolean(options.modelAttemptRecoveryReplay))
-    if (!modelAttemptDecision.allowed) return rejectSessionSend(session,
+    if (!modelAttemptDecision.allowed) return this.rejectBeforeRun(session,
       modelAttemptDecision.error ?? 'ModelAttempt 恢复门禁拒绝发送')
     const runGateError = this.budgetError(session)
     if (runGateError) return rejectSessionSend(session, runGateError)
@@ -1341,13 +1426,24 @@ class SessionManager {
     // installs the same target on the successor Engine; binding remains after
     // the durable Run snapshot below.
     let pendingFrozenPolicy: ReturnType<typeof frozenPolicyForSessionRun> | undefined
+    // Complete lazy startup before reserving a Supervisor turn. A failed or
+    // retired engine must not consume the next turn or reject its replacement.
+    try {
+      await this.sessionStarts.ensure(id, session)
+    } catch (error) {
+      if (!this.isCurrentSendTarget(id, session)) return false
+      return this.rejectBeforeRun(session, supervisorSendError(error))
+    }
+    if (!this.isCurrentSendTarget(id, session)) return false
     try {
       await authorizeOfficeRevisionSend({ meta: session.meta, payload, run: nextRun, rootDir: app.getPath('userData') })
       await this.supervisor.authorizeSend(session, nextRun,
         { supervisorControlReplay: options.supervisorControlReplay })
-      await this.sessionStarts.ensure(id, session)
+      if (!this.isCurrentSendTarget(id, session)) return false
       if (nextRun.sessionId === session.meta.id && session.meta.workItemId && !nextRun.routingPolicy) {
-        pendingFrozenPolicy = frozenPolicyForSessionRun(session.meta, nextRun, payload, currentRun)
+        const previousSuccess = await lastSuccessfulContinuationAttempt(session.meta, currentRun, queryPersistedModelAttempts)
+        if (!this.isCurrentSendTarget(id, session)) return false
+        pendingFrozenPolicy = frozenPolicyForSessionRun(session.meta, nextRun, payload, currentRun, previousSuccess)
         if (!pendingFrozenPolicy) throw new Error('Canonical WorkItem Run lacks a complete V1 frozen routing policy; Provider request was blocked.')
       }
       session = await prepareRuntimeContinuation({ session, payload, run: currentRun,
@@ -1394,9 +1490,25 @@ class SessionManager {
       if (!await this.taskPlans.authorizeSend(session)) {
         throw new Error(session.meta.lastError ?? 'Mission 执行来源已变化，已阻止 Provider 请求')
       }
+      if (!this.isCurrentSendTarget(id, session)) return false
       assertDirectStart()
       assertSessionFollowUpMessageCurrent(app.getPath('userData'), id, payload.messageId, session.meta)
-      hostGate.withPermitSync(taskHostSubject(session.meta), () => session!.send(payload), hostClaim)
+      // Recheck the originating selection after all asynchronous gates. An
+      // explicitly enabled global route can have installed a successor engine.
+      if (typeof input !== 'string') assertOutboundDraftCurrent(original.meta, input)
+      assertOutboundAttachmentsCurrent(id, app.getPath('userData'), payload)
+      bindDesktopSend(session.meta, payload.messageId, nextRun.id)
+      // The queue is held through both gates and dispatch. Never truncate first
+      // and then ask the renderer to start an unrelated second send.
+      const accepted = revision && valid
+        ? await this.dispatchChatRevision(original, revision.checkpointId, valid, () =>
+            hostGate.withPermitSync(taskHostSubject(original.meta),
+              () => original.sendRevision!(payload, revision.checkpointId), hostClaim))
+        : hostGate.withPermitSync(taskHostSubject(session.meta), () => session!.send(payload), hostClaim)
+      if (accepted === false) {
+        clearSessionTurnRoute(session.meta)
+        return false
+      }
     } catch (error) {
       clearSessionTurnRoute(session.meta)
       const message = error instanceof Error ? error.message : String(error)
@@ -1413,6 +1525,37 @@ class SessionManager {
     this.modelAttemptRecoveryGate.acceptedSend(id, modelAttemptDecision)
     await this.supervisor.settleAcceptedSend(id)
     return true
+  }
+
+  private async dispatchChatRevision(session: Engine, checkpointId: string, valid: () => boolean,
+    send: () => CheckpointRestoreResult): Promise<boolean> {
+    const { id, workspaceId, projectId, cwd } = session.meta
+    let dispatched = false
+    const outcome = await executeInteractiveOperationEffectInSessionQueue<CheckpointOperationAttempt<CheckpointRestoreResult>>({
+      kind: 'checkpoint_restore', title: '编辑对话', sourceSessionId: id, projectId: workspaceId ?? projectId,
+      cwd, toolName: 'checkpoint_restore', toolInput: { checkpointId, mode: 'chat' },
+      execute: async () => {
+        if (!valid() || !await this.taskPlans.authorizeSend(session)) throw new Error(checkpointPreviewChanged)
+        return this.restoreCheckpointAttempt(id, checkpointId, 'chat', false, valid, () => {
+          const result = send()
+          dispatched = Boolean(result.applied)
+          return result
+        })
+      },
+      isSuccess: checkpointOperationAttemptSucceeded,
+      resultSummary: checkpointOperationAttemptSummary
+    })
+    const result = checkpointRestoreOutcome(outcome, checkpointId, 'chat')
+    if (!dispatched) throw new Error(result.error || '编辑未提交，请重新核对当前会话。')
+    // Do not turn an archive/receipt error into a second model submission.
+    if (result.error) session.emitSyntheticEvent?.({ kind: 'hook-event', event: 'checkpoint-archive-pending',
+      detail: '编辑已发送，但回退记录待核对。请先查看执行记录，不要重复发送。' })
+    return true
+  }
+
+  private isCurrentSendTarget(id: string, session: Engine): boolean {
+    return this.sessions.get(id) === session && session.meta.status !== 'closed' &&
+      !this.closingSessions?.has(id) && !this.preservingSnapshotsOnDispose
   }
 
   private registerNewTaskRun(id: string, currentRun: TaskRunRecord | undefined, nextRun: TaskRunRecord): void {
@@ -1447,6 +1590,8 @@ class SessionManager {
   }
 
   async interrupt(id: string, options?: { preserveFollowUpMessageId?: string }): Promise<void> {
+    cancelDependentProjectTests(id)
+    stopDesktopTurn(id)
     pauseSessionFollowUps(app.getPath('userData'), id, options?.preserveFollowUpMessageId)
     await this.council.stopForParent(id)
     const session = this.sessions.get(id)
@@ -1593,6 +1738,7 @@ class SessionManager {
     return decomposeTask(request, {
       modelDecomposer: createModelDagDecomposer(request, attemptContext, {
         fetch,
+        budget: ({ providerId, model, body }) => nativeRequestBudgetInput({ meta: parent.meta, providerId, model, body }),
         preflight: async ({ providerId, model, body }) => {
           const provider = getProvider(providerId)
           if (!provider) throw new Error(`DAG Provider ${providerId} 不存在。`)
@@ -1632,6 +1778,7 @@ class SessionManager {
             payload: { text: request.request, images: [] },
             providerId,
             model,
+            endpointAppId: 'caogen',
             additionalItems: [{
               id: 'context:dag-request-body',
               kind: 'workflow_context',
@@ -1648,6 +1795,8 @@ class SessionManager {
             rootDir: app.getPath('userData'),
             providerId,
             model,
+            endpointAppId: 'caogen',
+            endpoint: runtimeTarget.baseUrl,
             engine: parent.meta.engine
           })
         }
@@ -1780,6 +1929,7 @@ class SessionManager {
   }
 
   close(id: string): Promise<void> {
+    cancelDependentProjectTests(id)
     pauseSessionFollowUps(app.getPath('userData'), id)
     const existing = this.closingSessions.get(id)
     if (existing) return existing
@@ -1913,13 +2063,26 @@ class SessionManager {
     return this.sessions.get(id)?.getTranscript() ?? []
   }
 
-  async listModelAttemptReconciliations() { return (await this.modelAttemptRecoveryGate.list()).filter((view) => !this.sessions.has(view.sessionId)) }
+  private blocksAttemptResolution(sessionId: string, attemptId: string): boolean {
+    const session = this.sessions.get(sessionId)
+    if (!session) return false
+    const sdk = this.modelAttemptRecoveryGate.interruptedSdkSession(attemptId)
+    return !sdk || session.meta.sdkSessionId !== sdk || !this.isCurrentSendTarget(sessionId, session) ||
+      (session.meta.status !== 'idle' && session.meta.status !== 'error')
+  }
+
+  async listModelAttemptReconciliations() {
+    return (await this.modelAttemptRecoveryGate.list()).filter(view =>
+      !this.blocksAttemptResolution(view.sessionId, view.attempt.id))
+  }
 
   async resolveModelAttemptReconciliation(attemptId: string, expectedRevision: number, resolution: ModelAttemptReconciliationResolution) {
     const resolved = await this.modelAttemptRecoveryGate.resolve(
       attemptId, expectedRevision, resolution, app.getPath('userData'),
-      (sessionId) => this.sessions.has(sessionId))
-    this.taskRuns.set(resolved.run.sessionId, resolved.run)
+      (sessionId) => this.blocksAttemptResolution(sessionId, attemptId),
+      (sessionId) => this.taskRuns.get(sessionId))
+    const active = this.taskRuns.get(resolved.run.sessionId)
+    if (!active || active.id === resolved.run.id) this.taskRuns.set(resolved.run.sessionId, resolved.run)
     return resolved.view
   }
 
@@ -2262,7 +2425,7 @@ class SessionManager {
     registerBuiltinEngines()
     await resumeProjectPermanentDeletionEffects(app.getPath('userData'))
     await resumeSessionDeletions(app.getPath('userData'))
-    await this.modelAttemptRecoveryGate.initialize(app.getPath('userData'))
+    const startupAttempts = await this.modelAttemptRecoveryGate.initialize(app.getPath('userData'))
     await this.taskPlans.reconcileLedger()
     await this.dagFinalizationCoordinator.load()
     const persistedTaskRuns = await listPersistedTaskRuns()
@@ -2294,6 +2457,17 @@ class SessionManager {
       ...activeRecoveryPlan.restorable.map((meta) => conversationArchiveIdentityFor(meta))
     ].filter((identity): identity is ConversationLedgerArchiveIdentity => identity !== null)
     const backfill = await backfillConversationLedgerArchives(archiveIdentities, app.getPath('userData'))
+    for (const view of startupAttempts.reconciliations) {
+      const sdk = snapshotSdkSessionIds.get(view.sessionId) ??
+        activeRecoveryPlan.records.find(meta => meta.id === view.sessionId)?.sdkSessionId
+      if (!sdk || backfill.failures.some(failure => failure.sdkSessionId === sdk)) continue
+      try {
+        const entries = readTranscriptEntriesStrict(sdk)
+        if (verifyConversationLedgerEntries(entries).valid) this.modelAttemptRecoveryGate.bindInterruptedEdit(view, sdk, entries)
+      } catch {
+        // Unreadable history keeps the existing offline-only reconciliation gate.
+      }
+    }
     for (const failure of backfill.failures) {
       console.error(`[caogen] Conversation Ledger backfill skipped ${failure.sdkSessionId}: ${failure.error}`)
     }
@@ -2555,18 +2729,22 @@ class SessionManager {
     sessionId: string,
     rawEvent: AgentEvent,
     seq: number,
-    sourceIdentity?: AgentEventIdentity
+    sourceIdentity?: AgentEventIdentity,
+    registryReplay = false
   ): void {
     const identity = this.normalizeEventIdentity(sessionId, seq, sourceIdentity)
     if (!identity) return
     const session = this.sessions.get(sessionId)
     const normalizedEvent = session ? this.normalizeTurnResultCost(session, rawEvent) : rawEvent
     const event = redactSensitiveValue(normalizedEvent)
-    const payload: SessionEventPayload = { sessionId, ...identity, event }
+    const payload: SessionEventPayload = {
+      sessionId, ...identity, event,
+      ...(session ? { instanceId: recordSessionPosition(session, identity.seq) } : {})
+    }
     if (this.rejectedSendSessions.has(sessionId)) {
       this.publishSessionEvent(payload)
       this.persist(sessionId)
-      this.persistActiveSessions()
+      if (!registryReplay) this.persistActiveSessions()
       return
     }
     const runBeforeEvent = this.taskRuns.get(sessionId)
@@ -2577,6 +2755,10 @@ class SessionManager {
         this.effectRecoveryPreservedSessions.has(sessionId)
     })
     const runAfterEvent = this.taskRuns.get(sessionId)
+    if (!registryReplay && (event.kind === 'turn-result' ||
+        (event.kind === 'status' && (event.status === 'closed' || event.status === 'error')))) {
+      endDesktopTurn(sessionId, runAfterEvent?.id)
+    }
     if (
       session && runAfterEvent &&
       (event.kind === 'turn-result' || runBeforeEvent?.status !== runAfterEvent.status)
@@ -2585,7 +2767,7 @@ class SessionManager {
         session,
         runAfterEvent,
         identity.eventId,
-        event.kind === 'turn-result'
+        event.kind === 'turn-result' && !event.localOnly
       )
     }
     this.publishSessionEvent(payload)
@@ -2595,7 +2777,7 @@ class SessionManager {
     this.handleAutoSkillReview(sessionId, event)
     this.workflow.handleEvent(sessionId, event, identity)
     if (session && session.meta.workItemId &&
-        (event.kind === 'turn-result' || (event.kind === 'status' && event.status === 'error'))) {
+        ((event.kind === 'turn-result' && !event.localOnly) || (event.kind === 'status' && event.status === 'error'))) {
       const failed = event.kind === 'turn-result' ? event.isError : true
       const projection = failed
         ? markWorkflowAcceptanceRepairTerminalFailure(
@@ -2626,7 +2808,7 @@ class SessionManager {
     if (event.kind === 'init' || event.kind === 'turn-result' || event.kind === 'meta') {
       this.persist(sessionId)
     }
-    if (!this.preservingSnapshotsOnDispose && shouldPersistActiveRegistry(event)) {
+    if (!registryReplay && !this.preservingSnapshotsOnDispose && shouldPersistActiveRegistry(event)) {
       this.persistActiveSessions()
     }
     if (event.kind === 'init' && !this.retainedSessionCreationJournals.has(sessionId)) {
@@ -2643,6 +2825,8 @@ class SessionManager {
 
   private dispatchChildResult(sessionId: string, session: Engine | undefined, event: AgentEvent): void {
     if (!shouldDispatchChildResult(session?.meta, event, (id) => this.sessions.has(id))) return
+    // Child coordinators must not publish a private question as a completed deliverable.
+    if (event.localOnly) event = { kind:'turn-result', isError:true, subtype:'choice-required' }
     const childSession = session!
     if (isCouncilSession(childSession.meta)) {
       void this.council.complete(sessionId, { ok: !event.isError, resultText: event.resultText,
@@ -2724,7 +2908,7 @@ class SessionManager {
   }
 
   private handleAutoSkillReview(sessionId: string, event: AgentEvent): void {
-    if (event.kind !== 'turn-result' || event.isError) return
+    if (event.kind !== 'turn-result' || event.localOnly || event.isError) return
     const session = this.sessions.get(sessionId)
     if (!session) return
     if (session.meta.parentSessionId || session.meta.childRole) return
@@ -2842,9 +3026,14 @@ class SessionManager {
     eventKind?: AgentEvent['kind'],
     eventId?: string
   ): Promise<void> {
+    // A follow-up may start as soon as the previous turn returns to idle.
+    // Its snapshot shares this session key, but belongs to a different Run.
+    const owner = this.taskRuns.get(sessionId)?.id
     await this.writeTaskSnapshot(sessionId, reason, seq, eventKind, eventId, true)
     if (this.council.snapshots(sessionId).length > 0) return
-    await deleteTaskSnapshot(sessionId, undefined, this.taskRuns.get(sessionId))
+    const current = this.taskRuns.get(sessionId)
+    if (current?.id !== owner) return
+    await deleteTaskSnapshot(sessionId, undefined, current)
   }
 
   private snapshotSubtasksFor(sessionId: string): TaskSnapshotSubtaskState[] {
@@ -2964,17 +3153,20 @@ class SessionManager {
 
   private budgetError(session: Engine): string | null {
     const budget = effectiveBudgetUsd(session.meta)
-    const monthlyBudget = calculateMonthlyBudgetSnapshot({
-      settings: getSettings(),
-      history: this.historyRepository().list(),
-      currentSession: session.meta
-    })
-    if (budget <= 0 && monthlyBudget.limitUsd <= 0) return null
+    const monthlyLimit = getSettings().budgetUsdPerMonth
+    if (budget <= 0 && !(monthlyLimit > 0)) return null
     if (session.meta.model !== 'auto' && !canTrackCost(session.meta)) {
       return '当前引擎不提供费用回传,无法保证预算闸门;请关闭预算或切换到支持费用统计的引擎后继续。'
     }
-    if (monthlyBudget.exceeded) {
-      return `已达本月预算上限 $${monthlyBudget.limitUsd.toFixed(2)} (${monthlyBudget.monthKey}),请调高月度预算后继续`
+    if (monthlyLimit > 0) {
+      try {
+        const monthly = monthlyRequestUsage(readBudgetDocument(app.getPath('userData')),
+          monthlyObservations(this.historyRepository().list(), [session.meta]))
+        if (monthly.unknownCount) return '存在费用待核对的请求，请先在原任务中核对账单。'
+        if (monthly.accountedUsd >= monthlyLimit) {
+          return `本月预算已用尽或已被预留（${monthly.monthKey}，上限 $${monthlyLimit}），请核对本月账目。`
+        }
+      } catch { return '无法读取本月费用，请先检查本机账本。' }
     }
     if (budget > 0 && session.meta.costUsd >= budget) {
       return `已达预算上限 $${budget.toFixed(2)},请调高预算后继续`
@@ -3002,16 +3194,20 @@ class SessionManager {
     snapshotSessionIds: ReadonlySet<string> = new Set(),
     preserveRegistrySessionIds: ReadonlySet<string> = new Set()
   ): Promise<ActiveSessionRegistryRestoreResult> {
+    // A replayed init/meta event must not overwrite the durable registry before
+    // the entire batch has been handed off. Commit once after successful replay.
+    let replaying = true
     const result = await restoreActiveSessionRegistry(
       snapshotSessionIds,
       this.sessions,
       this.snapshotCounts,
-      (sessionId, event, seq, identity) => this.dispatch(sessionId, event, seq, identity),
+      (sessionId, event, seq, identity) => this.dispatch(sessionId, event, seq, identity, replaying),
       {
         preserveRegistrySessionIds,
         startRestoredEngine: (record, engine) => this.sessionStarts.restore(record, engine)
       }
     )
+    replaying = false
     if (result.registryChanged) this.persistActiveSessions()
     return result
   }
@@ -3026,7 +3222,14 @@ class SessionManager {
 
   private publishSessionEvent(payload: SessionEventPayload): void {
     for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed() && ['main', 'task'].includes(desktopWindowRole(win) ?? '')) win.webContents.send('session:event', payload)
+      if (win.isDestroyed() || !['main', 'task'].includes(desktopWindowRole(win) ?? '')) continue
+      // A task window can close between enumeration and IPC delivery. Keep
+      // publishing to the remaining windows and the in-process consumers.
+      try {
+        if (!win.webContents.isDestroyed?.()) win.webContents.send('session:event', payload)
+      } catch (error) {
+        console.error('[caogen] session event delivery failed:', error)
+      }
     }
     this.emitToSubscribers(payload)
   }
@@ -3120,6 +3323,9 @@ function conversationArchiveIdentityFor(
 
 function supervisorSendError(error: unknown): string {
   if (error instanceof SupervisorStateError) {
+    if (error.code === 'budget_exhausted' && error.details.constraint === 'billing_deadline') {
+      return error.message.replace(/^budget_exhausted: /, '')
+    }
     if (error.code === 'budget_exhausted') return `Goal 预算已用尽，发送已阻止：${error.message}`
     if (error.code === 'concurrency_exhausted') return `Goal 并发 Run 已达上限，发送已阻止：${error.message}`
     return `Supervisor 发送门禁拒绝请求：${error.message}`

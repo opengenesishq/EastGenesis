@@ -1,0 +1,75 @@
+.task-dag-graph {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+.task-dag-graph .task-dag-header > div { min-width: 0; }
+.task-dag-graph .task-dag-subtitle,
+.task-dag-graph .task-dag-layer-label {
+  font: inherit;
+  font-size: var(--eg-fs-sm);
+  color: var(--eg-text-dim);
+}
+
+.task-dag-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--eg-s1);
+  padding-block: var(--eg-s2);
+  border-block: 1px solid var(--eg-border);
+  text-align: center;
+  color: var(--eg-text);
+  font-size: var(--eg-fs-sm);
+}
+
+.task-dag-counts strong { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.task-dag-counts [data-status="success"] strong,
+.task-dag-node-success .task-dag-node-status { color: var(--eg-success-text); }
+.task-dag-counts [data-status="running"] strong,
+.task-dag-node-running .task-dag-node-status { color: var(--eg-info-text); }
+.task-dag-counts [data-status="failed"] strong,
+.task-dag-node-failed .task-dag-node-status { color: var(--eg-error-text); }
+
+.task-dag-graph .task-dag-layers { display: grid; overflow: visible; }
+.task-dag-graph .task-dag-layer { min-width: 0; }
+.task-dag-graph .task-dag-layer-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.task-dag-graph .task-dag-node {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  gap: var(--eg-s1) var(--eg-s2);
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.task-dag-graph button.task-dag-node:focus-visible {
+  outline: 2px solid var(--eg-focus-ring-color);
+  outline-offset: 1px;
+}
+
+.task-dag-graph .task-dag-node :is(.task-dag-node-title, .task-dag-node-meta, .task-dag-node-deps, .task-dag-node-note) {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.task-dag-graph .task-dag-node :is(.task-dag-node-meta, .task-dag-node-deps, .task-dag-node-note) {
+  grid-column: 1 / -1;
+  font-size: var(--eg-fs-sm);
+  color: var(--eg-text-dim);
+}
+
+.task-dag-graph .task-dag-node-waiting .task-dag-node-deps,
+.task-dag-graph .task-dag-node-failed .task-dag-node-deps { color: var(--eg-text); }
+
+@container (max-width: 264px) {
+  .task-dag-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .task-dag-counts strong { display: inline; font-size: inherit; }
+  .task-dag-graph .task-dag-node { grid-template-columns: minmax(0, 1fr); }
+}

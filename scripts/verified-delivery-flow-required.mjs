@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { buildSync } from 'esbuild'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,7 +13,8 @@ const repoRoot = process.cwd()
 const require = createRequire(import.meta.url)
 const runId = new Date().toISOString().replace(/[:.]/g, '-')
 const tempRoot = mkdtempSync(path.join(tmpdir(), 'caogen-verified-delivery-'))
-const outDir = path.join(tempRoot, 'compiled')
+const compileRoot = path.join(tempRoot, 'compiled')
+const outDir = path.join(compileRoot, 'src')
 const rootDir = path.join(tempRoot, 'user-data')
 const workspaceRoot = path.join(tempRoot, 'workspace')
 const reportRoot = path.join(repoRoot, 'test-results', 'verified-delivery-flow')
@@ -230,20 +232,38 @@ function compileProductionSources() {
     'src/main/project-aggregate/project-aggregate-factory.ts',
     'src/main/studio-result/studio-result-service.ts',
     'src/main/ipc/workflow-ledger-handlers.ts',
-    '--outDir', outDir,
+    '--rootDir', repoRoot,
+    '--outDir', compileRoot,
     '--target', 'ES2022',
-    '--module', 'NodeNext',
-    '--moduleResolution', 'NodeNext',
+    '--lib', 'ES2023',
+    '--resolveJsonModule',
+    '--module', 'ESNext',
+    '--moduleResolution', 'bundler',
     '--types', 'node',
     '--skipLibCheck',
     '--esModuleInterop',
     '--strict'
   ], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
   if (result.status !== 0) {
+    if (process.env.CAOGEN_VERIFIED_DELIVERY_DEBUG === '1') {
+      process.stderr.write(result.stdout ?? '')
+      process.stderr.write(result.stderr ?? '')
+    }
     const error = new Error('verified-delivery production source compilation failed')
     Object.assign(error, { code: 'VERIFIED_DELIVERY_COMPILE_FAILED' })
     throw error
   }
+  // The desktop uses bundler resolution and import.meta.url. Check production
+  // sources under that contract first. Emit isolated CommonJS workers without
+  // bundling: every entry must see one shared copy of the workflow stores.
+  const entries = readdirSync(outDir, { recursive: true })
+    .filter(name => name.endsWith('.js')).map(name => path.join(outDir, name))
+  buildSync({
+    entryPoints: entries, platform: 'node', format: 'cjs', target: 'node22',
+    bundle: false, outbase: outDir, outdir: outDir, allowOverwrite: true,
+    define: { 'import.meta.url': '__verifiedDeliveryUrl' },
+    banner: { js: 'const __verifiedDeliveryUrl = require("node:url").pathToFileURL(__filename).href' }
+  })
 }
 
 function installElectronStub() {

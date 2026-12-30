@@ -57,7 +57,7 @@ export interface EffectTargetBuilderContext {
     toolInput: Record<string, unknown>,
     observationOptions: EffectTargetObservationOptions
   ): Promise<EffectTarget>
-  searchReplaceTarget(cwd: string, toolInput: Record<string, unknown>): Promise<EffectTarget>
+  searchReplaceTarget(cwd: string, toolInput: Record<string, unknown>, readDigest?: string): Promise<EffectTarget>
   exactFileEditTarget(cwd: string, toolInput: Record<string, unknown>): Promise<EffectTarget>
   gitCommitTarget(cwd: string, toolInput: Record<string, unknown>): Promise<EffectTarget>
   gitMergeTarget(cwd: string, toolInput: Record<string, unknown>): Promise<EffectTarget>
@@ -70,6 +70,7 @@ interface EffectTargetInput {
   toolInput: Record<string, unknown>
   cwd: string
   officeSourceCwd?: string
+  fileReadSha256?: string
 }
 
 interface BuiltEffectTarget {
@@ -104,13 +105,17 @@ async function buildFileEffectTarget(
 ): Promise<EffectTarget | undefined> {
   if (toolName === 'revise_office_artifact') return buildOfficeRevisionEffectTarget(input)
   if (isOfficeArtifactTool(toolName)) {
-    return buildOfficeArtifactEffectTarget(toolName, input.toolInput, input.cwd, input.officeSourceCwd)
+    const target = await buildOfficeArtifactEffectTarget(toolName, input.toolInput, input.cwd, input.officeSourceCwd)
+    if (input.fileReadSha256 && target.sourceSnapshots?.[0]?.sha256 !== 'sha256:' + input.fileReadSha256) {
+      throw new Error('CSV 来源与本轮读取的版本不符，请重新读取并核对。')
+    }
+    return target
   }
   if (toolName === 'write_file') {
     return context.fileWriteTarget(input.cwd, input.toolInput, observationOptions)
   }
   if (toolName === 'search_replace' && input.toolInput.dry_run !== true) {
-    return context.searchReplaceTarget(input.cwd, input.toolInput)
+    return context.searchReplaceTarget(input.cwd, input.toolInput, input.fileReadSha256)
   }
   if (toolName === 'workspace_discard_hunk') {
     return buildDiscardWorkspaceHunkEffectTarget(

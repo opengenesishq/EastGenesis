@@ -26,6 +26,7 @@ export type SupervisorSessionControlRequest =
 export type SupervisorSessionControlEffect =
   | 'cooperative_interrupt'
   | 'replay_dispatched'
+  | 'manual_input_ready'
   | 'retry_prepared'
   | 'lease_reassigned'
 
@@ -50,7 +51,7 @@ export interface SupervisorSessionControlRuntime {
   ): Promise<void> | void
   pause(binding: SupervisorSessionControlBinding): Promise<void>
   cancel(binding: SupervisorSessionControlBinding): Promise<void>
-  resume(binding: SupervisorSessionControlBinding): Promise<void>
+  resume(binding: SupervisorSessionControlBinding): Promise<void | 'manual_input_ready'>
   prepareRetry(binding: SupervisorSessionControlBinding): Promise<void>
   reassign(binding: SupervisorSessionControlBinding, newOwnerId: string): Promise<void> | void
   committed?(
@@ -99,7 +100,13 @@ export async function executeSupervisorSessionControl(
   assertCanonicalIdentity(supervisor, binding)
   assertControlPreconditions(supervisor, binding, request)
   await runtime.preflight?.(request, binding)
-  await ensureSupervisorRunBinding(binding.session.meta, binding.taskRun, { rootDir, store })
+  const canonical = await ensureSupervisorRunBinding(binding.session.meta, binding.taskRun, { rootDir, store })
+  if (request.action === 'resume' || request.action === 'retry') {
+    // Replaying a paused run can dispatch immediately. Check both limits
+    // before changing the run state or consuming a retry.
+    store.assertDispatchDeadline(canonical.workItem?.inheritedGoalContract?.budget)
+    store.assertDispatchDeadline(canonical.supervisorRun?.budget)
+  }
 
   let supervisorRun: SupervisorRunRecord
   let effect: SupervisorSessionControlEffect
@@ -115,7 +122,9 @@ export async function executeSupervisorSessionControl(
   } else if (request.action === 'resume') {
     supervisorRun = await store.resumeRun(supervisor.id, request.options)
     effect = 'replay_dispatched'
-    applyRuntime = () => runtime.resume(binding)
+    applyRuntime = async () => {
+      if (await runtime.resume(binding) === 'manual_input_ready') effect = 'manual_input_ready'
+    }
   } else if (request.action === 'retry') {
     supervisorRun = await store.authorizeRetry(supervisor.id, request.options)
     effect = 'retry_prepared'

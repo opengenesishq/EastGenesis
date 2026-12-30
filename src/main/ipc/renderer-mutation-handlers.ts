@@ -9,7 +9,7 @@ import {
 import { executePreparedDocumentAttachmentEffect, executePreparedImageAttachmentEffect } from '../attachmentEffect'
 import { writeTextFile } from '../fileOps'
 import { gitCommit } from '../git/git-helper'
-import { applyHunk } from '../gitDiff'
+import { applyHunk, currentHunk } from '../gitDiff'
 import {
   executeGitIndexEffectTarget,
   gitIndexEffectToolNameForIpcChannel,
@@ -18,6 +18,7 @@ import {
 } from '../git/git-index-effect'
 import { sessionManager } from '../sessionManager'
 import { projectTestCommitReadiness } from '../projectTestReviewGate'
+import { checkStudioResultFiles } from '../studio-result/studio-result-file-changes'
 import {
   executeInteractiveOperationEffect,
   type InteractiveOperationEffectOutcome
@@ -86,10 +87,15 @@ export async function executeInteractiveOperationEffectGitCommit(
     ...rendererOperationOwnership(context),
     cwd: context.cwd,
     toolName: 'git_commit',
-    toolInput: { message: safeMessage, projectTestRunId: review.runId },
-    execute: (effect) => {
+    toolInput: { message: safeMessage, ...(review.runId ? { projectTestRunId: review.runId } : {}) },
+    execute: async (effect) => {
       if (effect.target.kind !== 'git_commit') throw new Error('Git commit EffectTarget 类型不匹配')
-      return safeGitCommit(context.cwd, safeMessage)
+      const checked = await projectTestCommitReadiness(context.cwd, id)
+      if (!checked.ok) return checked
+      if (checked.runId !== review.runId || rendererOperationContext(id)?.cwd !== context.cwd) {
+        return { ok: false as const, error: '项目或测试记录已更换，请重新核对。' }
+      }
+      return safeGitCommit(context.cwd, safeMessage, effect.target, checked.runId)
     },
     isSuccess: (result) => result.ok,
     resultSummary: (result) => JSON.stringify(result)
@@ -99,17 +105,39 @@ export async function executeInteractiveOperationEffectGitCommit(
     : incompleteOperationResult(outcome)
 }
 
+const staleHunk = () => ({ ok: false as const, error: '差异已变化或预览已过期，未执行操作。请刷新后重新核对。' })
+
 export async function executeInteractiveOperationEffectDiscardHunk(
   id: string,
   filePath: unknown,
   hunkPatch: unknown,
   runOperation: OperationGateway,
-  rootDir?: string
+  rootDir?: string,
+  reviewDigest?: string
 ) {
   const context = rendererOperationContext(id)
   if (!context) return { ok: false, error: '会话不存在' }
   const safePath = typeof filePath === 'string' ? filePath : ''
   const safePatch = typeof hunkPatch === 'string' ? hunkPatch : ''
+  const valid = () => {
+    const latest = rendererOperationContext(id)
+    return latest?.cwd === context.cwd && latest.workspaceId === context.workspaceId &&
+      latest.goalId === context.goalId && latest.workItemId === context.workItemId &&
+      currentHunk(context.cwd, id, safePath, safePatch, reviewDigest)
+  }
+  if (!valid()) return staleHunk()
+  if (context.workspaceId && context.workItemId) {
+    // A fresh Git preview may already include a teammate's edit to a delivered
+    // file. Record that observation before the operation opens its own Run.
+    // Only existing source refs of this WorkItem are eligible for rechecking.
+    try {
+      await checkStudioResultFiles({ id, workspaceId: context.workspaceId,
+        goalId: context.goalId, workItemId: context.workItemId }, rootDir)
+    } catch {
+      return { ok: false as const, error: '无法核验当前任务的交付文件，未丢弃改动。请先检查交付文件和验收记录。' }
+    }
+    if (!valid()) return staleHunk()
+  }
   const outcome = await runOperation({
     kind: 'workspace_hunk_discard',
     rootDir,
@@ -121,6 +149,7 @@ export async function executeInteractiveOperationEffectDiscardHunk(
     toolInput: { filePath: safePath, hunkPatch: safePatch },
     execute: (effect) => {
       if (effect.target.kind !== 'file_content') throw new Error('discard hunk EffectTarget 类型不匹配')
+      if (!valid()) return staleHunk()
       return applyHunk(context.cwd, safePath, safePatch, { reverse: true })
     },
     isSuccess: (result) => result.ok,
@@ -141,6 +170,9 @@ export async function executeInteractiveOperationEffectGitIndex(
   const context = rendererOperationContext(id)
   if (!context) return { ok: false, error: '会话不存在' }
   const toolName = gitIndexEffectToolNameForIpcChannel(channel)
+  const valid = () => channel !== 'workspace:applyHunk' || (rendererOperationContext(id)?.cwd === context.cwd &&
+    currentHunk(context.cwd, id, toolInput.filePath, toolInput.hunkPatch, toolInput.reviewDigest))
+  if (!valid()) return staleHunk()
   const effectInput: GitIndexEffectInput = { toolName, cwd: context.cwd, toolInput }
   const outcome = await runOperation({
     kind: 'git_index_update',
@@ -153,6 +185,7 @@ export async function executeInteractiveOperationEffectGitIndex(
     toolInput,
     execute: (effect) => {
       if (effect.target.kind !== 'git_index_update') throw new Error('Git index EffectTarget 类型不匹配')
+      if (!valid()) return staleHunk()
       return executeGitIndexEffectTarget(effect.target, effectInput)
     },
     isSuccess: (result) => result.ok,
@@ -287,8 +320,8 @@ function rendererOperationOwnership(
   }
 }
 
-function safeGitCommit(cwd: string, message: string): GitCommitResult {
-  const result = gitCommit(cwd, message)
+function safeGitCommit(cwd: string, message: string, approved: Parameters<typeof gitCommit>[2], testedRunId?: string): GitCommitResult {
+  const result = gitCommit(cwd, message, approved, testedRunId)
   return result.ok ? { ok: true, sha: result.sha } : { ok: false, error: result.error }
 }
 

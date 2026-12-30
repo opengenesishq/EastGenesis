@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { RoutineInboxMarkInput, RoutineInboxQuery } from '../../shared/routine-inbox-types'
+import type { RoutineRunRecord } from '../../shared/types'
 import { desktopWindowRole } from '../desktop-window-registry'
 import { taskSessionForWindow } from '../task-window'
 import { sessionManager } from '../sessionManager'
@@ -13,6 +14,22 @@ function ownerFor(event: IpcMainInvokeEvent) {
   const scope = role === 'task' ? taskSessionForWindow(win) : undefined
   if (role === 'task' && !scope) throw new Error('独立任务窗口身份不可用。')
   return { win, scope, owner: event.sender.id }
+}
+export function routineReviewGuard(event: IpcMainInvokeEvent, snapshotId?: string): (run: RoutineRunRecord) => void {
+  const before = ownerFor(event)
+  return run => {
+    const current = ownerFor(event)
+    if (current.win !== before.win || current.owner !== before.owner || current.scope !== before.scope ||
+      current.scope && (run.sessionId !== current.scope || run.heartbeat && run.heartbeat.target.sessionId !== current.scope)) {
+      throw new Error('请从工作台或原任务窗口验收本次执行。')
+    }
+    if (snapshotId !== undefined) {
+      getRoutineInboxService(app.getPath('userData')).assertReviewSource(current.owner, snapshotId, run, current.scope)
+    }
+  }
+}
+export function notifyRoutineInboxChanged(): void {
+  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && ['main','task'].includes(desktopWindowRole(win) ?? '')) win.webContents.send('routine-inbox:changed')
 }
 export function registerRoutineInboxIpc(): void {
   const owners = new Set<number>(), service = () => getRoutineInboxService(app.getPath('userData'))
@@ -37,6 +54,6 @@ export function registerRoutineInboxIpc(): void {
   ipcMain.handle('routine-inbox:resolve', (event, snapshotId: string, runId: string) => invoke(event, (owner, scope) => service().resolve(owner, snapshotId, runId, scope)))
   ipcMain.handle('routine-inbox:mark', (event, input: RoutineInboxMarkInput) => invoke(event, (owner, scope) => {
     service().mark(owner, input, scope)
-    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && ['main','task'].includes(desktopWindowRole(win) ?? '')) win.webContents.send('routine-inbox:changed')
+    notifyRoutineInboxChanged()
   }))
 }

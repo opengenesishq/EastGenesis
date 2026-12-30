@@ -1,11 +1,13 @@
 import { monthKeyFor } from '../../shared/budget'
+import { heldOrSettledUsd, monthlyRequestUsage, unknownCharge } from './monthly-request-usage'
 import { ModelRouteError } from '../model/model-route-error'
 import type { BudgetSession, RequestBudgetDocument, RequestBudgetReservation, RequestBudgetScope, RequestBudgetSnapshot } from './request-budget-types'
 
 export function requestBudgetSnapshot(document: RequestBudgetDocument, scope: RequestBudgetScope, now = Date.now()): RequestBudgetSnapshot {
-  let monthlySpentUsd = scope.monthlyTextSpentUsd
+  const monthly = scope.monthlyObservations && monthlyRequestUsage(document, scope.monthlyObservations, now)
+  let monthlySpentUsd = monthly?.accountedUsd ?? scope.monthlyTextSpentUsd
   let sessionSpentUsd = scope.sessionTextCostUsd
-  let monthlyUnknown = false
+  let monthlyUnknown = Boolean(monthly?.unknownCount)
   let sessionUnknown = false
   let actualTextCostUsd: number | undefined
   const aggregates = (scope.aggregateBudgets ?? []).map((budget) => ({ ...budget, spent: budget.textSpentUsd, pending: 0, unknown: false,
@@ -22,13 +24,18 @@ export function requestBudgetSnapshot(document: RequestBudgetDocument, scope: Re
     // Retain only that unreflected delta, so a later projection is not charged twice.
     const unreflected = Math.max(0, session.baselineTextUsd + settledText - observed)
     const pendingText = entries.filter((entry) => entry.kind === 'model' && entry.status !== 'settled')
-    const unpricedText = entries.filter((entry) => entry.kind === 'model' && entry.status === 'settled' &&
-      entry.actualUsd === undefined && entry.estimatedUsd === undefined)
+    const unpricedText = entries.filter((entry) => entry.kind === 'model' && entry.status === 'settled' && entry.actualUsd === undefined)
     const media = entries.filter((entry) => entry.kind === 'media')
-    const monthlyMedia = media.filter((entry) => entry.status !== 'settled' || monthKeyFor(entry.createdAt) === month)
-    const unknown = [...pendingText, ...monthlyMedia, ...unpricedText].some(unknownCharge)
-    monthlySpentUsd += unreflected + sumCharges(pendingText) + sumCharges(monthlyMedia)
-    monthlyUnknown ||= unknown
+    if (!monthly) {
+      // Old callers supply only a lump sum. Limit the unprojected delta to
+      // charges that can fall in this month. Never age out a missing receipt.
+      const monthlyMedia = media.filter(entry => entry.status !== 'settled' || unknownCharge(entry) || monthKeyFor(entry.createdAt) === month)
+      const dated = entries.filter(entry => entry.kind === 'model' && entry.status === 'settled' &&
+        (unknownCharge(entry) || monthKeyFor(entry.createdAt) === month))
+      const cap = sumCharges(dated) + (monthKeyFor(session.createdAt) === month ? session.baselineTextUsd : 0)
+      monthlySpentUsd += Math.min(unreflected, cap) + sumCharges(pendingText) + sumCharges(monthlyMedia)
+      monthlyUnknown ||= [...pendingText, ...monthlyMedia, ...unpricedText].some(unknownCharge)
+    }
     for (const aggregate of aggregates) {
       if (!session.aggregateBudgetIds?.includes(aggregate.id) && !(own && scope.aggregateBudgetIds?.includes(aggregate.id)) &&
           !session.sessionIds.some((id) => aggregate.sessionIds.includes(id))) continue
@@ -44,8 +51,7 @@ export function requestBudgetSnapshot(document: RequestBudgetDocument, scope: Re
       const recordedDelta = Math.max(0, recordedText - projected)
       aggregate.recorded += recordedDelta + media.filter(entry => entry.status === 'settled').reduce((sum, entry) => sum + (entry.actualUsd ?? 0), 0)
       const reserved = entries.filter(entry => entry.status === 'reserved')
-      const uncertain = entries.filter(entry => entry.status === 'unknown' ||
-        (entry.status === 'settled' && entry.actualUsd === undefined) || unknownCharge(entry))
+      const uncertain = entries.filter(unknownCharge)
       aggregate.reservedUsd += sumCharges(reserved)
       aggregate.reservedCount += reserved.length
       aggregate.unpricedReservedCount += reserved.filter(entry => entry.actualUsd === undefined && entry.estimatedUsd === undefined).length
@@ -63,7 +69,7 @@ export function requestBudgetSnapshot(document: RequestBudgetDocument, scope: Re
     }
     if (own) {
       const completed = entries.filter((entry) => entry.kind === 'model' && entry.status === 'settled')
-      actualTextCostUsd = completed.every((entry) => entry.actualUsd !== undefined)
+      actualTextCostUsd = !unpricedText.length && !pendingText.some(unknownCharge)
         ? Math.max(observed, session.baselineTextUsd + completed.reduce((sum, entry) => sum + (entry.actualUsd ?? 0), 0)) : undefined
       sessionSpentUsd = observed + unreflected + sumCharges(pendingText) + sumCharges(media)
       sessionUnknown = [...pendingText, ...media, ...unpricedText].some(unknownCharge)
@@ -93,7 +99,11 @@ export function assertRequestBudget(snapshot: RequestBudgetSnapshot, estimatedUs
   for (const remaining of [snapshot.sessionRemainingUsd, snapshot.monthlyRemainingUsd, ...(snapshot.aggregateRemainingUsd ?? [])]) {
     if (remaining === undefined) continue
     if (remaining <= 0) throw new ModelRouteError('ROUTING_BUDGET_EXHAUSTED', '任务、目标或月度预算已耗尽，或存在费用待对账的请求。')
-    if (estimatedUsd === undefined || estimatedUsd > remaining) {
+    // Adding independent decimal holds can leave e.g. 0.29999999999999993
+    // for a 0.30 request. Allow only floating-point roundoff, never a cent
+    // or a whole billing unit. The exhausted check above remains strict.
+    const roundoff = Math.min(1e-12, 4 * Number.EPSILON * remaining)
+    if (estimatedUsd === undefined || estimatedUsd - remaining > roundoff) {
       throw new ModelRouteError('ROUTING_BUDGET_UNAFFORDABLE', '请求未定价或超过任务、目标或月度剩余预算，未发送请求。')
     }
   }
@@ -109,12 +119,8 @@ function observedTextCost(session: BudgetSession, scope: RequestBudgetScope, own
   return Math.max(session.observedTextUsd, own ? scope.sessionTextCostUsd : 0, ...costs)
 }
 
-function unknownCharge(entry: RequestBudgetReservation): boolean {
-  return entry.status === 'unknown' || (entry.actualUsd === undefined && entry.estimatedUsd === undefined)
-}
-
 function sumCharges(entries: RequestBudgetReservation[]): number {
-  return entries.reduce((sum, entry) => sum + (entry.actualUsd ?? entry.estimatedUsd ?? 0), 0)
+  return entries.reduce((sum, entry) => sum + heldOrSettledUsd(entry), 0)
 }
 
 function remaining(limit: number | undefined, spent: number, unknown: boolean): number | undefined {

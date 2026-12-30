@@ -12,6 +12,11 @@ const checks = [
   { name: 'typecheck', command: 'npm', args: ['run', 'typecheck'] },
   { name: 'build', command: 'npm', args: ['run', 'build'] }
 ]
+// Windows npm.cmd is a shell shim, not a native executable. Use npm's own
+// entry point when launched via npm and its bundled path for direct node runs.
+const npmCli = process.platform === 'win32'
+  ? process.env.npm_execpath || path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
+  : undefined
 
 const report = {
   schemaVersion: 1,
@@ -24,8 +29,9 @@ const report = {
 for (const check of checks) {
   const startedAt = Date.now()
   try {
-    const output = execFileSync(check.command, check.args, {
+    const output = execFileSync(npmCli ? process.execPath : check.command, npmCli ? [npmCli, ...check.args] : check.args, {
       cwd: repoRoot,
+      windowsHide: true,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe']
     })

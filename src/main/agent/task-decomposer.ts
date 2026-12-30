@@ -8,6 +8,7 @@ import type {
   TaskDecomposeResult
 } from '../../shared/types'
 import { validateTaskDag } from './dag-scheduler'
+import { isModelRouteError } from '../model/model-route-error'
 
 const COMPLEXITY_SIGNALS = [
   /完整|全流程|端到端|跨模块|多模块|多个文件|三.*文件|3\s*个文件/i,
@@ -272,6 +273,7 @@ export async function decomposeTask(
 }
 
 function isRoutingBoundaryFailure(error: unknown): boolean {
+  if (isModelRouteError(error)) return true
   if (!(error instanceof Error)) return false
   return error.name === 'FrozenRoutingPolicyError' || /^DAG\b/i.test(error.message)
     || /canonical Run|冻结模型|冻结 Provider|routing target|DAG protocol|local_only/i.test(error.message)

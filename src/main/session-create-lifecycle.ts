@@ -12,7 +12,7 @@ import { getSettings } from './settings'
 import { listHistory } from './history'
 import { parseSessionConversationSource } from './session-conversation-source'
 import { getProvider, listProviders, providerIsReady, resolveProviderEngine } from './providers'
-import { isUnroutedLocalPlan } from './session-local-plan'
+import { assertLocalPlanResumeRequest, isUnroutedLocalPlan } from './session-local-plan'
 import { executeManagedWorktreeCreateEffect } from './ipc/worktree-operation-handlers'
 import { openProjectWorkspaceStore, type ProjectWorkspaceStore } from './project-workspace/store'
 import { executeInteractiveOperationEffect } from './task/operation-effect-gateway'
@@ -60,13 +60,15 @@ export interface SessionWorktreePlacement {
 
 export function prepareSessionCreationDraft(
   input: CreateSessionOptions,
-  parentMeta?: SessionMeta
+  parentMeta?: SessionMeta,
+  requireLocalPlan = false
 ): SessionCreationDraft {
   const historySource = sessionConversationHistory(input)
   const resumeHistory = historySource?.mode === 'resume' && historySource.history
     ? restoreWorkspaceHandoff(historySource.history as unknown as SessionMeta) as unknown as HistoryEntry
     : historySource?.history
   const forking = historySource?.mode === 'fork'
+  if (resumeHistory?.desktopAssistMode && forking) throw new Error('桌面协作记录不可分叉，请重新选择窗口。')
   const savedSideChat = resumeHistory && /^[a-f0-9-]{36}$/.test(resumeHistory.id)
     ? getSideChatRecord(app.getPath('userData'), resumeHistory.id)
     : undefined
@@ -107,9 +109,14 @@ export function prepareSessionCreationDraft(
   opts.businessLineId = sessionBusinessLine({ opts, history: resumeHistory, parent: parentMeta, settings, resuming: historySource?.mode === 'resume' })
   const requestedProviderId = forking ? initialProviderId(opts, settings) : resumeHistory?.providerId ?? initialProviderId(opts, settings)
   const taskStrategy = sessionTaskStrategy(opts, resumeHistory, parentMeta, settings, forking)
-  const localPlanOnly = !historySource && !parentMeta && input.taskStrategy === 'plan' &&
+  const resumeLocalPlan = historySource?.mode === 'resume' && resumeHistory?.providerId === ''
+  if (resumeLocalPlan) assertLocalPlanResumeRequest(resumeHistory, input, parentMeta)
+  const localPlanOnly = resumeLocalPlan || (!historySource && !parentMeta && input.taskStrategy === 'plan' &&
     isUnroutedLocalPlan({ ...opts, taskStrategy, routingScope, model: selectedModel, providerId: requestedProviderId }) &&
-    !listProviders().some(providerIsReady)
+    (requireLocalPlan || (!listProviders().some(providerIsReady) && !listProviders().some(item => item.credentialSelectable))))
+  if (requireLocalPlan && (!localPlanOnly || historySource || input.personalWorkspaceId !== input.workspaceId)) {
+    throw new Error('本地规划必须创建独立、未绑定模型的个人计划。')
+  }
   const initialRoute = !localPlanOnly && (!resumeHistory || forking) ? resolveCreationModelRoute({
     opts: { ...opts, routingScope }, settings, driveMode, model: selectedModel, providerId: requestedProviderId
   }) : undefined
@@ -144,23 +151,18 @@ export function prepareSessionCreationDraft(
   if (resumeHistory?.taskExecutionAuthorityRequired || parentMeta?.taskExecutionAuthorityRequired) {
     baseMeta.taskExecutionAuthorityRequired = true
   }
-  // A model-change receipt belongs to the original task. Reopening that
-  // conversation must keep its identity, including an unfinished switch.
-  if (historySource?.mode === 'resume' && resumeHistory && (historySideChat || resumeHistory.workspaceHandoff || resumeHistory.workspaceHandoffPending || resumeWorktreeRecord || resumeHistory.modelChange || resumeHistory.routingControl || resumeHistory.executorEngine || resumeHistory.executionEnvironment)) {
+  // Plans, context packs and model changes all belong to the original task.
+  // Legacy histories can predate every optional field, including the host
+  // environment. Only a fork receives a new identity for this conversation.
+  if (historySource?.mode === 'resume' && resumeHistory) {
     baseMeta.id = resumeHistory.id
     baseMeta.createdAt = resumeHistory.createdAt
-  }
-  if (historySource?.mode === 'resume' && resumeHistory?.routingControl) {
-    baseMeta.routingControl = normalizeSessionRoutingControl(resumeHistory.routingControl, baseMeta)
-  }
-  if (historySource?.mode === 'resume' && resumeHistory?.modelChange) {
-    // A new Session identity can replay conversation history, but cannot claim
-    // the old Session's explicit routing decision or unfinished commit.
-    if (baseMeta.id === resumeHistory.id) {
+    if (resumeHistory.routingControl) {
+      baseMeta.routingControl = normalizeSessionRoutingControl(resumeHistory.routingControl, baseMeta)
+    }
+    if (resumeHistory.modelChange) {
       baseMeta.modelChange = structuredClone(resumeHistory.modelChange)
       assertSessionModelChange({ ...baseMeta, sdkSessionId: resumeHistory.sdkSessionId })
-    } else if (resumeHistory.modelChange.state === 'prepared') {
-      throw new Error('原任务的模型切换尚未完成，请从恢复中心打开原任务并完成切换。')
     }
   }
   baseMeta.modelRoutingDecision = initialRoute?.decision ?? (historySource?.mode === 'resume' ? resumeHistory?.modelRoutingDecision : undefined)
@@ -214,6 +216,7 @@ function createSessionDraftMeta(input: SessionDraftMetaInput): SessionMeta {
     taskStrategy: input.taskStrategy,
     permissionMode: derivedPermissionMode,
     title: opts.title ?? resumeHistory?.title,
+    desktopAssistMode: resumeHistory?.desktopAssistMode ?? opts.desktopAssistMode,
     sideChat: opts.sideChat
   })
   return {
@@ -773,8 +776,17 @@ function sessionConversationHistory(
   const source = parseSessionConversationSource(opts)
   if (!source) return undefined
   const { mode, sdkSessionId } = source
-  const history = listHistory().find((entry) => entry.sdkSessionId === sdkSessionId)
+  const entries = listHistory()
+  const matches = entries.filter((entry) => entry.sdkSessionId === sdkSessionId)
+  const history = matches[0]
   if (!history) throw new Error(`未找到 sdkSessionId 对应的历史会话:${sdkSessionId}`)
+  if (matches.length !== 1 || entries.some((entry) => entry !== history && entry.id === history.id)) {
+    throw new Error('历史会话身份有冲突，请在恢复中心核对原任务记录。')
+  }
+  if (typeof history.id !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(history.id) ||
+      !Number.isFinite(history.createdAt)) {
+    throw new Error('历史会话身份或创建时间无效，请在恢复中心核对原任务记录。')
+  }
   return { history: reconcileTaskExecutionAuthorityMarker(history, app.getPath('userData')), mode }
 }
 
@@ -811,7 +823,12 @@ function explicitSessionProvider(providerIdInput: string, model: string) {
   if (!providerId) throw new Error('请选择可用 Provider')
   const provider = getProvider(providerId)
   if (!provider) throw new Error(`Provider 不存在:${providerId}`)
-  if (!providerIsReady(provider)) throw new Error(`请先在设置里完成 ${provider.name} 的鉴权配置`)
+  if (!providerIsReady(provider)) {
+    // Authorized accounts can work without an API key. Keep configuration
+    // readiness backward compatible and use the current account projection.
+    const view = listProviders().find(item => item.id === provider.id)
+    if (!view?.credentialSelectable) throw new Error(view?.credentialRouteReason ?? `请先在设置里完成 ${provider.name} 的鉴权配置`)
+  }
   return provider
 }
 

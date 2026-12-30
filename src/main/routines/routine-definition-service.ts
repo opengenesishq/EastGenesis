@@ -1,8 +1,8 @@
 import type { CreateRoutineInput, UpdateRoutineInput, Routine } from '../routineStore'
-import { listRoutines, createRoutine, updateRoutine } from '../routineStore'
+import { listRoutines, createRoutine, updateRoutineFromCurrent } from '../routineStore'
 import { sessionManager } from '../sessionManager'
 import { calculateRoutineSchedule, isRRuleSchedule, normalizeRoutineStartAt, type RoutineScheduleDefinition } from '../../shared/routine-schedule'
-import { assertRoutineSessionTarget, captureRoutineSessionTarget } from './routine-heartbeat-target'
+import { assertRoutineSessionTarget, captureRoutineSessionTarget, sameRoutineSessionTarget } from './routine-heartbeat-target'
 import { normalizeRoutineGoalContinuation } from '../../shared/routine-heartbeat-types'
 
 function binding(input: CreateRoutineInput | UpdateRoutineInput, previous?: Routine): Partial<Routine> {
@@ -60,10 +60,23 @@ export async function updateRoutineDefinition(root: string, id: string, patch: U
   const timeZone = patch.timeZone === undefined ? previous.timeZone : patch.timeZone
   const startAt = patch.startAt === undefined ? previous.startAt : patch.startAt
   const scheduleChanged = schedule !== previous.schedule || timeZone !== previous.timeZone || startAt !== previous.startAt || (patch.enabled === true && !previous.enabled)
-  return updateRoutine(root, id, { ...definition, ...targetBinding, goalContinuation,
-    ...(goalContinuation && patch.enabled === true && !previous.enabled && progress
-      ? { goalContinuationState: { ...progress, repeatedResults: 0, resultDigest: undefined, exitedAt: undefined, status: 'active', reason: undefined } } : {}),
-    ...(scheduleChanged ? { nextRunAt: nextRun({ schedule, timeZone, startAt }) } : {}), ...(patch.enabled === true ? { lastError: null } : {}) })
+  return updateRoutineFromCurrent(root,id,current => {
+    const live = current.goalContinuationState
+    if ((goalContinuation || current.goalContinuation) &&
+        (((previous.executionTarget || current.executionTarget) && !sameRoutineSessionTarget(previous.executionTarget,current.executionTarget)) ||
+         current.goalContinuation?.maxTurns !== previous.goalContinuation?.maxTurns ||
+         current.enabled !== previous.enabled || current.createdAt !== previous.createdAt ||
+         live?.generation !== progress?.generation)) throw new Error('持续推进状态已改变，请刷新后再修改。')
+    if (goalContinuation && patch.enabled === true && (live?.turns ?? 0) >= goalContinuation.maxTurns) {
+      throw new Error('已达到总轮数上限，请先提高轮数上限再恢复。')
+    }
+    return { ...definition, ...targetBinding, goalContinuation,
+      ...(goalContinuation && patch.enabled === true && !current.enabled && live
+        ? { goalContinuationState:{...live, repeatedResults:0, resultDigest:undefined, exitedAt:undefined, status:'active', reason:undefined} }
+        : goalContinuation && patch.enabled === false && current.enabled && live && live.status !== 'exited'
+          ? { goalContinuationState:{...live, status:'paused', reason:'用户已暂停当前任务。'} } : {}),
+      ...(scheduleChanged ? { nextRunAt:nextRun({schedule,timeZone,startAt}) } : {}), ...(patch.enabled === true ? { lastError:null } : {}) }
+  })
 }
 
 async function assertSingleGoalContinuation(root: string, sessionId: string, ownId?: string): Promise<void> {

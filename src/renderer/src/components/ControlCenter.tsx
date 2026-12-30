@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react'
+import type { MonthReadout } from '../../../shared/budget'
+import { DisclosureSummary } from './DisclosureSummary'
+import { EGButton, EGCheck, EGInput, EGSelect } from '../design-system'
 import {
   DRIVE_MODE_OPTIONS,
   modelOptionsForProvider,
@@ -47,6 +51,36 @@ interface Props {
 
 type Translate = (key: string, params?: TParams) => string
 
+function monthIssue(result: MonthReadout | undefined, t: Translate): string {
+  if (!result) return ''
+  if (result.state !== 'ready') return t(result.state === 'checking' ? 'controlCenterLedgerReading' : 'controlCenterLedgerUnavailable')
+  return result.unknownCount ? t('controlCenterLedgerPending', { count: result.unknownCount }) : ''
+}
+
+function useMonthReadout(loading: boolean, sessions: SessionMeta[], history: HistoryEntry[]): MonthReadout {
+  const [result, setResult] = useState<MonthReadout>({ state: 'checking' })
+  const changes = JSON.stringify([sessions.map(s => [s.id, s.status, s.costUsd]), history.map(h => [h.id, h.costUsd, h.updatedAt])])
+  useEffect(() => {
+    let serial = 0
+    let timer: ReturnType<typeof setTimeout>
+    function refresh() {
+      const seq = ++serial
+      const now = new Date()
+      const boundary = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime()
+      clearTimeout(timer)
+      timer = setTimeout(refresh, Math.min(2_000_000_000, boundary - now.getTime() + 50))
+      Promise.resolve().then(() => window.agentDesk.getMonthlyCharges()).then(
+        data => { if (seq === serial) setResult(data) },
+        () => { if (seq === serial) setResult({ state: 'unavailable' }) }
+      )
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => { ++serial; clearTimeout(timer); window.removeEventListener('focus', refresh) }
+  }, [changes, loading])
+  return result
+}
+
 const DRIVE_OPTION_LABEL_KEYS: Record<CaoGenDriveMode, string> = {
   spark: 'controlCenterDriveSpark',
   core: 'controlCenterDriveCore',
@@ -90,7 +124,9 @@ export default function ControlCenter({
   onEditProvider
 }: Props): React.JSX.Element {
   const t: Translate = (key, params) => translate(settings.language, key, params)
+  const rawMonth = useMonthReadout(loading, activeSessions, history)
   const view = buildControlCenterView({
+    monthReadout: rawMonth,
     settings,
     providers,
     history,
@@ -101,6 +137,8 @@ export default function ControlCenter({
     mcpProbeResults
   })
   const mcpItems = pluginRegistry?.items.filter((item) => item.kind === 'mcp') ?? []
+  const month = view.budget.report.monthReadout
+  const issue = monthIssue(month, t)
   const budgetExceeded = view.budget.report.monthlyExceeded || view.budget.report.activeSessions.some((session) => session.overBudget)
 
   const setBudget = (key: 'budgetUsdPerSession' | 'budgetUsdPerMonth', value: string): void => {
@@ -116,16 +154,16 @@ export default function ControlCenter({
           <p className="settings-hint">{t('controlCenterSubtitle')}</p>
         </div>
         <div className="control-center-actions">
-          <button className="btn btn-ghost btn-sm" disabled={loading} onClick={onRefresh}>
+          <EGButton type="button" variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={loading} onClick={onRefresh}>
             {loading ? t('controlCenterRefreshing') : t('controlCenterRefresh')}
-          </button>
-          <button
+          </EGButton>
+          <EGButton type="button" variant="ghost" size="sm"
             className="btn btn-ghost btn-sm"
             disabled={mcpProbing || mcpItems.length === 0}
             onClick={() => onProbeMcp(mcpItems)}
           >
             {mcpProbing ? t('controlCenterProbingMcp') : t('controlCenterProbeMcp')}
-          </button>
+          </EGButton>
         </div>
       </div>
 
@@ -145,7 +183,7 @@ export default function ControlCenter({
         <div className="control-form-grid">
           <label className="field-label">
             {t('controlCenterDrive')}
-            <select
+            <EGSelect native
               className="select select-block"
               value={settings.driveMode}
               onChange={(event) => onSettingsPatch({ driveMode: event.target.value as CaoGenDriveMode })}
@@ -155,11 +193,11 @@ export default function ControlCenter({
                   {t(DRIVE_OPTION_LABEL_KEYS[option.value])}
                 </option>
               ))}
-            </select>
+            </EGSelect>
           </label>
           <label className="field-label">
             {t('controlCenterProviderPreference')}
-            <select
+            <EGSelect native
               className="select select-block"
               value={settings.defaultProviderId}
               onChange={(event) => {
@@ -173,11 +211,11 @@ export default function ControlCenter({
                   {provider.name}
                 </option>
               ))}
-            </select>
+            </EGSelect>
           </label>
           <label className="field-label">
             {t('controlCenterModelPreference')}
-            <select
+            <EGSelect native
               className="select select-block"
               value={settings.defaultModel}
               onChange={(event) => onSettingsPatch({ defaultModel: event.target.value })}
@@ -193,11 +231,11 @@ export default function ControlCenter({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </EGSelect>
           </label>
           <label className="field-label">
             {t('controlCenterSchedulingStrategy')}
-            <select
+            <EGSelect native
               className="select select-block"
               value={settings.schedulerStrategy}
               onChange={(event) => onSettingsPatch({ schedulerStrategy: event.target.value as SchedulerStrategy })}
@@ -207,21 +245,21 @@ export default function ControlCenter({
                   {t(STRATEGY_OPTION_LABEL_KEYS[option.value])}
                 </option>
               ))}
-            </select>
+            </EGSelect>
           </label>
         </div>
         <div className="control-switch-row">
           <label className="settings-check">
-            <input
-              type="checkbox"
+            <EGCheck
+              bare
               checked={settings.smartModelRoutingEnabled}
               onChange={(event) => onSettingsPatch({ smartModelRoutingEnabled: event.target.checked })}
             />
             {t('controlCenterSmartRouting')}
           </label>
           <label className="settings-check">
-            <input
-              type="checkbox"
+            <EGCheck
+              bare
               checked={settings.modelCrossValidationAutoRunEnabled}
               disabled={!settings.smartModelRoutingEnabled}
               onChange={(event) => onSettingsPatch({ modelCrossValidationAutoRunEnabled: event.target.checked })}
@@ -229,8 +267,8 @@ export default function ControlCenter({
             {t('controlCenterAutomaticReview')}
           </label>
           <label className="settings-check">
-            <input
-              type="checkbox"
+            <EGCheck
+              bare
               checked={settings.failoverEnabled}
               onChange={(event) => onSettingsPatch({ failoverEnabled: event.target.checked })}
             />
@@ -260,17 +298,17 @@ export default function ControlCenter({
           <h3 className="settings-h3">{t('controlCenterBudget')}</h3>
           <StatusPill
             status={view.budget.status}
-            label={budgetExceeded
+            label={issue || (budgetExceeded
               ? t('controlCenterBudgetOver')
               : view.budget.status === 'unknown'
                 ? t('controlCenterUnlimited')
-                : t('controlCenterBudgetConfigured')}
+                : t('controlCenterBudgetConfigured'))}
           />
         </div>
         <div className="control-form-grid">
           <label className="field-label">
             {t('controlCenterSessionBudgetLimit')}
-            <input
+            <EGInput bare
               className="input input-block"
               type="number"
               min="0"
@@ -282,7 +320,7 @@ export default function ControlCenter({
           </label>
           <label className="field-label">
             {t('controlCenterMonthlyBudgetLimit')}
-            <input
+            <EGInput bare
               className="input input-block"
               type="number"
               min="0"
@@ -293,30 +331,26 @@ export default function ControlCenter({
             />
           </label>
         </div>
-        <div className="control-budget-stats">
+        {month?.state === 'ready' && <div className="control-budget-stats">
           <span>
             {t('controlCenterSpentThisMonth', {
               amount: formatCost(view.budget.report.monthlySpentUsd)
             })}
           </span>
           <span>
-            {view.budget.report.monthlyRemainingUsd === undefined
+            {issue || (view.budget.report.monthlyRemainingUsd === undefined
               ? t('controlCenterRemaining', { amount: t('controlCenterUnlimited') })
               : t('controlCenterRemaining', {
                   amount: formatCost(view.budget.report.monthlyRemainingUsd)
-                })}
+                }))}
           </span>
-          <span>
-            {t('controlCenterActiveSessionsCost', {
-              amount: formatCost(view.budget.report.activeCostUsd)
-            })}
-          </span>
-          <span>
-            {t('controlCenterHistoricalSessionsCost', {
-              amount: formatCost(view.budget.report.historicalCostUsd)
-            })}
-          </span>
-        </div>
+          <span>{t('controlCenterLedgerText', { amount: formatCost(month.textUsd) })}</span>
+          <span>{t('controlCenterLedgerMedia', { amount: formatCost(month.mediaUsd) })}</span>
+          <span>{t('controlCenterLedgerHeld', { amount: formatCost(month.heldUsd) })}</span>
+        </div>}
+        {month?.state === 'ready' && <p className="settings-hint">
+          {t('controlCenterLedgerScope')} {month.legacyUsd > 0 && t('controlCenterLedgerLegacy', { amount: formatCost(month.legacyUsd) })}
+        </p>}
         {view.budget.report.monthlyRatio !== undefined && (
           <div
             className={`control-budget-progress ${view.budget.report.monthlyExceeded ? 'is-over' : ''}`}
@@ -331,9 +365,9 @@ export default function ControlCenter({
       <section className="control-section">
         <div className="settings-section-head">
           <h3 className="settings-h3">{t('controlCenterProvidersAndKeys')}</h3>
-          <button className="btn btn-ghost btn-sm" onClick={onAddProvider}>
+          <EGButton type="button" variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={onAddProvider}>
             {t('controlCenterAddProvider')}
-          </button>
+          </EGButton>
         </div>
         <div className="control-provider-stats">
           <span>
@@ -372,9 +406,9 @@ export default function ControlCenter({
                   <div className="control-row-detail">{provider.detail}</div>
                   {provider.recentFailures.length > 0 && (
                     <details className="control-provider-failures">
-                      <summary>
+                      <DisclosureSummary>
                         {t('controlCenterRecentFailures', { count: provider.recentFailures.length })}
-                      </summary>
+                      </DisclosureSummary>
                       <div className="control-provider-failure-list">
                         {provider.recentFailures.map((failure, index) => (
                           <div key={`${failure.at}:${failure.label}:${index}`} className="control-provider-failure-row">
@@ -394,9 +428,9 @@ export default function ControlCenter({
                 </div>
                 <div className="provider-row-actions">
                   {rawProvider && (
-                    <button className="btn btn-ghost btn-sm" onClick={() => onEditProvider(rawProvider)}>
+                    <EGButton type="button" variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={() => onEditProvider(rawProvider)}>
                       {t('controlCenterEdit')}
-                    </button>
+                    </EGButton>
                   )}
                 </div>
               </div>
@@ -472,6 +506,8 @@ function ControlSummaryGrid({
 }): React.JSX.Element {
   const routingStatus = settings.smartModelRoutingEnabled ? view.route.providerStatus : 'disabled'
   const remaining = view.budget.report.monthlyRemainingUsd
+  const month = view.budget.report.monthReadout
+  const issue = monthIssue(month, t)
   return (
     <div className="control-summary-grid">
       <SummaryCard
@@ -492,8 +528,8 @@ function ControlSummaryGrid({
         title={t('controlCenterSummaryBudget')}
         status={view.budget.status}
         statusText={statusLabel(view.budget.status, t)}
-        value={`${formatCost(view.budget.report.monthlySpentUsd)} / ${view.budget.report.monthlyLimitUsd > 0 ? formatCost(view.budget.report.monthlyLimitUsd) : '∞'}`}
-        detail={`${view.budget.report.monthKey} · ${remaining === undefined
+        value={month?.state !== 'ready' ? '—' : `${formatCost(view.budget.report.monthlySpentUsd)} / ${view.budget.report.monthlyLimitUsd > 0 ? formatCost(view.budget.report.monthlyLimitUsd) : '∞'}`}
+        detail={issue || `${view.budget.report.monthKey} · ${remaining === undefined
           ? t('controlCenterUnlimited')
           : t('controlCenterRemaining', { amount: formatCost(remaining) })}`}
       />
@@ -526,22 +562,16 @@ function BudgetReportLists({
           {report.providers.map((provider) => (
             <div key={provider.providerId} className="control-budget-row">
               <span>
-                <strong>{provider.providerName}</strong>
-                <small>
-                  {t('controlCenterSessionCount', { count: provider.sessionCount })} ·{' '}
-                  {t('controlCenterActiveCount', { count: provider.activeSessions })}
-                  {provider.currentSessionLimitUsd
-                    ? ` · ${t('controlCenterSessionCap', {
-                        amount: formatCost(provider.currentSessionLimitUsd)
-                      })}`
-                    : ''}
-                </small>
+                <strong>{provider.providerName || t('controlCenterLedgerOther')}</strong>
+                {provider.currentSessionLimitUsd && <small>
+                  {t('controlCenterSessionCap', { amount: formatCost(provider.currentSessionLimitUsd) })}
+                </small>}
               </span>
               <strong>{formatCost(provider.spentUsd)}</strong>
             </div>
           ))}
           {report.providers.length === 0 && (
-            <div className="provider-empty">{t('controlCenterNoMonthlyCost')}</div>
+            <div className="provider-empty">{monthIssue(report.monthReadout, t) || t('controlCenterNoMonthlyCost')}</div>
           )}
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { EGButton, EGSelect } from '../../design-system'
 import { useCallback, useEffect, useState } from 'react'
 import type {
   ProviderAuthorizationAccountView,
@@ -127,7 +128,9 @@ export default function ProviderAuthorizationPanel({ provider }: { provider: Pro
   }
 
   const revoke = async (): Promise<void> => {
-    if (!window.confirm(t('providerAuthorizationRevokeConfirm'))) return
+    const account = accounts.find(item => item.id === authorization?.accountId)
+    const name = account?.label ? `${provider.name} · ${account.label}` : provider.name
+    if (busy || !authorized || !window.confirm(t('providerAuthorizationRevokeConfirm', { name }))) return
     await runMutation(() => window.agentDesk.revokeProviderAuthorization(provider.id))
   }
 
@@ -153,9 +156,9 @@ export default function ProviderAuthorizationPanel({ provider }: { provider: Pro
           <p className="settings-hint">{t('providerAuthorizationServiceHint', { service: serviceLabel(service, t) })}</p>
         </div>
         {!flow && !authorized && (
-          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void start()}>
+          <EGButton variant="approve" size="sm" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void start()}>
             {busy ? t('providerAuthorizationStarting') : t('providerAuthorizationConnect')}
-          </button>
+          </EGButton>
         )}
       </div>
 
@@ -172,7 +175,7 @@ export default function ProviderAuthorizationPanel({ provider }: { provider: Pro
       {authorized && (
         <>
           <div className="provider-authorization-account">
-            <select
+            <EGSelect native
               className="select"
               value={authorization.accountId ?? ''}
               disabled={busy}
@@ -184,14 +187,14 @@ export default function ProviderAuthorizationPanel({ provider }: { provider: Pro
                   {account.label}{account.requiresReauth ? ` · ${t('providerAuthorizationExpired')}` : ''}
                 </option>
               ))}
-            </select>
+            </EGSelect>
             <div className="provider-authorization-actions">
-              <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>
+              <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>
                 {t('providerAuthorizationRefresh')}
-              </button>
-              <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void revoke()}>
+              </EGButton>
+              <EGButton variant="danger" size="sm" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void revoke()}>
                 {t('providerAuthorizationRevoke')}
-              </button>
+              </EGButton>
             </div>
           </div>
           <ProviderAuthorizationRouting
@@ -221,11 +224,11 @@ export default function ProviderAuthorizationPanel({ provider }: { provider: Pro
       />
 
       {authorization?.status === 'expired' && !flow && (
-        <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void start()}>
+        <EGButton variant="approve" size="sm" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void start()}>
           {t('providerAuthorizationReconnect')}
-        </button>
+        </EGButton>
       )}
-      {error && <div className="notice notice-error">{error}</div>}
+      {error && <div className="notice notice-error" role="alert">{error}</div>}
     </section>
   )
 }

@@ -1,0 +1,122 @@
+.chat > .task-plan-workbench {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: min(var(--eg-conversation-width), calc(100% - 2 * var(--eg-conversation-gutter)));
+  max-height: clamp(154px, 26dvh, 280px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--eg-r-lg, 12px);
+  background: var(--bg-raised);
+  font-size: var(--eg-fs-sm);
+  container-type: inline-size;
+}
+/* Review keeps the transcript and composer in view. Only the form needs more room. */
+.chat:has(> .composer .composer-input:placeholder-shown) > .task-plan-workbench:has(.task-plan-body, .task-requirement-revision) {
+  max-height: min(42dvh, 420px);
+}
+/* The permission queue and draft are still usable while inspecting a running plan. */
+.chat:has(> .permission-bar) > .task-plan-workbench { max-height: clamp(90px, 18dvh, 156px); }
+.chat > .task-plan-workbench,
+.modern-workbench .chat > .task-plan-workbench { margin: var(--eg-s1) auto var(--eg-s2); }
+.chat > .task-plan-workbench:focus-visible { outline: var(--eg-row-focus); outline-offset: 2px; }
+.task-plan-details:focus-visible { outline: var(--eg-row-focus); outline-offset: -2px; }
+.task-plan-workbench .eg-btn:active:enabled { transform: none; background: var(--eg-bg-pressed); }
+.task-plan-workbench .task-plan-summary {
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--eg-s1);
+  padding: var(--eg-s1) var(--eg-s2);
+}
+.task-plan-summary > strong { white-space: nowrap; }
+.task-plan-short-name { display: none; }
+.task-plan-count { color: var(--text-dim); white-space: nowrap; }
+.task-plan-workbench .task-plan-version { color: var(--text-dim); font-weight: normal; }
+.task-plan-workbench .task-plan-status {
+  margin: 0;
+  border: none;
+  padding-inline: var(--eg-s1);
+  color: var(--text-dim);
+}
+.task-plan-workbench .task-plan-status-pending {
+  color: var(--text);
+  background: color-mix(in srgb, var(--yellow) 13%, var(--bg));
+}
+.task-plan-status[data-task-plan-progress="failed"] { color: var(--eg-error-text); }
+.task-plan-details {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--eg-s3);
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+}
+.task-plan-details > p { margin: var(--eg-s2) 0; }
+.task-plan-details .task-plan-review {
+  gap: var(--eg-s1);
+  line-height: 1.5;
+  padding: var(--eg-s1) 0 var(--eg-s2);
+  grid-template-columns: minmax(0, 1fr);
+}
+.task-plan-details summary { cursor: pointer; }
+.task-plan-details .task-plan-notices { display: flex; flex-wrap: wrap; gap: 0 var(--eg-s3); }
+.task-plan-details :is(.task-plan-notices, .task-step-risk) { color: var(--eg-error-text); }
+.task-plan-details :is(.task-plan-review-objective, [data-task-plan-current-goal]) { font-weight: normal; white-space: pre-wrap; }
+.task-plan-summary .task-goal-bar:has(.task-goal-summary) { justify-content: flex-end; }
+.task-plan-summary:has([aria-expanded="true"]) .task-goal-bar > .task-goal-summary { flex: 0 1 auto; }
+.task-plan-details .task-plan-review details p { color: var(--text-dim); }
+.task-plan-details .task-requirement-summary {
+  padding: var(--eg-s1) 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--border);
+}
+.task-plan-details .task-plan-body { padding: var(--eg-s2) 0; }
+.task-plan-details:has(.task-plan-body) { scroll-padding-bottom: calc(var(--eg-h-sm) + 3 * var(--eg-s1)); }
+.task-plan-details .task-plan-body > .task-plan-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: var(--eg-s1);
+  border-top: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+.task-plan-workbench > .task-plan-actions {
+  flex: none;
+  align-items: center;
+  gap: var(--eg-s2);
+  padding: var(--eg-s2) var(--eg-s3);
+  border-top: 1px solid var(--border);
+}
+.task-plan-workbench > .task-plan-actions:empty { display: none; }
+.task-plan-workbench > .task-plan-actions > [data-task-plan-edit] { margin-inline-end: auto; }
+@container (width < 520px) {
+  .task-plan-workbench .task-plan-summary { row-gap: 0; }
+  .task-plan-summary .task-plan-name { display: none; }
+  .task-plan-summary .task-plan-short-name { display: inline; }
+  .task-plan-summary .task-goal-bar { flex-basis: max-content; }
+  /* Reserve the full edit action. Only the goal text may truncate. */
+  .task-plan-workbench:has(.task-plan-body, > .task-plan-summary > [aria-expanded="false"]) .task-goal-bar {
+    flex-basis: 0;
+  }
+  .task-plan-workbench:has(.task-plan-body) [data-task-goal-edit] {
+    display: none;
+  }
+  .task-plan-details .task-requirement-summary > header { gap: var(--eg-s1); }
+  .task-plan-workbench > .task-plan-actions { padding: var(--eg-s1); gap: var(--eg-s1); }
+  .task-plan-workbench > .task-plan-actions > [data-task-plan-edit] { margin-inline-end: 0; }
+}
+@container (width < 410px) {
+  /* The approval choices always keep their distinct, full labels. */
+  .task-plan-actions:lang(en):has([data-task-plan-approve-execute]) > [data-task-plan-edit] {
+    flex: none;
+    width: var(--eg-h-sm);
+    padding: 0;
+  }
+  .task-plan-actions:lang(en):has([data-task-plan-approve-execute]) > [data-task-plan-edit] .eg-btn__label { display: none; }
+}
+@container (width < 340px) {
+  .task-plan-actions:has([data-task-plan-revoke]) > [data-task-plan-approve-execute] .eg-btn__icon { display: none; }
+}

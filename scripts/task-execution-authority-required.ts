@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { AppSettings, EffectTarget, PermissionRuleConfig, SessionMeta } from '../src/shared/types'
@@ -22,6 +22,7 @@ import { buildOfficeArtifactEffectTarget, executeOfficeArtifactTool } from '../s
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'caogen-task-authority-')))
 const report = join(process.cwd(), 'test-results', 'task-execution-authority', 'latest.json')
 const checks: { name: string; status: 'passed' | 'failed'; detail?: string }[] = []
+let directoryLink: 'symlink' | 'junction' | 'unverified' = 'unverified'
 function fixture() {
   const data = mkdtempSync(join(root, 'case-')), cwd = join(data, 'workspace')
   mkdirSync(cwd); mkdirSync(join(cwd, 'reports'))
@@ -90,9 +91,31 @@ async function main() {
       for (const tool of ['bash', 'run_skill', 'task_dispatch_dag', 'mcp_call_tool', 'send_notification']) {
         assert.throws(() => f.store.assertAllowed(f.meta, tool, { path: 'reports/tool.md', command: 'touch reports/tool.md' }, f.cwd), /阻止此工具/)
       }
-      symlinkSync(f.data, join(f.cwd, 'reports/link'))
+      // Keep the original symlink check when permitted. On a Windows host
+      // without that privilege, exercise a junction and report the difference.
+      const outside = mkdtempSync(join(f.data, 'outside-'))
+      const link = join(f.cwd, 'reports/link')
+      try {
+        symlinkSync(outside, link, 'dir')
+        directoryLink = 'symlink'
+      } catch (error) {
+        if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+        symlinkSync(outside, link, 'junction')
+        directoryLink = 'junction'
+      }
+      assert(lstatSync(link).isSymbolicLink())
+      assert.equal(realpathSync(link), realpathSync(outside))
       assert.throws(() => f.store.assertAllowed(f.meta, 'write_file', { path: 'reports/link/escape.md' }, f.cwd), /符号链接/)
-      assert.equal(existsSync(join(f.data, 'escape.md')), false)
+      const escaped = await executeCodingTool('write_file', { path: 'reports/link/escape.md', content }, f.cwd,
+        { ...options, effectTarget: absentTarget(f.cwd, 'reports/link/escape.md', content) })
+      assert.equal(escaped.ok, false)
+      assert.equal(existsSync(join(outside, 'escape.md')), false)
+      const preserved = join(outside, 'original.md')
+      writeFileSync(preserved, 'original fixture bytes')
+      const replacement = await executeCodingTool('write_file', { path: 'reports/link/original.md', content }, f.cwd, options)
+      assert.equal(replacement.ok, false)
+      assert.equal(readFileSync(preserved, 'utf8'), 'original fixture bytes')
+      console.log('Task authority directory redirect used ' + directoryLink)
     })
     await check('bash requires an independent verbatim command grant and supports command-only scopes', () => {
       const f = fixture()
@@ -105,7 +128,11 @@ async function main() {
       assert.throws(() => f.store.assertAllowed(f.meta, 'write_file', { path: 'reports/nope.md' }, f.cwd, commandOnly.revision), /阻止此工具/)
     })
     await check('native bash starts only the approved exact command; revoked, changed and global-denied commands never spawn', async () => {
-      const f = fixture(), command = "printf permitted > reports/command.txt", changed = "printf changed > reports/changed.txt"
+      // The native tool uses cmd.exe on Windows and /bin/sh on Unix.
+      // Both run Node and must produce the same exact bytes without a newline.
+      const f = fixture()
+      const command = `node -e "require('node:fs').writeFileSync('reports/command.txt','permitted')"`
+      const changed = `node -e "require('node:fs').writeFileSync('reports/changed.txt','changed')"`
       assert.equal(isReadOnlyToolCall('bash', { command }), false)
       assert.equal(isReadOnlyToolCall('Bash', { command, dry_run: true }), false)
       const grant = f.grant({ allowedWriteTools: [], pathPatterns: [], allowedCommandPatterns: [command, changed] })
@@ -237,7 +264,7 @@ async function main() {
     const failed = checks.filter(check => check.status === 'failed')
     mkdirSync(dirname(report), { recursive: true })
     writeFileSync(report, JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(), providerCalls: false,
-      status: failed.length ? 'failed' : 'passed', checks,
+      status: failed.length ? 'failed' : 'passed', directoryLink, checks,
       limitations: ['Focused local store, policy, physical writer and lifecycle checks; no Provider calls, Electron UI or end-user acceptance.'] }, null, 2) + '\n')
     rmSync(root, { recursive: true, force: true })
     console.log(`Task execution authority: ${checks.length - failed.length}/${checks.length} passed\n${report}`)

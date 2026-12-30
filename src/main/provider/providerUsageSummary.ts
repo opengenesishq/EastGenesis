@@ -12,6 +12,8 @@ import type {
   ResolvedImportedProviderUsageRollup
 } from '../../shared/provider-usage-types'
 import type { ProviderView } from '../../shared/types'
+import { addTokenUsage, emptyTokenSamples, isTokenCount, TOKEN_FIELDS } from '../../shared/provider-token-totals'
+import { includesCachedInput, usageForPricing } from '../model/provider-token-usage'
 import { looksLikeProviderCredentialValue } from '../providerCredentialBroker'
 import { builtinOpenAiPricingForModel, estimateProviderCostUsd, providerPricingForModel } from './providerAdvancedConfig'
 import { credentialFingerprint } from './providerCredentialIdentity'
@@ -107,14 +109,8 @@ function toUsageRequest(
   const configuredPricing = providerPricingForModel(provider?.advancedConfig, attempt.model)
   const pricing = configuredPricing
     ?? (attempt.protocol.startsWith('openai.') ? builtinOpenAiPricingForModel(attempt.model) : undefined)
-  const priced = reported === undefined && usage
-    ? estimateProviderCostUsd(pricing, {
-        input: usage.inputTokens,
-        output: usage.outputTokens,
-        cacheRead: usage.cacheReadTokens ?? 0,
-        cacheCreation: usage.cacheWriteTokens ?? 0
-      })
-    : undefined
+  const measured = reported === undefined ? usageForPricing(usage, attempt.protocol) : undefined
+  const priced = measured ? estimateProviderCostUsd(pricing, measured) : undefined
   const costUsd = reported ?? priced
   return {
     attemptId: attempt.id,
@@ -174,6 +170,8 @@ function summarize(
     requests: requests.length + historicalRequests,
     nativeRequests: requests.length,
     historicalRequests,
+    tokenSamples: totals.tokenSamples,
+    tokenAccounting: totals.tokenAccounting,
     succeeded: totals.succeeded,
     failed: totals.failed,
     inputTokens: totals.inputTokens,
@@ -229,18 +227,54 @@ function summarizeCostSources(
 
 function emptyUsageTotals() {
   return {
+    tokenSamples: emptyTokenSamples(),
+    tokenAccounting: {
+      totalTokens: 0, measuredRequests: 0, completeRequests: 0, cacheInputTokens: 0 as number | undefined
+    },
     succeeded: 0, failed: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0,
     costUsd: 0, latencyMs: 0, latencySamples: 0, pricedRequests: 0, unpricedRequests: 0
+  }
+}
+
+function accountTokens(
+  totals: ReturnType<typeof emptyUsageTotals>,
+  usage: ProviderUsageRequest['usage'],
+  protocol?: string,
+  requests = 1
+): void {
+  addTokenUsage(totals, usage, requests)
+  const accounting = totals.tokenAccounting
+  const inclusive = includesCachedInput(protocol)
+  const input = usage?.inputTokens
+  const read = usage?.cacheReadTokens
+  const write = usage?.cacheWriteTokens
+  const output = usage?.outputTokens
+  const hasInput = isTokenCount(input)
+  const hasRead = isTokenCount(read)
+  const inconsistent = inclusive && hasInput && hasRead && read > input
+  // For a mixed range we cannot subtract the aggregate cache count or infer it from one page.
+  if (usage && TOKEN_FIELDS.some(field => isTokenCount(usage[field]))) {
+    accounting.measuredRequests += requests
+    accounting.totalTokens += (hasInput ? input : 0) + (isTokenCount(output) ? output : 0)
+      + (hasRead && !(inclusive && hasInput) ? read : 0) + (isTokenCount(write) ? write : 0)
+    if (!inconsistent && hasInput && isTokenCount(output) && (inclusive || (hasRead && isTokenCount(write)))) {
+      accounting.completeRequests += requests
+    }
+  }
+  // Native Messages reports cache writes outside the base input. Missing writes
+  // make the denominator unknown, even if a read count was returned.
+  const separateWrites = protocol === 'anthropic.messages' ? write : 0
+  if (!hasInput || !hasRead || inconsistent || !isTokenCount(separateWrites)) {
+    accounting.cacheInputTokens = undefined
+  } else if (accounting.cacheInputTokens !== undefined) {
+    accounting.cacheInputTokens += input + (inclusive ? 0 : read) + separateWrites
   }
 }
 
 function addUsageTotals(totals: ReturnType<typeof emptyUsageTotals>, request: ProviderUsageRequest): void {
   if (request.status === 'succeeded') totals.succeeded += 1
   if (request.status === 'failed' || request.status === 'cancelled') totals.failed += 1
-  totals.inputTokens += request.usage?.inputTokens ?? 0
-  totals.outputTokens += request.usage?.outputTokens ?? 0
-  totals.cacheReadTokens += request.usage?.cacheReadTokens ?? 0
-  totals.cacheWriteTokens += request.usage?.cacheWriteTokens ?? 0
+  accountTokens(totals, request.usage, request.source)
   if (typeof request.latencyMs === 'number' && Number.isFinite(request.latencyMs) && request.latencyMs >= 0) {
     totals.latencyMs += request.latencyMs
     totals.latencySamples += 1
@@ -258,10 +292,7 @@ function addRollupTotals(
 ): void {
   totals.succeeded += rollup.successCount
   totals.failed += rollup.requestCount - rollup.successCount
-  totals.inputTokens += rollup.inputTokens
-  totals.outputTokens += rollup.outputTokens
-  totals.cacheReadTokens += rollup.cacheReadTokens
-  totals.cacheWriteTokens += rollup.cacheWriteTokens
+  accountTokens(totals, rollup, undefined, rollup.requestCount)
   totals.pricedRequests += rollup.requestCount
   totals.costUsd += rollup.costUsd
   if (rollup.averageLatencyMs !== undefined && rollup.requestCount > 0) {
@@ -308,6 +339,8 @@ function buildBuckets(
   const buckets = Array.from({ length: bucketCount }, (_, index) => ({
     from: Math.round(from + index * bucketSize),
     to: Math.round(index === bucketCount - 1 ? to : from + (index + 1) * bucketSize),
+    tokenSamples: emptyTokenSamples(),
+    pricedRequests: 0,
     requests: 0,
     succeeded: 0,
     failed: 0,
@@ -323,10 +356,8 @@ function buildBuckets(
     bucket.requests += 1
     if (request.status === 'succeeded') bucket.succeeded += 1
     if (request.status === 'failed' || request.status === 'cancelled') bucket.failed += 1
-    bucket.inputTokens += request.usage?.inputTokens ?? 0
-    bucket.outputTokens += request.usage?.outputTokens ?? 0
-    bucket.cacheReadTokens += request.usage?.cacheReadTokens ?? 0
-    bucket.cacheWriteTokens += request.usage?.cacheWriteTokens ?? 0
+    addTokenUsage(bucket, request.usage)
+    if (request.costUsd !== undefined) bucket.pricedRequests += 1
     bucket.costUsd += request.costUsd ?? 0
   }
   for (const rollup of historical) {
@@ -336,10 +367,8 @@ function buildBuckets(
     bucket.requests += rollup.requestCount
     bucket.succeeded += rollup.successCount
     bucket.failed += rollup.requestCount - rollup.successCount
-    bucket.inputTokens += rollup.inputTokens
-    bucket.outputTokens += rollup.outputTokens
-    bucket.cacheReadTokens += rollup.cacheReadTokens
-    bucket.cacheWriteTokens += rollup.cacheWriteTokens
+    addTokenUsage(bucket, rollup, rollup.requestCount)
+    bucket.pricedRequests += rollup.requestCount
     bucket.costUsd += rollup.costUsd
   }
   return buckets.map((bucket) => ({ ...bucket, costUsd: round(bucket.costUsd) }))
@@ -371,10 +400,7 @@ function addAggregateRecord(current: ProviderUsageAggregate, request: ProviderUs
   current.requests += 1
   if (request.status === 'succeeded') current.succeeded += 1
   if (request.status === 'failed' || request.status === 'cancelled') current.failed += 1
-  current.inputTokens += request.usage?.inputTokens ?? 0
-  current.outputTokens += request.usage?.outputTokens ?? 0
-  current.cacheReadTokens += request.usage?.cacheReadTokens ?? 0
-  current.cacheWriteTokens += request.usage?.cacheWriteTokens ?? 0
+  addTokenUsage(current, request.usage)
   addAggregateCost(current, request.costSource, 1, request.costUsd)
 }
 
@@ -396,10 +422,7 @@ function addRollupRecord(current: ProviderUsageAggregate, rollup: ResolvedImport
   current.requests += rollup.requestCount
   current.succeeded += rollup.successCount
   current.failed += rollup.requestCount - rollup.successCount
-  current.inputTokens += rollup.inputTokens
-  current.outputTokens += rollup.outputTokens
-  current.cacheReadTokens += rollup.cacheReadTokens
-  current.cacheWriteTokens += rollup.cacheWriteTokens
+  addTokenUsage(current, rollup, rollup.requestCount)
   addAggregateCost(current, 'imported', rollup.requestCount, rollup.costUsd)
 }
 

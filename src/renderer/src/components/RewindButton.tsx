@@ -1,3 +1,5 @@
+import { EGButton } from '../design-system'
+import { RotateCcw } from 'lucide-react'
 import { useStore } from '../store'
 
 /**
@@ -11,16 +13,18 @@ export default function RewindButton({
   sourceText?: string
 }): React.JSX.Element {
   const openRewindPanel = useStore((s) => s.openRewindPanel)
+  const zh = useStore((s) => s.settings.language === 'zh')
 
   return (
     <span className="rewind">
-      <button
+      <EGButton variant="text" size="sm" icon={<RotateCcw size={13} />}
         className="rewind-trigger"
-        title="回退代码到此轮之前"
+        aria-haspopup="dialog"
+        title={zh ? '预览此轮之前的回退范围' : 'Preview rewind to before this turn'}
         onClick={() => openRewindPanel(messageId, sourceText, 'button')}
       >
-        ⟲ 回退
-      </button>
+        {zh ? '回退' : 'Rewind'}
+      </EGButton>
     </span>
   )
 }

@@ -1,5 +1,6 @@
+import { EGActionIcon, EGButton } from '../../design-system'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Activity, RefreshCw } from 'lucide-react'
+import { Activity } from 'lucide-react'
 import type { EngineInfo, ProviderHealthView, SessionMeta } from '../../../../shared/types'
 import type { FeedbackAppInfo } from '../../../../shared/feedback-types'
 import type { ProviderGatewayStatusView } from '../../../../shared/provider-gateway-types'
@@ -90,7 +91,8 @@ export default function DesktopStatus(): React.JSX.Element {
   }
   return <section className="desktop-status" data-desktop-status>
     <header><div><h3><Activity size={18} />{tr('状态', 'Status')}</h3><p className="settings-hint">{tr('本机任务、连接记录与运行环境。', 'Local tasks, connection records, and runtimes.')}</p></div>
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void refresh()}><RefreshCw size={14} />{tr('刷新', 'Refresh')}</button></header>
+      <EGButton variant="secondary" type="button" icon={<EGActionIcon name={busy ? 'loading' : 'refresh'} />}
+        aria-busy={busy} disabled={busy} onClick={() => void refresh()}>{tr('刷新', 'Refresh')}</EGButton></header>
     {busy && <p role="status">{tr('正在读取本机状态…', 'Reading local status…')}</p>}
     {snapshot && <p className="settings-hint">{tr('读取时间：', 'Read at: ')}{date(snapshot.at)}</p>}
     {snapshot?.unavailable.length ? <p role="alert" className="notice notice-error">{tr('以下信息未能读取：', 'Unavailable: ')}{snapshot.unavailable.join('、')}</p> : null}
@@ -103,13 +105,13 @@ export default function DesktopStatus(): React.JSX.Element {
     <article><h4>{tr('应用与环境', 'Application & environment')}</h4>
       {snapshot?.app && <p>EastGenesis {snapshot.app.version} · {snapshot.app.platform} {snapshot.app.architecture}<br />Electron {snapshot.app.electron} · Chromium {snapshot.app.chromium} · Node {snapshot.app.node}</p>}
       {snapshot?.engines?.map(engine => <p key={engine.kind}>{engine.label} · {engine.available ? tr('本机可用', 'Locally available') : tr('未就绪', 'Not ready')}</p>)}
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => open('environment')}>{tr('管理运行环境', 'Manage runtimes')}</button></article>
+      <EGButton variant="ghost" size="sm" type="button" onClick={() => open('environment')}>{tr('管理运行环境', 'Manage runtimes')}</EGButton></article>
     <article><h4>{tr('EastGenesis 更新', 'EastGenesis updates')}</h4>
       <p className="settings-hint" role="status">{updateStatus}</p>
       <div className="desktop-status-actions">
-        <button type="button" className="btn btn-ghost btn-sm" disabled={updateBusy} onClick={() => void checkUpdates()}>{tr('检查更新', 'Check for updates')}</button>
-        {updateEvent?.kind === 'available' && <button type="button" className="btn btn-primary btn-sm" disabled={updateBusy} onClick={() => void download()}>{tr('下载更新', 'Download update')}</button>}
-        {updateEvent?.kind === 'downloaded' && <button type="button" className="btn btn-primary btn-sm" onClick={() => window.agentDesk.quitAndInstall()}>{tr('重启并安装', 'Restart & install')}</button>}
+        <EGButton variant="ghost" size="sm" type="button" disabled={updateBusy} onClick={() => void checkUpdates()}>{tr('检查更新', 'Check for updates')}</EGButton>
+        {updateEvent?.kind === 'available' && <EGButton variant="primary" size="sm" type="button" disabled={updateBusy} onClick={() => void download()}>{tr('下载更新', 'Download update')}</EGButton>}
+        {updateEvent?.kind === 'downloaded' && <EGButton variant="approve" size="sm" type="button" onClick={() => window.agentDesk.quitAndInstall()}>{tr('重启并安装', 'Restart & install')}</EGButton>}
       </div>
     </article>
     <article><h4>{tr('厂商与网关', 'Providers & gateway')}</h4><p className="settings-hint">{tr('下面是本机已有记录。刷新不会向厂商发送探测请求。', 'These are stored local observations. Refresh does not probe providers.')}</p>
@@ -119,10 +121,15 @@ export default function DesktopStatus(): React.JSX.Element {
         <span>{tr('最近成功：', 'Last success: ')}{date(item.lastSuccessAt)}</span>
         <span>{tr('最近失败：', 'Last failure: ')}{date(item.lastFailureAt)}</span></div>)}
       {snapshot?.gateway && <p>{tr('本机网关：', 'Local gateway: ')}{({ stopped: tr('未运行', 'Stopped'), starting: tr('启动中', 'Starting'), running: tr('运行中', 'Running'), blocked: tr('受阻', 'Blocked'), error: tr('错误', 'Error') })[snapshot.gateway.state]} · {snapshot.gateway.activeRequests} {tr('个请求', 'requests')}</p>}
-      <div className="desktop-status-actions"><button className="btn btn-ghost btn-sm" onClick={() => open('providers')}>{tr('厂商与模型', 'Providers & models')}</button><button className="btn btn-ghost btn-sm" onClick={() => open('routing')}>{tr('路由', 'Routing')}</button><button className="btn btn-ghost btn-sm" onClick={() => open('usage')}>{tr('用量与费用', 'Usage & costs')}</button></div></article>
+      <div className="desktop-status-actions"><EGButton variant="ghost" size="sm" onClick={() => open('providers')}>{tr('厂商与模型', 'Providers & models')}</EGButton><EGButton variant="ghost" size="sm" onClick={() => open('routing')}>{tr('路由', 'Routing')}</EGButton><EGButton variant="ghost" size="sm" onClick={() => open('usage')}>{tr('用量与费用', 'Usage & costs')}</EGButton></div></article>
     <article><h4>{tr('当前任务', 'Current tasks')}</h4>{tasks?.length === 0 && <p>{tr('暂无任务。', 'No tasks.')}</p>}
-      {tasks?.slice().sort((a, b) => Number(b.status === 'error') - Number(a.status === 'error') || b.createdAt - a.createdAt).slice(0, 20).map(task => <button type="button" className="desktop-status-task" key={task.id} disabled={Boolean(openingId)} onClick={() => void openTask(task.id)}><span>{task.title || task.id}</span><small>{labels[task.status]}</small></button>)}
+      {tasks?.slice().sort((a, b) => Number(b.status === 'error') - Number(a.status === 'error') || b.createdAt - a.createdAt).slice(0, 20).map(task => (
+        <EGButton bare type="button" className="desktop-status-task eg-list-button" key={task.id} title={task.title || task.id}
+          aria-busy={openingId === task.id} disabled={Boolean(openingId)} onClick={() => void openTask(task.id)}>
+          <span>{task.title || task.id}</span><small>{labels[task.status]}</small>
+        </EGButton>
+      ))}
       {(tasks?.length ?? 0) > 20 && <p className="settings-hint">{tr('显示最近 20 项，出错任务优先。全部任务可在侧栏查看。', 'Showing 20 tasks, with errors first. View all tasks in the sidebar.')}</p>}</article>
-    <button className="btn btn-secondary" onClick={() => open('feedback')}>{tr('反馈与诊断', 'Feedback & diagnostics')}</button>
+    <EGButton variant="secondary" onClick={() => open('feedback')}>{tr('反馈与诊断', 'Feedback & diagnostics')}</EGButton>
   </section>
 }

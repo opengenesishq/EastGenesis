@@ -1,0 +1,30 @@
+.project-goals, .project-goal-form, .project-goal-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--eg-s3);
+  text-align: start;
+}
+.project-goals .project-goal-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: var(--eg-s3);
+}
+.project-goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--eg-s2);
+  min-width: 0;
+}
+.project-goal-actions strong { margin-inline-end: auto; }
+.project-goal-actions select { flex: 1 1 145px; min-width: 0; max-width: 100%; }
+.project-goals > details, .project-goal-options { border-top: 1px solid var(--eg-border); padding-top: var(--eg-s2); }
+.project-goals summary { cursor: pointer; padding-block: var(--eg-s1); overflow-wrap: anywhere; }
+.project-goals .project-goal-title { flex: 1; min-width: 0; }
+.project-goals small { color: var(--eg-text-dim); }
+.project-goal-fields { margin-top: var(--eg-s2); }
+.project-goals p { margin: var(--eg-s2) 0; white-space: pre-wrap; }
+.project-goals :is(p, li, [role="alert"]) { overflow-wrap: anywhere; }
+.project-goals [role="alert"] { color: var(--eg-error-text); }
+.eg-dialog:has(.project-goal-form) > .eg-dialog__body { max-height: 78vh; }

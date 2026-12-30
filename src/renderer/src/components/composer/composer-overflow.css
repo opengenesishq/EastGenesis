@@ -1,0 +1,42 @@
+.composer .composer-overflow {
+  width: min(var(--eg-conversation-width), 100%);
+  margin-inline: auto;
+  padding: var(--eg-s2);
+  gap: var(--eg-s2);
+  max-height: min(32dvh, 180px);
+  overflow: auto;
+  line-height: 1.45;
+  color: var(--eg-text);
+  border-color: color-mix(in srgb, var(--eg-warning-text) 38%, transparent);
+}
+.composer-overflow .eg-notice__icon, .composer-overflow strong { color: var(--eg-warning-text); }
+.composer-overflow .eg-notice__text, .composer-overflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: var(--eg-s1);
+}
+.composer-overflow .eg-notice__text { justify-content: space-between; overflow-wrap: anywhere; }
+.composer-overflow-actions .eg-btn {
+  min-height: var(--eg-h-sm);
+  height: auto;
+  max-width: 100%;
+  padding-block: var(--eg-s1);
+}
+.composer-recovery-review {
+  display: grid;
+  gap: var(--eg-s1);
+  margin-top: var(--eg-s1);
+  padding: var(--eg-s2);
+  max-height: 8rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--eg-border);
+  border-radius: var(--eg-r-sm);
+}
+.composer-overflow-actions .eg-btn__label { white-space: normal; }
+@media (pointer: coarse) {
+  .composer-overflow-actions .eg-btn { min-width: var(--eg-touch-target); min-height: var(--eg-touch-target); }
+}

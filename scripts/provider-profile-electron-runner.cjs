@@ -367,7 +367,7 @@ async function verifyLocalVersionHistoryUi(win) {
     compact.overflow === false && compact.contained === true,
     JSON.stringify(compact))
   await captureUiScreenshot(win, 'provider-profile-local-version-preview.png')
-  await rendererValue(win, `document.querySelector('.provider-profile-version-preview .btn-icon')?.click()`)
+  await rendererValue(win, `document.querySelector('.provider-profile-version-preview [data-provider-backup-close]')?.click()`)
   await waitForRenderer(win, `!document.querySelector('.provider-profile-version-preview')`)
 }
 

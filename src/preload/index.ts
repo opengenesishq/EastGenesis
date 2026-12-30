@@ -13,6 +13,7 @@ import { browserTabsApi } from './browser-tabs'
 import { localSiteCatalogApi } from './local-site-catalog'
 import { worktreePullRequestDraftApi } from './worktree-pr-draft'
 import { taskSourceApi } from './task-sources'
+import { knowledgeApi } from './knowledge'
 import { feedbackApi } from './feedback'
 import { temporaryTaskApi } from './temporary-task'
 import { projectHistoryApi } from './project-history'
@@ -44,6 +45,7 @@ import type {
   ProviderProfileImportDecision,
   SaveImageAttachmentBytesInput,
   SendMessagePayload,
+  ChatRevisionRequest,
   SessionEventPayload,
   TaskDagDispatchInput,
   TaskDecomposeInput,
@@ -55,6 +57,7 @@ import { workflowLedgerApi } from './workflow-ledger'
 import { preparationPermissionApi } from './preparation-permission'
 import { taskExecutionAuthorityApi } from './task-execution-authority'
 import { taskBudgetApi } from './task-budget'
+import type { TaskChargeApi } from '../shared/task-charge-types'
 import { projectWorkspaceApi } from './project-workspace'
 import { dataRetentionApi } from './data-retention'
 import { projectTestApi } from './project-test'
@@ -71,6 +74,7 @@ import { assistantSearchApi } from './assistant-search'
 import { sessionInputApi } from './session-input'
 import { taskWindowApi } from './task-window'
 import { voiceInputApi } from './voice-input'
+import { desktopAssistApi } from './desktop-assist'
 import type { SideChatApi } from '../shared/side-chat-types'
 
 const sideChatApi: SideChatApi = {
@@ -98,6 +102,7 @@ const api: AgentDeskApi = {
   ...browserManagementApi,
   ...pullRequestWorkspaceApi,
   ...taskSourceApi,
+  ...knowledgeApi,
   ...browserTabsApi,
   ...localSiteCatalogApi,
   ...worktreePullRequestDraftApi,
@@ -107,26 +112,40 @@ const api: AgentDeskApi = {
   ...taskActivityApi,
   ...sideChatApi,
   ...voiceInputApi,
+  ...desktopAssistApi,
   ...taskWindowApi,
   ...preparationPermissionApi,
   ...taskExecutionAuthorityApi,
   ...taskBudgetApi,
+  ...({
+    getMonthlyCharges: () => ipcRenderer.invoke('taskCharges:month'),
+    listTaskCharges: id => ipcRenderer.invoke('taskCharges:list', id),
+    confirmTaskCharge: (id, input) => ipcRenderer.invoke('taskCharges:confirm', id, input)
+  } satisfies TaskChargeApi),
   ...sessionInputApi,
   ...sessionEntrypointApi,
   ...assistantSearchApi,
   listPendingPermissions: (sessionId: string) =>
     ipcRenderer.invoke('sessions:pendingPermissions', sessionId),
+  getPermissionSnapshot: (sessionId: string) =>
+    ipcRenderer.invoke('sessions:pendingPermissions', sessionId, 'snapshot'),
   getTranscript: (sessionId: string) => ipcRenderer.invoke('sessions:transcript', sessionId),
+  reviewSessionSources: sessionId => ipcRenderer.invoke('sessions:reviewSources', sessionId),
+  flushDraftStorage: sessionId => ipcRenderer.invoke('sessions:flushDraftStorage', sessionId),
+  saveDraftCopy: (sessionId, text) => ipcRenderer.invoke('sessions:saveDraftCopy', sessionId, text),
+  getRevisionDraft: (sessionId: string, checkpointId: string) =>
+    ipcRenderer.invoke('sessions:revisionDraft', sessionId, checkpointId),
   suggestFiles: (sessionId: string, query: string) =>
     ipcRenderer.invoke('sessions:suggestFiles', sessionId, query),
-  rewindFiles: (sessionId: string, messageId: string, dryRun: boolean) =>
-    ipcRenderer.invoke('sessions:rewindFiles', sessionId, messageId, dryRun),
+  rewindFiles: (sessionId: string, messageId: string, dryRun: boolean, previewToken?: string) =>
+    ipcRenderer.invoke('sessions:rewindFiles', sessionId, messageId, dryRun, previewToken),
   restoreCheckpoint: (
     sessionId: string,
     messageId: string,
     mode: CheckpointRestoreMode,
-    dryRun: boolean
-  ) => ipcRenderer.invoke('sessions:restoreCheckpoint', sessionId, messageId, mode, dryRun),
+    dryRun: boolean,
+    previewToken?: string
+  ) => ipcRenderer.invoke('sessions:restoreCheckpoint', sessionId, messageId, mode, dryRun, previewToken),
   decomposeTask: (parentSessionId: string, input: TaskDecomposeInput) =>
     ipcRenderer.invoke('sessions:decomposeTask', parentSessionId, input),
   dispatchSubagents: (parentSessionId: string, input: DispatchSubagentsInput) =>
@@ -176,12 +195,16 @@ const api: AgentDeskApi = {
     ipcRenderer.invoke('attachments:ocr', sessionId, imagePath),
   sendMessage: (sessionId: string, payload: string | SendMessagePayload) =>
     ipcRenderer.invoke('sessions:send', sessionId, payload),
+  sendMessageWithReceipt: (sessionId: string, payload: SendMessagePayload, revision?: ChatRevisionRequest) =>
+    ipcRenderer.invoke('sessions:send', sessionId, payload, true, revision),
   previewOutboundContext: (sessionId: string, payload: SendMessagePayload) =>
     ipcRenderer.invoke('sessions:outboundContextPreview', sessionId, payload),
   interrupt: (sessionId: string) => ipcRenderer.invoke('sessions:interrupt', sessionId),
   closeSession: (sessionId: string) => ipcRenderer.invoke('sessions:close', sessionId),
   respondPermission: (sessionId: string, requestId: string, allow: boolean, message?: string) =>
     ipcRenderer.invoke('sessions:permission', sessionId, requestId, allow, message),
+  submitPermissionDecision: (sessionId: string, instanceId: string, requestId: string, allow: boolean, message?: string) =>
+    ipcRenderer.invoke('sessions:permission', sessionId, requestId, allow, message, instanceId),
   setPermissionMode: (sessionId: string, mode: PermissionModeId) =>
     ipcRenderer.invoke('sessions:setPermissionMode', sessionId, mode),
   setRoutingControl: (sessionId: string, control: import('../shared/session-routing-control-types').SessionRoutingControl) =>
@@ -191,6 +214,7 @@ const api: AgentDeskApi = {
   renameSession: (sessionId: string, title: string) =>
     ipcRenderer.invoke('sessions:rename', sessionId, title),
   listHistory: () => ipcRenderer.invoke('history:list'),
+  readOfflineHistory: (sessionId: string) => ipcRenderer.invoke('history:offlineRecord', sessionId),
   searchTranscripts: (query: string) => ipcRenderer.invoke('transcripts:search', query),
   setHistoryArchived: (id: string, archived: boolean) =>
     ipcRenderer.invoke('history:setArchived', id, archived),
@@ -385,10 +409,10 @@ const api: AgentDeskApi = {
   unstageFiles: (sessionId: string, paths: string[]) => ipcRenderer.invoke('git:unstage', sessionId, paths),
   gitCommit: (sessionId: string, message: string) => ipcRenderer.invoke('git:commit', sessionId, message),
   getWorkspaceDiff: (sessionId: string) => ipcRenderer.invoke('workspace:diff', sessionId),
-  applyWorkspaceHunk: (sessionId: string, filePath: string, hunkPatch: string) =>
-    ipcRenderer.invoke('workspace:applyHunk', sessionId, filePath, hunkPatch),
-  discardWorkspaceHunk: (sessionId: string, filePath: string, hunkPatch: string) =>
-    ipcRenderer.invoke('workspace:discardHunk', sessionId, filePath, hunkPatch),
+  applyWorkspaceHunk: (sessionId: string, filePath: string, hunkPatch: string, reviewDigest?: string) =>
+    ipcRenderer.invoke('workspace:applyHunk', sessionId, filePath, hunkPatch, reviewDigest),
+  discardWorkspaceHunk: (sessionId: string, filePath: string, hunkPatch: string, reviewDigest?: string) =>
+    ipcRenderer.invoke('workspace:discardHunk', sessionId, filePath, hunkPatch, reviewDigest),
   getWorkspaceHandoff: (sessionId: string) => ipcRenderer.invoke('worktrees:handoff-state', sessionId),
   handoffWorkspace: (sessionId: string) => ipcRenderer.invoke('worktrees:handoff', sessionId),
   getWorktreeSummary: (sessionId: string) => ipcRenderer.invoke('worktrees:summary', sessionId),
@@ -540,7 +564,7 @@ const api: AgentDeskApi = {
   },
   onSessionEvent: (cb) => {
     const listener = (_e: IpcRendererEvent, payload: SessionEventPayload): void => {
-      cb(payload.sessionId, payload.event, payload.seq, payload.eventId, payload.occurredAt)
+      cb(payload.sessionId, payload.event, payload.seq, payload.eventId, payload.occurredAt, payload.instanceId)
     }
     ipcRenderer.on('session:event', listener)
     return () => {

@@ -23,6 +23,7 @@ const VIEW_TOOLS = new Set([
   'browser_screenshot',
   'browser_automation_status',
   'gui_list_windows',
+  'gui_point',
   'gui_screenshot',
   'list_skills',
   'load_skill'

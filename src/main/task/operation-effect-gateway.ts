@@ -6,6 +6,7 @@ import type {
   EffectStatus,
   InteractiveOperationKind,
   InteractiveOperationSource,
+  ProjectTestRunResult,
   SessionMeta,
   TaskRunRecord,
   TaskSnapshotRecord
@@ -32,6 +33,57 @@ import { withSessionOperationQueue } from '../session-operation-queue'
 import { bindWorkflowRunToCanonicalWorkItem } from './workflow-run-canonical-binding'
 
 const activeOperationScopes = new Set<string>()
+
+/**
+ * The user can run a project test before the first model turn or after it
+ * has ended. Give the test its own Run, linked to the real source session.
+ * A stopped command is never retried on startup. Its snapshot, if left by a
+ * crash, follows the interrupted-operation path with no confirmed Effect.
+ */
+export async function withProjectTestRun(
+  source: SessionMeta,
+  execute: (run: TaskRunRecord) => Promise<ProjectTestRunResult>,
+  rootDir = app.getPath('userData')
+): Promise<ProjectTestRunResult> {
+  const projectId = requireText(source.workspaceId ?? '', 'workspaceId')
+  const workItemId = requireText(source.workItemId ?? '', 'workItemId')
+  const operationId = randomUUID(), scopeId = `operation:${operationId}`
+  const now = Date.now()
+  const title = '项目测试'
+  const meta = operationMeta(scopeId, source.cwd, title, {
+    projectId, workspaceId: projectId, goalId: source.goalId, workItemId
+  }, now)
+  const run = transitionTaskRun(createTaskRun({
+    id: scopeId, sessionId: scopeId, taskId: operationId, now,
+    operation: { schemaVersion: 1, operationId, source: 'renderer', kind: 'project_test',
+      sourceSessionId: source.id, projectId, title }
+  }), 'executing', { now })
+  activeOperationScopes.add(scopeId)
+  let saved: TaskRunRecord | undefined
+  let result: ProjectTestRunResult | undefined
+  try {
+    const snapshot = await saveTaskSnapshot(buildTaskSnapshot({
+      meta, transcript: [], lastSeq: 0, eventCount: 0, reason: 'important-event',
+      run, subtasks: [], dagExecutions: [], now
+    }), rootDir)
+    saved = snapshot.run ?? run
+    await bindWorkflowRunToCanonicalWorkItem(meta, saved, rootDir)
+    result = await execute(saved)
+    return result
+  } finally {
+    try {
+      if (saved) {
+        const status = result?.status === 'cancelled' ? 'cancelled'
+          : result?.status === 'passed' && !result.evidenceError ? 'completed' : 'failed'
+        const final = transitionTaskRun(saved, status, {
+          error: status === 'failed' ? (result?.evidenceError ? 'Project test evidence unavailable'
+            : `Project test: ${result?.status ?? 'interrupted'}`) : undefined
+        })
+        if (!await deleteTaskSnapshot(scopeId, rootDir, final)) throw new Error('Project test Run changed before settlement')
+      }
+    } finally { activeOperationScopes.delete(scopeId) }
+  }
+}
 
 export interface InteractiveOperationEffectSpec<T> {
   /** Canonical ProjectWorkspace root used by application-owned operations. */
@@ -131,7 +183,10 @@ export async function executeInteractiveOperationEffectInSessionQueue<T>(
 
 async function executeInteractiveOperationWithHostPermit<T>(spec: InteractiveOperationEffectSpec<T>): Promise<InteractiveOperationEffectOutcome<T>> {
     const sourceSessionId = requireText(spec.sourceSessionId, 'sourceSessionId')
-    const context = createOperationExecutionContext({ ...spec, sourceSessionId })
+    // Persistence, effect preparation and work-item lookup must all use the
+    // same app profile as the host permit. The workspace store otherwise
+    // falls back to the home directory while task snapshots use userData.
+    const context = createOperationExecutionContext({ ...spec, sourceSessionId, rootDir: spec.rootDir ?? app.getPath('userData') })
     activeOperationScopes.add(context.scopeId)
     try {
       return await executeActiveInteractiveOperation(spec, context)

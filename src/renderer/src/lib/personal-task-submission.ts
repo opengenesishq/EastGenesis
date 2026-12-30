@@ -40,6 +40,7 @@ export interface PersonalTaskSubmissionClient {
 
 interface ClientOptions {
   storageKey: string
+  retainUntilOpened?: boolean
   api?: PersonalTaskApi
   storage?: PersonalTaskDraftStorage
   timeoutMs?: number
@@ -49,13 +50,14 @@ interface ClientOptions {
 
 interface ClientContext {
   storageKey: string
+  retainUntilOpened?: boolean
   api: PersonalTaskApi
   storage: PersonalTaskDraftStorage
   timeoutMs: number
 }
 
 const pendingCalls = new WeakMap<PersonalTaskDraftStorage, Map<string, Promise<PersonalTaskSubmissionResult>>>()
-const SUBMISSION_STATUSES = new Set(['preparing', 'ready', 'submitted', 'not_sent', 'needs_reconciliation'])
+const SUBMISSION_STATUSES = new Set(['preparing', 'ready', 'planned', 'submitted', 'not_sent', 'needs_reconciliation'])
 
 /** Independent storageKey per surface. This client never changes navigation or starts a second execution engine. */
 export function createPersonalTaskSubmissionClient(options: ClientOptions): PersonalTaskSubmissionClient {
@@ -91,7 +93,8 @@ function resolveContext(options: ClientOptions): ClientContext {
   let storage: PersonalTaskDraftStorage
   try { storage = options.storage ?? window.localStorage }
   catch { throw new PersonalTaskSubmissionError('storage_unavailable', '本地任务存储不可用，请保留输入后重试。') }
-  return { storageKey: options.storageKey, storage, timeoutMs, api: options.api ?? window.agentDesk }
+  return { storageKey: options.storageKey, storage, timeoutMs, api: options.api ?? window.agentDesk,
+    retainUntilOpened: options.retainUntilOpened }
 }
 
 function submitPreparedDraft(context: ClientContext, draft: PersonalTaskPendingDraft): Promise<PersonalTaskSubmissionResult> {
@@ -106,33 +109,34 @@ function submitPreparedDraft(context: ClientContext, draft: PersonalTaskPendingD
 }
 
 async function queryThenSubmit(context: ClientContext, draft: PersonalTaskPendingDraft): Promise<PersonalTaskSubmissionResult> {
-  const previous = await queryReceipt(context, draft.clientRequestId)
-  if (previous && ['submitted', 'needs_reconciliation'].includes(previous.status)) return settleReceipt(context, previous)
+  const previous = await queryReceipt(context, draft)
+  if (previous && ['planned', 'submitted', 'needs_reconciliation'].includes(previous.status)) return settleReceipt(context, previous)
   // Explicit retries hand preparing back to the backend owner gate; recovery never creates or sends.
   const receipt = await withSubmissionTimeout(
     context.api.submitPersonalTask({ ...freezePersonalTaskInput(draft.input), clientRequestId: draft.clientRequestId }),
     context.timeoutMs,
     draft.clientRequestId
   )
-  assertReceipt(receipt, draft.clientRequestId)
+  assertReceipt(receipt, draft)
   return settleReceipt(context, receipt)
 }
 
-async function queryReceipt(context: ClientContext, requestId: string): Promise<PersonalTaskSubmissionView | null> {
+async function queryReceipt(context: ClientContext, draft: PersonalTaskPendingDraft): Promise<PersonalTaskSubmissionView | null> {
+  const requestId = draft.clientRequestId
   const receipt = await withSubmissionTimeout(context.api.getPersonalTaskSubmission(requestId), context.timeoutMs, requestId)
-  if (receipt) assertReceipt(receipt, requestId)
+  if (receipt) assertReceipt(receipt, draft)
   return receipt
 }
 
 function settleReceipt(context: ClientContext, receipt: PersonalTaskSubmissionView): PersonalTaskSubmissionResult {
-  if (receipt.status !== 'submitted') return { receipt }
+  if (receipt.status !== 'submitted' || context.retainUntilOpened) return { receipt }
   const pendingCleanupError = clearSubmittedPersonalTask(context.storage, context.storageKey, receipt.clientRequestId)
   return { receipt, ...(pendingCleanupError ? { pendingCleanupError } : {}) }
 }
 
 async function recoverDraft(context: ClientContext, draft: PersonalTaskPendingDraft): Promise<PersonalTaskSubmissionRecovery> {
   try {
-    const receipt = await queryReceipt(context, draft.clientRequestId)
+    const receipt = await queryReceipt(context, draft)
     const result = receipt ? settleReceipt(context, receipt) : { receipt: null }
     return { draft, ...result }
   } catch (error) {
@@ -140,10 +144,13 @@ async function recoverDraft(context: ClientContext, draft: PersonalTaskPendingDr
   }
 }
 
-function assertReceipt(receipt: PersonalTaskSubmissionView, requestId: string): void {
+function assertReceipt(receipt: PersonalTaskSubmissionView, draft: PersonalTaskPendingDraft): void {
+  const requestId = draft.clientRequestId
   const identityMatches = receipt && receipt.clientRequestId === requestId &&
     Number.isSafeInteger(receipt.revision) && receipt.revision >= 0 && SUBMISSION_STATUSES.has(receipt.status)
-  if (!identityMatches || (receipt.status === 'submitted' && !completeBinding(receipt))) {
+  const complete = receipt?.status === 'submitted' || receipt?.status === 'planned'
+  if (!identityMatches || (complete && (!completeBinding(receipt) ||
+      Boolean(draft.input.localPlanOnly) !== (receipt.status === 'planned')))) {
     throw new PersonalTaskSubmissionError('receipt_invalid', '任务回执与提交身份不一致；待确认记录已保留。', requestId)
   }
 }

@@ -24,6 +24,7 @@ import {
 import { rebuildSessionAnthropicHistory } from './session-anthropic-history'
 import { runtimeContinuationContextItems } from './session-runtime-continuation-context'
 import { nativeRequestBudgetInput } from './model/native-request-budget'
+import { splitCachedInput } from './model/provider-token-usage'
 import { boundedCouncilBody, claimCouncilPhysicalRequest } from './council/council-request-guard'
 import {
   type AnthropicMessagesContentBlock,
@@ -37,16 +38,24 @@ import {
   createAnthropicEngineDependencies,
   type AnthropicEngineDependencies
 } from './anthropic-engine-dependencies'
-import { anthropicAdditionalContextItems } from './anthropic-outbound-context'
-import { NativeToolRuntime, type NativeToolExecutionResult } from './native-tool-runtime'
+import { recordOutboundResponse } from './agent/outbound-response'
+import { anthropicAdditionalContextItems, withNativeRequestSources } from './anthropic-outbound-context'
+import { ChoiceToolBlocked, NativeToolRuntime, type NativeToolExecutionResult } from './native-tool-runtime'
 import { augmentNativePayloadWithLayeredMemory } from './native-layered-prompt'
+import { contextLimit } from './agent/context-compressor'
+import { fitMessageTools } from './agent/message-tool-budget'
+import { localDecisionReview } from './agent/context-decision'
+import { SCOPED_FILE_INSTRUCTIONS, scopedFileTools } from './agent/scoped-file-tools'
 import { OPENAI_CODING_TOOLS } from './openaiTools'
+import { assertDesktopDestination, DesktopTurnStopped, DESKTOP_SYSTEM, desktopRequest, desktopTools } from './desktop-assist/runtime'
+import { getProviderConnectionIdentity } from './providers'
 import { buildProjectContextSystemAppendSync } from './agent/context-loader'
 import type { AnthropicMessagesTarget } from './provider/anthropicMessagesTarget'
 import { getSettings } from './settings'
 import { resolveNativeSessionTarget, nativeModelProtocol, nativeModelErrorSubtype } from './model/native-session-target'
 import { nativeSessionRecoveryContext, assertNativeSessionRecoveryTarget } from './model/native-recovery-session'
 import { nativeHttpRefusalEvidence } from './model/native-http-refusal'
+import { decisionAfterFailover } from './model/session-routing'
 import { nativeTurnRejection } from './model/native-turn-rejection'
 import { emitNativeUserMessage } from './native-user-message'
 import { listHistory } from './history'
@@ -63,7 +72,7 @@ import { nativeRecoveryHandoffPrompt } from './task/native-recovery-handoff'
 import { sessionModelHandoffPrompt } from './agent/session-model-handoff'
 import { buildUserRulesSystemAppendSync } from './user-rules'
 import {
-  assertOutboundContextAllowed,
+  assertAttemptConnection, assertOutboundContextAllowed,
   appendOutboundContextItems,
   OutboundContextPolicyError,
   prepareOutboundContext
@@ -79,6 +88,7 @@ import {
 import { assertDigitalWorkerProviderDispatchAllowed } from './digital-worker/session-action-policy'
 import { TranscriptWriter } from './transcript'
 import {
+  finishChatRevision,
   providerChatCheckpointId,
   restoreProviderChatCheckpoint
 } from './provider-chat-checkpoint'
@@ -94,6 +104,7 @@ import type {
   AgentEvent,
   CheckpointRestoreMode,
   CheckpointRestoreResult,
+  ContextOverflow,
   OutboundContextManifest,
   PermissionModeId,
   PermissionRequestInfo,
@@ -117,6 +128,7 @@ interface AnthropicAttemptLineage {
   routeReason: string
 }
 interface AnthropicMessageResponse {
+  offered: ReadonlySet<string>
   result: AnthropicMessagesResult
   target: AnthropicMessagesTarget
 }
@@ -137,11 +149,13 @@ export class AnthropicEngine implements Engine {
   private abort: AbortController | null = null
   private activeTurn: Promise<void> | null = null
   private activeOutboundContext?: OutboundContextManifest
+  private turnHasIdeContext = false
   private disposePromise: Promise<void> | null = null
   private disposed = false
   private turnStartedAt = 0
   private activeMessageId?: string
   private turnRevisionEligible = false
+  private rollbackRevision?: () => boolean
   private turnHadToolEvents = false
   private assistantText = ''
   private thinkingText = ''
@@ -212,14 +226,27 @@ export class AnthropicEngine implements Engine {
     }
   }
 
-  send(input: string | SendMessagePayload): void {
-    if (this.disposed) return
+  send(input: string | SendMessagePayload): boolean {
+    return this.startMessage(input)
+  }
+
+  sendRevision(input: SendMessagePayload, checkpointId: string): CheckpointRestoreResult {
+    const revision: { checkpointId: string; result?: CheckpointRestoreResult } = { checkpointId }
+    if (this.startMessage(input, revision) && revision.result?.applied) return revision.result
+    return revision.result ?? { mode: 'chat', checkpointId, canRewind: false, applied: false,
+      error: this.meta.lastError || '消息未被接受，已保留原对话。' }
+  }
+
+  private startMessage(input: string | SendMessagePayload,
+    revision?: { checkpointId: string; result?: CheckpointRestoreResult }): boolean {
+    if (this.disposed) return false
     if (this.abort) {
       this.rejectSend('上一轮仍在运行,请等待完成或中断后再发送。')
-      return
+      return false
     }
     const payload = normalizeStableMessagePayload(input)
-    if (!payload.text && payload.images.length === 0 && payload.documents.length === 0) return
+    if (revision && (payload.images.length || payload.documents.length)) return false
+    if (!payload.text && payload.images.length === 0 && payload.documents.length === 0) return false
     const messageId = payload.messageId || randomUUID()
     this.activeMessageId = messageId
     this.turnRevisionEligible = payload.images.length === 0 && payload.documents.length === 0
@@ -229,9 +256,20 @@ export class AnthropicEngine implements Engine {
       durableImageReferences(payload.images)
     } catch (error) {
       this.rejectSend(anthropicErrorText(error))
-      return
+      this.activeMessageId = undefined
+      return false
     }
-    emitNativeUserMessage({ meta: this.meta, payload, messageId, emit: (event) => this.emit(event) })
+    if (revision) {
+      const rollback = this.transcript.captureChatRevision(revision.checkpointId, messageId)
+      revision.result = this.applyCheckpoint(revision.checkpointId, 'chat', false, messageId)
+      if (!revision.result.applied) {
+        this.activeMessageId = undefined
+        return false
+      }
+      this.rollbackRevision = rollback
+    }
+    this.nativeToolRuntime.beginFileTurn(payload.text,()=>this.transcript.readAll())
+    emitNativeUserMessage({ meta: this.meta, payload, messageId, localOnly: this.nativeToolRuntime.needsUserChoice(), emit: (event) => this.emit(event) })
 
     this.assistantText = ''
     this.thinkingText = ''
@@ -247,6 +285,7 @@ export class AnthropicEngine implements Engine {
     void turn.finally(() => {
       if (this.activeTurn === turn) this.activeTurn = null
     })
+    return true
   }
 
   rejectSend(message: string): void {
@@ -265,6 +304,10 @@ export class AnthropicEngine implements Engine {
     this.nativeToolRuntime.respondPermission(requestId, allow, message)
   }
 
+  invalidateRevokedPermissions(revokedRevision: number): void {
+    this.nativeToolRuntime.invalidateRevokedPermissions(revokedRevision)
+  }
+
   pendingPermissions(): PermissionRequestInfo[] {
     return this.nativeToolRuntime.pendingPermissions()
   }
@@ -278,16 +321,25 @@ export class AnthropicEngine implements Engine {
     mode: CheckpointRestoreMode,
     dryRun: boolean
   ): Promise<CheckpointRestoreResult> {
+    return this.applyCheckpoint(messageId, mode, dryRun)
+  }
+
+  private applyCheckpoint(messageId: string, mode: CheckpointRestoreMode, dryRun: boolean, replacementId?: string): CheckpointRestoreResult {
     if (this.abort) {
       return { mode, checkpointId: messageId, canRewind: false, applied: false, error: '会话仍在运行' }
     }
-    const result = restoreProviderChatCheckpoint(this.transcript, messageId, mode, dryRun, (entries) => {
+    let previousHead: string | undefined
+    const result = restoreProviderChatCheckpoint(this.transcript, messageId, mode, dryRun, (entries, head) => {
+      previousHead = head
       this.history = rebuildSessionAnthropicHistory(this.meta, entries, this.historyImageResolver)
     })
     if (result.applied) {
       this.emit({
         kind: 'checkpoint-restore',
         messageId,
+        ...(replacementId && previousHead ? {
+          pendingRevision: { sessionId: this.meta.id, messageId: replacementId, previousHead }
+        } : {}),
         mode: 'chat',
         filesChanged: [],
         chatRemovedEntries: result.chatRemovedEntries,
@@ -302,12 +354,13 @@ export class AnthropicEngine implements Engine {
   }
 
   async setPermissionMode(mode: PermissionModeId): Promise<void> {
+    if (mode !== this.meta.permissionMode) this.nativeToolRuntime.rejectAllPending('权限模式已变更，原审批已作废', 'authorization-lost')
     this.meta.permissionMode = mode
     this.emit({ kind: 'meta', meta: { ...this.meta } })
   }
 
   async setTaskStrategy(strategy: SessionMeta['taskStrategy']): Promise<void> {
-    this.nativeToolRuntime.rejectAllPending('任务策略已切换，原审批已作废')
+    this.nativeToolRuntime.rejectAllPending('任务策略已切换，原审批已作废', 'authorization-lost')
     updateTaskStrategyMeta(this.meta, strategy, (meta) => this.emit({ kind: 'meta', meta }))
   }
 
@@ -341,9 +394,28 @@ export class AnthropicEngine implements Engine {
 
   private async runTurn(payload: StableMessagePayload, controller: AbortController): Promise<void> {
     try {
+      if (this.nativeToolRuntime.needsUserChoice()) {
+        const { text, refs } = localDecisionReview(this.transcript.readAll(), this.activeMessageId, payload.text)
+        this.emit({ kind:'hook-event', event:'decision-pending-local', detail:refs.map(seq=>'#'+seq).join(' ') || 'unavailable' })
+        this.emit({kind:'assistant-message',localOnly:true,blocks:[{type:'text',text}]})
+        this.finishTurn(false)
+        return
+      }
       const target = resolveNativeSessionTarget({ meta: this.meta, dependencies: this.dependencies, emit: (event) => this.emit(event), payload })
       rememberAnthropicRecoveryTarget(this.recoveryState, target)
       this.resolvedModel = target.model
+      const desktop = desktopRequest(this.meta.id)
+      if (desktop) {
+        const outbound = await prepareOutboundContext({
+          meta:this.meta, rootDir:app.getPath('userData'), payload, providerId:target.providerId,
+          model:target.model, additionalItems:[desktop.item]
+        })
+        this.activeOutboundContext = outbound.manifest
+        this.turnHasIdeContext = false
+        const content = buildAnthropicUserContent({ ...payload, text:desktop.prompt }, this.dependencies.resolveImageAttachment)
+        await this.runMessagesLoop(target, content, controller)
+        return
+      }
       const layered = await augmentNativePayloadWithLayeredMemory(payload, this.meta, app.getPath('userData'))
       const layeredPayload = layered.payload
       const handoff = await buildWorkflowStageHandoffPrompt(this.meta, app.getPath('userData'))
@@ -367,6 +439,7 @@ export class AnthropicEngine implements Engine {
         ), ...runtimeContinuationContextItems(this.meta, this.transcript.readAll())]
       })
       this.activeOutboundContext = outbound.manifest
+      this.turnHasIdeContext = Boolean(layered.hasIdeContext)
       const projectResources = outbound.resourceContext.prompt
       const documentPrompt = documentAttachmentsToPrompt(
         payload.documents,
@@ -403,6 +476,7 @@ export class AnthropicEngine implements Engine {
       const finished = await this.handleMessageResult(
         response.result,
         response.target,
+        response.offered,
         requestIndex,
         turnMessages,
         controller
@@ -431,7 +505,7 @@ export class AnthropicEngine implements Engine {
       }
       const attemptStartedAt = Date.now()
       try {
-        const result = await this.executeMessageAttempt(
+        const {result,offered} = await this.executeMessageAttempt(
           activeTarget,
           turnMessages,
           controller,
@@ -440,7 +514,7 @@ export class AnthropicEngine implements Engine {
         this.recordAttemptSuccess(activeTarget, Date.now() - attemptStartedAt)
         this.appendUnstreamedResult(result, textOffset, thinkingOffset)
         this.recordUsage(result)
-        return { result, target: activeTarget }
+        return { result, offered, target: activeTarget }
       } catch (error) {
         if (!isModelAttemptOperationError(error)) {
           this.dependencies.releaseProviderRequest(activeTarget.providerId)
@@ -470,7 +544,7 @@ export class AnthropicEngine implements Engine {
     turnMessages: AnthropicMessagesMessage[],
     controller: AbortController,
     lineage?: AnthropicAttemptLineage
-  ): Promise<AnthropicMessagesResult> {
+  ): Promise<Pick<AnthropicMessageResponse,'result'|'offered'>> {
     // Refresh each request, including tool-loop successors after a successful failover.
     const recoveryHandoff = await nativeRecoveryHandoffPrompt(
       this.meta,
@@ -482,27 +556,57 @@ export class AnthropicEngine implements Engine {
       const items = anthropicAdditionalContextItems(recoveryHandoff, false).map(item => ({ ...item, id: 'context:model-recovery', label: 'Persisted model recovery evidence' }))
       this.activeOutboundContext = appendOutboundContextItems(this.activeOutboundContext, items)
     }
-    const projectContext = [buildUserRulesSystemAppendSync(), buildProjectContextSystemAppendSync(this.meta.sourceCwd ?? this.meta.cwd)].filter(Boolean).join('\n\n')
-    const request = this.dependencies.applyRuntimeToRequest({
+    const scopedTools = desktopTools(this.meta.id)
+    const projectContext = scopedTools ? '' : [buildUserRulesSystemAppendSync(), buildProjectContextSystemAppendSync(this.meta.sourceCwd ?? this.meta.cwd)].filter(Boolean).join('\n\n')
+    const first = turnMessages.find(message=>message.role==='user')?.content
+    const instruction = Array.isArray(first) ? first.map(part=>part.type==='text'?part.text:'').join(' ') : String(first??'')
+    const selectRead = turnMessages.length===1 && this.nativeToolRuntime.selectingSource() && !this.meta.runtimeContinuation
+    const fileTools = scopedTools ? undefined : scopedFileTools(this.dependencies.getSettings(),this.meta,OPENAI_CODING_TOOLS,instruction,this.nativeToolRuntime.hasReadCsv(),this.nativeToolRuntime.pendingSourcePages(),this.nativeToolRuntime.hasRepeatedCode(),this.nativeToolRuntime.pendingReview(),this.nativeToolRuntime.decisionCounts())
+    const offeredTools = scopedTools ?? fileTools
+    const choiceTools = this.nativeToolRuntime.choiceTools(offeredTools ?? OPENAI_CODING_TOOLS)
+    const full = this.dependencies.applyRuntimeToRequest({
       model: target.model,
       maxTokens: DEFAULT_MAX_TOKENS,
-      system: [taskStrategySystemAppend(this.meta.taskStrategy, projectContext, preparationPermissionSystemPrompt(this.meta, app.getPath('userData')), taskExecutionAuthoritySystemPrompt(this.meta, app.getPath('userData'))), INLINE_VISUALIZATION_PROMPT, recoveryHandoff].filter(Boolean).join('\n\n'),
-      messages: [...this.history, ...turnMessages],
-      tools: ANTHROPIC_CODING_TOOLS,
+      system: scopedTools ? taskStrategySystemAppend(this.meta.taskStrategy, DESKTOP_SYSTEM)
+        : [taskStrategySystemAppend(this.meta.taskStrategy, projectContext, preparationPermissionSystemPrompt(this.meta, app.getPath('userData')), taskExecutionAuthoritySystemPrompt(this.meta, app.getPath('userData'))), fileTools ? this.nativeToolRuntime.rereadInstructions() ?? SCOPED_FILE_INSTRUCTIONS : INLINE_VISUALIZATION_PROMPT, recoveryHandoff].filter(Boolean).join('\n\n'),
+      messages: selectRead ? [...turnMessages] : [...this.history, ...turnMessages],
+      tools: choiceTools === OPENAI_CODING_TOOLS && !offeredTools ? ANTHROPIC_CODING_TOOLS : choiceTools.map(({function: fn}) => ({
+        name: fn.name, description: fn.description, input_schema: fn.parameters as AnthropicMessagesToolInputSchema
+      })),
       extraBody: target.credentialProvider.advancedConfig?.request?.body
     }, target.credentialProvider.advancedConfig?.runtime)
+    const limit = contextLimit(target.model, target.credentialProvider.advancedConfig?.modelProfiles)
+    const request = !scopedTools && fileTools && limit.declared
+      ? fitMessageTools(full, instruction, limit.windowTokens, value=>this.dependencies.buildWireBody(value))
+      : full
+    const offered = new Set(request.tools?.map(tool=>tool.name))
+    if (request!==full) {
+      const count = offered.size + '/' + full.tools!.length
+      this.emit({ kind:'hook-event', event:'provider-adapter', detail:getSettings().language==='zh'
+        ? '保留完整对话和输出上限，本轮提供 '+count+' 个文件工具。'
+        : 'Full history and output limit retained. File tools offered this turn: '+count+'.' })
+    }
     rememberAnthropicRecoveryTarget(this.recoveryState, target)
     if (target.keyId) this.dependencies.markProviderKeyUsed(target.providerId, target.keyId)
     const body = boundedSideChatBody(this.meta,
       boundedCouncilBody(this.meta, this.dependencies.buildWireBody(request), target.providerId, target.model, 'anthropic.messages'),
       app.getPath('userData')) as Record<string, unknown>
-    const assertPhysicalRequestAllowed = async (): Promise<void> => {
+    if (this.activeOutboundContext) {
+      this.activeOutboundContext = withNativeRequestSources(this.activeOutboundContext, {
+        phase: 'turn', instructions: Boolean(request.system), editor: this.turnHasIdeContext,
+        history: !selectRead && this.history.length > 0 ? 'inline' : 'none',
+        toolResults: request.messages.some(message => Array.isArray(message.content) &&
+          message.content.some(block => block.type === 'tool_result'))
+      })
+    }
+    const assertPhysicalRequestAllowed = async (endpoint = target.endpoint): Promise<void> => {
       await assertPersistedSessionExecutionAllowed(this.meta, app.getPath('userData'))
       // The SDK may issue more than one physical request during a single
       // Messages attempt. Re-run the canonical route and outbound policy gate
       // for every such request, rather than relying only on the outer attempt
       // preflight.
       assertNativeSessionRecoveryTarget(this.meta, target, this.dependencies.listProviders(), this.dependencies.getSettings())
+      assertDesktopDestination(this.meta, target.providerId, target.model, () => getProviderConnectionIdentity(target.providerId), endpoint)
       await assertDigitalWorkerProviderDispatchAllowed(this.meta, app.getPath('userData'), {
         providerId: target.providerId,
         model: target.model,
@@ -520,10 +624,11 @@ export class AnthropicEngine implements Engine {
         rootDir: app.getPath('userData'),
         providerId: target.providerId,
         model: target.model,
+        endpoint,
         engine: this.meta.engine
       })
     }
-    return this.dependencies.modelAttempts.execute({
+    const result = await this.dependencies.modelAttempts.execute({
       run: this.dependencies.getRun(this.meta.id),
       providerId: target.providerId,
       model: target.model,
@@ -547,7 +652,7 @@ export class AnthropicEngine implements Engine {
         await assertPhysicalRequestAllowed()
       },
       ...(lineage ?? {}),
-      operation: (operationId) => this.dependencies.streamMessage({
+      operation: (operationId, beforeTransport) => this.dependencies.streamMessage({
         endpoint: target.endpoint,
         headers: target.headers,
         timeouts: target.timeouts,
@@ -556,25 +661,34 @@ export class AnthropicEngine implements Engine {
         onText: (text) => this.appendText(text),
         onThinking: (text) => this.appendThinking(text),
         fetch: async (url, init = {}) => {
-          await assertPhysicalRequestAllowed()
+          const endpoint = typeof url === 'string' ? url : 'url' in url ? url.url : url.toString()
+          await assertPhysicalRequestAllowed(endpoint)
           const wire = boundedSideChatBody(this.meta,
             boundedCouncilBody(this.meta, init.body, target.providerId, target.model, 'anthropic.messages'), app.getPath('userData'))
-          await claimCouncilPhysicalRequest(this.meta, typeof url === 'string' ? url : url.toString())
+          await claimCouncilPhysicalRequest(this.meta, endpoint)
           const scope = providerCredentialScopeForSession(this.meta, target.providerId, operationId)
           const selection = target.issueCredentialLease(scope)
-          if (target.credentialProvider.authMode !== 'none' && (!selection.available || !selection.lease)) {
-            throw new Error('Provider credential lease is unavailable')
+          if (!selection.available || (target.credentialProvider.authMode !== 'none' && !selection.lease)) {
+            throw new Error(selection.blockedReason ?? '当前连接凭据不可用，请重新确认连接。')
           }
+          const manifest = this.activeOutboundContext
+          if (manifest) assertAttemptConnection(manifest, target.providerId)
+          assertDesktopDestination(this.meta, target.providerId, target.model, () => getProviderConnectionIdentity(target.providerId), endpoint)
+          beforeTransport(wire)
           return fetchWithProviderCredentialLease({
+            onTransportResult: (status,elapsedMs) => recordOutboundResponse(
+              event => this.emit(event), manifest, target.providerId, target.model, endpoint, wire, status, operationId, elapsedMs
+            ),
             provider: target.credentialProvider,
             lease: selection.lease,
             scope,
-            url: typeof url === 'string' ? url : url.toString(),
+            url: endpoint,
             init: { ...init, body: wire as RequestInit['body'], headers: target.headers }
           })
         }
       })
     })
+    return { result, offered }
   }
 
   private logicalRequestCanReplay(
@@ -597,6 +711,7 @@ export class AnthropicEngine implements Engine {
     const failure = this.dependencies.classifyFailure(failureText)
     const settings = this.dependencies.getSettings()
     const providers = this.dependencies.listProviders()
+    let recordedFailure = false
     const recovery = recoverAnthropicTarget({
       recovery: nativeSessionRecoveryContext(this.meta, settings),
       current,
@@ -608,12 +723,23 @@ export class AnthropicEngine implements Engine {
       state: this.recoveryState,
       resolveTarget: this.dependencies.resolveTarget,
       canRotateProviderKey: this.dependencies.canRotateProviderKey,
-      rotateProviderKey: this.dependencies.rotateProviderKey,
+      rotateProviderKey: input => {
+        recordedFailure = true
+        return this.dependencies.rotateProviderKey(input)
+      },
       pickFailoverTarget: this.dependencies.pickFailoverTarget,
       pickProviderModelFailoverTarget: this.dependencies.pickProviderModelFailoverTarget,
       engineKind: this.dependencies.recoveryEngineKind
       ,nativeRetryReason
     })
+    // Same-target retry deliberately retains the key. In every other case a
+    // transport-proven refusal is recorded once, even if no retry is allowed.
+    if (!recordedFailure && recovery?.event.kind !== 'hook-event' &&
+        nativeRetryReason && current.keyId && current.credentialProvider?.connectionIdentity) {
+      this.dependencies.rotateProviderKey({ providerId: current.providerId, failedKeyId: current.keyId,
+        expectedConnection: current.credentialProvider.connectionIdentity, recordOnly: true,
+        refusalOutcome: nativeRetryReason, reason: failure.label })
+    }
     if (!recovery) {
       if (!this.recoveryExhaustedEmitted
         && isAnthropicRecoveryEnabled(current.providerId, settings.failoverEnabled, providers) && failure.switchable) {
@@ -630,6 +756,11 @@ export class AnthropicEngine implements Engine {
       return undefined
     }
     this.resolvedModel = recovery.target.model
+    if (recovery.metaChanged && this.meta.modelRoutingDecision) {
+      const { providerId, providerName, model } = recovery.target
+      this.meta.modelRoutingDecision = decisionAfterFailover(this.meta.modelRoutingDecision,
+        { providerId, providerName, model }, recovery.routeReason)
+    }
     this.emit(recovery.event)
     if (recovery.metaChanged) this.emit({ kind: 'meta', meta: { ...this.meta } })
     return { target: recovery.target, routeReason: recovery.routeReason }
@@ -643,6 +774,7 @@ export class AnthropicEngine implements Engine {
   private async handleMessageResult(
     result: AnthropicMessagesResult,
     target: AnthropicMessagesTarget,
+    offered: ReadonlySet<string>,
     requestIndex: number,
     turnMessages: AnthropicMessagesMessage[],
     controller: AbortController
@@ -657,7 +789,10 @@ export class AnthropicEngine implements Engine {
     if (requestIndex === MAX_MESSAGES_REQUESTS_PER_TURN - 1) {
       return this.rejectToolLoopLimit(result, toolUses)
     }
-    const toolResults = await this.executeToolBatch(result, toolUses, controller)
+    this.nativeToolRuntime.checkChoiceBatch(toolUses)
+    if(this.meta.desktopAssistMode)this.nativeToolRuntime.checkDesktopBatch(toolUses,
+      desktopTools(this.meta.id)?.map(t=>t.function.name)??[])
+    const toolResults = await this.executeToolBatch(result, toolUses, offered, controller)
     if (!toolResults) return true
     turnMessages.push({ role: 'user', content: toolResults })
     return false
@@ -671,6 +806,11 @@ export class AnthropicEngine implements Engine {
     const stopFailure = finalStopFailure(result.stopReason)
     if (stopFailure) {
       this.finishTurn(true, stopFailure.message, stopFailure.subtype)
+      return true
+    }
+    const fileProblem = this.nativeToolRuntime.fileReplyProblem()
+    if (fileProblem) {
+      this.finishTurn(true, fileProblem, 'tool-error')
       return true
     }
     this.history.push(...turnMessages)
@@ -705,6 +845,7 @@ export class AnthropicEngine implements Engine {
   private async executeToolBatch(
     result: AnthropicMessagesResult,
     toolUses: AnthropicMessagesToolUseBlock[],
+    offered: ReadonlySet<string>,
     controller: AbortController
   ): Promise<AnthropicMessagesContentBlock[] | undefined> {
     const toolResults: AnthropicMessagesContentBlock[] = []
@@ -716,12 +857,24 @@ export class AnthropicEngine implements Engine {
         this.emitSkippedToolResults(toolUses, toolIndex, '未执行:本轮已中断')
         throw new Error('已中断')
       }
+      if (!offered.has(toolUse.name)) {
+        this.nativeToolRuntime.noteRejectedFileCall()
+        if (!emittedAssistantResult) {
+          this.emitAssistantResult(result)
+          emittedAssistantResult = true
+        }
+        const content = getSettings().language==='zh' ? '本轮未提供此工具，未执行。' : 'This tool was not offered. Nothing ran.'
+        this.emit({ kind:'tool-result', toolUseId:toolUse.id, content, isError:true })
+        toolResults.push({ type:'tool_result', tool_use_id:toolUse.id, content, is_error:true })
+        continue
+      }
       this.emit({ kind: 'tool-start', toolUseId: toolUse.id, name: toolUse.name })
       if (!emittedAssistantResult) {
         this.emitAssistantResult(result)
         emittedAssistantResult = true
       }
       const execution = await this.executeNativeTool(toolUse, toolUses, toolIndex, controller)
+      if(this.meta.desktopAssistMode)this.nativeToolRuntime.endDesktopOnFailure(execution)
       if (this.effectIsUnresolved(execution)) {
         this.emitSkippedToolResults(toolUses, toolIndex + 1, '未执行:前序工具效果状态未知')
         this.finishTurn(
@@ -774,6 +927,8 @@ export class AnthropicEngine implements Engine {
       isError: !execution.ok,
       ...(execution.exitCode === undefined ? {} : { exitCode: execution.exitCode }),
       ...(execution.commandTermination ? { commandTermination: execution.commandTermination } : {}),
+      ...(execution.decisionText ? {decisionText:execution.decisionText} : {}),
+      permissionOutcome: execution.permissionOutcome,
       effectStatus: execution.effectStatus
     })
   }
@@ -783,9 +938,13 @@ export class AnthropicEngine implements Engine {
   }
 
   private finishTurnError(error: unknown, controller: AbortController): void {
-    const rejection = nativeTurnRejection(error)
+    if(error instanceof ChoiceToolBlocked || error instanceof DesktopTurnStopped){
+      this.finishTurn(true,error.message,error.subtype)
+      return
+    }
+    const rejection = nativeTurnRejection(error, this.activeMessageId, this.turnHadToolEvents)
     if (rejection) {
-      this.finishTurn(true, rejection.message, rejection.subtype)
+      this.finishTurn(true, rejection.message, rejection.subtype, rejection.contextOverflow)
       return
     }
     if (isModelAttemptPersistenceError(error)) {
@@ -801,17 +960,20 @@ export class AnthropicEngine implements Engine {
       this.finishTurn(true, '已中断', 'interrupted')
       return
     }
-    this.finishTurn(
-      true,
-      redactProviderCredentials(anthropicErrorText(unwrapModelAttemptOperationError(error))),
-      nativeModelErrorSubtype(error)
-    )
+    const operation = unwrapModelAttemptOperationError(error)
+    const text = anthropicErrorText(operation)
+    const provider = nativeHttpRefusalEvidence(operation)
+      ? this.dependencies.listProviders().find(item => item.id === this.meta.providerId)
+      : undefined
+    const reason = provider?.credentialSelectable === false && provider.credentialRouteReason
+    this.finishTurn(true, redactProviderCredentials(reason ? reason + '。\n' + text : text), nativeModelErrorSubtype(error))
   }
 
   private appendText(text: string): void {
     if (!text) return
+    if (this.nativeToolRuntime.unverifiedFileReply()) return
     this.assistantText += text
-    this.emit({ kind: 'text-delta', text })
+    if (!this.nativeToolRuntime.holdChoiceText()) this.emit({ kind: 'text-delta', text })
   }
 
   private appendThinking(text: string): void {
@@ -834,9 +996,15 @@ export class AnthropicEngine implements Engine {
   }
 
   private recordUsage(result: AnthropicMessagesResult): void {
-    this.turnUsage = aggregateAnthropicUsage(this.turnUsage, result)
+    if (result.reportedUsage === null) return
+    const gemini = this.dependencies.recoveryEngineKind === 'gemini'
+    this.turnUsage = aggregateAnthropicUsage(this.turnUsage,
+      gemini ? { ...result, usage: splitCachedInput(result.usage, result.reportedUsage) } : result)
     this.meta.usage = this.turnUsage
-    this.meta.contextTokens = result.usage.input + result.usage.cacheRead + result.usage.cacheCreation
+    if (result.reportedUsage && result.reportedUsage.inputTokens === undefined) return
+    // Gemini's prompt count already includes cached content. Anthropic separates those counters.
+    this.meta.contextTokens = gemini
+      ? result.usage.input : result.usage.input + result.usage.cacheRead + result.usage.cacheCreation
   }
 
   private emitSkippedToolResults(
@@ -855,23 +1023,35 @@ export class AnthropicEngine implements Engine {
   }
 
   private emitAssistantResult(result: AnthropicMessagesResult): void {
-    const blocks = assistantEventBlocks(result)
+    const blocks = assistantEventBlocks(result).filter(block=>block.type!=='text' || !this.nativeToolRuntime.unverifiedFileReply())
     if (blocks.length > 0) this.emit({ kind: 'assistant-message', blocks })
   }
 
-  private finishTurn(isError: boolean, resultText?: string, subtype = 'success'): void {
+  private finishTurn(isError: boolean, resultText?: string, subtype = 'success', contextOverflow?: ContextOverflow): void {
     if (this.disposed) return
+    const revisionNotice = finishChatRevision(this.rollbackRevision, isError, this.activeMessageId, this.turnHadToolEvents,
+      () => { this.history = rebuildSessionAnthropicHistory(this.meta, this.transcript.readAll(), this.historyImageResolver) }, event => this.emit(event))
+    this.rollbackRevision = undefined
+    if (revisionNotice) {
+      this.turnRevisionEligible = false
+      resultText = [revisionNotice, resultText].filter(Boolean).join(' ')
+    }
     this.emit({
       kind: 'turn-result',
+      ...this.nativeToolRuntime.turnReceipts(),
+      ...(this.nativeToolRuntime.needsUserChoice() ? { localOnly:true } : {}),
+      ...(subtype === 'routing-blocked' && !this.turnHadToolEvents ? { messageId: this.activeMessageId } : {}),
+      ...(contextOverflow ? { contextOverflow } : {}),
       subtype: isError ? subtype : 'success',
       isError,
       durationMs: this.turnStartedAt ? Date.now() - this.turnStartedAt : undefined,
-      resultText: isError ? resultText : this.assistantText.trim() || resultText,
+      resultText: isError ? resultText : this.nativeToolRuntime.needsUserChoice() ? undefined : this.assistantText.trim() || resultText,
       usage: this.turnUsage
     })
     if (this.activeMessageId && this.turnRevisionEligible && !this.turnHadToolEvents) {
       this.emit({
         kind: 'checkpoint',
+        ...(this.nativeToolRuntime.needsUserChoice() ? { localOnly:true } : {}),
         messageId: providerChatCheckpointId(this.activeMessageId),
         userMessageId: this.activeMessageId,
         scope: 'chat'
@@ -880,7 +1060,7 @@ export class AnthropicEngine implements Engine {
     this.activeMessageId = undefined
     this.turnRevisionEligible = false
     this.turnHadToolEvents = false
-    if (isError) this.setStatus('error', resultText)
+    if (isError && !(this.meta.desktopAssistMode && subtype==='cancelled')) this.setStatus('error', resultText)
     else this.setStatus('idle')
   }
   private emit(event: AgentEvent): void {

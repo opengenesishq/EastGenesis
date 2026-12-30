@@ -1,5 +1,6 @@
 import type { UsageTotals } from '../../shared/types'
-import { defineNativeProtocolAdapter, nonNegativeNumber, optionalText, parseToolInput, protocolError, requiredRecord, requiredText } from './shared'
+import { messageUsage, usageTotals } from '../model/provider-token-usage'
+import { defineNativeProtocolAdapter, optionalText, parseToolInput, protocolError, requiredRecord, requiredText } from './shared'
 import type { ProtocolStreamSignal, ProtocolToolCall } from './types'
 
 export const OPENAI_COMPATIBLE_PROTOCOL_ADAPTER = defineNativeProtocolAdapter({
@@ -78,17 +79,8 @@ function normalizeOpenAIToolCall(value: unknown): ProtocolToolCall {
 }
 
 function normalizeOpenAIUsage(value: unknown): UsageTotals | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const usage = value as Record<string, unknown>
-  const inputDetails = usage.input_tokens_details && typeof usage.input_tokens_details === 'object'
-    ? usage.input_tokens_details as Record<string, unknown>
-    : usage.prompt_tokens_details as Record<string, unknown> | undefined
-  return {
-    input: nonNegativeNumber(usage.input ?? usage.input_tokens ?? usage.prompt_tokens),
-    output: nonNegativeNumber(usage.output ?? usage.output_tokens ?? usage.completion_tokens),
-    cacheRead: nonNegativeNumber(usage.cacheRead ?? inputDetails?.cached_tokens),
-    cacheCreation: nonNegativeNumber(usage.cacheCreation)
-  }
+  const reported = messageUsage(value)
+  return reported ? usageTotals(reported) : null
 }
 
 function normalizeOpenAIError(value: unknown) {

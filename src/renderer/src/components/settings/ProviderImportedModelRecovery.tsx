@@ -1,5 +1,6 @@
+import { EGActionIcon, EGButton } from '../../design-system'
 import { useRef, useState } from 'react'
-import { Download, Pencil, RefreshCw } from 'lucide-react'
+import { Download } from 'lucide-react'
 import type { ProviderView } from '../../../../shared/types'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
@@ -44,9 +45,9 @@ export default function ProviderImportedModelRecovery({ providers, busy, onEdit 
   return <section className="provider-native-preview" data-provider-import-models>
     <div className="provider-native-preview-head">
       <div><h4>{t('providerNativeModelsTitle')}</h4><p>{t('providerNativeModelsHint')}</p></div>
-      {available.length > 1 && <button className="btn btn-primary btn-sm" disabled={active} data-provider-import-models-all onClick={() => void discover(available.map((provider) => provider.id))}>
+      {available.length > 1 && <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" disabled={active} data-provider-import-models-all onClick={() => void discover(available.map((provider) => provider.id))}>
         <Download size={14} aria-hidden="true" /> {t('providerNativeModelsFetchAll')}
-      </button>}
+      </EGButton>}
     </div>
     {pending.map((provider) => <div className="provider-profile-backup-row" key={provider.id} data-provider-import-model-row={provider.id}>
       <div>
@@ -55,12 +56,12 @@ export default function ProviderImportedModelRecovery({ providers, busy, onEdit 
         {failures[provider.id] && <p className="notice notice-error" role="alert">{failures[provider.id]} {t('providerNativeModelsEditHint')}</p>}
       </div>
       <div className="provider-profile-actions">
-        <button className="btn btn-primary btn-sm" data-provider-import-model-fetch={provider.id} disabled={active || (!provider.hasToken && provider.authMode !== 'none')} onClick={() => void discover([provider.id])}>
-          <RefreshCw size={14} aria-hidden="true" /> {t(running.includes(provider.id) ? 'providerNativeModelsFetching' : 'providerNativeModelsFetch')}
-        </button>
-        {onEdit && <button className="btn btn-ghost btn-sm" disabled={active} data-provider-import-model-edit={provider.id} onClick={() => onEdit(provider)}>
-          <Pencil size={14} aria-hidden="true" /> {t('providerNativeModelsEdit')}
-        </button>}
+        <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" data-provider-import-model-fetch={provider.id} disabled={active || (!provider.hasToken && provider.authMode !== 'none')} onClick={() => void discover([provider.id])}>
+          <EGActionIcon name={running.includes(provider.id) ? 'loading' : 'refresh'} /> {t(running.includes(provider.id) ? 'providerNativeModelsFetching' : 'providerNativeModelsFetch')}
+        </EGButton>
+        {onEdit && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={active} data-provider-import-model-edit={provider.id} onClick={() => onEdit(provider)}>
+          <EGActionIcon name="edit" /> {t('providerNativeModelsEdit')}
+        </EGButton>}
       </div>
     </div>)}
     {Object.entries(completed).filter(([id]) => providers.some((provider) => provider.id === id && provider.models.length > 0)).map(([id, result]) =>

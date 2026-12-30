@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,7 +14,7 @@ const bundle = path.join(tempRoot, 'context-pack-runtime.cjs')
 const stubModules = path.join(tempRoot, 'node_modules')
 const reportDir = path.join(repoRoot, 'test-results', 'context-pack-electron-runtime')
 const reportPath = path.join(reportDir, 'latest.json')
-const electron = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+const electron = createRequire(import.meta.url)('electron')
 const runner = path.join(repoRoot, 'scripts', 'context-pack-electron-runtime-runner.cjs')
 
 try {
@@ -48,14 +49,21 @@ try {
     // the engine's durable compression seam, never source indexing.
     external: ['electron', 'tree-sitter', 'tree-sitter-typescript', 'tree-sitter-javascript', 'tree-sitter-python', 'tree-sitter-go', 'tree-sitter-rust', 'tree-sitter-java']
   })
-  const run = (stage) => execFileSync(electron, ['electron', runner, bundle, stage, userData], {
+  // Pin both Chromium's profile and app-runtime-paths.ts to the same isolated
+  // directory before either process loads the bundled engine.
+  const env = { ...process.env, CAOGEN_USER_DATA_DIR: userData, CAOGEN_MEMORY_DIR: path.join(userData, 'memory'), ELECTRON_IS_DEV: '0' }
+  delete env.ELECTRON_RUN_AS_NODE
+  const run = (stage) => execFileSync(electron, [runner, bundle, stage, userData, `--user-data-dir=${userData}`], {
     cwd: repoRoot,
-    env: { ...process.env, ELECTRON_IS_DEV: '0' },
+    env,
+    timeout: 60_000,
+    windowsHide: true,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe']
   })
   const writeOutput = run('write')
   const readOutput = run('read')
+  const requestOutput = run('request')
   const report = {
     schemaVersion: 1,
     kind: 'caogen.context-pack-electron-runtime-report',
@@ -65,12 +73,13 @@ try {
     checks: ['electron_process_compression', 'durable_context_pack', 'independent_electron_restart_readback'],
     writeOutput: JSON.parse(writeOutput.trim().split('\n').at(-1)),
     readOutput: JSON.parse(readOutput.trim().split('\n').at(-1)),
+    requestOutput: JSON.parse(requestOutput.trim().split('\n').at(-1)),
     bundleDigest: `sha256:${createHash('sha256').update(readFileSync(bundle)).digest('hex')}`,
     generatedAt: new Date().toISOString()
   }
   mkdirSync(reportDir, { recursive: true })
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`)
-  console.log('context pack Electron runtime: PASS (compression, durable write, independent restart readback)')
+  console.log(`context pack Electron runtime: PASS (compression, durable write, independent restart readback, ${report.requestOutput.checks.length} request checks)`)
   console.log(`report: ${reportPath}`)
 } catch (error) {
   console.error(error?.stderr?.toString?.() || error?.stack || error)

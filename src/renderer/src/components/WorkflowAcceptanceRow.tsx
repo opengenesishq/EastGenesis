@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/types'
 import { EVIDENCE_KINDS, errorMessage, newWorkflowId } from './workflow-ledger-ui'
 import { useT } from '../i18n'
+import { EGButton, EGCheck, EGInput, EGSelect, EGTextarea } from '../design-system'
 
 type Translate = ReturnType<typeof useT>
 
@@ -110,7 +111,7 @@ export function WorkflowAcceptanceRow({
       )}
       {acceptance.status === 'failed' && repairWorkItemId && onOpenRepair && (
         <div className="workflow-acceptance-repair" data-acceptance-repair-wrap>
-          <button
+          <EGButton variant="ghost" size="sm"
             type="button"
             className="btn btn-ghost btn-xs"
             data-acceptance-repair
@@ -118,7 +119,7 @@ export function WorkflowAcceptanceRow({
             disabled={state.busy}
           >
             {state.busy ? t('workflowLedgerRepairStarting') : t('workflowLedgerStartRepair')}
-          </button>
+          </EGButton>
         </div>
       )}
     </div>
@@ -177,7 +178,7 @@ function AcceptanceReviewPanel({
     <div className="workflow-acceptance-review">
       <div className="workflow-acceptance-review-head">
         <strong>{t('workflowLedgerReviewEvidence')}</strong>
-        <button
+        <EGButton variant="ghost" size="sm"
           type="button"
           className="btn btn-ghost btn-xs"
           data-acceptance-add-evidence
@@ -185,13 +186,13 @@ function AcceptanceReviewPanel({
           disabled={state.busy}
         >
           {state.addingEvidence ? t('workflowLedgerCancelEvidence') : t('workflowLedgerAddEvidence')}
-        </button>
+        </EGButton>
       </div>
       {state.addingEvidence && <EvidenceAuthoringForm state={state} onSubmit={onAddEvidence} />}
       <CriterionReviewList acceptance={acceptance} evidence={evidence} artifactId={artifactId} state={state} />
       <label className="field-label workflow-waiver-field">
         {t('workflowLedgerWaiverReason')}
-        <input
+        <EGInput bare
           className="input"
           value={state.waiverReason}
           onChange={(event) => state.setWaiverReason(event.target.value)}
@@ -219,7 +220,7 @@ function EvidenceAuthoringForm({
     <form className="workflow-evidence-authoring" onSubmit={onSubmit}>
       <label className="field-label">
         {t('workflowLedgerEvidenceKind')}
-        <select
+        <EGSelect native
           className="select select-block"
           value={state.evidenceKind}
           onChange={(event) => state.setEvidenceKind(event.target.value as WorkflowEvidenceKind)}
@@ -227,11 +228,11 @@ function EvidenceAuthoringForm({
           data-acceptance-evidence-kind
         >
           {EVIDENCE_KINDS.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
-        </select>
+        </EGSelect>
       </label>
       <label className="field-label">
         {t('workflowLedgerEvidenceTitle')}
-        <input
+        <EGInput bare
           className="input"
           value={state.evidenceTitle}
           onChange={(event) => state.setEvidenceTitle(event.target.value)}
@@ -242,7 +243,7 @@ function EvidenceAuthoringForm({
       </label>
       <label className="field-label">
         {t('workflowLedgerEvidenceSummary')}
-        <textarea
+        <EGTextarea
           className="input workflow-evidence-summary-input"
           value={state.evidenceSummary}
           onChange={(event) => state.setEvidenceSummary(event.target.value)}
@@ -251,9 +252,9 @@ function EvidenceAuthoringForm({
           data-acceptance-evidence-summary
         />
       </label>
-      <button type="submit" className="btn btn-primary btn-xs" disabled={state.busy} data-acceptance-save-evidence>
+      <EGButton variant="primary" size="sm" type="submit" className="btn btn-primary btn-xs" disabled={state.busy} data-acceptance-save-evidence>
         {state.busy ? t('workflowLedgerSaving') : t('workflowLedgerSaveEvidence')}
-      </button>
+      </EGButton>
     </form>
   )
 }
@@ -317,8 +318,8 @@ function CriterionReview({
         </span>
       ) : candidates.map((record) => (
         <label className="workflow-evidence-option" key={record.evidenceId}>
-          <input
-            type="checkbox"
+          <EGCheck
+            bare
             checked={selected.includes(record.evidenceId)}
             onChange={() => toggleSelectedEvidence(state, criterionIndex, record.evidenceId)}
             disabled={state.busy}
@@ -341,9 +342,9 @@ function ReviewActions({
   const t = useT()
   return (
     <div className="workflow-acceptance-review-actions">
-      <button type="button" className="btn btn-primary btn-xs" onClick={() => onReview('passed')} disabled={busy} data-acceptance-decision="passed">{t('workflowLedgerPass')}</button>
-      <button type="button" className="btn btn-ghost btn-xs" onClick={() => onReview('failed')} disabled={busy} data-acceptance-decision="failed">{t('workflowLedgerMarkFailed')}</button>
-      <button type="button" className="btn btn-ghost btn-xs" onClick={() => onReview('waived')} disabled={busy} data-acceptance-decision="waived">{t('workflowLedgerWaive')}</button>
+      <EGButton variant="approve" size="sm" type="button" className="btn btn-primary btn-xs" onClick={() => onReview('passed')} disabled={busy} data-acceptance-decision="passed">{t('workflowLedgerPass')}</EGButton>
+      <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-xs" onClick={() => onReview('failed')} disabled={busy} data-acceptance-decision="failed">{t('workflowLedgerMarkFailed')}</EGButton>
+      <EGButton variant="approve" size="sm" type="button" className="btn btn-ghost btn-xs" onClick={() => onReview('waived')} disabled={busy} data-acceptance-decision="waived">{t('workflowLedgerWaive')}</EGButton>
     </div>
   )
 }
@@ -358,7 +359,7 @@ function FailedAcceptanceReview({
   const t = useT()
   return (
     <div className="workflow-acceptance-review workflow-acceptance-retest">
-      <button type="button" className="btn btn-ghost btn-xs" onClick={() => onReview('retest')} disabled={state.busy} data-acceptance-decision="retest">{t('workflowLedgerStartRetest')}</button>
+      <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-xs" onClick={() => onReview('retest')} disabled={state.busy} data-acceptance-decision="retest">{t('workflowLedgerStartRetest')}</EGButton>
       {state.error && <div className="notice notice-error">{state.error}</div>}
       {state.success && <div className="notice notice-success">{state.success}</div>}
     </div>
@@ -427,7 +428,7 @@ async function addEvidence(
       kind: state.evidenceKind,
       title,
       ...(summary ? { summary } : {}),
-      contentDigest: artifact?.digest ?? await sha256(`${title}\n${summary}`)
+      contentDigest: artifact?.digest?.replace(/^sha256:/, '') ?? await sha256(`${title}\n${summary}`)
     })
     state.setEvidenceTitle('')
     state.setEvidenceSummary('')

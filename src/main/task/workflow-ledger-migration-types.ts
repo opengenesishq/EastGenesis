@@ -142,6 +142,15 @@ export interface WorkflowLedgerCanonicalMigrationJournal {
   transitions: Array<{ state: WorkflowLedgerMigrationState; at: number }>
   /** Exact system-owned Acceptance invalidation permitted during a canonical source command. */
   acceptanceChangeImpact?: WorkflowLedgerMigrationAcceptanceChangeImpact
+  /** Narrowly scoped permission for a first due date on previously undated children. */
+  firstGoalDue?: WorkflowGoalDueInheritance
+}
+
+export interface WorkflowGoalDueInheritance {
+  projectId: string
+  goalId: string
+  revision: number
+  dueAt: number
 }
 
 export interface WorkflowLedgerMigrationAcceptanceChangeImpact {
@@ -150,6 +159,8 @@ export interface WorkflowLedgerMigrationAcceptanceChangeImpact {
 }
 
 export interface PreparedWorkflowLedgerMigration {
+  /** Transient flag. A recovered journal belongs to a previous attempt. */
+  createdHere?: true
   migrationId: string
   journalPath: string
   backupPath: string

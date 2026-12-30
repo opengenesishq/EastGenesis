@@ -1,4 +1,5 @@
 import { desktopMenuCommand } from './desktop-keyboard'
+import { useDesktopAssistEvents } from './components/desktop-assist/DesktopAssist'
 import * as React from 'react'
 import { Suspense, lazy, useCallback, useEffect } from 'react'
 import { useStore } from './store'
@@ -28,6 +29,7 @@ function sessionOrderForMode(
 }
 
 export default function App(): React.JSX.Element {
+  useDesktopAssistEvents()
   const init = useStore((s) => s.init)
   const activeId = useStore((s) => s.activeId)
   const hydrated = useStore((s) => s.hydrated)
@@ -47,12 +49,7 @@ export default function App(): React.JSX.Element {
   useThemeEffect()
   const focusSidebarSearch = useCallback((): void => {
     setView('list')
-    requestAnimationFrame(() => {
-      const input = document.querySelector<HTMLInputElement>('.sidebar-search')
-      if (!input) return
-      input.focus()
-      input.select()
-    })
+    requestAnimationFrame(() => window.dispatchEvent(new Event('eastgenesis:sidebar-search')))
   }, [setView])
   const handleMenuCommand = useCallback(
     (command: MenuCommand): void => {

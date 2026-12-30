@@ -1,11 +1,17 @@
 import type { AppSettings } from '../../shared/types'
 import { isReadOnlyToolCall, normalizeToolName } from '../task/tool-idempotency'
-import { evaluateToolPermission } from './tool-permission'
+import { evaluateToolPermission, wildcardMatch } from './tool-permission'
 
 const FILE_TOOLS = new Set(['write_file', 'edit_file', 'search_replace', 'create_document', 'create_spreadsheet', 'create_presentation', 'create_pdf', 'revise_office_artifact'])
 const UNSCOPED_READ_ALIASES = new Set(['run_skill', 'genesis_orchestrate'])
-const EXTRA_READ_TOOLS = new Set(['web_fetch', 'web_search', 'project_knowledge_search', 'browser_wait_for', 'gui_list_windows'])
+const EXTRA_READ_TOOLS = new Set(['web_fetch', 'web_search', 'project_knowledge_search', 'browser_wait_for', 'gui_list_windows', 'gui_point'])
 
+export function isPotentialLimitedFileWriter(settings:AppSettings, name:string):boolean {
+  if (!FILE_TOOLS.has(name)) return false
+  return settings.permissionRules.some(rule=>rule.enabled && rule.effect==='allow' &&
+    !!rule.pathPattern.trim() && !!rule.toolPattern.trim() && wildcardMatch(rule.toolPattern,name) &&
+    (rule.expiresAt===undefined || rule.expiresAt>Date.now()))
+}
 export function isLimitedFileExecutionReadOnlyCall(name: string, input: Record<string, unknown>): boolean {
   const toolName = normalizeToolName(name)
   return !UNSCOPED_READ_ALIASES.has(toolName) && (isReadOnlyToolCall(toolName, input) || EXTRA_READ_TOOLS.has(toolName))

@@ -31,7 +31,7 @@ export interface VoiceInputTranscriptionResult {
   model: string
   durationMs: number
   /** Transcription providers generally omit billed costs. Unknown is never represented as zero. */
-  costStatus: 'unknown'
+  costStatus: 'unknown' | 'local'
 }
 export interface VoiceInputApi {
   prepareVoiceInput(contextId: string): Promise<VoiceInputPreparation>

@@ -13,9 +13,10 @@ import type {
 } from '../shared/types'
 import { settingsForCaoGenDrive } from './model/drive'
 import type { Engine } from './engine'
+import { isUnroutedLocalPlan } from './session-local-plan'
 import { app } from 'electron'
 import { assertSideChatBinding } from './side-chat/side-chat-policy'
-import { getProvider } from './providers'
+import { getProvider, toView } from './providers'
 import {
   builtinOpenAiPricingForModel,
   estimateProviderCostUsd,
@@ -50,6 +51,8 @@ export interface SessionNotificationState {
 export interface ManagedSessionCreationOptions {
   /** Main-only ID reserved by a durable task submission; never forwarded from renderer options. */
   reservedSessionId?: string
+  /** Main-owned plan creation must stay offline even if a connection recovers mid-click. */
+  localPlanOnly?: true
   awaitStart?: boolean
   retainJournal?: boolean
   /** Durable owner binding that must commit before the engine can emit events. */
@@ -79,10 +82,23 @@ export function rejectSessionSend(session: Engine, message: string): false {
 
 export function managedSessionSendGateError(
   snapshotReplayPending: boolean,
-  supervisorBlocked: boolean
+  supervisorBlocked: boolean,
+  providerId?: string
 ): string | undefined {
   if (snapshotReplayPending) return '快照恢复仍在按顺序续跑未完成步骤；请等待恢复完成或先中断。'
-  if (supervisorBlocked) return 'Supervisor 已暂停或仅授权重试；必须通过受信控制路径恢复后才能继续执行。'
+  if (supervisorBlocked) {
+    const message = '本次消息未发送。请在「恢复中心」核对原任务，按提示恢复运行或授权重试。'
+    // Report a current blocker without changing the recovery gate. A stale
+    // lastError may still mention a cooldown that has already expired.
+    try {
+      const provider = providerId && getProvider(providerId)
+      const view = provider && toView(provider)
+      if (view && view.credentialSelectable === false && view.credentialRouteReason) {
+        return view.credentialRouteReason + '。' + message
+      }
+    } catch { /* A provider read error must not obscure the recovery action. */ }
+    return message
+  }
   return undefined
 }
 
@@ -326,6 +342,15 @@ export function requireDagPromptAccepted(accepted: boolean): void {
 }
 
 export function buildTaskSnapshotReplayPrompts(snapshot: TaskSnapshotRecord): string[] {
+  // Older snapshots may have marked a local planning objective for replay.
+  if (isUnroutedLocalPlan(snapshot.meta)) return []
+  // Older snapshots could promote an over-capacity draft to a replay on an
+  // error/starting status. A local refusal must never synthesize a new send.
+  for (let i = (snapshot.transcript?.length ?? 0) - 1; i >= 0; i--) {
+    const { event } = snapshot.transcript[i]
+    if (event.kind === 'user-message') break
+    if (event.kind === 'turn-result' && event.contextOverflow) return []
+  }
   const pendingSteps = (snapshot.run?.steps ?? [])
     .filter((step) => step.status !== 'completed' && step.status !== 'failed' && step.status !== 'cancelled')
     .filter((step) => typeof step.requestText === 'string' && step.requestText.trim())

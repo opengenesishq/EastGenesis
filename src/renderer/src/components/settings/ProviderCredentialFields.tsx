@@ -1,4 +1,6 @@
-import type { Dispatch, SetStateAction } from 'react'
+import { DisclosureSummary } from '../DisclosureSummary'
+import { EGInput, EGSelect, EGTextarea } from '../../design-system'
+import { useId, type Dispatch, type SetStateAction } from 'react'
 import type {
   ProviderApiKeyView,
   ProviderAuthMode,
@@ -10,6 +12,8 @@ import { useT } from '../../i18n'
 import ProviderSavedKeys, { type ProviderKeyDraft } from './ProviderSavedKeys'
 
 interface Props {
+  required?: boolean
+  errorId?: string
   authMode: ProviderAuthMode
   onAuthModeChange: (mode: ProviderAuthMode) => void
   existingCredentialCount: number
@@ -33,33 +37,36 @@ interface Props {
 
 export default function ProviderCredentialFields(props: Props): React.JSX.Element {
   const t = useT()
+  const fieldId = useId()
   const { authMode, onAuthModeChange, existingCredentialCount, provider, isEdit, token, tokenTouched,
     onTokenChange, tokenLabel, onTokenLabelChange, savedKeys, keyDrafts, activeKeyId,
     onActiveKeyChange, credentialRoutingMode, onCredentialRoutingModeChange, onKeyDraftsChange,
     additionalKeysText, onAdditionalKeysTextChange } = props
   return <>
-    <label className="field-label">{t('providerAuthModeLabel')}</label>
-    <select className="select select-block" value={authMode} onChange={(event) => onAuthModeChange(event.target.value as ProviderAuthMode)}>
+    <label className="field-label" htmlFor={fieldId + '-auth-mode'}>{t('providerAuthModeLabel')}</label>
+    <EGSelect native id={fieldId + '-auth-mode'} className="select select-block" value={authMode} onChange={(event) => onAuthModeChange(event.target.value as ProviderAuthMode)}>
       <option value="api-key">{t('providerAuthModeApiKey')}</option>
       <option value="none">{t('providerAuthModeNone')}</option>
-    </select>
+    </EGSelect>
     {authMode === 'none' ? <div className={`notice ${existingCredentialCount > 0 ? 'notice-error' : 'notice-info'}`}>
       {t(existingCredentialCount > 0 ? 'providerAuthModeNoneDeletesKeysHint' : 'providerAuthModeNoneHint', { n: existingCredentialCount })}
     </div> : <>
       <ProviderCredentialStorageNotice storage={provider?.credentialStorage} />
-      <label className="field-label">
+      <label className="field-label" htmlFor={fieldId + '-api-key'}>
         {t('apiKeyLabelPrimary')}
         {isEdit && provider?.hasToken && !tokenTouched && <span className="field-hint">{t('savedKeepEmpty')}</span>}
       </label>
-      <input className="input input-block" data-provider-field="api-key" type="password" value={token} placeholder={isEdit && provider?.hasToken ? t('tokenPlaceholderSaved') : '<your-api-key>'} onChange={(event) => onTokenChange(event.target.value)} />
+      <EGInput bare id={fieldId + '-api-key'} className="input input-block" data-provider-field="api-key" type="password"
+        required={props.required} error={!!props.errorId} aria-describedby={props.errorId} autoComplete="off"
+        value={token} placeholder={isEdit && provider?.hasToken ? t('tokenPlaceholderSaved') : '<your-api-key>'} onChange={(event) => onTokenChange(event.target.value)} />
       <details className="provider-credential-options">
-      <summary>{t('providerSimpleCredentialsMore')}</summary>
-      <label className="field-label">{t('apiKeyNameLabel')}</label>
-      <input className="input input-block" value={tokenLabel} placeholder={t('apiKeyNamePlaceholder')} onChange={(event) => onTokenLabelChange(event.target.value)} />
+      <DisclosureSummary>{t('providerSimpleCredentialsMore')}</DisclosureSummary>
+      <label className="field-label" htmlFor={fieldId + '-key-name'}>{t('apiKeyNameLabel')}</label>
+      <EGInput bare id={fieldId + '-key-name'} className="input input-block" value={tokenLabel} placeholder={t('apiKeyNamePlaceholder')} onChange={(event) => onTokenLabelChange(event.target.value)} />
       <ProviderSavedKeys provider={provider} savedKeys={savedKeys} keyDrafts={keyDrafts} activeKeyId={activeKeyId} routingMode={credentialRoutingMode} onActiveKeyChange={onActiveKeyChange} onRoutingModeChange={onCredentialRoutingModeChange} onKeyDraftsChange={onKeyDraftsChange} />
-      <label className="field-label">{t('additionalApiKeysLabel')}</label>
-      <textarea className="input input-block textarea" data-provider-field="additional-api-keys" value={additionalKeysText} rows={3} placeholder={t('additionalApiKeysPlaceholder')} onChange={(event) => onAdditionalKeysTextChange(event.target.value)} />
-      <div className="field-hint">{t('additionalApiKeysHint')}</div>
+      <label className="field-label" htmlFor={fieldId + '-additional-keys'}>{t('additionalApiKeysLabel')}</label>
+      <EGTextarea id={fieldId + '-additional-keys'} aria-describedby={fieldId + '-additional-keys-hint'} className="input input-block textarea" data-provider-field="additional-api-keys" value={additionalKeysText} rows={3} placeholder={t('additionalApiKeysPlaceholder')} onChange={(event) => onAdditionalKeysTextChange(event.target.value)} />
+      <div id={fieldId + '-additional-keys-hint'} className="field-hint">{t('additionalApiKeysHint')}</div>
       </details>
     </>}
   </>

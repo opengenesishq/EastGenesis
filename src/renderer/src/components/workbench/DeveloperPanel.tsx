@@ -1,8 +1,10 @@
+import { EGButton } from '../../design-system'
 import { Bug, FilePenLine, FileText, FlaskConical, Globe2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { useLocalSitesNavigation } from '../../store/local-sites-navigation'
+import './developer-panel.css'
 
 const FilePanel = lazy(() => import('./FilePanel'))
 const TestPanel = lazy(() => import('./TestPanel'))
@@ -87,13 +89,13 @@ function DeveloperTab(props: {
   children: ReactNode
 }): React.JSX.Element {
   return (
-    <button id={`developer-panel-tab-${props.view}`} type="button" role="tab" aria-selected={props.active}
+    <EGButton bare id={`developer-panel-tab-${props.view}`} type="button" role="tab" aria-selected={props.active}
       tabIndex={props.active ? 0 : -1} data-developer-view={props.view}
       className={props.active ? 'developer-panel-tab-active' : ''} onClick={() => props.onSelect(props.view)}
       onKeyDown={(event) => handleDeveloperTabKeyDown(event, props.view, props.onSelect)}>
       {props.children}
       <span>{props.label}</span>
-    </button>
+    </EGButton>
   )
 }
 

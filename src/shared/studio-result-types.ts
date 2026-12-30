@@ -238,6 +238,9 @@ export interface StudioAuditTimelineItem {
   executionDomain?: string
   requestId?: string
   permissionDecision?: 'allow' | 'deny'
+  permissionOutcome?: import('./task-runtime-types').ToolPermissionOutcome
+  toolUseId?: string
+  effectStatus?: import('./effect-types').EffectStatus
   approvalResolvedEventId?: string
   effectId?: string
   costUsd?: number

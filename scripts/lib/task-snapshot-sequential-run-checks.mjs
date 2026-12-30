@@ -59,6 +59,10 @@ export async function verifySequentialRunReplacement(snapshotStore, rootDir, met
 
   await snapshotStore.saveTaskSnapshot(firstSnapshot, rootDir)
   assertEqual((await snapshotStore.getTaskSnapshot(sessionId, rootDir)).run.id, secondRun.id)
+  // A terminal cleanup queued by the earlier turn can arrive after the
+  // successor has installed its recovery snapshot in the same session.
+  assertEqual(await snapshotStore.deleteTaskSnapshot(sessionId, rootDir, firstRun), false)
+  assertEqual((await snapshotStore.getTaskSnapshot(sessionId, rootDir)).run.id, secondRun.id)
   const cancelledSecondRun = {
     ...secondRun,
     status: 'cancelled',

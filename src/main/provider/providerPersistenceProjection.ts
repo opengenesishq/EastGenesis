@@ -11,8 +11,10 @@ export function persistedProviders(providers: Provider[]): Provider[] {
       : normalizedProviderKeys(provider)
         .filter((key) => key.sessionOnly !== true && Boolean(key.encryptedToken))
         .map(({ sessionOnly: _sessionOnly, ...key }) => key)
-    const activeKey = apiKeys.find((key) => key.id === provider.activeKeyId && !key.disabled)
-      ?? apiKeys.find((key) => !key.disabled)
+    const pinned = apiKeys.find((key) => key.id === provider.activeKeyId)
+    const activeKey = provider.credentialRoutingMode === 'manual'
+      ? (pinned?.disabled ? undefined : pinned)
+      : apiKeys.find((key) => key.id === provider.activeKeyId && !key.disabled) ?? apiKeys.find((key) => !key.disabled)
     const legacyActiveToken = activeKey?.encryptedToken.startsWith('b64:') === true
       ? ''
       : activeKey?.encryptedToken ?? ''
@@ -27,7 +29,7 @@ export function persistedProviders(providers: Provider[]): Provider[] {
       // 旧 b64 只保留 apiKeys 中的一份，避免持久化时再生成可逆镜像。
       encryptedToken: noAuth ? '' : legacyActiveToken,
       apiKeys,
-      activeKeyId: activeKey?.id
+      activeKeyId: provider.credentialRoutingMode === 'manual' ? pinned?.id : activeKey?.id
     }
   })
 }

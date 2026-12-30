@@ -1,13 +1,22 @@
+import { PanelBack, PanelHeader } from './PanelHeader'
+import { EGButton, EGInput } from '../../design-system'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../../store'
 import { useT } from '../../i18n'
-import { PanelBottomClose, SquareTerminal } from 'lucide-react'
+import { SquareTerminal } from 'lucide-react'
+import { PanelToggle } from '../PanelToggle'
 import TerminalViewport from './TerminalViewport'
 import { workspaceTerminalContextKey, workspaceTerminalMatches } from '../../store/terminal-actions'
 
-export default function TerminalPanel({ workspaceMode = false, active = true }: { workspaceMode?: boolean; active?: boolean }): React.JSX.Element {
+export default function TerminalPanel({ workspaceMode = false, active = true, presented = true, onReturn }: {
+  workspaceMode?: boolean
+  active?: boolean
+  presented?: boolean
+  onReturn?: () => void
+}): React.JSX.Element {
   const t = useT()
   const activeId = useStore((s) => s.activeId)
+  const zh = useStore((s) => s.settings.language === 'zh')
   const workspaceContextKey = useStore(workspaceTerminalContextKey)
   const dockOpen = useStore((s) => s.workbench.terminalDockOpen || s.workbench.activePanelId === 'terminal')
   const visible = active && dockOpen
@@ -37,6 +46,9 @@ export default function TerminalPanel({ workspaceMode = false, active = true }: 
 
   const boundTerminal = terminal && (workspaceMode ? workspaceTerminalMatches(useStore.getState(), terminal) : terminal.sessionId === activeId) ? terminal : undefined
   const ready = Boolean(boundTerminal && !boundTerminal.exit && !terminalLoading)
+  const emptyOutput = terminalLoading ? t('terminalStarting')
+    : !boundTerminal ? t('terminalNotStarted')
+      : boundTerminal.exit ? t('terminalExited') : t('terminalEmpty')
 
   useEffect(() => {
     const el = scrollRef.current
@@ -52,55 +64,48 @@ export default function TerminalPanel({ workspaceMode = false, active = true }: 
 
   return (
     <div className="terminal-panel">
-      <header className="workspace-diff-top">
-        <div>
-          <div className="workspace-diff-title"><SquareTerminal size={14} aria-hidden="true" />{t('terminalPanelTitle')}</div>
-          <div className="workspace-diff-sub">
-            {boundTerminal?.executionEnvironment?.kind === 'wsl' ? `WSL2 · ${boundTerminal.executionEnvironment.distribution} · ${boundTerminal.executionEnvironment.guestCwd}` : boundTerminal ? boundTerminal.cwd : t('terminalNotStarted')}
-          </div>
-        </div>
-        <div className="workspace-diff-actions">
-          <button className="btn btn-ghost btn-sm" disabled={terminalLoading} onClick={() => void startTerminal()}>
-            {terminalLoading ? t('loadingDiff') : t('terminalRestart')}
-          </button>
-          {boundTerminal && (
-            <button className="btn btn-ghost btn-sm" onClick={() => void closeTerminal()}>
-              {t('terminalStop')}
-            </button>
-          )}
-          <button className="icon-btn" aria-label={t('collapseToolPanel')} title={t('collapseToolPanel')} onClick={closePanel}>
-            <PanelBottomClose size={15} aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+      <PanelHeader title={t('terminalPanelTitle')} icon={<SquareTerminal size={14} aria-hidden="true" />}
+        leading={onReturn && <PanelBack zh={zh} onClick={onReturn} />}
+        subtitle={boundTerminal?.executionEnvironment?.kind === 'wsl' ? `WSL2 · ${boundTerminal.executionEnvironment.distribution} · ${boundTerminal.executionEnvironment.guestCwd}` : boundTerminal ? boundTerminal.cwd : emptyOutput}>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={terminalLoading} onClick={() => void startTerminal()}>
+          {terminalLoading ? t('loadingDiff') : t('terminalRestart')}
+        </EGButton>
+        {boundTerminal && (
+          <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" onClick={() => void closeTerminal()}>
+            {t('terminalStop')}
+          </EGButton>
+        )}
+        {!onReturn && <PanelToggle edge="bottom" expanded label={t('collapseBottomPanel')} onClick={closePanel} />}
+      </PanelHeader>
 
       {terminalError && <div className="notice notice-error terminal-notice">{terminalError}</div>}
       {boundTerminal?.fallbackReason && (
         <div className="notice notice-info terminal-notice">{boundTerminal.fallbackReason}</div>
       )}
 
-      {boundTerminal?.backend === 'pty' ? <TerminalViewport terminal={boundTerminal} active={Boolean(visible)} /> : <>
+      {boundTerminal?.backend === 'pty' ? <TerminalViewport terminal={boundTerminal} active={visible && presented} /> : <>
       <pre ref={scrollRef} className="terminal-output">
-        {(boundTerminal ? terminalBuffer : '') || (terminalLoading ? t('terminalStarting') : t('terminalEmpty'))}
+        {(boundTerminal ? terminalBuffer : '') || emptyOutput}
       </pre>
 
       <div className="terminal-input-row">
-        <input
+        <EGInput bare
           className="input terminal-input"
+          aria-label={t('terminalCommandPlaceholder')}
           value={command}
           disabled={!ready}
           placeholder={boundTerminal?.exit ? t('terminalExited') : t('terminalCommandPlaceholder')}
           onChange={(e) => setCommand(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
               e.preventDefault()
               void runCommand()
             }
           }}
         />
-        <button className="btn btn-primary" disabled={!command.trim() || !ready} onClick={() => void runCommand()}>
+        <EGButton variant="primary" type="button" className="btn btn-primary" disabled={!command.trim() || !ready} onClick={() => void runCommand()}>
           {t('terminalRun')}
-        </button>
+        </EGButton>
       </div>
       </>}
     </div>

@@ -1,0 +1,192 @@
+/* 依据设置页实际可用宽度切换，主窗和独立窗共用。隐藏一栏时保留组件和草稿。 */
+.desktop-settings {
+  container: settings / inline-size;
+}
+.desktop-settings .settings-detail {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.desktop-settings .settings-detail-bar { display: none; }
+.desktop-settings .settings-pane-content {
+  container: settings-content / inline-size;
+  overflow-wrap: anywhere;
+}
+.desktop-settings .settings-tab.eg-btn { justify-content: flex-start; }
+.desktop-settings .settings-tab .eg-btn__label { text-align: start; }
+.desktop-settings .personalization-section-heading > .eg-select-wrap { width: auto; }
+.desktop-settings .settings-pane :is(.input-block, .select-block) { width: 100%; }
+.desktop-settings .settings-pane .eg-btn:not(.eg-btn--icon) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--eg-h-md);
+  height: auto;
+  /* 单行按钮由令牌定高，保留多行换行空间。紧凑模式下 14px 字号加两侧 4px 会撑到 29.6px。 */
+  padding-block: calc(var(--eg-s1) / 2);
+}
+.desktop-settings .settings-pane .eg-btn--sm:not(.eg-btn--icon) { min-height: var(--eg-h-sm); }
+.desktop-settings .settings-pane .eg-btn__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--eg-s1);
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.desktop-settings .settings-pane .eg-btn__label svg { flex: none; }
+.desktop-settings .eg-btn--approve.btn-primary {
+  background: var(--eg-bg-raised);
+  color: var(--eg-text);
+  border-color: var(--eg-border-strong);
+}
+.desktop-settings .eg-btn--approve.btn-primary:hover:not(:disabled) { background: var(--eg-bg-hover); }
+.desktop-settings :is(.eg-btn-native:not(.eg-list-button), input[type='range'], input[type='color'], summary):focus-visible {
+  outline: var(--eg-row-focus);
+  outline-offset: 2px;
+}
+.desktop-settings .desktop-font-settings > .settings-hint { grid-column: 1 / -1; text-align: left; }
+.desktop-settings .settings-pane :is(fieldset, .field-label) { min-width: 0; max-width: 100%; }
+.desktop-settings .settings-pane :is(.settings-section-head, .settings-runtime-list article > div, .desktop-status-actions) {
+  gap: var(--eg-s2);
+  flex-wrap: wrap;
+}
+.desktop-settings .model-settings-primary { grid-template-columns: minmax(0, 1fr); }
+.desktop-settings .model-settings-primary .field-label { margin: 0; }
+.desktop-settings .model-settings-primary select + label { margin-top: var(--eg-s2); }
+.desktop-settings .settings-page-actions .eg-btn {
+  min-height: var(--eg-h-md);
+  padding: 4px var(--eg-s4);
+  border-radius: var(--eg-r-md);
+}
+.desktop-settings .settings-save-error { max-height: 25vh; overflow-y: auto; }
+.desktop-settings .provider-list .provider-row { gap: var(--eg-s3); }
+.desktop-settings :is(.provider-row-body, .provider-row-name, .provider-name, .provider-profile-actions, .provider-usage-views) {
+  min-width: 0;
+  max-width: 100%;
+}
+.desktop-settings :is(.provider-row-name, .provider-probe-message, .provider-usage-views) { flex-wrap: wrap; }
+.desktop-settings .provider-list :is(.provider-name, .provider-endpoint) {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.desktop-settings .provider-list .provider-row-sub { overflow-wrap: anywhere; }
+.desktop-settings .provider-list .provider-tag { margin-left: 0; }
+.desktop-settings .provider-usage-trend-legend { flex-wrap: wrap; gap: var(--eg-s2) var(--eg-s3); }
+.desktop-settings .provider-usage-trend-legend span { white-space: nowrap; }
+.desktop-settings .provider-usage-trend-legend i { flex: none; }
+.desktop-settings .provider-usage-views button { min-height: var(--eg-h-sm); }
+.desktop-settings .provider-usage-views + [role='tabpanel']:focus-visible {
+  outline: var(--eg-row-focus);
+  outline-offset: 2px;
+}
+
+@container settings (width < 780px) {
+  .desktop-settings .settings-body { flex-direction: row; }
+  .desktop-settings[data-settings-view='directory'] .settings-detail,
+  .desktop-settings[data-settings-view='detail'] .settings-tabs { display: none; }
+  .desktop-settings .settings-tabs {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    max-height: none;
+    padding-inline: var(--eg-s4);
+    border: 0;
+  }
+  .desktop-settings .settings-tab-group { display: grid; }
+  .desktop-settings .settings-tab { min-height: var(--eg-h-lg); white-space: normal; }
+  .desktop-settings .settings-detail-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px var(--eg-s4);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .desktop-settings .settings-directory-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--eg-s2);
+    min-height: var(--eg-h-md);
+    padding-inline: var(--eg-s2);
+    border: 0;
+    border-radius: var(--eg-r-md);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .desktop-settings .settings-directory-back:hover { background: var(--accent-soft); }
+  .desktop-settings .settings-pane { padding: var(--eg-s4) var(--eg-s4) var(--eg-s6); }
+  .desktop-settings .desktop-settings-page-title { margin-bottom: var(--eg-s4); font-size: var(--eg-fs-h3); }
+  .desktop-settings .settings-page-actions { margin-left: 0; padding: var(--eg-s2) var(--eg-s4); flex-wrap: wrap; }
+  .desktop-settings .settings-save-error { flex-basis: 100%; }
+}
+
+/* 详情布局依照扣除导航、内边距和滚动条后的正文宽度。 */
+@container settings-content (width < 560px) {
+  .desktop-settings .desktop-preference-card { --preference-control-width: 100%; }
+  .desktop-settings .desktop-preference-row { gap: var(--eg-s2); }
+  .desktop-settings .desktop-preference-row:not(:has(.eg-switch)) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .desktop-settings .desktop-preference-group > legend { float: none; width: 100%; padding-block: var(--eg-s2) 0; }
+  .desktop-settings .desktop-preference-control {
+    flex: none;
+    justify-content: flex-start;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .desktop-settings .desktop-shortcut-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .desktop-settings .desktop-shortcut-row button { min-width: 0; white-space: normal; }
+  .desktop-settings :is(.settings-grid-2, .permission-rule-conditions, .provider-billing-form, .control-form-grid,
+    .control-tool-grid, .control-budget-report-grid, .routing-rule-condition-grid, .workflow-criterion-policy-grid,
+    .legal-hold-create-grid, .legal-hold-row, .retention-pending-row, .rr-editor-layout) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desktop-settings :is(.legal-hold-create-button, .legal-hold-release-controls .btn) { justify-self: start; }
+  .desktop-settings :is(.model-settings-intro, .desktop-status > header, .desktop-status-actions, .personalization-section-heading,
+    .permission-rule-head, .control-center-head, .control-center-actions, .control-switch-row, .control-mini-row, .control-capability-row,
+    .control-route-note, .workflow-ledger-actions, .browser-management-record, .provider-usage-toolbar-actions, .provider-usage-hero) {
+    flex-wrap: wrap;
+    gap: var(--eg-s2);
+  }
+  .desktop-settings .settings-pane :is(.btn, .provider-settings-surfaces button) {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .desktop-settings .settings-pane pre.settings-hint { white-space: pre-wrap; }
+  .desktop-settings .provider-list .provider-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--eg-s2);
+  }
+  .desktop-settings .provider-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .desktop-settings .provider-profile-actions { justify-content: flex-start; }
+  .desktop-settings .provider-authorization-overview-item { grid-template-columns: minmax(0, 1fr); }
+  .desktop-settings .provider-authorization-overview-actions .select { flex: 1; }
+  .desktop-settings :is(.provider-account-overview-head, .provider-authorization-overview-head, .provider-balance-overview-head) {
+    flex-wrap: wrap;
+    gap: var(--eg-s2);
+  }
+  .desktop-settings .settings-pane .provider-usage-range {
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .desktop-settings .settings-pane .provider-usage-range button { padding-inline: var(--eg-s1); }
+  .desktop-settings .provider-usage-views {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .desktop-settings .provider-usage-trend-legend { justify-content: flex-start; }
+  .desktop-settings .desktop-status-counts > div { padding: var(--eg-s2); }
+}

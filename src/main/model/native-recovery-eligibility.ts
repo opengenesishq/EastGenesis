@@ -74,6 +74,7 @@ export function evaluateNativeRecoveryTarget(input: NativeRecoveryCheck):
   const candidate = { providerId: provider.id, model: canonicalModel(provider, input.model) }
   if (anchor.scope === 'fixed' && !sameTarget(candidate, anchor.target)) return denied('固定模型不允许故障时更换厂商或模型。')
   if (anchor.scope === 'provider' && provider.id !== anchor.target.providerId) return denied('当前任务仅允许在指定厂商内选择模型。')
+  if (provider.credentialSelectable === false) return denied(provider.credentialRouteReason ?? '当前连接没有可选凭据。')
   if (!anchor.catalogTargets.some((target) => sameTarget(candidate, target))) return denied('目标不在本轮开始时允许的模型目录内。')
   if (!modelStillListed(input, candidate)) return denied('目标已从当前模型目录移除，请修复连接后继续。')
   if (!contextDeclarationPreserved(input, candidate)) return denied('本轮模型上下文声明已删除或提高，请在新回合应用配置；当前请求不能放宽原容量限制。')

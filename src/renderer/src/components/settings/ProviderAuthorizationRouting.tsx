@@ -1,3 +1,4 @@
+import { EGActionIcon, EGButton, EGCheck, EGInput } from '../../design-system'
 import { useEffect, useState } from 'react'
 import type {
   ProviderAuthorizationAccountPolicy,
@@ -84,7 +85,7 @@ export default function ProviderAuthorizationRouting({
         <span>{t('providerAuthorizationRoutingMode')}</span>
         <div className="segmented-control" role="group" aria-label={t('providerAuthorizationRoutingMode')}>
           {(['manual', 'preferred', 'automatic'] as const).map((candidate) => (
-            <button
+            <EGButton bare
               type="button"
               key={candidate}
               className={mode === candidate ? 'is-active' : ''}
@@ -93,7 +94,7 @@ export default function ProviderAuthorizationRouting({
               onClick={() => void changeMode(candidate)}
             >
               {t(`providerAuthorizationRoutingMode_${candidate}`)}
-            </button>
+            </EGButton>
           ))}
         </div>
       </div>
@@ -137,8 +138,8 @@ function AuthorizationAccountPolicyRow({
     <div className={`provider-authorization-routing-account is-${account.routingState ?? 'available'}`}>
       <div className="provider-authorization-routing-identity">
         <label>
-          <input
-            type="checkbox"
+          <EGCheck bare
+           
             checked={policy.enabled}
             disabled={busy}
             onChange={(event) => {
@@ -152,21 +153,21 @@ function AuthorizationAccountPolicyRow({
         <span>{remaining === undefined
           ? t('providerAuthorizationQuotaUnknown')
           : t('providerAuthorizationQuotaRemaining', { value: Math.round(remaining) })}</span>
-        <button
+        <EGButton
+          variant="ghost"
+          size="sm"
+          icon={<EGActionIcon name="refresh" />}
           type="button"
-          className="icon-btn"
           disabled={busy || account.requiresReauth}
           aria-label={t('providerAuthorizationQuotaRefresh')}
           title={t('providerAuthorizationQuotaRefresh')}
           onClick={() => void onRefreshQuota(account.id)}
-        >
-          <span aria-hidden="true">&#8635;</span>
-        </button>
+        />
       </div>
       <div className="provider-authorization-routing-policy">
         <label>
           <span>{t('providerAuthorizationPriority')}</span>
-          <input
+          <EGInput bare
             className="input"
             type="number"
             min="1"
@@ -179,7 +180,7 @@ function AuthorizationAccountPolicyRow({
         </label>
         <label>
           <span>{t('providerAuthorizationQuotaReserve')}</span>
-          <input
+          <EGInput bare
             className="input"
             type="number"
             min="0"
@@ -192,7 +193,7 @@ function AuthorizationAccountPolicyRow({
         </label>
         <label>
           <span>{t('providerAuthorizationCooldown')}</span>
-          <input
+          <EGInput bare
             className="input"
             type="number"
             min="1"
@@ -204,8 +205,8 @@ function AuthorizationAccountPolicyRow({
           />
         </label>
         <label className="provider-authorization-known-quota">
-          <input
-            type="checkbox"
+          <EGCheck bare
+           
             checked={policy.requireKnownQuota}
             disabled={busy}
             onChange={(event) => {

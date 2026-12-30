@@ -58,6 +58,7 @@ export async function registerOfficeArtifactLifecycle(
     mediaType: effect.target.mediaType,
     sourceRefs: effect.target.sourceRefs,
     sourceSnapshots: effect.target.sourceSnapshots,
+    csvReport: effect.target.csvReport,
     runtimeTraceable: true
   })
   const status = deriveOfficeAcceptanceStatus(selfCheck)

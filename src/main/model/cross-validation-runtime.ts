@@ -63,6 +63,13 @@ export class ModelCrossValidationRuntime {
   async handleEvent(sessionId: string, event: AgentEvent, identity: AgentEventIdentity): Promise<void> {
     if (this.handleLifecycleEvent(sessionId, event)) return
     if (event.kind !== 'turn-result') return
+    if (event.localOnly) {
+      // A local clarification is not a reviewer verdict or a result for a
+      // second provider. Do not let a later, unrelated answer settle it.
+      this.reviews.delete(sessionId)
+      this.arbitrations.delete(sessionId)
+      return
+    }
 
     const arbitration = this.arbitrations.get(sessionId)
     if (arbitration) {

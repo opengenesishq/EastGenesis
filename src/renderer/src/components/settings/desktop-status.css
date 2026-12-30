@@ -9,5 +9,10 @@
 .desktop-status-counts strong { font-size: 24px; }.desktop-status-counts span { color: var(--text-secondary); font-size: 12px; }
 .desktop-status-provider { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; border-bottom: 1px solid var(--border); padding: 10px 0; }
 .desktop-status-provider strong { flex-basis: 100%; overflow-wrap: anywhere; }
-.desktop-status-task { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; color: var(--text-primary); background: transparent; border: 0; border-bottom: 1px solid var(--border); cursor: pointer; text-align: left; }
-.desktop-status-task span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.desktop-status-task small { flex-shrink: 0; color: var(--text-secondary); }
+.desktop-status-task {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  gap: var(--eg-s3); padding: var(--eg-s1) var(--eg-s2);
+  font-size: var(--eg-fs-md); line-height: 1.35;
+}
+.desktop-status-task span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desktop-status-task small { flex-shrink: 0; color: var(--eg-text-dim); font-size: var(--eg-fs-sm); }

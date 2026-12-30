@@ -29,11 +29,16 @@ import { restoreRuntimeContinuation } from './session-runtime-continuation-store
 export interface Engine {
   readonly meta: SessionMeta
   start(): Promise<void>
-  send(input: string | SendMessagePayload): void
+  /** false means the engine declined synchronously. Legacy engines return void on handoff. */
+  send(input: string | SendMessagePayload): void | boolean
+  /** Apply a text-only edit only after synchronous send checks have passed. */
+  sendRevision?(input: SendMessagePayload, checkpointId: string): CheckpointRestoreResult
   rejectSend(message: string): void
   /** 中断当前轮次，并在已开始的外部执行完成或当前执行器确认停止后返回。 */
   interrupt(): Promise<void>
   respondPermission(requestId: string, allow: boolean, message?: string): void
+  /** Main-process notification after the task authority revocation has committed. */
+  invalidateRevokedPermissions?(revokedRevision: number): void
   pendingPermissions(): PermissionRequestInfo[]
   getTranscript(): TranscriptEntry[]
   /** 由 SessionManager 注入的本地合成事件,用于让编排/状态事件进入同一条转录链。 */

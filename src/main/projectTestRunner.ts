@@ -23,6 +23,7 @@ import type {
   ProjectTestRunStatus
 } from '../shared/types'
 import { buildMinimalSubprocessEnv } from './security/subprocess-environment'
+import { cancelAllPendingProjectTests } from './task/project-test-lifetime'
 
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 const DEFAULT_MAX_OUTPUT_BYTES = 512 * 1024
@@ -44,6 +45,35 @@ type TestChild = ChildProcessByStdio<null, Readable, Readable>
 
 const activeRuns = new Map<string, ActiveRun>()
 let runnerLimits = { maxOutputBytes: DEFAULT_MAX_OUTPUT_BYTES, maxRunMs: DEFAULT_MAX_RUN_MS }
+
+// Only the original object returned by this process can enter a review.
+// A JSON record, an IPC round trip or a second use cannot mint a new proof.
+interface PassedProjectTest {
+  cwd: string
+  sessionId: string
+  testedDigest?: string
+  runId: string
+  commandId: string
+  evidencePath: string
+  evidenceDigest: string
+}
+const pendingReviews = new WeakMap<ProjectTestRunResult, PassedProjectTest>()
+
+export function takePassedProjectTest(sessionId: string, result: ProjectTestRunResult): PassedProjectTest | undefined {
+  const passed = pendingReviews.get(result)
+  if (!passed || passed.sessionId !== sessionId) return
+  pendingReviews.delete(result)
+  if (result.status !== 'passed' || result.exitCode !== 0 || result.evidenceError ||
+      result.runId !== passed.runId || result.evidenceId !== passed.runId || result.commandId !== passed.commandId) return
+  return passed
+}
+
+export function projectTestEvidenceMatches(passed: PassedProjectTest): boolean {
+  try {
+    const evidence = readBoundedFile(passed.evidencePath, 'Project test evidence')
+    return createHash('sha256').update(evidence).digest('hex') === passed.evidenceDigest
+  } catch { return false }
+}
 
 export function configureProjectTestRuntimeForSmoke(input?: {
   maxOutputBytes?: number
@@ -70,12 +100,16 @@ export async function runProjectTest(
   cwd: string,
   sessionId: string,
   commandId: string,
-  projectId?: string
+  projectId?: string,
+  testedDigest?: string
 ): Promise<ProjectTestRunResult> {
   if (activeRuns.has(sessionId)) throw new Error('A test command is already running for this session')
   const command = discoverRunnableCommands(cwd).find((candidate) => candidate.id === commandId)
   if (!command) throw new Error('Test command changed after discovery; refresh the test list')
-  return executeCommand(cwd, sessionId, command, projectId)
+  const result = await executeCommand(cwd, sessionId, command, projectId)
+  const passed = pendingReviews.get(result)
+  if (passed && testedDigest) passed.testedDigest = testedDigest
+  return result
 }
 
 export function cancelProjectTest(sessionId: string): boolean {
@@ -86,6 +120,7 @@ export function cancelProjectTest(sessionId: string): boolean {
 }
 
 export function disposeProjectTestRuns(): void {
+  cancelAllPendingProjectTests()
   for (const active of activeRuns.values()) active.cancel('cancelled')
 }
 
@@ -109,6 +144,9 @@ function packageCommands(cwd: string): RunnableCommand[] {
   try { manifest = JSON.parse(manifestText) } catch { throw new Error('package.json is invalid JSON') }
   const scripts = isRecord(manifest) && isRecord(manifest.scripts) ? manifest.scripts : {}
   const manager = packageManager(cwd, isRecord(manifest) && typeof manifest.packageManager === 'string' ? manifest.packageManager : '')
+  // npm and other managers may invoke pre/post scripts implicitly. Bind the
+  // discovered choice to the full manifest, including those lifecycle hooks.
+  const manifestDigest = createHash('sha256').update(manifestText).digest('hex')
   return Object.entries(scripts)
     .filter((entry): entry is [string, string] => TEST_SCRIPT_NAME.test(entry[0]) && typeof entry[1] === 'string')
     .sort(([left], [right]) => Number(left !== 'test') - Number(right !== 'test') || left.localeCompare(right))
@@ -118,7 +156,7 @@ function packageCommands(cwd: string): RunnableCommand[] {
       process.platform === 'win32' ? `${managerExecutable(manager)} run ${name}` : managerExecutable(manager),
       process.platform === 'win32' ? [] : ['run', name],
       process.platform === 'win32',
-      `${manager}:${name}:${body}`,
+      `${manager}:${name}:${body}:${manifestDigest}`,
       name === 'test'
     ))
 }
@@ -254,7 +292,10 @@ function finalResult(
     evidenceId: runId
   }
   try {
-    writeEvidence(cwd, sessionId, projectId, result)
+    const evidence = writeEvidence(cwd, sessionId, projectId, result)
+    if (status === 'passed' && exitCode === 0) {
+      pendingReviews.set(result, { cwd: resolve(cwd), sessionId, runId, commandId: command.id, ...evidence })
+    }
   } catch (error) {
     result.evidenceId = ''
     result.evidenceError = `Failed to persist test evidence: ${errorMessage(error)}`
@@ -267,7 +308,7 @@ function writeEvidence(
   sessionId: string,
   projectId: string | undefined,
   result: ProjectTestRunResult
-): void {
+): Pick<PassedProjectTest, 'evidencePath' | 'evidenceDigest'> {
   const ownerSessionId = evidenceOwnerId(sessionId, 'session')
   const ownerProjectId = projectId === undefined ? undefined : evidenceOwnerId(projectId, 'project')
   const workspaceDigest = createHash('sha256').update(resolve(cwd)).digest('hex')
@@ -297,14 +338,16 @@ function writeEvidence(
     failureSummary: result.status === 'passed' ? undefined : failureSummary(result.stderr || result.stdout)
   }
   mkdirSync(directory, { recursive: true, mode: 0o700 })
+  const content = JSON.stringify(record, null, 2) + '\n'
   let descriptor: number | undefined
   try {
     descriptor = openSync(temporary, 'wx', 0o600)
-    writeFileSync(descriptor, `${JSON.stringify(record, null, 2)}\n`, 'utf8')
+    writeFileSync(descriptor, content, 'utf8')
     fsyncSync(descriptor)
     closeSync(descriptor); descriptor = undefined
     renameSync(temporary, filePath)
     syncDirectory(directory)
+    return { evidencePath: filePath, evidenceDigest: createHash('sha256').update(content).digest('hex') }
   } catch (error) {
     if (descriptor !== undefined) try { closeSync(descriptor) } catch { /* best effort */ }
     try { unlinkSync(temporary) } catch { /* best effort */ }

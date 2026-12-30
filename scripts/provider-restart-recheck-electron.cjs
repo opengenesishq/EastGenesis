@@ -13,11 +13,29 @@ const tmpUserData = fs.mkdtempSync(path.join(tempRoot, 'caogen-provider-recheck-
 const workDir = fs.mkdtempSync(path.join(tempRoot, 'caogen-provider-work-'))
 const reportPath = path.resolve(__dirname, '..', 'test-results', 'provider-restart-recheck', 'latest.json')
 process.env.CAOGEN_USER_DATA_DIR = tmpUserData
+process.env.CAOGEN_MEMORY_DIR = path.join(tmpUserData, 'memory')
+app.setPath('userData', tmpUserData)
+app.setPath('sessionData', tmpUserData)
+const downloads = path.join(tmpUserData, 'Downloads')
+fs.mkdirSync(downloads)
+app.setPath('downloads', downloads)
+// This probe needs a genuine sender frame, but no interactive window.
+app.on('browser-window-created', (_event, window) => window.hide())
+// The desktop must prepare a fresh Windows profile before Electron is ready.
+require(path.join(repoOut, 'index.js'))
 
 const results = []
 function check(name, ok, detail) {
   results.push({ name, ok: !!ok, detail: detail || '' })
   console.log(`${ok ? '[PASS]' : '[FAIL]'} ${name}${detail ? ` — ${String(detail).slice(0, 180)}` : ''}`)
+}
+
+function checkWindowsFirstSave(provider) {
+  if (process.platform !== 'win32') return
+  const key = provider.apiKeys?.[0]
+  check('Fresh Windows profile encrypts the first usable Provider credential',
+    provider.credentialStorage === 'encrypted' && provider.credentialSelectable === true
+      && provider.apiKeys?.length === 1 && key?.credentialStorage === 'encrypted' && key.available === true)
 }
 
 async function invoke(channel, ...args) {
@@ -77,8 +95,6 @@ function waitFor(fn, timeoutMs, label) {
 }
 
 async function run() {
-  require(path.join(repoOut, 'index.js'))
-  await new Promise((resolve) => setTimeout(resolve, 900))
   await invoke('settings-domain:update', { failoverEnabled: false })
 
   const modelServer = await startModelServer()
@@ -91,6 +107,7 @@ async function run() {
       models: [],
       openaiProtocol: 'chat'
     })
+    checkWindowsFirstSave(deepseek)
     const local = await invoke('providers:create', {
       name: 'Local OpenAI gateway',
       baseUrl: `${modelServer.base}/local`,

@@ -16,8 +16,11 @@ import { sessionManager } from '../src/main/sessionManager'
 import { registerDesktopWindow } from '../src/main/desktop-window-registry'
 import { updateSettings } from '../src/main/settings'
 import { classifyToolCapabilities } from '../src/main/permission/tool-capabilities'
+import { configurePermissionAuditUserDataRoot } from '../src/main/permission/audit-log'
+import { normalizePermissionRules } from '../src/main/permission/tool-permission'
 
 export async function run(_stage: string, root: string) {
+  configurePermissionAuditUserDataRoot(root)
   const projectId = 'native-search-project', goalId = 'native-search-goal', workItemId = 'native-search-work'
   const meta = { id: 'native-search-session', createdAt: 1, cwd: root, status: 'running', taskStrategy: 'view',
     title: 'Native Search', providerId: 'fixture', model: 'fixture', engine: 'openai', permissionMode: 'default', digitalWorkerBinding: { kind: 'unscoped' },
@@ -68,7 +71,9 @@ export async function run(_stage: string, root: string) {
   })
   const resetRules = () => updateSettings({ sandboxMode: 'restrictedLocal', allowedTools: '', disallowedTools: '', permissionRules: [],
     permissionAllowlist: '', permissionDenylist: '', permissionTemporaryAllowlist: '' })
-  const denyHost = () => updateSettings({ permissionRules: [{ id: 'deny-search-host', enabled: true, effect: 'deny', toolPattern: '*', networkHostPattern: 'www.bing.com' }] })
+  const denyHost = () => updateSettings({ permissionRules: normalizePermissionRules([
+    { id: 'deny-search-host', enabled: true, effect: 'deny', toolPattern: '*', networkHostPattern: 'www.bing.com' }
+  ]) })
   const search = (id: string, signal?: AbortSignal, input = { query }) => runtime.executeToolWithPermission('web_search', input, id, signal)
   const evidence = () => listWorkflowEvidence({ projectId, kind: 'research_source' }, root)
   let passed = 0
@@ -79,7 +84,10 @@ export async function run(_stage: string, root: string) {
     browserViewManager.setBounds(meta.id, { x: 0, y: 0, width: 800, height: 600 })
     await check('Agent tool schema exposes query only and requires browser plus network', () => {
       const tool = OPENAI_CODING_TOOLS.find(t => t.function.name === 'web_search')!
-      assert(tool); assert.deepEqual(Object.keys(tool.function.parameters.properties), ['query'])
+      assert(tool)
+      const properties = tool.function.parameters.properties
+      assert(properties && typeof properties === 'object')
+      assert.deepEqual(Object.keys(properties), ['query'])
       assert.deepEqual(classifyToolCapabilities('web_search', { query }), ['browser', 'network'])
     })
     await check('direct tool execution without native grant fails before any outbound query', async () => {

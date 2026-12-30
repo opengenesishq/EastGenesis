@@ -295,6 +295,7 @@ function mergeToolExecutions(
     stepId: preferred.stepId ?? other.stepId,
     requestId: preferred.requestId ?? other.requestId,
     permissionDecision: preferred.permissionDecision ?? other.permissionDecision,
+    permissionOutcome: preferred.permissionOutcome ?? other.permissionOutcome,
     inputDigest: preferred.inputDigest ?? other.inputDigest,
     outputDigest: preferred.outputDigest ?? other.outputDigest,
     idempotencyKey: preferred.idempotencyKey ?? other.idempotencyKey,
@@ -337,12 +338,15 @@ function projectEffectToToolExecution(
     effect.status === 'failed' ||
     effect.status === 'compensated' ||
     effect.status === 'abandoned'
+  // A failed settlement left an older in-flight ledger entry on disk. A new
+  // event declaring uncertainty must keep the duplicate-execution barrier.
+  const pendingReconciliation = execution.effectStatus === 'waiting_reconciliation' && !terminal
   return {
     ...execution,
     status,
     effectId: effect.id,
     effectKey: effect.effectKey,
-    effectStatus: effect.status,
+    effectStatus: pendingReconciliation ? 'waiting_reconciliation' : effect.status,
     updatedAt: Math.max(execution.updatedAt, effect.updatedAt),
     finishedAt: terminal
       ? maxDefined(execution.finishedAt, effect.terminalAt ?? effect.updatedAt)
@@ -680,6 +684,7 @@ const interactiveOperationKinds = new Set<InteractiveOperationKind>([
   'mcp_probe',
   'migration_import',
   'terminal_action',
+  'project_test',
   'browser_navigation',
   'plugin_install',
   'plugin_uninstall',

@@ -1,1 +1,64 @@
-.routine-editor-backdrop{box-sizing:border-box;padding:16px;min-width:0;overflow:hidden}.modal.routine-editor-modal{box-sizing:border-box;width:520px;max-width:calc(100vw - 32px);min-width:0;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.routine-editor-modal .field-row,.routine-editor-modal .field-label-row,.routine-editor-modal .routine-schedule-fields,.routine-editor-modal .routine-advanced-settings{min-width:0;max-width:100%}.routine-editor-modal .input,.routine-editor-modal .select{box-sizing:border-box;min-width:0;max-width:100%}.routine-editor-modal .select{overflow:hidden;text-overflow:ellipsis}.routine-editor-modal .field-row>.input{flex:1 1 0;width:0}.routine-editor-modal .field-row>.btn{flex-shrink:0}.routine-editor-modal .routine-schedule-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:12px}.routine-editor-modal .routine-schedule-row>.select{width:100%}.routine-editor-modal .field-hint,.routine-editor-modal .notice,.routine-editor-modal .settings-check{overflow-wrap:anywhere}.routine-editor-modal .textarea{resize:vertical}.routine-editor-modal .modal-actions{flex-wrap:wrap}.routine-panel .routine-panel-heading,.routine-panel .routine-panel-header-actions,.routine-panel .routine-plan-filters>*{min-width:0;max-width:100%}.routine-panel .routine-plan-filters input{flex:1 1 140px}.routine-panel .routine-plan-filters select{flex:0 1 160px;overflow:hidden;text-overflow:ellipsis}@media(max-width:560px){.modal.routine-editor-modal{padding:18px}.routine-editor-modal .routine-schedule-row{grid-template-columns:minmax(0,1fr)}.routine-editor-modal .field-row{flex-direction:column}.routine-editor-modal .field-row>.input{width:100%;flex:auto}}
+.routine-editor-backdrop{box-sizing:border-box;padding:16px;min-width:0;overflow:hidden}.modal.routine-editor-modal{box-sizing:border-box;width:520px;max-width:calc(100vw - 32px);min-width:0;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.routine-editor-modal .field-row,.routine-editor-modal .field-label-row,.routine-editor-modal .routine-schedule-fields,.routine-editor-modal .routine-advanced-settings{min-width:0;max-width:100%}.routine-editor-modal .eg-input-native,.routine-editor-modal .eg-select{box-sizing:border-box;min-width:0;max-width:100%}.routine-editor-modal .eg-select{overflow:hidden;text-overflow:ellipsis}.routine-editor-modal .field-row>.eg-input-native{flex:1 1 0;width:0}.routine-editor-modal .field-row>.eg-btn{flex-shrink:0}.routine-editor-modal .routine-schedule-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:12px}.routine-editor-modal .routine-schedule-row>.eg-select{width:100%}.routine-editor-modal .field-hint,.routine-editor-modal .notice,.routine-editor-modal .settings-check{overflow-wrap:anywhere}.routine-editor-modal .eg-textarea{resize:vertical}.routine-editor-modal .modal-actions{flex-wrap:wrap}.routine-panel .routine-panel-heading,.routine-panel .routine-panel-header-actions,.routine-panel .routine-plan-filters>*{min-width:0;max-width:100%}.routine-panel .routine-plan-filters input{flex:1 1 140px}.routine-panel .routine-plan-filters select{flex:0 1 160px;overflow:hidden;text-overflow:ellipsis}@media(max-width:560px){.modal.routine-editor-modal{padding:18px}.routine-editor-modal .routine-schedule-row{grid-template-columns:minmax(0,1fr)}.routine-editor-modal .field-row{flex-direction:column}.routine-editor-modal .field-row>.eg-input-native{width:100%;flex:auto}}
+
+/* Keep the list and inbox in a single scroll area, including narrow workbench panels. */
+.routine-panel { container: plans / inline-size; overflow-y: auto; min-width: 0; }
+.routine-panel > * { flex: none; min-width: 0; }
+.routine-panel .routine-panel-list { flex: none; overflow: visible; padding-block: var(--eg-s1); }
+.routine-panel .routine-panel-header { flex-wrap: wrap; align-items: center; }
+.routine-panel .routine-panel-header-actions { flex-wrap: wrap; }
+.routine-panel .routine-panel-subtitle { white-space: normal; overflow-wrap: anywhere; }
+.routine-panel .routine-panel-cloud-note {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.routine-panel .routine-plan-filters {
+  margin: var(--eg-s3);
+  display: grid;
+  grid-template-columns: auto minmax(130px, 1fr) minmax(100px, .55fr) minmax(100px, .55fr);
+}
+.routine-panel .routine-plan-filters > [aria-pressed=true] { background: var(--accent-soft); color: var(--text); }
+.routine-panel .routine-panel-main { overflow-wrap: anywhere; }
+.routine-panel .routine-panel-item-selected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.routine-panel .routine-panel-actions { width: 148px; }
+.routine-panel .routine-run-inbox { margin-inline: var(--eg-s3); padding-bottom: var(--eg-s4); }
+.routine-editor-modal :is(.eg-select-native.select-block, .eg-input-native.input-block) { width: 100%; }
+.modal.routine-editor-modal {
+  display: flex;
+  flex-direction: column;
+  scrollbar-gutter: auto;
+  overflow: hidden;
+}
+.routine-editor-body {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--eg-s1);
+  margin-inline: -4px;
+}
+.routine-editor-modal .notice { overflow: auto; max-height: 22vh; }
+.routine-editor-modal .modal-actions {
+  flex: none;
+  margin-top: var(--eg-s2);
+  padding-top: var(--eg-s3);
+  border-top: 1px solid var(--border-soft);
+}
+.routine-editor-modal :is(input, select, textarea, summary) { scroll-margin-block: 8px; }
+@container plans (width < 620px) {
+  .routine-panel .routine-plan-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .routine-panel .routine-panel-item { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .routine-panel .routine-panel-actions {
+    width: auto;
+    align-items: center;
+    flex-flow: row wrap;
+    gap: var(--eg-s2);
+    border-left: 0;
+    border-top: 1px solid var(--border-soft);
+    padding: var(--eg-s2);
+  }
+  .routine-panel .routine-panel-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .routine-panel .routine-panel-switch { gap: var(--eg-s1); }
+  .routine-panel .routine-panel-switch-label { min-width: auto; }
+}

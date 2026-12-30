@@ -1,8 +1,11 @@
+import { PanelClose, PanelRefresh } from './PanelHeader'
 import { useEffect, useState, type ReactNode } from 'react'
+import { EGButton, EGInput, EGSelect, EGSwitch, EGTag } from '../../design-system'
 import type { RoutineRunRecord } from '../../../../shared/types'
 import RoutineRunInbox from './RoutineRunInbox'
 import { useStore } from '../../store'
 import { useT } from '../../i18n'
+import { taskWindowSessionId } from '../../task-window-context'
 import '../routines/routine-editor.css'
 
 export type RoutinePanelRunState = 'idle' | 'queued' | 'running' | 'succeeded' | 'failed'
@@ -160,7 +163,7 @@ function lastRunDisplay(routine: RoutinePanelItem, now: Date, zh: boolean): Time
   if (!lastRun) {
     return {
       primary: zh ? '从未运行' : 'Never run',
-      secondary: zh ? '暂无运行记录' : 'No run records'
+      secondary: ''
     }
   }
 
@@ -209,17 +212,20 @@ function stateLabel(state: string, zh: boolean): string {
 function RoutineMain({
   children,
   onSelect,
+  selected,
   routine
 }: {
   children: ReactNode
   onSelect?: (routine: RoutinePanelItem) => void
+  selected: boolean
   routine: RoutinePanelItem
 }): React.JSX.Element {
   if (!onSelect) return <div className="routine-panel-main">{children}</div>
   return (
-    <button className="routine-panel-main routine-panel-main-button" type="button" onClick={() => onSelect(routine)}>
+    <EGButton bare className="routine-panel-main routine-panel-main-button eg-list-button" type="button"
+      aria-pressed={selected} onClick={() => onSelect(routine)}>
       {children}
-    </button>
+    </EGButton>
   )
 }
 
@@ -247,6 +253,9 @@ function RoutineRow({
   const zh = useStore(state => state.settings.language === 'zh')
   const state = visualState(routine)
   const bindingUnavailable = projectBindingUnavailable(routine)
+  const tone = state === 'failed' ? 'err'
+    : state === 'running' || state === 'queued' ? 'info'
+    : state === 'active' || state === 'succeeded' ? 'ok' : 'default'
   const nextRun = nextRunDisplay(routine, now, zh)
   const lastRun = lastRunDisplay(routine, now, zh)
   const running = routine.runState === 'running'
@@ -266,11 +275,13 @@ function RoutineRow({
         .filter(Boolean)
         .join(' ')}
     >
-      <RoutineMain routine={routine} onSelect={onSelectRoutine}>
+      <RoutineMain routine={routine} selected={selected} onSelect={onSelectRoutine}>
         <div className="routine-panel-item-top">
           <div className="routine-panel-title-row">
             <h3 className="routine-panel-name">{routine.name}</h3>
-            <span className={`routine-panel-status routine-panel-status-${state}`}>{bindingUnavailable ? zh ? '需修复' : 'Needs repair' : stateLabel(state, zh)}</span>
+            <EGTag variant={tone} className={`routine-panel-status routine-panel-status-${state}`}>
+              {bindingUnavailable ? zh ? '需修复' : 'Needs repair' : stateLabel(state, zh)}
+            </EGTag>
           </div>
           <div className="routine-panel-schedule" title={routine.schedule}>
             {routine.schedule}
@@ -287,7 +298,7 @@ function RoutineRow({
           <div className="routine-panel-metric" title={lastRun.title}>
             <span className="routine-panel-metric-label">{zh ? '上次运行' : 'Last run'}</span>
             <strong className="routine-panel-metric-value">{lastRun.primary}</strong>
-            <span className="routine-panel-metric-sub">{lastRun.secondary}</span>
+            {lastRun.secondary && <span className="routine-panel-metric-sub">{lastRun.secondary}</span>}
           </div>
         </div>
 
@@ -316,20 +327,16 @@ function RoutineRow({
 
       <div className="routine-panel-actions">
         <label className="routine-panel-switch" title={routine.disabledReason}>
-          <input
-            className="routine-panel-switch-input"
-            type="checkbox"
+          <EGSwitch
+            inputClassName="routine-panel-switch-input"
             checked={routine.enabled}
             disabled={toggleDisabled}
             aria-label={zh ? `${routine.name} 启停` : `Enable ${routine.name}`}
-            onChange={(event) => onToggleRoutine?.(routine, event.currentTarget.checked)}
+            onChange={checked => onToggleRoutine?.(routine, checked)}
           />
-          <span className="routine-panel-switch-track" aria-hidden="true">
-            <span className="routine-panel-switch-thumb" />
-          </span>
           <span className="routine-panel-switch-label">{routine.enabled ? zh ? '开' : 'On' : zh ? '关' : 'Off'}</span>
         </label>
-        <button
+        <EGButton variant="secondary" size="sm"
           className="routine-panel-run"
           type="button"
           disabled={runDisabled}
@@ -337,24 +344,22 @@ function RoutineRow({
           onClick={() => onRunRoutine?.(routine)}
         >
           {running ? zh ? '运行中' : 'Running' : queued ? zh ? '排队中' : 'Queued' : zh ? '立即运行' : 'Run now'}
-        </button>
+        </EGButton>
         <div className="routine-panel-row-buttons">
-          <button
-            className="routine-panel-secondary"
+          <EGButton variant="ghost" size="sm"
             type="button"
             disabled={disabled || !onEditRoutine}
             onClick={() => onEditRoutine?.(routine)}
           >
             {zh ? '编辑' : 'Edit'}
-          </button>
-          <button
-            className="routine-panel-secondary routine-panel-secondary-danger"
+          </EGButton>
+          <EGButton variant="danger" size="sm"
             type="button"
             disabled={disabled || !onDeleteRoutine}
             onClick={() => onDeleteRoutine?.(routine)}
           >
             {zh ? '删除' : 'Delete'}
-          </button>
+          </EGButton>
         </div>
       </div>
     </article>
@@ -391,9 +396,10 @@ export default function RoutinePanel({
   const [planStatus, setPlanStatus] = useState('all')
   const [planQuery, setPlanQuery] = useState('')
   const [planProject, setPlanProject] = useState('')
+  const taskWindow = taskWindowSessionId()
   const hasActivePlans = routines.some((item) => item.enabled) || runs.some((item) => item.status === 'running' || item.status === 'queued')
   useEffect(() => {
-    if (!onRefresh || !hasActivePlans) return
+    if (taskWindow || !onRefresh || !hasActivePlans) return
     let pending = false
     const timer = window.setInterval(() => {
       if (pending || document.visibilityState === 'hidden') return
@@ -401,7 +407,14 @@ export default function RoutinePanel({
       void Promise.resolve(onRefresh(true)).finally(() => { pending = false }).catch(() => undefined)
     }, 15_000)
     return () => window.clearInterval(timer)
-  }, [onRefresh, hasActivePlans])
+  }, [onRefresh, hasActivePlans, taskWindow])
+  if (taskWindow) return <section className="routine-panel routine-panel-task">
+    <header className="routine-panel-header wb-panel-head">
+      <h2 className="routine-panel-title wb-panel-title">{zh ? '本任务定时执行' : 'Scheduled runs for this task'}</h2>
+      {onClose && <PanelClose label={zh ? '关闭' : 'Close'} onClick={onClose} />}
+    </header>
+    <RoutineRunInbox />
+  </section>
   const nowDate = toDate(now) ?? new Date()
   const selectedRoutine = selectedRoutineId ? routines.find(item => item.id === selectedRoutineId) : undefined
   const staleRoutine = selectedRoutine ?? routines.find(item => runs.some(run => run.routineId === item.id && projectBindingUnavailable({ ...item, lastError: run.error ?? item.lastError })))
@@ -414,28 +427,20 @@ export default function RoutinePanel({
 
   return (
     <section className={rootClassName}>
-      <header className="routine-panel-header">
-        <div className="routine-panel-heading">
-          <h2 className="routine-panel-title">{title ?? t('routinePanelTitle')}</h2>
-          <div className="routine-panel-subtitle">{subtitle ?? t('routinePanelSubtitle')}</div>
+      <header className="routine-panel-header wb-panel-head">
+        <div className="routine-panel-heading wb-panel-heading">
+          <h2 className="routine-panel-title wb-panel-title" title={typeof title === 'string' ? title : t('routinePanelTitle')}><span>{title ?? t('routinePanelTitle')}</span></h2>
+          <div className="routine-panel-subtitle wb-panel-sub"><span title={typeof subtitle === 'string' ? subtitle : t('routinePanelSubtitle')}>{subtitle ?? t('routinePanelSubtitle')}</span></div>
         </div>
-        <div className="routine-panel-header-actions">
+        <div className="routine-panel-header-actions wb-panel-actions">
           <div className="routine-panel-count">{loading ? zh ? '加载中' : 'Loading' : zh ? `${routines.length} 个` : `${routines.length}`}</div>
           {onAddRoutine && (
-            <button className="btn btn-primary btn-sm" disabled={loading} onClick={onAddRoutine}>
+            <EGButton type="button" variant="primary" size="sm" disabled={loading} onClick={onAddRoutine}>
               {zh ? '新建' : 'New'}
-            </button>
+            </EGButton>
           )}
-          {onRefresh && (
-            <button className="btn btn-ghost btn-sm" disabled={loading} onClick={() => void onRefresh()}>
-              {zh ? '刷新' : 'Refresh'}
-            </button>
-          )}
-          {onClose && (
-            <button className="btn btn-ghost btn-sm" onClick={onClose}>
-              {zh ? '关闭' : 'Close'}
-            </button>
-          )}
+          {onRefresh && <PanelRefresh label={zh ? '刷新' : 'Refresh'} loading={loading} onClick={() => void onRefresh()} />}
+          {onClose && <PanelClose label={zh ? '关闭' : 'Close'} onClick={onClose} />}
         </div>
       </header>
 
@@ -444,10 +449,10 @@ export default function RoutinePanel({
       {showCloudSchedulingNote && <div className="routine-panel-cloud-note">{cloudSchedulingNote ?? t('routinePanelNote')}</div>}
 
       <div className="routine-plan-filters">
-        {onSelectAllRoutines && <button type="button" className={`btn btn-sm ${!selectedRoutineId ? 'btn-primary' : 'btn-ghost'}`} onClick={onSelectAllRoutines}>{zh ? '全部计划' : 'All schedules'}</button>}
-        <input aria-label={zh ? '搜索计划任务' : 'Search scheduled tasks'} value={planQuery} placeholder={zh ? '搜索计划' : 'Search schedules'} onChange={event => setPlanQuery(event.target.value)} />
-        <select aria-label={zh ? '计划任务状态' : 'Schedule status'} value={planStatus} onChange={event => setPlanStatus(event.target.value)}><option value="all">{zh ? '全部状态' : 'All statuses'}</option><option value="enabled">{zh ? '已启用' : 'Enabled'}</option><option value="paused">{zh ? '已停用' : 'Disabled'}</option><option value="problem">{zh ? '有异常' : 'Needs attention'}</option></select>
-        <select aria-label={zh ? '计划任务项目' : 'Schedule project'} value={planProject} onChange={event => setPlanProject(event.target.value)}><option value="">{zh ? '全部项目' : 'All projects'}</option>{planProjects.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+        {onSelectAllRoutines && <EGButton variant="ghost" aria-pressed={!selectedRoutineId} size="sm" type="button" onClick={onSelectAllRoutines}>{zh ? '全部计划' : 'All schedules'}</EGButton>}
+        <EGInput bare aria-label={zh ? '搜索计划任务' : 'Search scheduled tasks'} value={planQuery} placeholder={zh ? '搜索计划' : 'Search schedules'} onChange={event => setPlanQuery(event.target.value)} />
+        <EGSelect native aria-label={zh ? '计划任务状态' : 'Schedule status'} value={planStatus} onChange={event => setPlanStatus(event.target.value)}><option value="all">{zh ? '全部状态' : 'All statuses'}</option><option value="enabled">{zh ? '已启用' : 'Enabled'}</option><option value="paused">{zh ? '已停用' : 'Disabled'}</option><option value="problem">{zh ? '有异常' : 'Needs attention'}</option></EGSelect>
+        <EGSelect native aria-label={zh ? '计划任务项目' : 'Schedule project'} value={planProject} onChange={event => setPlanProject(event.target.value)}><option value="">{zh ? '全部项目' : 'All projects'}</option>{planProjects.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</EGSelect>
       </div>
 
       <div className="routine-panel-list" role="list">

@@ -10,11 +10,10 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import net from 'node:net'
+import { createLoopbackProfile, runSourceDesktop, click, waitForElement } from './lib/packaged-loopback-ui.mjs'
 
 const repoRoot = path.resolve(process.env.CAOGEN_REPO_ROOT || process.cwd())
 const require = createRequire(path.join(repoRoot, 'package.json'))
@@ -154,25 +153,25 @@ async function startProviderServer(kind, model, port, requestsForProvider) {
   return server
 }
 async function createProviderInQuickSetup(page, baseUrl, key, displayName) {
-  await page.click('[data-provider-preset="custom"]')
-  await page.waitForSelector('[data-provider-quick-field="base-url"]', { visible: true, timeout: 10_000 })
+  await click(page, '[data-provider-preset="custom"]')
+  await waitForElement(page, '[data-provider-quick-field="base-url"]', { visible: true, timeout: 10_000 })
   await page.type('[data-provider-quick-field="base-url"]', baseUrl)
   await page.type('[data-provider-quick-field="api-key"]', key)
   await page.evaluate(() => {
     const details = document.querySelector('[data-provider-quick-connection-details]')
     if (details instanceof HTMLDetailsElement) details.open = true
   })
-  await page.waitForSelector('[data-provider-quick-field="name"]', { visible: true, timeout: 10_000 })
+  await waitForElement(page, '[data-provider-quick-field="name"]', { visible: true, timeout: 10_000 })
   await page.$eval('[data-provider-quick-field="name"]', (element, value) => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
     setter?.call(element, value)
     element.dispatchEvent(new Event('input', { bubbles: true }))
     element.dispatchEvent(new Event('change', { bubbles: true }))
   }, displayName)
-  await page.click('[data-provider-quick-action="save"]')
-  await page.waitForSelector('[data-provider-setup-receipt]', { visible: true, timeout: 25_000 })
+  await click(page, '[data-provider-quick-action="save"]')
+  await waitForElement(page, '[data-provider-setup-receipt]', { visible: true, timeout: 25_000 })
   const providerId = await page.$eval('[data-provider-setup-receipt]', element => element.getAttribute('data-provider-setup-receipt'))
-  await page.click('[data-provider-setup-action="done"]')
+  await click(page, '[data-provider-setup-action="done"]')
   return providerId
 }
 
@@ -193,41 +192,17 @@ async function main() {
   const fallbackPort = await findFreePort()
   const primaryServer = await startProviderServer('primary', 'eastgenesis-primary-model', primaryPort, requests.primary)
   const fallbackServer = await startProviderServer('fallback', 'eastgenesis-fallback-model', fallbackPort, requests.fallback)
-  const userData = await mkdtemp(path.join(realpathSync(tmpdir()), 'eastgenesis-failover-loopback-'))
-  const debugPort = await findFreePort()
-  const electronBin = require('electron')
-  const executable = args.artifact ? executableForArtifact(args.artifact) : electronBin
-  const launchArgs = args.artifact
-    ? [`--remote-debugging-port=${debugPort}`, '--user-data-dir', userData]
-    : [`--remote-debugging-port=${debugPort}`, path.join(repoRoot, 'out', 'main', 'index.js')]
-  const child = spawn(executable, launchArgs, {
-    cwd: repoRoot,
-    detached: process.platform !== 'win32',
-    env: {
-      ...process.env,
-      CAOGEN_USER_DATA_DIR: userData,
-      CAOGEN_MEMORY_DIR: path.join(userData, 'memory'),
-      OPENAI_API_KEY: '',
-      ANTHROPIC_API_KEY: '',
-      ANTHROPIC_AUTH_TOKEN: '',
-      CAOGEN_RUN_REAL_PROVIDER: ''
-    },
-    stdio: 'ignore'
-  })
-  let browser
-  try {
-    await waitForDebugPort(debugPort)
-    browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${debugPort}`, defaultViewport: null })
-    const page = await waitForPage(browser)
+  const { userData, dispose } = await createLoopbackProfile('failover')
+  const exercise = async page => {
     await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 })
-    await page.waitForSelector('.app', { visible: true, timeout: 30_000 })
+    await waitForElement(page, '.app', { visible: true, timeout: 30_000 })
 
     await runCheck('first launch configures the primary Provider', async () => {
-      await page.waitForSelector('.first-launch-onboarding', { visible: true, timeout: 30_000 })
-      await page.click('.first-launch-onboarding .btn-primary')
-      await page.waitForSelector('[data-provider-quick-setup]', { visible: true, timeout: 10_000 })
+      await waitForElement(page, '.first-launch-onboarding', { visible: true, timeout: 30_000 })
+      await click(page, '.first-launch-onboarding .btn-primary')
+      await waitForElement(page, '[data-provider-quick-setup]', { visible: true, timeout: 10_000 })
       await createProviderInQuickSetup(page, `http://127.0.0.1:${primaryPort}`, 'synthetic-primary-key', '主线路（合成）')
-      await page.waitForSelector('.first-launch-onboarding', { hidden: true, timeout: 10_000 })
+      await waitForElement(page, '.first-launch-onboarding', { hidden: true, timeout: 10_000 })
       check(requests.primary.some(item => item.method === 'GET' && item.path === '/v1/models'), 'primary model discovery did not reach the loopback Provider')
     })
     const primaryProviderId = await page.evaluate(async () => {
@@ -238,15 +213,15 @@ async function main() {
     await page.evaluate((id) => { window.__eastgenesisPrimaryProviderId = id }, primaryProviderId)
 
     await runCheck('settings adds a fallback Provider', async () => {
-      await page.click('[data-sidebar-action="personal-menu"]')
-      await page.click('[data-sidebar-action="settings"]')
-      await page.waitForSelector('.settings-page', { visible: true, timeout: 10_000 })
-      await page.click('[data-settings-tab="providers"]')
-      await page.waitForSelector('[data-provider-add]', { visible: true, timeout: 10_000 })
-      await page.click('[data-provider-add]')
-      await page.waitForSelector('[data-provider-quick-setup]', { visible: true, timeout: 10_000 })
+      await click(page, '[data-sidebar-action="personal-menu"]')
+      await click(page, '[data-sidebar-action="settings"]')
+      await waitForElement(page, '.settings-page', { visible: true, timeout: 10_000 })
+      await click(page, '[data-settings-tab="providers"]')
+      await waitForElement(page, '[data-provider-add]', { visible: true, timeout: 10_000 })
+      await click(page, '[data-provider-add]')
+      await waitForElement(page, '[data-provider-quick-setup]', { visible: true, timeout: 10_000 })
       const fallbackProviderId = await createProviderInQuickSetup(page, `http://127.0.0.1:${fallbackPort}`, 'synthetic-fallback-key', '备用线路（合成）')
-      await page.waitForSelector('[data-provider-add]', { visible: true, timeout: 10_000 })
+      await waitForElement(page, '[data-provider-add]', { visible: true, timeout: 10_000 })
       check(requests.fallback.some(item => item.method === 'GET' && item.path === '/v1/models'), 'fallback model discovery did not reach the loopback Provider')
       await page.evaluate(async ({ primaryId, fallbackId }) => {
         for (const [providerId, model] of [[primaryId, 'eastgenesis-primary-model'], [fallbackId, 'eastgenesis-fallback-model']]) {
@@ -273,20 +248,20 @@ async function main() {
     })
 
     await runCheck('settings bind the fallback route without exposing credentials', async () => {
-      await page.click('[data-settings-tab="models"]')
+      await click(page, '[data-settings-tab="models"]')
       await page.waitForSelector('[data-settings-field="fallback-provider"]', { timeout: 10_000 })
       await page.evaluate(() => { const details = document.querySelector('[data-models-advanced]'); if (details instanceof HTMLDetailsElement) details.open = true })
       const fallbackProviderId = await page.evaluate(() => window.__eastgenesisFallbackProviderId)
       check(typeof fallbackProviderId === 'string' && fallbackProviderId.length > 0, 'fallback Provider identity was not retained')
-      await page.waitForFunction((id) => [...document.querySelectorAll('[data-settings-field="fallback-provider"] option')].some(option => option.value === id), {}, fallbackProviderId)
+      await page.waitForFunction((id) => [...document.querySelectorAll('[data-settings-field="fallback-provider"] option')].some(option => option.value === id), { polling: 100 }, fallbackProviderId)
       await page.select('[data-settings-field="fallback-provider"]', fallbackProviderId)
-      await page.waitForFunction(() => [...document.querySelectorAll('[data-settings-field="fallback-model"] option')].some(option => option.value === 'eastgenesis-fallback-model'), {},)
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-settings-field="fallback-model"] option')].some(option => option.value === 'eastgenesis-fallback-model'), { polling: 100 })
       await page.select('[data-settings-field="fallback-model"]', 'eastgenesis-fallback-model')
       const enabled = await page.$eval('[data-settings-field="failover-enabled"]', element => element.checked)
-      if (!enabled) await page.click('[data-settings-field="failover-enabled"]')
-      await page.waitForSelector('.settings-page-actions .btn-primary', { visible: true, timeout: 10_000 })
-      await page.click('.settings-page-actions .btn-primary')
-      await page.waitForSelector('.settings-page', { hidden: true, timeout: 15_000 })
+      if (!enabled) await click(page, '[data-settings-field="failover-enabled"]')
+      await waitForElement(page, '.settings-page-actions [data-settings-save]', { visible: true, timeout: 10_000 })
+      await click(page, '.settings-page-actions [data-settings-save]')
+      await waitForElement(page, '.settings-page', { hidden: true, timeout: 15_000 })
       check(Boolean(fallbackProviderId), 'fallback Provider selection did not resolve')
       const persistedSettings = await page.evaluate(() => window.agentDesk.getSettings())
       check(persistedSettings.fallbackProviderId === fallbackProviderId, 'fallback Provider was not persisted in the settings domain')
@@ -295,53 +270,74 @@ async function main() {
     })
 
     await runCheck('primary failure switches Provider and preserves the sentence context', async () => {
-      await page.waitForSelector('.welcome-composer-input', { visible: true, timeout: 10_000 })
+      await waitForElement(page, '.welcome-composer-input', { visible: true, timeout: 10_000 })
       // Provider-scoped sessions intentionally cannot cross a Provider
-      // boundary. Switch the draft to global AUTO routing so the configured
-      // fallback is part of this turn's frozen recovery catalog.
-      await page.evaluate((primaryId) => {
-        const key = 'caogen.welcome-draft.v1'
-        const current = JSON.parse(window.localStorage.getItem(key) || '{}')
-        const draft = { ...(current.draft || {}), computeSelectionSource: 'user', routingMode: 'global', providerId: primaryId, model: 'auto' }
-        window.localStorage.setItem(key, JSON.stringify({ schemaVersion: 5, draft }))
-        window.location.reload()
-      }, primaryProviderId)
-      await page.waitForSelector('.welcome-composer-input', { visible: true, timeout: 30_000 })
+      // boundary. Select the Across-providers AUTO scope on the home surface so
+      // the configured fallback is part of this turn's frozen recovery catalog.
+      await click(page, '.welcome-model-menu > summary')
+      await waitForElement(page, '[data-welcome-scope="global"]', { visible: true, timeout: 10_000 })
+      await click(page, '[data-welcome-scope="global"]')
+      await waitForElement(page, '.welcome-composer-input', { visible: true, timeout: 30_000 })
       const prompt = '请在主模型失败后继续完成这项工作'
       await page.type('.welcome-composer-input', prompt)
       await page.waitForFunction(() => {
         const button = document.querySelector('.welcome-send')
         return button instanceof HTMLButtonElement && !button.disabled
-      }, { timeout: 10_000 })
-      await page.click('.welcome-send')
-      try {
-        await page.waitForSelector('.chat', { visible: true, timeout: 45_000 })
-      } catch (error) {
-        const state = await page.evaluate(() => ({
-          body: document.body.textContent?.slice(-1800),
-          welcome: document.querySelector('[data-simple-workspace]')?.textContent?.slice(-900),
-          buttons: [...document.querySelectorAll('button')].filter(button => getComputedStyle(button).display !== 'none').map(button => ({ text: button.textContent?.trim(), disabled: button instanceof HTMLButtonElement ? button.disabled : false })).slice(-16)
-        }))
-        throw new Error(`${error instanceof Error ? error.message : String(error)}; ui=${JSON.stringify(state)}`)
-      }
-      await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant .assistant-text')].some(node => node.textContent?.includes('已自动切换备用模型并完成')), { timeout: 45_000 })
-      const fallbackRequest = requests.fallback.find(item => item.method === 'POST' && item.path === '/v1/chat/completions')
-      check(requests.primary.some(item => item.method === 'POST' && item.path === '/v1/chat/completions'), 'primary generation failure was not observed')
-      check(fallbackRequest, 'fallback generation request was not observed')
+      }, { timeout: 10_000, polling: 100 })
+      await click(page, '.welcome-send')
+      await waitForElement(page, '.chat', { visible: true, timeout: 45_000 })
+      await page.waitForFunction(() => [...document.querySelectorAll('.msg-assistant .assistant-text')].some(node => node.textContent?.includes('已自动切换备用模型并完成')), { timeout: 45_000, polling: 100 })
+      const posts = records => records.filter(item => item.method === 'POST' && item.path === '/v1/chat/completions')
+      const [fallbackRequest] = posts(requests.fallback)
+      check(posts(requests.primary).length === 1, 'Expected exactly one rejected primary request')
+      check(posts(requests.fallback).length === 1, 'Expected exactly one successful fallback request')
       const serializedMessages = JSON.stringify(fallbackRequest.body?.messages ?? [])
       check(serializedMessages.includes(prompt), 'fallback request did not preserve the original sentence context')
-      await page.waitForSelector('[data-assistant-routing-status="failover"]', { visible: true, timeout: 10_000 })
+      await waitForElement(page, '[data-assistant-routing-status="failover"]', { visible: true, timeout: 10_000 })
+      const matches = await page.evaluate(async () => {
+        const [session] = await window.agentDesk.listSessions()
+        return session?.routingScope === 'global' && session.providerId === window.__eastgenesisFallbackProviderId &&
+          session.modelRoutingDecision?.providerId === window.__eastgenesisFallbackProviderId &&
+          session.modelRoutingDecision?.model === 'eastgenesis-fallback-model'
+      })
+      check(matches, 'Session and routing details did not agree on the successful fallback')
     })
     report.status = 'passed'
     report.requestPaths = {
       primary: requests.primary.map(item => `${item.method} ${item.path}`),
       fallback: requests.fallback.map(item => `${item.method} ${item.path}`)
     }
+  }
+  const debugPort = args.artifact ? await findFreePort() : null
+  const executable = args.artifact ? executableForArtifact(args.artifact) : null
+  const child = executable ? spawn(executable, [`--remote-debugging-port=${debugPort}`, '--user-data-dir', userData], {
+    cwd: repoRoot,
+    detached: process.platform !== 'win32',
+    env: {
+      ...process.env,
+      CAOGEN_USER_DATA_DIR: userData,
+      CAOGEN_MEMORY_DIR: path.join(userData, 'memory'),
+      OPENAI_API_KEY: '',
+      ANTHROPIC_API_KEY: '',
+      ANTHROPIC_AUTH_TOKEN: '',
+      CAOGEN_RUN_REAL_PROVIDER: ''
+    },
+    stdio: 'ignore'
+  }) : null
+  let browser
+  try {
+    if (args.source) return await runSourceDesktop(repoRoot, userData, [primaryPort, fallbackPort], report, exercise)
+    await waitForDebugPort(debugPort)
+    browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${debugPort}`, defaultViewport: null })
+    await exercise(await waitForPage(browser))
   } finally {
     try { if (browser) await Promise.race([browser.close(), new Promise(resolve => setTimeout(resolve, 1_000))]) } catch {}
     await stop(child)
-    await rm(userData, { recursive: true, force: true })
-    await Promise.all([new Promise(resolve => primaryServer.close(resolve)), new Promise(resolve => fallbackServer.close(resolve))])
+    try {
+      report.cleanupAttempts = await dispose()
+    } finally {
+      await Promise.all([new Promise(resolve => primaryServer.close(resolve)), new Promise(resolve => fallbackServer.close(resolve))])
+    }
   }
 }
 

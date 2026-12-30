@@ -22,6 +22,7 @@ import { touchProject } from './projects'
 import { sessionMetaForRecovery } from './session-create-lifecycle'
 import {
   prepareActiveSessionEngines,
+  RestoredSessionEvents,
   startActiveSessionEngines,
   type PreparedActiveSession
 } from './session-active-registry-restore'
@@ -119,9 +120,19 @@ export async function restoreActiveSessionRegistry(
   }
 
   const prepared: PreparedActiveSession[] = []
+  const events = new RestoredSessionEvents(sessions, emit)
   try {
-    prepareActiveSessionEngines(restorable, prepared)
+    // Ownership resolution awaited other services. Never replace a session
+    // installed meanwhile or create a second owner of its conversation.
+    const activeSdkIds = new Set([...sessions.values()].map(engine => engine.meta.sdkSessionId))
+    for (const record of restorable) {
+      if (sessions.has(record.id) || (record.sdkSessionId && activeSdkIds.has(record.sdkSessionId))) {
+        throw new Error(`active session ownership changed during recovery: ${record.id}`)
+      }
+    }
+    prepareActiveSessionEngines(restorable, prepared, events)
   } catch (error) {
+    events.cancel()
     await disposePreparedEngines(prepared)
     quarantineActiveSessionRegistryWrites(
       `batch recovery preflight failed: ${error instanceof Error ? error.message : String(error)}`
@@ -135,6 +146,7 @@ export async function restoreActiveSessionRegistry(
       if (item.projectPath) item.meta.projectId = touchProject(item.projectPath).id
     }
   } catch (error) {
+    events.cancel()
     await disposePreparedEngines(prepared)
     quarantineActiveSessionRegistryWrites(
       `batch recovery project binding failed: ${error instanceof Error ? error.message : String(error)}`
@@ -143,16 +155,29 @@ export async function restoreActiveSessionRegistry(
     return { registryChanged: false, artifactsCanBePruned: false }
   }
 
+  const previousCounts = new Map(prepared.map(({ meta }) => [meta.id, snapshotCounts.get(meta.id)]))
   for (const item of prepared) {
     snapshotCounts.set(item.meta.id, { total: 0, sinceSave: 0, lastSeq: 0 })
     sessions.set(item.meta.id, item.engine)
   }
-  for (const item of prepared) {
-    for (const buffered of item.bufferedEvents) {
-      emit(item.meta.id, buffered.event, buffered.seq, buffered.identity)
+  try {
+    events.activate()
+  } catch (error) {
+    events.cancel()
+    for (const { meta, engine } of prepared) {
+      if (sessions.get(meta.id) !== engine) continue
+      sessions.delete(meta.id)
+      const previous = previousCounts.get(meta.id)
+      if (previous) snapshotCounts.set(meta.id, previous)
+      else snapshotCounts.delete(meta.id)
     }
+    quarantineActiveSessionRegistryWrites(
+      `batch recovery event handoff failed: ${error instanceof Error ? error.message : String(error)}`
+    )
+    await disposePreparedEngines(prepared)
+    return { registryChanged: false, artifactsCanBePruned: false }
   }
-  startActiveSessionEngines(prepared, options.startRestoredEngine)
+  startActiveSessionEngines(prepared, sessions, options.startRestoredEngine)
   const artifactsCanBePruned = activeSessionArtifactsCanBePruned(plan)
   return {
     registryChanged: prepared.length > 0 || plan.registryReconciled,
@@ -319,7 +344,7 @@ function activeSessionsFile(): string {
 }
 
 async function disposePreparedEngines(prepared: ReadonlyArray<{ engine: Engine }>): Promise<void> {
-  const results = await Promise.allSettled(prepared.map((item) => item.engine.dispose()))
+  const results = await Promise.allSettled(prepared.map(async (item) => item.engine.dispose()))
   for (const result of results) {
     if (result.status === 'rejected') {
       console.error('[caogen] active session 批次回滚 dispose 失败:', result.reason)

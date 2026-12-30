@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const esbuild = require('esbuild')
@@ -116,10 +117,16 @@ async function buildRuntime() {
     platform: 'node',
     format: 'cjs',
     target: 'node22',
+    define: { 'import.meta.url': JSON.stringify(pathToFileURL(bundlePath).href) },
     logLevel: 'silent',
     plugins: [{
       name: 'electron-outbound-policy-stub',
       setup(build) {
+        // Native bindings locate prebuilds relative to their package, not to
+        // the temporary runtime. Resolve the real parser packages for both processes.
+        build.onResolve({ filter: /^tree-sitter(?:-|$)/ }, ({ path: name }) => ({
+          path: require.resolve(name), external: true
+        }))
         build.onResolve({ filter: /^electron$/ }, () => ({ path: 'electron', namespace: 'electron-stub' }))
         build.onLoad({ filter: /.*/, namespace: 'electron-stub' }, () => ({
           loader: 'js',

@@ -10,6 +10,7 @@ const cache = new Map(), boundaries = new Map(), real = new Set([
   'src/main/openaiEngine.ts', 'src/main/anthropicEngine.ts',
   'src/main/provider/anthropicRecovery.ts', 'src/main/provider/openAiProviderModelRecovery.ts',
   'src/main/model/native-recovery-session.ts', 'src/main/model/native-http-refusal.ts',
+  'src/main/native-tool-runtime.ts', 'src/main/desktop-assist/runtime.ts',
   'src/main/scheduler.ts', 'src/main/task/effect-ledger.ts'
 ].map(file => resolve(file)))
 const boundary = (file, value) => boundaries.set(resolve(file), value)
@@ -55,6 +56,8 @@ const native = load('src/main/model/native-recovery-session.ts')
 const recovery = () => ({ frozenRetry: retry, initialExpertPolicy: settings.routingExpertPolicy, anchor: {}, currentRequiredCapabilities: [] })
 boundary('src/main/model/native-recovery-session.ts', { ...native, nativeSessionRecoveryContext: recovery, assertNativeSessionRecoveryTarget: noop })
 const { NativeProviderHttpError } = load('src/main/model/native-http-refusal.ts')
+const { ChoiceToolBlocked } = load('src/main/native-tool-runtime.ts')
+const { DesktopTurnStopped } = load('src/main/desktop-assist/runtime.ts')
 const planners = load('src/main/provider/openAiProviderModelRecovery.ts')
 const anthropic = load('src/main/provider/anthropicRecovery.ts')
 const scheduler = load('src/main/scheduler.ts')
@@ -71,6 +74,7 @@ function reset(kind = 'openai', policy = 'retry_same_target', max = 1) {
 function openAiFixture(errors = [new NativeProviderHttpError(429, '429')]) {
   const instance = Object.create(OpenAIEngine.prototype), calls = [], events = [], finishes = []
   Object.assign(instance, { meta: { id: 'session', ...target }, disposed: false, assistantText: '', turnStartedAt: Date.now(),
+    nativeToolRuntime: { needsUserChoice: () => false },
     recoveryState: new planners.OpenAiRecoveryState('first'), modelAttempts: { setRouteReason: noop },
     augmentPayloadWithLayeredMemory: async payload => ({ payload, manifest: {} }), authConfig: () => ({ providerId: 'first', baseUrl: 'https://fixture.invalid', available: true, authMode: 'none' }),
     effectiveModel: () => 'model-a', protocol: () => 'chat', refreshConfirmedToolReplay: noop, clearResponsesContext: noop,
@@ -93,6 +97,17 @@ await check('OpenAI production catch retries a single-key confirmed refusal thro
   reset(); const f = openAiFixture(); await f.instance.runResponse({ text: 'continue', messageId: 'message' }, new AbortController())
   assert.equal(f.calls.length, 2); assert.equal(f.instance.recoveryState.recoveryAttempts, 1)
   assert.equal(f.events[0].event, 'provider-same-target-retry'); assert.deepEqual(f.finishes, [[false]])
+})
+await check('tool choices and desktop stops never trigger provider recovery', async () => {
+  for (const error of [new ChoiceToolBlocked('choice pending'), new DesktopTurnStopped('cancelled', false),
+    new DesktopTurnStopped('unconfirmed', false)]) {
+    reset()
+    const f = openAiFixture([error])
+    await f.instance.runResponse({ text: 'continue' }, new AbortController())
+    assert.deepEqual(f.calls, ['attempt'])
+    assert.deepEqual(f.finishes, [[true, error.message, error.subtype]])
+    assert.equal(f.instance.recoveryState.recoveryAttempts, 0)
+  }
 })
 await check('OpenAI stops at frozen retry count, on unknown failures, effects, and after output', async () => {
   for (const mode of ['limit', 'unknown', 'effect', 'output', 'disabled', 'provider-limit', 'unlisted-reason']) {

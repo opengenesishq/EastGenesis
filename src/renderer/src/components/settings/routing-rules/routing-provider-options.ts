@@ -1,4 +1,5 @@
-import type { ProviderView } from '../../../../../shared/types'
+import { ROUTING_RULE_TRANSLATIONS } from '../../../i18n/routingRuleTranslations'
+import type { AppLanguage, ProviderView } from '../../../../../shared/types'
 import type { RoutingProviderOption } from './routing-ui-props'
 
 /**
@@ -7,7 +8,7 @@ import type { RoutingProviderOption } from './routing-ui-props'
  * still validate them at preview time); an explicitly failed probe is shown
  * as unavailable so a user cannot pin a known-bad model by accident.
  */
-export function routingProviderOptions(providers: readonly ProviderView[]): RoutingProviderOption[] {
+export function routingProviderOptions(providers: readonly ProviderView[], language: AppLanguage = 'zh'): RoutingProviderOption[] {
   return providers.map((provider) => {
     const modelProfiles = provider.advancedConfig?.modelProfiles ?? []
     const models = provider.models.map((model) => {
@@ -18,7 +19,7 @@ export function routingProviderOptions(providers: readonly ProviderView[]): Rout
         model,
         displayName: profile?.displayName,
         available: !failed,
-        ...(failed ? { reason: '最近一次生成探测失败；请重新检查连接后再固定此模型。' } : {})
+        ...(failed ? { reason: ROUTING_RULE_TRANSLATIONS.rrFailedProbe[language] } : {})
       }
     })
     return {

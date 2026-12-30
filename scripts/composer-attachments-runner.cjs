@@ -1,11 +1,12 @@
 const fs = require('node:fs')
 const http = require('node:http')
 const path = require('node:path')
-const { app, BrowserWindow, clipboard, ipcMain, nativeImage } = require('electron')
+const { app, BrowserWindow, ipcMain } = require('electron')
 
 const repoRoot = path.resolve(__dirname, '..')
-const outMain = path.join(repoRoot, 'out', 'main', 'index.js')
+const outMain = path.join(process.env.EG_DESKTOP_TEST_OUT || path.join(repoRoot, 'out'), 'main', 'index.js')
 const root = requiredEnv('CAOGEN_COMPOSER_ATTACHMENTS_ROOT')
+const allowProvider = require('./fixtures/desktop-chat-profile.cjs')(root)
 const statePath = requiredEnv('CAOGEN_COMPOSER_ATTACHMENTS_STATE')
 const screenshotDir = requiredEnv('CAOGEN_COMPOSER_ATTACHMENTS_SCREENSHOTS')
 const userDataDir = path.join(root, 'userData')
@@ -29,26 +30,44 @@ function check(name, condition) {
 async function run() {
   const server = await startResponsesServer()
   try {
-    require(outMain)
+    allowProvider(server.instance)
     await waitFor(() => ipcMain._invokeHandlers?.has('attachments:copyDocument') && ipcMain._invokeHandlers?.has('sessions:create'), STARTUP_TIMEOUT_MS)
+    await invoke('settings-domain:update', { notificationsEnabled: false, language: 'zh' })
     const provider = await invoke('providers:create', {
       name: 'Composer Attachment Mock', baseUrl: server.baseUrl, token: 'test-only',
-      models: ['mock-attachments'], engine: 'openai', openaiProtocol: 'responses'
+      models: ['mock-attachments'], engine: 'openai', openaiProtocol: 'responses',
+      advancedConfig: { schemaVersion: 1, modelProfiles: [{ model: 'mock-attachments', capabilities: ['text', 'tools', 'vision'] }] }
     })
     const alpha = await createSession(provider.id, 'Attachment Alpha')
     const beta = await createSession(provider.id, 'Attachment Beta')
     const win = await waitForWindow(STARTUP_TIMEOUT_MS)
     win.setSize(1200, 800)
+    const loaded = new Promise(resolve => win.webContents.once('did-finish-load', resolve))
     win.webContents.reload()
-    await waitForRenderer(win, `document.body.innerText.includes('EastGenesis')`, STARTUP_TIMEOUT_MS)
+    await loaded
+    await waitForRenderer(win, `Boolean(document.querySelector('.app'))`, STARTUP_TIMEOUT_MS)
     await selectSession(win, alpha.id)
 
-    const button = await rendererValue(win, `(() => { const el = document.querySelector('.composer-attach'); return { exists: !!el, label: el?.getAttribute('aria-label'), width: el?.getBoundingClientRect().width }; })()`)
-    check('visible attachment button has an accessible label', button.exists && button.label && button.width === 34)
+    const button = await rendererValue(win, `(() => {
+      const el = document.querySelector('.composer-attach')
+      if (!el) return null
+      const box = el.getBoundingClientRect()
+      const size = parseFloat(getComputedStyle(el).getPropertyValue('--eg-h-md'))
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return { label: el.getAttribute('aria-label'), width: box.width, height: box.height, size, hit: el.contains(hit) }
+    })()`)
+    check('attachment button has a name, a matching desktop control size and a clickable center',
+      button?.label?.trim() && [28, 32].includes(button.size) && button.width === button.size && button.height === button.size && button.hit)
 
-    await rendererValue(win, `document.querySelector('.composer-input')?.focus()`)
-    clipboard.writeImage(nativeImage.createFromBuffer(Buffer.from(PASTE_IMAGE_BASE64, 'base64')))
-    win.webContents.paste()
+    // Exercise the renderer's actual paste handler without touching the OS clipboard.
+    await rendererValue(win, `(() => {
+      const input = document.querySelector('.composer-input')
+      input.focus()
+      const bytes = Uint8Array.from(atob(${JSON.stringify(PASTE_IMAGE_BASE64)}), c => c.charCodeAt(0))
+      const data = new DataTransfer()
+      data.items.add(new File([bytes], 'paste.png', { type: 'image/png' }))
+      input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
+    })()`)
     await waitForRenderer(win, `document.querySelectorAll('.image-attachment-item').length === 1`)
     await waitForRenderer(win, `document.querySelector('.image-attachment-image')?.naturalWidth > 0`)
     const pastedImage = await rendererValue(win, `(() => {
@@ -60,7 +79,7 @@ async function run() {
         preview: image?.getAttribute('src') || ''
       }
     })()`)
-    check('system clipboard image paste creates a visible image attachment',
+    check('synthetic clipboard image paste creates a visible image attachment',
       pastedImage.name && pastedImage.preview.startsWith('blob:') && pastedImage.naturalWidth > 0)
     await selectSession(win, beta.id)
     check('another session does not inherit a pasted image attachment',
@@ -69,11 +88,12 @@ async function run() {
     check('switching back restores the pasted image attachment',
       await rendererValue(win, `document.querySelectorAll('.image-attachment-item').length === 1`))
     await setComposerText(win, '请描述这张图片')
-    await rendererValue(win, `document.querySelector('.composer-send')?.click()`)
+    await rendererValue(win, `document.querySelector('.composer [data-composer-action="send"]')?.click()`)
     await waitFor(() => server.requests.length === 1, 10_000)
     check('actual Provider request contains the pasted image block',
       server.requests[0].includes('input_image') && server.requests[0].includes('data:image/png;base64'))
     await waitForRenderer(win, `document.querySelectorAll('.image-attachment-item').length === 0`)
+    await waitForRenderer(win, `Boolean(document.querySelector('.composer [data-composer-action="send"]'))`)
     check('accepted image send clears the image attachment tray', true)
 
     await chooseMention(win, '@notes', 'notes.md')
@@ -116,8 +136,8 @@ async function run() {
     await waitForRenderer(win, `document.querySelectorAll('.document-attachment-item').length === 0`)
     await setComposerText(win, '')
     await chooseMention(win, '@notes', 'notes.md')
-    await waitForRenderer(win, `document.querySelector('.composer-send')?.disabled === false`)
-    await rendererValue(win, `document.querySelector('.composer-send')?.click()`)
+    await waitForRenderer(win, `document.querySelector('.composer [data-composer-action="send"]')?.disabled === false`)
+    await rendererValue(win, `document.querySelector('.composer [data-composer-action="send"]')?.click()`)
     await waitFor(() => server.requests.length === 2, 10_000)
     const body = server.requests[1]
     check('actual Provider request contains the frozen document content', body.includes('E2E-DOCUMENT-CONTENT-CANARY'))
@@ -135,6 +155,7 @@ async function run() {
       checks
     }, null, 2)}\n`)
   } finally {
+    server.instance.closeAllConnections()
     await new Promise((resolve) => server.instance.close(resolve))
   }
   app.exit(0)
@@ -156,8 +177,8 @@ async function createSession(providerId, title) {
 
 async function selectSession(win, sessionId) {
   await waitForRenderer(win, `Boolean(document.querySelector('.session-card[data-session-id="${sessionId}"]'))`)
-  await rendererValue(win, `document.querySelector('.session-card[data-session-id="${sessionId}"]')?.click()`)
-  await waitForRenderer(win, `document.querySelector('.session-card[data-session-id="${sessionId}"]')?.classList.contains('active')`)
+  await rendererValue(win, `document.querySelector('.session-card[data-session-id="${sessionId}"] .session-card-open')?.click()`)
+  await waitForRenderer(win, `Boolean(document.querySelector('.session-card[data-session-id="${sessionId}"] .session-card-open[aria-current="page"]'))`)
   await waitForRenderer(win, `Boolean(document.querySelector('.composer-input'))`)
   await settleRenderer(win)
 }
@@ -224,13 +245,13 @@ function waitForWindow(timeoutMs = 10_000) {
 function waitForRenderer(win, expression, timeoutMs = 10_000) {
   return waitFor(async () => {
     try { return await rendererValue(win, expression) } catch { return false }
-  }, timeoutMs)
+  }, timeoutMs).catch(error => { throw Error(error.message + ': ' + expression.slice(0, 160)) })
 }
 
 function rendererValue(win, expression) { return win.webContents.executeJavaScript(expression, true) }
 
 async function settleRenderer(win) {
-  await rendererValue(win, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+  await rendererValue(win, `new Promise(resolve => { setTimeout(resolve, 150); requestAnimationFrame(() => requestAnimationFrame(() => resolve())) })`)
   win.webContents.invalidate()
   await new Promise((resolve) => setTimeout(resolve, 200))
 }
@@ -253,6 +274,7 @@ function requiredEnv(name) {
   return value
 }
 
+require(outMain)
 app.whenReady().then(() => run().catch((error) => {
   console.error(error instanceof Error ? error.stack || error.message : String(error))
   app.exit(1)

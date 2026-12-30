@@ -1,5 +1,6 @@
 import type {
   ProviderApiKey,
+  ProviderCredentialBlockCode,
   ProviderCredentialPolicy,
   ProviderCredentialRoutingMode
 } from '../shared/types'
@@ -22,6 +23,45 @@ export interface ProviderCredentialRoutingDecision {
   key?: ProviderApiKey
   reason: string
   blocked: ReadonlyMap<string, string>
+  issues: ReadonlyMap<string, ProviderCredentialIssue>
+  issue?: ProviderCredentialIssue
+}
+
+export interface ProviderCredentialIssue {
+  code: ProviderCredentialBlockCode
+  retryAt?: number
+  outcome?: ProviderApiKey['lastFailureOutcome']
+}
+
+const blockLabels: Record<ProviderCredentialBlockCode, string> = {
+  missing: '缺少凭据', migration: '凭据需要迁移', unreadable: '凭据当前不可解密',
+  disabled: '已禁用', cooldown: '失败冷却中', budget: '已达到月度预算',
+  balance: '余额低于保留底线', attempted: '本次请求已尝试或失败',
+  manual: '手动模式未指定可用凭据', binding_changed: '原凭据绑定已变化', authorization: '授权账号不可用'
+}
+
+/** Use the same safe, actionable reason in the settings, preflight and send paths. */
+export function credentialIssueMessage(issue: ProviderCredentialIssue): string {
+  const label = blockLabels[issue.code]
+  switch (issue.code) {
+    case 'missing': return '缺少 API Key，请在设置中填写密钥'
+    case 'migration': return label + '，请在设置中完成迁移'
+    case 'unreadable': return label + '，请检查本机凭据存储，或在设置中为原连接重新输入并保存密钥'
+    case 'disabled': return '凭据已禁用，请在设置中启用或选择其它凭据'
+    case 'cooldown': {
+      const deadline = new Date(Math.ceil((issue.retryAt ?? NaN) / 1000) * 1000)
+      if (!Number.isFinite(deadline.getTime())) return label + '，请稍后重试'
+      const time = deadline.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+      return label + '，请在本地时间 ' + time + ' 后重试'
+    }
+    case 'budget': return label + '，请核对本月用量和预算'
+    case 'balance': return label + '，请核对账户余额'
+    case 'manual': return label + '，请在设置中选择凭据'
+    case 'binding_changed': return label + '，请重新确认连接'
+    case 'authorization': return label + '，请检查账号授权'
+    default: return label
+  }
 }
 
 export function normalizeProviderCredentialRoutingMode(value: unknown): ProviderCredentialRoutingMode {
@@ -58,31 +98,42 @@ export function selectProviderKey(
   const mode = normalizeProviderCredentialRoutingMode(options.routingMode)
   const excluded = options.excludedKeyIds ?? new Set<string>()
   const blocked = new Map<string, string>()
+  const issues = new Map<string, ProviderCredentialIssue>()
   const candidates = keys.flatMap((key) => {
-    const reason = credentialBlockedReason(key, {
+    const issue = credentialIssue(key, {
       now,
       excluded,
       metrics: options.metrics?.get(key.id),
       available: options.available
     })
-    if (reason) {
-      blocked.set(key.id, reason)
+    if (issue) {
+      issues.set(key.id, issue)
+      blocked.set(key.id, blockLabels[issue.code])
       return []
     }
     return [{ key, policy: normalizeProviderCredentialPolicy(key.policy), metrics: options.metrics?.get(key.id) }]
   })
   const active = candidates.find((candidate) => candidate.key.id === options.activeKeyId)
+  if (keys.length === 0) return { reason: blockLabels.missing, blocked, issues, issue: { code: 'missing' } }
   if (mode === 'manual') {
     return active
-      ? { key: active.key, reason: '手动模式使用指定凭据', blocked }
-      : { reason: options.activeKeyId ? blocked.get(options.activeKeyId) ?? '手动凭据不可用' : '手动模式未指定凭据', blocked }
+      ? { key: active.key, reason: '手动模式使用指定凭据', blocked, issues }
+      : { reason: options.activeKeyId ? blocked.get(options.activeKeyId) ?? '手动凭据不可用' : '手动模式未指定凭据',
+        blocked, issues, issue: issues.get(options.activeKeyId ?? '') ?? { code: 'manual' } }
   }
   if (mode === 'preferred' && active) {
-    return { key: active.key, reason: '首选模式使用指定凭据', blocked }
+    return { key: active.key, reason: '首选模式使用指定凭据', blocked, issues }
   }
   candidates.sort(compareCandidates)
   const selected = candidates[0]
-  if (!selected) return { reason: '没有满足可用性、预算、余额和冷却约束的凭据', blocked }
+  if (!selected) {
+    // Manual mode was handled above. Otherwise the first possible retry of
+    // any eligible key is more useful than a stale or disabled active ID.
+    const all = [...issues.values()]
+    const next = all.filter((item) => item.retryAt !== undefined).sort((a, b) => a.retryAt! - b.retryAt!)[0]
+    const issue = next ?? issues.get(options.activeKeyId ?? '') ?? all[0]
+    return { reason: blockLabels[issue.code], blocked, issues, issue }
+  }
   const spend = nonNegative(selected.metrics?.monthlySpendUsd)
   const budget = selected.policy.monthlyBudgetUsd
   const budgetText = budget > 0 ? `，本月 $${spend.toFixed(2)} / $${budget.toFixed(2)}` : ''
@@ -90,7 +141,7 @@ export function selectProviderKey(
   return {
     key: selected.key,
     reason: `${prefix}到优先级 ${selected.policy.priority}${budgetText}`,
-    blocked
+    blocked, issues
   }
 }
 
@@ -129,7 +180,7 @@ export function pickNextProviderKey(
   }).key
 }
 
-function credentialBlockedReason(
+function credentialIssue(
   key: ProviderApiKey,
   options: {
     now: number
@@ -137,19 +188,21 @@ function credentialBlockedReason(
     metrics?: ProviderCredentialMetrics
     available?: (key: ProviderApiKey) => boolean
   }
-): string | undefined {
-  if (key.disabled) return '已禁用'
-  if (!key.encryptedToken && key.sessionOnly !== true) return '缺少凭据'
-  if (options.excluded.has(key.id)) return '本次请求已尝试或失败'
-  if (options.available && !options.available(key)) return '凭据当前不可解密'
+): ProviderCredentialIssue | undefined {
+  if (key.disabled) return { code: 'disabled' }
+  if (!key.encryptedToken && key.sessionOnly !== true) return { code: 'missing' }
+  if (options.excluded.has(key.id)) return { code: 'attempted' }
+  if (options.available && !options.available(key)) return { code: 'unreadable' }
   const policy = normalizeProviderCredentialPolicy(key.policy)
   const cooldownMs = policy.failureCooldownMinutes * 60_000
-  if (key.lastFailureAt && options.now - key.lastFailureAt < cooldownMs) return '失败冷却中'
+  if (key.lastFailureAt !== undefined && options.now - key.lastFailureAt < cooldownMs) {
+    return { code: 'cooldown', retryAt: key.lastFailureAt + cooldownMs, outcome: key.lastFailureOutcome }
+  }
   const spend = nonNegative(options.metrics?.monthlySpendUsd)
-  if (policy.monthlyBudgetUsd > 0 && spend >= policy.monthlyBudgetUsd) return '已达到月度预算'
+  if (policy.monthlyBudgetUsd > 0 && spend >= policy.monthlyBudgetUsd) return { code: 'budget' }
   const balance = optionalNonNegative(options.metrics?.balanceRemainingUsd)
   if (balance !== undefined && policy.minimumBalanceUsd > 0 && balance < policy.minimumBalanceUsd) {
-    return '余额低于保留底线'
+    return { code: 'balance' }
   }
   return undefined
 }

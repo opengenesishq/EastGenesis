@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { createDirectoryLinkFixture } from './lib/directory-link-fixture'
 import {
   collectProjectSessionInventory, purgeProjectSessionData, purgeStandaloneSessionFiles,
   scanProjectSessionResiduals, scanStandaloneSessionResiduals
@@ -71,7 +72,7 @@ async function main() {
   await check('a symlink in the private receipt path never redirects deletion outside application data', () => {
     const dir = root(), outside = root(), a = fixture(outside, 'session-a', 'project-a')
     mkdirSync(join(dir, 'private'), { recursive: true })
-    symlinkSync(join(outside, 'private', 'session-inputs'), join(dir, 'private', 'session-inputs'))
+    createDirectoryLinkFixture(join(outside, 'private', 'session-inputs'), join(dir, 'private', 'session-inputs'))
     assert.throws(() => purgeStandaloneSessionFiles(dir, 'session-a', 'sdk-a'), /not regular/)
     assert(existsSync(a.input)); assert(existsSync(a.goal))
   })

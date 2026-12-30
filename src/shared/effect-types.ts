@@ -23,6 +23,7 @@ export type InteractiveOperationKind =
   | 'mcp_probe'
   | 'migration_import'
   | 'terminal_action'
+  | 'project_test'
   | 'browser_navigation'
   | 'plugin_install'
   | 'plugin_uninstall'
@@ -97,6 +98,16 @@ export interface OfficeSourceSnapshot {
   identity: FileSystemIdentity
   sha256: string
   bytes: number
+}
+
+/** A report block is bound to the owning output bytes. It cannot be inherited by a revision. */
+export interface CsvReportBinding {
+  version: 1
+  groupDigest: string
+  summaryDigest: string
+  textDigest: string
+  /** Zero-based paragraph (including headings) or slide in the generated document. */
+  index: number
 }
 
 export interface ManagedWorktreeProjectionRecord {
@@ -418,6 +429,7 @@ export type EffectTarget = { executionEnvironment?: import('./wsl-types').WslExe
       sourceRefs: string[]
       /** 新建 Effect 冻结来源文件身份与内容；可选仅用于读取旧版持久化 Effect。 */
       sourceSnapshots?: OfficeSourceSnapshot[]
+      csvReport?: CsvReportBinding
       title: string
     }
   | {

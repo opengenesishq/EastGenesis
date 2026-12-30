@@ -5,7 +5,8 @@ import {
   lstatSync,
   readdirSync,
   readFileSync,
-  rmSync
+  rmSync,
+  unlinkSync
 } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { TASK_PLAN_SCHEMA_VERSION } from '../../shared/task-plan-types'
@@ -38,8 +39,11 @@ import {
   countProjectSubmissionReceipts, countSessionSubmissionReceipts, listProjectSubmissionSessionIds,
   purgeProjectSubmissionReceipts, purgeSessionSubmissionReceipts
 } from './submission-receipt-files'
-import { preparationDataCounts, preparationProjectSessionIds, purgePreparationData } from './preparation-data-files'
+import {
+  permissionTemporaryFiles, preparationDataCounts, preparationPaths, preparationProjectSessionIds, purgePreparationData
+} from './preparation-data-files'
 import { taskExecutionAuthorityFiles, taskExecutionAuthorityProjectSessionIds, purgeTaskExecutionAuthorityFiles } from './task-execution-authority-data-files'
+import { contextPackFiles, purgeContextPackFiles } from './context-pack-files'
 
 export interface ProjectSessionInventory {
   sessionIds: string[]
@@ -149,6 +153,7 @@ export function purgeProjectSessionData(
   removedPaths.push(...purgePreparationData(root, sessionIds))
   removedPaths.push(...purgeTaskExecutionAuthorityFiles(root, sessionIds))
   removedPaths.push(...purgeProjectSubmissionReceipts(root, project, sessionIds))
+  removedPaths.push(...purgeContextPackFiles(root, sessionIds))
   for (const sessionId of sessionIds) {
     const component = sessionFileComponent(sessionId)
     if (!component) continue
@@ -194,18 +199,20 @@ export function scanProjectSessionResiduals(
 ): Record<string, number> {
   const root = requiredRoot(rootDir)
   const project = requiredId(projectId, 'projectId')
-  const sessionIds = new Set(knownSessionIds)
-  const sdkSessionIds = new Set(knownSdkSessionIds)
+  const inventory = collectProjectSessionInventory(root, project, knownSessionIds, knownSdkSessionIds)
+  const sessionIds = new Set(inventory.sessionIds)
+  const sdkSessionIds = new Set(inventory.sdkSessionIds)
   const counts: Record<string, number> = {
-    ...preparationDataCounts(root, new Set([...sessionIds, ...preparationProjectSessionIds(root, project)])),
-    taskExecutionAuthorities: taskExecutionAuthorityFiles(root, new Set([...sessionIds, ...taskExecutionAuthorityProjectSessionIds(root, project)])).length,
+    ...preparationDataCounts(root, sessionIds),
+    taskExecutionAuthorities: taskExecutionAuthorityFiles(root, sessionIds).length,
     ...countProjectSubmissionReceipts(root, project, sessionIds),
     history: historyArrayDocument(join(root, 'sessions.json')).filter((record) => matchesSessionOrProject(record, sessionIds, project)).length,
     activeSessions: activeSessionArrayDocument(join(root, 'active-sessions.json')).filter((record) => matchesSessionOrProject(record, sessionIds, project)).length,
     sessionCreationJournal: sessionCreationArrayDocument(join(root, 'session-creation-journal.json')).filter((record) => matchesSessionOrProject(record, sessionIds, project)).length,
     taskPlans: countTaskPlanSessions(join(root, 'task-plans', 'task-plan-contracts.json'), sessionIds, project),
     projectTestEvidence: countOwnedProjectTestEvidence(root, project, sessionIds),
-    ownedPaths: 0
+    // Preserve the residual schema committed in existing Project deletion proofs.
+    ownedPaths: contextPackFiles(root, sessionIds).length
   }
   for (const sessionId of sessionIds) {
     const component = sessionFileComponent(sessionId)
@@ -241,14 +248,17 @@ export function assertProjectSessionPurgeable(
   sessionIdsInput: Iterable<string>
 ): void {
   const root = requiredRoot(rootDir)
+  const sessionIds = new Set<string>()
   for (const sessionIdInput of sessionIdsInput) {
     const sessionId = requiredId(sessionIdInput, 'sessionId')
+    sessionIds.add(sessionId)
     const lookup = inspectManagedWorktreeRegistryRecord(sessionId, root)
     if ('error' in lookup) throw new Error(lookup.error)
     if (lookup.record?.state === 'active') {
       throw new Error(`Project Session ${sessionId} still owns an active managed worktree`)
     }
   }
+  contextPackFiles(root, sessionIds)
 }
 
 /**
@@ -273,6 +283,7 @@ export async function purgeStandaloneSessionStores(
   const root = requiredRoot(rootDir)
   const sessionId = requiredId(sessionIdInput, 'sessionId')
   const sdkSessionId = requiredId(sdkSessionIdInput, 'sdkSessionId')
+  contextPackFiles(root, [sessionId])
   const removedRecords: Record<string, number> = {}
   removedRecords.history = filterHistoryDocument(join(root, 'sessions.json'), (record) =>
     !matchesStandaloneSession(record, sessionId, sdkSessionId))
@@ -298,7 +309,7 @@ export function purgeStandaloneSessionFiles(
   const sdkSessionId = requiredId(sdkSessionIdInput, 'sdkSessionId')
   const component = safeComponent(sessionId, 'sessionId')
   const sdkComponent = safeComponent(sdkSessionId, 'sdkSessionId')
-  const removedPaths: string[] = []
+  const removedPaths = purgeContextPackFiles(root, [sessionId])
   removedPaths.push(...purgePreparationData(root, [sessionId]))
   removedPaths.push(...purgeTaskExecutionAuthorityFiles(root, [sessionId]))
   removedPaths.push(...purgeSessionSubmissionReceipts(root, sessionId))
@@ -315,6 +326,26 @@ export function purgeStandaloneSessionFiles(
   ]) removeOwned(root, target, removedPaths)
   removeOwnedTimestampedPatches(root, component, removedPaths)
   return removedPaths.sort()
+}
+
+/** Pending journals from previous builds can miss packs and Windows private-file
+ * temporaries. Recheck retention before unlinking only those specific files. */
+export function purgeLegacySessionFileResiduals(
+  root: string,
+  sessionIds: readonly string[],
+  assertAllowed: () => void
+): number {
+  const ids = new Set(sessionIds)
+  const targets = contextPackFiles(root, ids)
+  for (const id of ids) {
+    const paths = preparationPaths(root, id)
+    targets.push(...permissionTemporaryFiles(root, paths.permission), ...permissionTemporaryFiles(root, paths.audit))
+  }
+  targets.push(...taskExecutionAuthorityFiles(root, ids).filter(path => path.endsWith('.tmp')))
+  if (!targets.length) return 0
+  assertAllowed()
+  for (const path of targets) unlinkSync(path)
+  return targets.length
 }
 
 export function scanStandaloneSessionResiduals(
@@ -339,7 +370,7 @@ export function scanStandaloneSessionResiduals(
     sessionCreationJournal: sessionCreationArrayDocument(join(root, 'session-creation-journal.json')).filter((record) =>
       matchesStandaloneSession(record, sessionId, sdkSessionId)).length,
     taskPlans: taskPlans.hasPlan(sessionId) ? 1 : 0,
-    ownedPaths: 0
+    ownedPaths: contextPackFiles(root, [sessionId]).length
   }
   for (const target of [
     codeForgeVerificationDirectory(root, sessionId),

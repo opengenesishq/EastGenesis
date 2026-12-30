@@ -445,14 +445,12 @@ export function createGuiController(cwd: string): GuiController {
 
     async click(input: ClickInput): Promise<GuiActionResult> {
       if (process.platform === 'win32') {
-        const native = await windowsClick(input)
-        if (native.ok) return { ok: true, detail: native.detail }
+        return windowsClick(input)
       }
       if (process.platform === 'darwin') {
-        const native = await macosClick(input)
-        if (native.ok) return { ok: true, detail: native.detail }
+        return macosClick(input)
       }
-
+      if (hasTargetSelector(input)) return { ok:false, error:'无法绑定控件，已阻止全局点击。' }
       if (typeof input.x !== 'number' || typeof input.y !== 'number') {
         return { ok: false, error: '非 Windows 平台暂不支持按元素 selector 点击；请提供屏幕坐标或安装平台适配器' }
       }
@@ -462,44 +460,38 @@ export function createGuiController(cwd: string): GuiController {
 
     async typeText(input: TypeTextInput): Promise<GuiActionResult> {
       if (process.platform === 'win32') {
-        const native = await windowsTypeText(input)
-        if (native.ok) return { ok: true, detail: native.detail }
+        return windowsTypeText(input)
       }
       if (process.platform === 'darwin') {
-        const native = await macosTypeText(input)
-        if (native.ok) return { ok: true, detail: native.detail }
+        return macosTypeText(input)
       }
-
+      if (hasTargetSelector(input)) return { ok:false, error:'无法绑定控件，已阻止全局输入。' }
       const ok = await nutType(input.text)
       return ok ? { ok: true } : { ok: false, error: 'GUI 输入需要 Windows 主路径可用，或安装 nut.js 可选依赖' }
     },
 
     async scroll(input: ScrollInput): Promise<GuiActionResult> {
       if (process.platform === 'win32') {
-        const native = await windowsScroll(input)
-        if (native.ok) return { ok: true, detail: native.detail }
+        return windowsScroll(input)
       }
       if (process.platform === 'darwin') {
-        const native = await macosScroll(input)
-        if (native.ok) return { ok: true, detail: native.detail }
+        return macosScroll(input)
       }
-
+      if (hasTargetSelector(input)) return { ok:false, error:'无法绑定控件，已阻止全局滚动。' }
       const ok = await nutScroll(input.deltaX, input.deltaY, input.x, input.y)
       return ok ? { ok: true } : { ok: false, error: 'GUI 滚动需要 Windows/macOS 主路径可用，或安装支持滚轮的 nut.js 可选依赖' }
     },
 
     async hotkey(input: HotkeyInput): Promise<GuiActionResult> {
       if (process.platform === 'win32') {
-        const native = await windowsHotkey(input)
-        if (native.ok) return { ok: true, detail: native.detail }
+        return windowsHotkey(input)
       }
       if (process.platform === 'darwin') {
         if (hasWindowSelector(input)) {
           const activated = await macosActivateWindow(input)
           if (!activated.ok) return { ok: false, error: activated.error }
         }
-        const native = await macosHotkey(input.keys)
-        if (native.ok) return { ok: true, detail: native.detail }
+        return macosHotkey(input.keys)
       }
 
       if (hasWindowSelector(input)) {
@@ -513,4 +505,9 @@ export function createGuiController(cwd: string): GuiController {
 
 function hasWindowSelector(input: WindowSelector): boolean {
   return Boolean(input.windowId || input.title || input.processName || typeof input.pid === 'number')
+}
+
+function hasTargetSelector(input: ElementSelector): boolean {
+  return hasWindowSelector(input) || Boolean(input.elementId || input.elementName || input.automationId ||
+    input.className || input.controlType || input.elementIndex !== undefined)
 }

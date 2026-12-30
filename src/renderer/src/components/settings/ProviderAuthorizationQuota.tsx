@@ -1,3 +1,4 @@
+import { EGActionIcon, EGButton } from '../../design-system'
 import type {
   ProviderAuthorizationQuotaTierView,
   ProviderAuthorizationQuotaView
@@ -23,18 +24,16 @@ export default function ProviderAuthorizationQuota({
     <div className="provider-authorization-quota">
       <div className="provider-authorization-quota-head">
         <span>{t('providerAuthorizationQuotaTitle')}</span>
-        <button
+        <EGButton
+          variant="ghost"
+          size="sm"
+          icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />}
           type="button"
-          className="icon-btn"
           disabled={loading || !authorized}
           aria-label={t('providerAuthorizationQuotaRefresh')}
           title={t('providerAuthorizationQuotaRefresh')}
           onClick={() => void onRefresh()}
-        >
-          <span className={loading ? 'provider-quota-refresh spin' : 'provider-quota-refresh'} aria-hidden="true">
-            &#8635;
-          </span>
-        </button>
+        />
       </div>
       <QuotaStatus quota={quota} loading={loading} error={error} />
     </div>

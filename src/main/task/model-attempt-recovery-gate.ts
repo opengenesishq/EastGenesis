@@ -2,7 +2,7 @@ import type {
   ModelAttemptReconciliationResolution,
   ModelAttemptReconciliationView
 } from '../../shared/model-attempt-types'
-import type { AgentEvent, TaskRunRecord, TaskSnapshotRecord } from '../../shared/types'
+import type { AgentEvent, TaskRunRecord, TaskSnapshotRecord, TranscriptEntry } from '../../shared/types'
 import { runHasUnresolvedEffects } from './effect-runtime'
 import {
   getPersistedModelAttemptReconciliation,
@@ -28,6 +28,7 @@ export class ModelAttemptRecoveryGate {
   private readonly reconciliationCounts = new Map<string, number>()
   private readonly retryAuthorizationCounts = new Map<string, number>()
   private readonly replayAllowances = new Map<string, number>()
+  private readonly interruptedEdits = new Map<string, string>()
   private rootDir: string | undefined
 
   async refreshBeforeSend(_sessionId: string): Promise<void> {
@@ -37,16 +38,35 @@ export class ModelAttemptRecoveryGate {
   }
 
   async initialize(rootDir: string): Promise<PersistedModelAttemptRecoveryState> {
+    this.interruptedEdits.clear()
     this.rootDir = rootDir
     const state = await reconcilePersistedModelAttemptRecoveryState(rootDir)
     this.replaceAll(state.reconciliations, state.retryAuthorizations)
     return state
   }
 
+  /** Only startup attempts tied to a verified rollback can be cancelled while
+   * browsing history. An unrelated live attempt must remain invisible. */
+  bindInterruptedEdit(view: ModelAttemptReconciliationView, sdkSessionId: string, entries: TranscriptEntry[]): void {
+    if (view.attempt.status !== 'started' || !sdkSessionId) return
+    const matches = entries.some(({ event }) => {
+      if (event.kind !== 'checkpoint-restore' || !event.interruptedRevision || !event.revertedRevision ||
+          event.mode !== 'chat' || !event.messageId.startsWith('chat:')) return false
+      const prefix = 'model-request:' + view.runId + ':' + event.messageId.slice(5) + ':'
+      return view.requestId.startsWith(prefix) && /^[1-9]\d*$/.test(view.requestId.slice(prefix.length))
+    })
+    if (matches) this.interruptedEdits.set(view.attempt.id, sdkSessionId)
+  }
+
+  interruptedSdkSession(attemptId: string): string | undefined {
+    return this.interruptedEdits.get(attemptId)
+  }
+
   async list(): Promise<ModelAttemptReconciliationView[]> {
     const state = await this.readState({}, this.rootDir)
     this.replaceAll(state.reconciliations, state.retryAuthorizations)
-    return state.reconciliations
+    return state.reconciliations.map(view => this.interruptedEdits.has(view.attempt.id)
+      ? { ...view, interruptedRevision: true } : view)
   }
 
   async resolve(
@@ -54,10 +74,14 @@ export class ModelAttemptRecoveryGate {
     expectedRevision: number,
     resolution: ModelAttemptReconciliationResolution,
     rootDir: string,
-    isSessionActive: (sessionId: string) => boolean
+    isSessionActive: (sessionId: string) => boolean,
+    readRuntime?: (sessionId: string) => TaskRunRecord | undefined
   ): Promise<ResolvedModelAttemptRecoveryState> {
     this.rootDir = rootDir
     const pending = await getPersistedModelAttemptReconciliation(attemptId, rootDir)
+    if (resolution !== 'cancelled_by_user' && this.interruptedEdits.has(attemptId)) {
+      throw new Error('原对话已恢复。请先取消本次请求，再从原消息取回并确认改稿。')
+    }
     if (pending && isSessionActive(pending.sessionId)) {
       throw new Error('ModelAttempt 所属会话仍在运行，不能使用崩溃恢复处置；请先中断当前会话。')
     }
@@ -65,13 +89,15 @@ export class ModelAttemptRecoveryGate {
       attemptId,
       expectedRevision,
       resolution,
-      rootDir
+      rootDir,
+      pending && this.interruptedEdits.has(attemptId) ? readRuntime?.(pending.sessionId) : undefined
     )
     this.replaceSession(
       resolved.view.sessionId,
       resolved.reconciliations,
       resolved.retryAuthorizations
     )
+    this.interruptedEdits.delete(attemptId)
     return resolved
   }
 
@@ -163,6 +189,7 @@ export class ModelAttemptRecoveryGate {
   }
 
   clear(): void {
+    this.interruptedEdits.clear()
     this.reconciliationCounts.clear()
     this.retryAuthorizationCounts.clear()
     this.replayAllowances.clear()

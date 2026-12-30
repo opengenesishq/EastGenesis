@@ -23,7 +23,7 @@ export async function bindFrozenRunRoutingPolicy(input: BindFrozenRoutingPolicyI
 }
 
 function bindWithinDatabase(db: WorkflowLedgerDatabase, input: BindFrozenRoutingPolicyInput, policy: FrozenRunRoutingPolicyV1): TaskRunRecord {
-  readAndVerifyEvents(db)
+  const events = readAndVerifyEvents(db)
   let canonical = findWorkflowRun(db, input.runId)
   if (!canonical) {
     // A successor Run can race the terminal cleanup of its predecessor. The
@@ -48,7 +48,7 @@ function bindWithinDatabase(db: WorkflowLedgerDatabase, input: BindFrozenRouting
     return run
   }
   if (run.revision !== input.expectedRunRevision) throw new FrozenRoutingPolicyError('STALE_RUN', 'Run revision changed before routing was frozen.')
-  assertFrozenRunUnstarted(db, run, snapshots, policy.messageId)
+  assertFrozenRunUnstarted(db, run, snapshots, policy.messageId, events)
   const next = { ...run, routingPolicy: policy, messageId: policy.messageId, revision: run.revision + 1, updatedAt: Math.max(run.updatedAt, policy.frozenAt) }
   persistBinding(db, canonical, next, snapshots)
   readAndVerifyEvents(db)

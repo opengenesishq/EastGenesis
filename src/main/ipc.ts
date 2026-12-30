@@ -11,14 +11,16 @@ import type { BrowserTabTarget } from '../shared/browser-tab-types'
 import { registerLocalSiteCatalogIpc } from './ipc/local-site-catalog-handlers'
 import { registerLocalSitePreviewIpc } from './ipc/local-site-preview-handlers'
 import { registerLocalDevServerIpc } from './ipc/local-dev-server-handlers'
-import { registerRoutineInboxIpc } from './ipc/routine-inbox-handlers'
+import { notifyRoutineInboxChanged, registerRoutineInboxIpc, routineReviewGuard } from './ipc/routine-inbox-handlers'
 import { registerBrowserManagementIpc } from './ipc/browser-management-handlers'
 import { registerPullRequestWorkspaceIpc } from './ipc/pull-request-workspace-handlers'
 import { registerWorktreePullRequestDraftIpc } from './ipc/worktree-pr-draft-handlers'
 import { registerTaskSourceIpc } from './ipc/task-source-handlers'
+import { registerKnowledgeIpc } from './ipc/knowledge-handlers'
 import { clearSessionGoalMode } from './task/session-goal-mode'
 import { taskSessionForWindow } from './task-window'
 import { desktopWindowRole } from './desktop-window-registry'
+import { registerComposerReviewIpc } from './ipc/composer-review-handlers'
 import { registerFeedbackIpc } from './ipc/feedback-handlers'
 import { registerTemporaryTaskIpc } from './temporary-task/temporary-task-service'
 import { registerProjectHistoryIpc } from './ipc/project-history-handlers'
@@ -33,10 +35,13 @@ import { attachmentRoot, isInsideAttachmentRoot, normalizeSendPayload } from './
 ﻿import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { homedir } from 'node:os'
+import { randomUUID } from 'node:crypto'
 import { sessionManager } from './sessionManager'
 import { getTaskSnapshot } from './task/task-snapshot'
 import type { EffectResolution } from '../shared/effect-recovery-types'
 import { sessionReadyHandler } from './ipc/session-ready-handler'
+import { handleSessionQueryIpc } from './ipc/session-query-handlers'
+import { sessionPermissionSnapshot, submitSessionPermission } from './session-permission-state'
 import { previewOutboundContext } from './project-workspace/outbound-context-policy'
 import { createUnassignedSession } from './ipc/unassigned-session'
 import { resolveWorkspaceSessionCwd } from './project-workspace/workspace-session-cwd'
@@ -147,6 +152,7 @@ import { registerSessionInputIpc } from './ipc/session-input-handlers'
 import { registerPreparationPermissionIpc } from './ipc/preparation-permission-handlers'
 import { registerTaskExecutionAuthorityIpc } from './ipc/task-execution-authority-handlers'
 import { registerTaskBudgetIpc } from './ipc/task-budget-handlers'
+import { registerTaskChargeIpc } from './ipc/task-charge-handlers'
 import { registerSideChatIpc } from './ipc/side-chat-handlers'
 import { registerUpdaterIpc } from './ipc/updater-handlers'
 import type {
@@ -328,6 +334,7 @@ export function registerIpc(): void {
   registerMigrationSubscriptionIpc(migrationBackupRoot)
   registerMcpOAuthIpc()
   registerTaskSourceIpc()
+  registerKnowledgeIpc()
   registerLocalSiteCatalogIpc()
   registerLocalSitePreviewIpc()
   registerLocalDevServerIpc()
@@ -344,12 +351,14 @@ export function registerIpc(): void {
   registerWslIpc()
   registerMemoryPreferencesIpc({ metaForSession: id => sessionManager.get(id)?.meta, updateSession: (id, overrides) => sessionManager.updateMemoryOverrides(id, overrides) })
   registerFeedbackIpc()
+  registerComposerReviewIpc()
   registerTemporaryTaskIpc()
   registerProjectHistoryIpc()
   registerActivityIpc()
   registerPreparationPermissionIpc()
   registerTaskExecutionAuthorityIpc()
   registerTaskBudgetIpc()
+  registerTaskChargeIpc()
   registerSessionInputIpc()
   registerSideChatIpc()
   registerUpdaterIpc()
@@ -378,14 +387,15 @@ export function registerIpc(): void {
   })
   registerBrowserTabIpc({ getSessionMeta: id => sessionManager.get(id)?.meta, manager: browserViewManager })
 
-  ipcMain.handle('sessions:list', (event) => {
-    assertTrustedWorkflowLedgerSender(event)
-    return sessionManager.list()
-  })
+  ipcMain.handle('sessions:list', (event) =>
+    handleSessionQueryIpc(event, 'discover', { kind: 'list_active' }))
 
-  ipcMain.handle('sessions:pendingPermissions', (_e, id: string) =>
-    sessionManager.get(id)?.pendingPermissions() ?? []
-  )
+  ipcMain.handle('sessions:pendingPermissions', (event, id: string, mode?: 'snapshot') => {
+    assertTrustedWorkflowLedgerSender(event)
+    const session = sessionManager.getPermissionEngine(id)
+    if (mode === 'snapshot') return sessionPermissionSnapshot(session)
+    return session ? sessionPermissionSnapshot(session).pending : []
+  })
 
   ipcMain.handle('sessions:transcript', (_e, id: string) => sessionManager.getTranscript(id))
 
@@ -437,7 +447,7 @@ export function registerIpc(): void {
     if (!cwd) {
       return { ok: false, cwd: '', files: [], rawBytes: 0, error: '会话不存在' }
     }
-    return getWorkspaceDiff(cwd)
+    return getWorkspaceDiff(cwd, id)
   })
 
   ipcMain.handle('worktrees:summary', (_e, id: string) => { verifiedSessionCwd(id); return getManagedWorktreeSummary(id) })
@@ -590,11 +600,24 @@ export function registerIpc(): void {
     return ocrImage(imagePath)
   })
 
-  ipcMain.handle('sessions:send', sessionReadyHandler(async (_e, id: string, raw: unknown) => {
+  ipcMain.handle('sessions:send', sessionReadyHandler(async (_e, id: string, raw: unknown, receipt?: boolean,
+    revision?: import('../shared/types').ChatRevisionRequest) => {
     const payload = normalizeSendPayload(id, raw)
-    if (!payload) return false
-    const accepted = await sessionManager.send(id, payload)
-    if (!accepted) return false
+    const rejected = receipt === true ? { accepted: false } : false
+    if (!payload) return rejected
+    // Keep the original boolean API. Only main assigns receipt ids, never the
+    // renderer, which must not be able to claim a scheduled or follow-up id.
+    const messageId = receipt === true ? randomUUID() : undefined
+    if (messageId) payload.messageId = messageId
+    if (revision !== undefined) {
+      const session = sessionManager.get(id)
+      if (!session || !messageId || !revision || typeof revision.checkpointId !== 'string' ||
+        typeof revision.previewToken !== 'string' || !revision.checkpointId.trim() || !revision.previewToken ||
+        !payload.text?.trim() || payload.images?.length || payload.documents?.length || payload.officeRevisionIntent) return rejected
+      assertTaskExecutionEnvironment(session.meta)
+    }
+    const accepted = await sessionManager.send(id, payload, revision ? { revision } : undefined)
+    if (!accepted) return rejected
     const sessionMeta = sessionManager.get(id)?.meta
     if (
       payload.text && sessionMeta?.taskStrategy === 'execute' &&
@@ -619,7 +642,7 @@ export function registerIpc(): void {
         console.error('[caogen] memory draft auto-extract failed:', error)
       })
     }
-    return true
+    return messageId ? { accepted: true, sessionId: id, messageId } : true
   }))
 
   ipcMain.handle('sessions:outboundContextPreview', sessionReadyHandler(async (_e, id: string, raw: unknown) => {
@@ -642,8 +665,15 @@ export function registerIpc(): void {
 
   ipcMain.handle(
     'sessions:permission',
-    (_e, id: string, requestId: string, allow: boolean, message?: string) => {
-      sessionManager.get(id)?.respondPermission(requestId, allow === true, message)
+    (event, id: string, requestId: string, allow: boolean, message?: string, instanceId?: string) => {
+      assertTrustedWorkflowLedgerSender(event)
+      const win = BrowserWindow.fromWebContents(event.sender)
+      const role = win && desktopWindowRole(win)
+      if (!win || (role !== 'main' && (role !== 'task' || taskSessionForWindow(win) !== id))) {
+        throw new Error('请从原任务窗口处理审批')
+      }
+      const receipt = submitSessionPermission(sessionManager.getPermissionEngine(id), requestId, allow, message, instanceId)
+      if (instanceId !== undefined) return receipt
     }
   )
 
@@ -861,9 +891,13 @@ export function registerIpc(): void {
     listRoutineRuns(routineStoreRoot(), typeof id === 'string' && id.trim() ? id : undefined)
   )
 
-  ipcMain.handle('routines:reviewRun', (_e, id: string, input: RoutineRunReviewInput) => {
+  ipcMain.handle('routines:reviewRun', async (event, id: string, input: RoutineRunReviewInput) => {
+    const guard = routineReviewGuard(event, input?.snapshotId)
     if (typeof id !== 'string' || !id.trim()) return null
-    return reviewRoutineRun(routineStoreRoot(), app.getPath('userData'), id, input)
+    await sessionManager.whenInitialized()
+    const saved = await reviewRoutineRun(routineStoreRoot(), app.getPath('userData'), id, input, guard)
+    if (saved) notifyRoutineInboxChanged()
+    return saved
   })
 
   ipcMain.handle('routines:listTemplates', () => listRoutineTemplates())

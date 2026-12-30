@@ -19,6 +19,8 @@ import type {
   AgentEvent,
   AgentEventIdentity,
   ConversationLedgerIntegrityView,
+  EffectStatus,
+  ToolPermissionOutcome,
   TranscriptEntry
 } from '../shared/types'
 import { applyTranscriptRestorePlan, planTranscriptRestore } from './checkpointRestorePlan'
@@ -114,6 +116,8 @@ export interface EventReceipt extends AgentEventIdentity {
   status?: string
   isError?: boolean
   behavior?: 'allow' | 'deny'
+  permissionOutcome?: ToolPermissionOutcome
+  effectStatus?: EffectStatus
 }
 
 function transcriptsDir(): string {
@@ -420,6 +424,8 @@ function receiptFor(entry: TranscriptEntry & AgentEventIdentity): EventReceipt {
   }
   if (event.kind === 'permission-resolved') receipt.requestId = event.requestId
   if (event.kind === 'permission-resolved') receipt.behavior = event.behavior
+  if (event.kind === 'permission-resolved' || event.kind === 'tool-result') receipt.permissionOutcome = event.permissionOutcome
+  if (event.kind === 'tool-result') receipt.effectStatus = event.effectStatus
   if (event.kind === 'status') receipt.status = event.status
   if (event.kind === 'turn-result' || event.kind === 'tool-result') receipt.isError = event.isError
   if (event.kind === 'user-message' || event.kind === 'checkpoint' || event.kind === 'checkpoint-restore') {
@@ -545,6 +551,68 @@ export class TranscriptWriter {
 
   planRestore(checkpointId: string): TranscriptRestorePlan {
     return planTranscriptRestore(this.readAll(), checkpointId)
+  }
+
+  /** Startup only. Keep the interrupted branch in the durable archive. Publish
+   * the old conversation and rollback marker in one atomic replacement. */
+  restoreInterruptedRevision(sessionId: string, expectedHead: string, original: TranscriptEntry[]): boolean {
+    if (!this.sdkSessionId || this.ledgerAppendBlocked || this.buffer.length) return false
+    const current = readEntriesStrict(transcriptFile(this.sdkSessionId))
+    const verification = verifyConversationLedgerEntries(current)
+    if (!verification.valid || !expectedHead || verification.headDigest !== expectedHead ||
+        expectedHead !== this.lastLedgerDigest) return false
+    const index = current.findLastIndex(entry => entry.event.kind === 'checkpoint-restore')
+    const marker = current[index]?.event
+    if (marker?.kind !== 'checkpoint-restore' || marker.mode !== 'chat' || marker.revertedRevision ||
+        marker.filesChanged?.length !== 0 || marker.pendingRevision?.sessionId !== sessionId) return false
+    const pending = marker.pendingRevision
+    const before = verifyConversationLedgerEntries(original)
+    if (!pending?.messageId || !pending.previousHead || !before.valid || before.headDigest !== pending.previousHead ||
+        current[index].seq <= (original.at(-1)?.seq ?? 0) || current[index].streamId !== original.at(-1)?.streamId ||
+        !safeRevisionText(current.slice(index + 1), 'chat:' + pending.messageId)) return false
+    const plan = planTranscriptRestore(original, marker.messageId)
+    if (!plan.ok || !plan.userMessageId || 'chat:' + plan.userMessageId !== marker.messageId ||
+        plan.keptEntries !== index || original.slice(0, index).some((entry, i) =>
+          entry.digest !== current[i].digest || entry.eventId !== current[i].eventId)) return false
+    const originalQuestion = original[index]?.event
+    if (originalQuestion?.kind !== 'user-message' || originalQuestion.attachments?.length ||
+        !original.some(({ event, seq }) => seq === plan.checkpointSeq && event.kind === 'checkpoint' &&
+          event.scope === 'chat' && event.userMessageId === originalQuestion.messageId)) return false
+    const event: AgentEvent = { kind: 'checkpoint-restore', mode: 'chat', messageId: 'chat:' + pending.messageId,
+      filesChanged: [], revertedRevision: true, interruptedRevision: true,
+      note: '编辑中断，已恢复原对话。可在原消息的编辑框取回改稿。请求可能已计费，未自动重发。' }
+    const audit = { ...this.identityFor(event, randomUUID(), this.seq + 1, Date.now()), event }
+    this.replace([...original, audit])
+    this.appendReceipt(receiptFor(audit))
+    this.currentCorrelationId = undefined
+    this.lastEventId = audit.eventId
+    return true
+  }
+
+  /** A one-shot rollback for a single pending text edit. The caller cannot supply
+   * replacement entries. Keep monotonic sequence numbers and the receipt ledger. */
+  captureChatRevision(checkpointId: string, replacementId: string): () => boolean {
+    const original = this.readAll()
+    const session = this.sdkSessionId
+    const plan = planTranscriptRestore(original, checkpointId.startsWith('chat:') ? checkpointId : 'chat:' + checkpointId)
+    const prefix = applyTranscriptRestorePlan(original, plan)
+    let used = false
+    return () => {
+      if (used || !plan.ok || !replacementId || session !== this.sdkSessionId || this.ledgerAppendBlocked) return false
+      used = true
+      const now = session ? readEntriesStrict(transcriptFile(session)) : this.readAll()
+      if (session && (this.buffer.length || !verifyConversationLedgerEntries(now).valid)) return false
+      if (prefix.length >= now.length || prefix.some((entry, index) =>
+        canonicalJson(unsealedEntry(entry)) !== canonicalJson(unsealedEntry(now[index])))) return false
+      const tail = now.slice(prefix.length)
+      const first = tail[0].event
+      if (first.kind !== 'checkpoint-restore' || first.mode !== 'chat' || first.messageId !== checkpointId) return false
+      if (safeRevisionText(tail.slice(1), 'chat:' + replacementId) === null) return false
+      this.replace(original)
+      this.lastEventId = original.at(-1)?.eventId
+      this.currentCorrelationId = undefined
+      return true
+    }
   }
 
   restore(
@@ -790,6 +858,32 @@ export class TranscriptWriter {
     if (event.kind === 'tool-result') this.toolEventIds.set(event.toolUseId, identity.eventId)
     this.lastEventId = identity.eventId
   }
+}
+
+/** Rollback and local draft retrieval share the same no-side-effects boundary. */
+export function safeRevisionText(entries: TranscriptEntry[], replacement: string, beforeSeq = Infinity): string | null {
+  let text: string | null = null
+  for (const { event, seq } of entries) {
+    if (seq >= beforeSeq) return null
+    switch (event.kind) {
+      case 'user-message':
+        if (text !== null || !event.messageId || 'chat:' + event.messageId !== replacement ||
+            event.attachments?.length || !event.text.trim()) return null
+        text = event.text
+        break
+      case 'assistant-message':
+        if (!text || event.blocks.some(block => block.type === 'tool_use')) return null
+        break
+      case 'hook-event':
+        if (event.event !== 'conversation-ledger-replay' && event.event !== 'outbound-response') return null
+        break
+      case 'status': case 'meta': case 'routing': case 'failover': case 'provider-key-failover':
+      case 'provider-model-failover': case 'provider-protocol-failover': case 'provider-recovery-exhausted':
+        break
+      default: return null
+    }
+  }
+  return text
 }
 
 /**

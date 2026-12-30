@@ -1,0 +1,262 @@
+/* ============================================================================
+   EastGenesis 设计系统 · 全局令牌层（Design Tokens）— P0-1 基础设施
+   ==========================================================================
+   两套承载：
+   - 应用：<html :root>（由 theme.ts 设置 data-theme）。
+   - 样板页：独立根 <div class="eg-ds-root" data-theme data-density>，令牌自持，
+     与应用当前主题无关，便于独立预览深浅/密度。
+   基础（深色）块同时作用于 :root 与 .eg-ds-root；
+   [data-theme='light'] / [data-density='compact'] 为通用属性选择器，两者皆生效，
+   且同一元素上后声明的规则（light/compact）优先级胜出，故可切换。
+   全部令牌命名空间 --eg-*，与现有 styles.css 变量零冲突。
+   来源规范：高度 32/28/40 · 圆角 8/12/16 · 图标 16/18/20/24 ·
+   间距 4/8/12/16/24/32 · 正文 14 · 辅助 12/13 · 标题 20/24 ·
+   品牌主色 东方红 #D60000 · 品牌辅助色 中国金 #FFC700
+   ========================================================================= */
+
+/* ========================================================= 品牌色 */
+:root,
+.eg-ds-root {
+  --eg-brand-red:        #D60000;
+  --eg-brand-red-hover:  #B80000;
+  --eg-brand-red-active: #9E0000;
+  --eg-brand-red-soft:   rgba(214, 0, 0, 0.10);
+  --eg-brand-red-text:   #D60000;
+  --eg-brand-gold:       #FFC700;
+  --eg-brand-gold-hover: #F2BB00;
+  --eg-brand-gold-soft:  rgba(255, 199, 0, 0.14);
+}
+
+/* ========================================================= 中性与背景（深色 · 默认） */
+:root,
+.eg-ds-root,
+[data-theme='dark'] {
+  --eg-brand-gold-text: #ffda75;
+  --eg-bg:          #0d0d0d;
+  --eg-bg-app:      #050505;
+  --eg-bg-raised:   #161616;
+  --eg-bg-card:     #1e1e1e;
+  --eg-bg-input:    #101014;
+  --eg-bg-hover:    #1a1a1e;
+  --eg-bg-pressed:  #202024;
+  --eg-decision-bg: #272727;
+  --eg-decision-border: #353535;
+  --eg-decision-text: #f4f4f4;
+  --eg-bg-subtle:   #222228;
+  --eg-border:      #2c2c33;
+  --eg-border-soft: #202026;
+  --eg-border-strong: #3d3d46;
+  --eg-text:        #f4f4f6;
+  --eg-text-dim:    #9a9aa4;
+  --eg-text-faint:  #66666f;
+}
+
+/* ========================================================= 中性与背景（浅色） */
+[data-theme='light'] {
+  --eg-brand-gold-text: #755200;
+  --eg-bg:          #f6f6f7;
+  --eg-bg-app:      #efeff1;
+  --eg-bg-raised:   #ffffff;
+  --eg-bg-card:     #ffffff;
+  --eg-bg-input:    #ffffff;
+  --eg-bg-hover:    #f0f0f3;
+  --eg-bg-pressed:  #e7e7ec;
+  --eg-decision-bg: #ededed;
+  --eg-decision-border: #dedede;
+  --eg-decision-text: #161616;
+  --eg-bg-subtle:   #f0f0f2;
+  --eg-border:      #e2e2e6;
+  --eg-border-soft: #efeff2;
+  --eg-border-strong: #cfcfd5;
+  --eg-text:        #161618;
+  --eg-text-dim:    #6a6a70;
+  --eg-text-faint:  #9a9aa2;
+}
+
+/* ========================================================= 强调（品牌红） */
+:root,
+.eg-ds-root {
+  --eg-accent:        var(--eg-brand-red);
+  --eg-accent-hover:  var(--eg-brand-red-hover);
+  --eg-accent-active: var(--eg-brand-red-active);
+  --eg-accent-text:   #ffffff;
+  --eg-accent-soft:   var(--eg-brand-red-soft);
+}
+/* 应用自定义强调色和配套文字由 theme.ts 提供，独立样板仍展示品牌色。 */
+:root[data-custom-colors='true'] {
+  --eg-accent: var(--desktop-theme-accent, var(--accent, var(--eg-brand-red)));
+  --eg-accent-text: var(--desktop-theme-accent-text, #fff);
+  --eg-accent-hover: var(--desktop-theme-accent-hover, var(--eg-accent));
+  --eg-accent-active: var(--eg-accent-hover);
+  --eg-accent-soft: var(--desktop-theme-accent-soft, color-mix(in srgb, var(--eg-accent) 10%, transparent));
+}
+
+/* ========================================================= 语义色 */
+:root,
+.eg-ds-root,
+[data-theme='dark'] {
+  --eg-danger-bg:   #a83d38;
+  --eg-success:     #6db06b;
+  --eg-success-soft: #1b2e1c;
+  --eg-success-text: #8fd493;
+  --eg-warning:     #d9a94a;
+  --eg-warning-soft: #2e2513;
+  --eg-warning-text: #ecc074;
+  --eg-error:       #e5534b;
+  --eg-error-soft:  #2e1b1a;
+  --eg-error-text:  #f08b83;
+  --eg-info:        #6ba3e0;
+  --eg-info-soft:   #16232f;
+  --eg-info-text:   #9dc4f0;
+}
+[data-theme='light'] {
+  --eg-danger-bg:   #b82c24;
+  --eg-success:     #2f8f43;
+  --eg-success-soft: #e7f3eb;
+  --eg-success-text: #2f6f38;
+  --eg-warning:     #b8860b;
+  --eg-warning-soft: #fbf1db;
+  --eg-warning-text: #8a6508;
+  --eg-error:       #d13d34;
+  --eg-error-soft:  #fdeceb;
+  --eg-error-text:  #b82c24;
+  --eg-info:        #2f6fb0;
+  --eg-info-soft:   #e8f0fb;
+  --eg-info-text:   #275c94;
+}
+
+/* ========================================================= 排版 */
+:root,
+.eg-ds-root {
+  --eg-font-sans: var(--desktop-interface-font, -apple-system, BlinkMacSystemFont, 'PingFang SC',
+                  'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', sans-serif);
+  --eg-font-mono: var(--mono, 'SF Mono', ui-monospace, Menlo, Consolas, monospace);
+
+  --eg-fs-xs: 11px;
+  --eg-fs-sm: 12px;
+  --eg-fs-md: 13px;
+  --eg-fs-base: 14px;
+  --eg-fs-lg: 15px;
+  --eg-fs-xl: 18px;
+  --eg-fs-sub: 16px;
+  --eg-fs-h3: 20px;
+  --eg-fs-h2: 22px;
+  --eg-fs-h1: 24px;
+
+  --eg-fw-regular: 400;
+  --eg-fw-medium: 500;
+  --eg-fw-semibold: 600;
+  --eg-lh: 1.55;
+}
+
+/* ========================================================= 圆角 */
+:root,
+.eg-ds-root {
+  --eg-r-sm: 6px;
+  --eg-r-md: 8px;
+  --eg-r-card: 12px;
+  --eg-r-dialog: 16px;
+  --eg-conversation-width: 748px;
+  --eg-conversation-gutter: clamp(10px, 2vw, 22px);
+  --eg-r-pill: 999px;
+}
+
+/* ========================================================= 控件高度 */
+:root,
+.eg-ds-root,
+[data-density='comfortable'] {
+  --eg-h-sm: 28px;
+  --eg-h-md: 32px;
+  --eg-h-lg: 40px;
+  --eg-h-xl: 48px;
+}
+
+/* ========================================================= 图标尺寸 */
+:root,
+.eg-ds-root {
+  --eg-icon-xs: 14px;
+  --eg-icon: 16px;
+  --eg-icon-md: 18px;
+  --eg-icon-lg: 20px;
+  --eg-icon-xl: 24px;
+}
+
+/* ========================================================= 间距（4 基线） */
+:root,
+.eg-ds-root {
+  --eg-s0: 0;
+  --eg-s1: 4px;
+  --eg-s2: 8px;
+  --eg-s3: 12px;
+  --eg-s4: 16px;
+  --eg-s5: 20px;
+  --eg-s6: 24px;
+  --eg-s7: 32px;
+  --eg-s8: 40px;
+  --eg-s9: 48px;
+}
+
+/* ========================================================= 阴影 / 遮罩 / 聚焦环 */
+:root,
+.eg-ds-root,
+[data-theme='dark'] {
+  --eg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --eg-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
+  --eg-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.65);
+  --eg-overlay:   rgba(0, 0, 0, 0.6);
+
+  --eg-focus-ring-color: #ff9389;
+
+  --eg-disabled-fg: #6a6a6e;
+  --eg-disabled-bg: #1a1a1c;
+  --eg-disabled-border: #28282c;
+}
+[data-theme='light'] {
+  --eg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --eg-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.09);
+  --eg-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.16);
+  --eg-overlay:   rgba(16, 16, 20, 0.42);
+  --eg-focus-ring-color: #a82821;
+  --eg-disabled-fg: #b9b9bf;
+  --eg-disabled-bg: #f2f2f5;
+  --eg-disabled-border: #e6e6ea;
+}
+:root,
+.eg-ds-root,
+[data-theme='dark'],
+[data-theme='light'] {
+  --eg-focus-ring: 0 0 0 2px var(--eg-bg), 0 0 0 4px var(--eg-focus-ring-color);
+}
+
+/* ========================================================= 动效 */
+:root,
+.eg-ds-root {
+  --eg-ease: cubic-bezier(0.2, 0, 0, 1);
+  --eg-dur: 160ms;
+}
+
+/* ========================================================= 密度（comfortable 默认 / compact 紧凑） */
+[data-density='compact'] {
+  --eg-h-md: 28px;
+  --eg-h-lg: 34px;
+  --eg-h-xl: 40px;
+}
+
+/* Shared desktop rows and headers. Re-resolve aliases at local theme and density boundaries. */
+:root, .eg-ds-root, [data-density], [data-theme] {
+  --eg-menu-padding: var(--eg-s1);
+  --eg-touch-target: 44px;
+  --eg-row-h: var(--eg-h-md);
+  --eg-row-hover: color-mix(in srgb, var(--text, var(--eg-text)) 5%, transparent);
+  --eg-row-selected: color-mix(in srgb, var(--text, var(--eg-text)) 9%, transparent);
+  --eg-row-focus: 2px solid var(--eg-focus-ring-color);
+  --eg-panel-title-size: var(--eg-fs-md);
+}
+:root, .eg-ds-root, [data-density='comfortable'] {
+  --eg-panel-head-h: 44px;
+  --eg-panel-inset: var(--eg-s3);
+}
+[data-density='compact'] {
+  --eg-panel-head-h: 40px;
+  --eg-panel-inset: 10px;
+}

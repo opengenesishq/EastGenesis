@@ -1,6 +1,9 @@
-import { useCallback, useState } from 'react'
+import { DisclosureSummary } from './DisclosureSummary'
+import { useCallback, useState, type Ref } from 'react'
+import { useProviderExit, type ProviderExitGuard } from './use-provider-exit'
 import type { ProviderGenerationProbeResult, ProviderModelProfile, ProviderView } from '../../../shared/types'
 import { useT } from '../i18n'
+import { EGButton, EGSelect } from '../design-system'
 import { useStore } from '../store'
 import { initialProviderRoutingPatch } from '../store/provider-onboarding-policy'
 import ProviderGenerationProbe from './ProviderGenerationProbe'
@@ -9,7 +12,8 @@ import ProviderSetupModelCapabilities from './ProviderSetupModelCapabilities'
 
 export type ProviderModelSource = 'discovered' | 'manual' | 'account' | 'local'
 
-export default function ProviderSetupReceipt({ provider, source, onDone, onEdit }: {
+export default function ProviderSetupReceipt({ provider, source, onDone, onEdit, exitGuard }: {
+  exitGuard?: Ref<ProviderExitGuard>
   provider: ProviderView
   source: ProviderModelSource
   onDone: (provider: ProviderView) => void
@@ -28,6 +32,7 @@ export default function ProviderSetupReceipt({ provider, source, onDone, onEdit 
   const [error, setError] = useState('')
   const [draft, setDraft] = useState<{ base: ProviderModelProfile; patch: Partial<ProviderModelProfile> } | null>(null)
   const [notice, setNotice] = useState('')
+  useProviderExit(exitGuard, !!draft, busy)
   const selectedProfile = profiles.find((profile) => matchesModel(profile, model)) ?? { model }
   const saveCapabilities = async (): Promise<void> => {
     if (!draft) return
@@ -79,7 +84,7 @@ export default function ProviderSetupReceipt({ provider, source, onDone, onEdit 
         {currentProvider.models.map(value => <code key={value}>{value}</code>)}
       </div>
       <details className="provider-simple-receipt-details">
-      <summary>{t('providerSimpleReceiptDetails')}</summary>
+      <DisclosureSummary>{t('providerSimpleReceiptDetails')}</DisclosureSummary>
       <ProviderModelCapabilitySummary profiles={profiles} />
       <ol className="provider-diagnostic-attempts" data-provider-setup-stages>
         <li data-provider-setup-stage="saved" data-state="complete"><strong>{t('providerSetupStageSaved')}</strong><span>{t('providerSetupSavedHint')}</span></li>
@@ -90,23 +95,23 @@ export default function ProviderSetupReceipt({ provider, source, onDone, onEdit 
         <li data-provider-setup-stage="task" data-state="unverified"><strong>{t('providerSetupStageTask')}</strong><span>{t('providerSetupTaskUnverified')}</span></li>
       </ol>
       <label className="field-label">{t('providerSetupProbeModel')}
-        <select className="input input-block" data-provider-setup-model value={model} disabled={busy || !!draft} onChange={(event) => { setModel(event.target.value); setProbe(null); setError(''); setNotice('') }}>
+        <EGSelect native className="input input-block" data-provider-setup-model value={model} disabled={busy || !!draft} onChange={(event) => { setModel(event.target.value); setProbe(null); setError(''); setNotice('') }}>
           {currentProvider.models.map((value) => <option key={value} value={value}>{value}</option>)}
-        </select>
+        </EGSelect>
       </label>
       {model && <ProviderSetupModelCapabilities profile={{ ...selectedProfile, ...draft?.patch }} disabled={busy} dirty={!!draft}
         onChange={(patch) => { setDraft((previous) => ({ base: previous?.base ?? selectedProfile, patch: { ...previous?.patch, ...patch } })); setNotice('') }}
         onSave={() => void saveCapabilities()} onReset={() => { setDraft(null); setError('') }} />}
       {notice && <p className="field-hint field-hint-ok" data-provider-setup-capabilities-saved role="status">{notice}</p>}
       <p>{t('providerGenerationProbeBillingNotice')}</p>
-      <button className="btn btn-ghost" data-provider-setup-action="probe" disabled={busy || !!draft || !model} onClick={() => void runProbe()}>{t(busy ? 'providerGenerationProbeRunning' : 'providerGenerationProbeButton')}</button>
+      <EGButton type="button" variant="ghost" className="btn btn-ghost" data-provider-setup-action="probe" disabled={busy || !!draft || !model} onClick={() => void runProbe()}>{t(busy ? 'providerGenerationProbeRunning' : 'providerGenerationProbeButton')}</EGButton>
       {probe && <ProviderGenerationProbe result={probe} />}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       </details>
     </div>
     <div className="provider-editor-actions">
-      <button className="btn btn-ghost" data-provider-setup-action="edit" disabled={busy || !!draft} onClick={() => onEdit(currentProvider)}>{t('providerSetupEditSaved')}</button>
-      <button className="btn btn-primary" data-provider-setup-action="done" disabled={busy || !!draft} onClick={() => onDone(currentProvider)}>{t('providerSetupDone')}</button>
+      <EGButton type="button" variant="ghost" className="btn btn-ghost" data-provider-setup-action="edit" disabled={busy || !!draft} onClick={() => onEdit(currentProvider)}>{t('providerSetupEditSaved')}</EGButton>
+      <EGButton type="button" variant="primary" className="btn btn-primary" data-provider-setup-action="done" disabled={busy || !!draft} onClick={() => onDone(currentProvider)}>{t('providerSetupDone')}</EGButton>
     </div>
   </section>
 }

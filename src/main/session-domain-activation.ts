@@ -8,6 +8,7 @@ import { createDigitalWorkerSessionBinding, resolveDigitalWorkerSessionScope } f
 import { createProjectWorkspaceCanonicalWriteBoundary } from './project-workspace/canonical-write'
 import { resolveProjectWorkspaceRoot } from './project-workspace/persistence'
 import { getTaskHostExecutionGate, taskHostSubject } from './task-handoff/execution-gate'
+import { assertLocalPlanHistoryArchive } from './session-local-plan-history'
 
 type SessionDomainActivationClaim = SessionDomainOwnership & { unassigned?: boolean; id?: string; createdAt?: number }
 
@@ -40,6 +41,7 @@ export async function prepareSessionIdentityForActivation(
   getTaskHostExecutionGate(rootDir).assert(taskHostSubject(meta))
   const ownership = await prepareSessionDomainOwnershipForActivation(meta, rootDir)
   const owned = { ...meta, ...ownership }
+  if (resuming && owned.providerId === '' && owned.sdkSessionId) await assertLocalPlanHistoryArchive(owned, rootDir)
   const digitalWorkerBinding = resuming
     ? resolveDigitalWorkerSessionScope(owned, rootDir, { allowLegacyUnscoped: true }).binding
     : createDigitalWorkerSessionBinding(owned, rootDir)

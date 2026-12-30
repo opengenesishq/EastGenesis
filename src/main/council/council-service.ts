@@ -104,29 +104,34 @@ export class CouncilService {
     if (!selectedModel || selectedModel === AUTO_MODEL) throw new Error('原任务尚未确定具体模型，请先在任务中选择可用模型')
     const target = resolveProviderRuntimeTarget(provider, { appId: provider.engine, model: selectedModel })
     const profile = findConfiguredModelProfile(target.model, provider.advancedConfig?.modelProfiles)
-    const budget = nativeBudgetSnapshot(meta, {}, this.rootDir)
+    const budget = nativeBudgetSnapshot(meta, { providerBudgetUsd: provider.budgetUsd }, this.rootDir)
     const goalRuns = (await new SupervisorStateStore(this.rootDir).listRuns({ projectId: goal.projectId })).filter((run) => run.goalId === goal.id)
     const taskRuns = await listTaskRuns(undefined, this.rootDir)
     const goalRunIds = new Set(goalRuns.map((run) => run.id))
     const goalSpentUsd = goalRuns.reduce((sum, run) => sum + (run.usage?.costUsd ?? 0), 0)
+    const scope = nativeBudgetScope(meta, { providerBudgetUsd: provider.budgetUsd, rootDir: this.rootDir })
+    const goalLimitUsd = goal.budget?.amount === 0 ? undefined : goal.budget?.amount
+    const currency = goal.budget?.currency?.trim().toUpperCase() || 'USD'
     const budgetContext: CouncilRuntimeBinding['budgetContext'] = {
-      parentLimitUsd: nativeBudgetScope(meta, { providerBudgetUsd: provider.budgetUsd }).sessionLimitUsd,
-      goalLimitUsd: goal.budget?.amount,
+      parentLimitUsd: scope.sessionLimitUsd,
+      goalLimitUsd,
       goalSessionIds: [...new Set(taskRuns.filter((run) => goalRunIds.has(run.id)).map((run) => run.sessionId))], goalSpentUsd
     }
     const blockedReasons: string[] = []
+    if (scope.billingDeadlineAt !== undefined && Date.now() >= scope.billingDeadlineAt) blockedReasons.push('已到任务的收费截止时间，不能启动议事')
     if (budget.sessionUnknown || budget.monthlyUnknown) blockedReasons.push('现有任务费用存在未知结果，请先核对')
-    if (goal.budget?.amount !== undefined && goalRuns.some((run) => !run.usage)) blockedReasons.push('目标已有运行缺少完整费用记录，无法核对总预算')
+    if (goalLimitUsd !== undefined && goalRuns.some((run) => !run.usage)) blockedReasons.push('目标已有运行缺少完整费用记录，无法核对总预算')
     const cap = Math.min(0.5, budget.sessionRemainingUsd ?? Infinity, ...(budget.aggregateRemainingUsd ?? []),
       budget.monthlyRemainingUsd ?? Infinity,
-      goal.budget?.amount !== undefined && (!goal.budget.currency || goal.budget.currency === 'USD') ? goal.budget.amount - goalSpentUsd : Infinity)
+      goalLimitUsd !== undefined && currency === 'USD' ? goalLimitUsd - goalSpentUsd : Infinity)
     const totalBudgetUsd = Math.max(0, Math.floor(cap * 1_000_000) / 1_000_000)
     if (totalBudgetUsd <= 0) blockedReasons.push('议事可用预算已用尽')
-    if (goal.budget?.amount !== undefined && goal.budget.currency && goal.budget.currency !== 'USD') blockedReasons.push('目标预算币种不是 USD，无法验证模型费用上限')
+    if (goalLimitUsd !== undefined && currency !== 'USD') blockedReasons.push('目标预算币种不是 USD，无法验证模型费用上限')
     const requiredContext = { goal: { id: goal.id, title: goal.title, objective: goal.objective, constraints: goal.constraints,
       successCriteria: goal.successCriteria, forbiddenActions: goal.forbiddenActions, contract: goal.contract },
     task: { id: task.id, title: task.title, description: task.description, artifactRefs: task.artifactRefs, inheritedGoalContract: task.inheritedGoalContract } }
-    const conversation = this.runtime.transcript(meta.id).filter(({ event }) => event.kind === 'user-message' || event.kind === 'assistant-message')
+    const conversation = this.runtime.transcript(meta.id).filter(({ event }) =>
+      (event.kind === 'user-message' || event.kind === 'assistant-message') && !event.localOnly)
     const recentConversation = conversation.slice(-12)
     let omittedCount = conversation.length - recentConversation.length
     let context = JSON.stringify({ ...requiredContext, recentConversation, omittedCount })

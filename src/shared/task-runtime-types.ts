@@ -2,6 +2,7 @@ import type { AgentEvent } from './types'
 import type { DigitalWorkerBinding } from './digital-worker-types'
 import type { EffectRecord, EffectStatus, TaskRunOperationMetadata } from './effect-types'
 import type { FrozenRunRoutingPolicyV1 } from './frozen-routing-types'
+import type { NativeToolDenialKind } from '../main/native-tool-denial-reason'
 
 export type TaskRunStatus =
   | 'queued'
@@ -66,6 +67,15 @@ export type ToolExecutionStatus =
   | 'superseded'
   | 'unknown_outcome'
 
+/** The prompt choice can differ from the authority still valid at dispatch. */
+export interface ToolPermissionOutcome {
+  source: 'policy' | 'permission-mode' | 'task-strategy' | 'idempotency' | 'capability' | 'user' | 'runtime' | 'unknown'
+  userDecision?: 'allow' | 'deny'
+  finalDecision: 'allowed' | 'denied' | 'not-authorized'
+  reasonKind?: NativeToolDenialKind
+  auditWriteFailed?: boolean
+}
+
 export interface ToolExecutionRecord {
   id: string
   runId: string
@@ -76,6 +86,7 @@ export interface ToolExecutionRecord {
   status: ToolExecutionStatus
   requestId?: string
   permissionDecision?: 'allow' | 'deny'
+  permissionOutcome?: ToolPermissionOutcome
   inputDigest?: string
   outputDigest?: string
   idempotencyKey?: string

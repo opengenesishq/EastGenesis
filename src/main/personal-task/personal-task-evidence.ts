@@ -17,6 +17,7 @@ export interface PersonalTaskEvidence {
   goal?: Goal
   workItem?: WorkItem
   session?: SessionMeta
+  history?: HistoryEntry
   hasSessionRecord: boolean
   pendingCreation: boolean
   sdkSessionId?: string
@@ -57,7 +58,7 @@ export async function readPersonalTaskEvidence(
     conflict('模型请求记录跨越当前任务归属')
   }
   return {
-    goal, workItem, session: session ? { ...session } : undefined,
+    goal, workItem, session: session ? { ...session } : undefined, history,
     hasSessionRecord: metas.length > 0, pendingCreation: Boolean(pending), sdkSessionId,
     firstMessageAccepted, acceptedRunId,
     hasOtherUserMessage: entries.some(({ event }) => event.kind === 'user-message' && event.messageId !== record.messageId),

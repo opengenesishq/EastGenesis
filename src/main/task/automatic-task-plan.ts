@@ -15,7 +15,8 @@ export async function createAutomaticTaskPlan(objective: string, cwd?: string): 
 
   const research = /调研(?!报告|结果)|研究(?!报告|结果|结论|资料|论文|成果)|检索|搜集|收集.{0,12}(?:资料|来源)|查找.{0,12}(?:资料|来源)|\b(?:research(?!\s+(?:report|results|paper))|investigate|search for|find sources|gather sources)\b/i.test(objective)
   const analysis = /分析(?!报告|结果|结论)|计算(?!机)|统计(?!表)|测算|对比|比较|\b(?:analy[sz]e|calculate|compare)\b/i.test(objective)
-  const document = requestsDocument(objective)
+  const proofreading = !research && !analysis ? requestedProofreading(objective) : undefined
+  const document = !proofreading && requestsDocument(objective)
   const independentReview = /独立.{0,8}(?:复核|审查|核验)|交叉核验|\bindependent (?:review|verification)\b/i.test(objective)
   const steps: TaskPlanStepInput[] = []
   const externalAction = requestsExternalAction(objective)
@@ -33,6 +34,31 @@ export async function createAutomaticTaskPlan(objective: string, cwd?: string): 
     description: '使用已提供或上游取得的资料完成目标要求的分析、计算或比较；保留计算口径、依据、假设和不确定性，核对关键数字。',
     expectedArtifacts: ['有依据的分析结果、计算口径和结论']
   })
+  if (proofreading) {
+    const planOnly = proofreading === 'plan'
+    add({
+      id: 'proofread-scope', title: '界定校对范围，保留原文', workItemType: 'planning', executionRole: 'general',
+      description: '列出目标中指定的稿件版本、段落范围和参考资料。缺少的内容标为待提供，保留原文，不覆盖原稿。',
+      expectedArtifacts: ['校对范围和待提供资料清单'],
+      acceptanceSpec: [{ id: 'scope', criterion: '区分已指定和待确认的范围，原文保持不变。', required: true }]
+    })
+    add({
+      id: 'proofread-checks', title: planOnly ? '列出逐段校对项目' : '逐段核对文字与引文', workItemType: 'review', executionRole: 'review',
+      description: planOnly
+        ? '只列检查顺序，不执行校对。第一轮列出错别字、标点和语句检查项，第二轮列出人名、数字、术语和引文的核对依据。'
+        : '按段落记录错别字、标点和语句问题。对照所给资料核对人名、数字、术语和引文。未提供原稿时先索取，不推测内容。',
+      expectedArtifacts: [planOnly ? '按顺序列出的文字和引用检查项' : '带段落位置的疑点和待确认项'],
+      acceptanceSpec: [{ id: 'checks', criterion: planOnly ? '列明检查项目和核对依据，不填写校对结果。' : '每条疑点可定位到原文，缺少依据的标为待确认。', required: true }]
+    })
+    add({
+      id: 'prepare-deliverable', title: planOnly ? '整理校对计划与空白记录表' : '单列校对建议与待确认项', workItemType: 'writing', executionRole: 'docs',
+      description: planOnly
+        ? '只提供计划和空白记录表，预留段落位置、原句、问题、修改建议、依据和待确认项。不执行校对，不改写原文。'
+        : '按原文顺序单列位置、原句、问题、修改建议和依据。将待确认项单独列出，不直接改写原文。',
+      expectedArtifacts: [planOnly ? '校对计划和空白记录表' : '逐条对应原文的校对建议和待确认项'],
+      acceptanceSpec: [{ id: 'notes', criterion: planOnly ? '记录表保留空白，不编造原句、问题或修订结果。' : '修改建议与原文分开，每条都有位置、原句和理由。', required: true }]
+    })
+  }
   if (document) add({
     id: 'prepare-deliverable', title: '制作并交付成果', workItemType: 'writing', executionRole: 'docs',
     description: '根据原始目标和已有资料制作成果，遵守指定的格式、页数、受众与内容要求；沿用已确认事实，标注来源，保护已有人工修改。检查实际文件能够打开或编辑，并交付文件及检查结果。',
@@ -50,7 +76,7 @@ export async function createAutomaticTaskPlan(objective: string, cwd?: string): 
   })
 
   // External delivery is a separate requested effect, never implied by creating a document.
-  if ((research || analysis || document) && externalAction) add({
+  if ((research || analysis || document || proofreading === 'review') && externalAction) add({
     id: 'requested-action', title: '处理目标要求的后续操作', workItemType: 'operations', executionRole: 'general',
     riskLevel: 'high', dataEgress: [PROVIDER_EGRESS, '仅限目标明确要求且已有授权的外部接收方与成果内容'],
     description: '核对原始目标明确要求的发送、发布或其他外部操作，绑定实际成果版本、目标对象和已有授权。缺少信息或权限时保留准备成果并请求补充；操作结果未知时先核对实际状态，禁止重复执行。',
@@ -61,7 +87,7 @@ export async function createAutomaticTaskPlan(objective: string, cwd?: string): 
     expectedArtifacts: [...new Set(steps.flatMap(step => step.expectedArtifacts ?? []))],
     dataEgress: [...new Set(steps.flatMap(step => step.dataEgress ?? []))], estimatedCostUsd: null,
     riskLevel: externalAction ? 'high' : 'low',
-    acceptanceCriteria: [
+    acceptanceCriteria: proofreading ? steps.flatMap(step => step.acceptanceSpec?.map(item => item.criterion) ?? []) : [
       '成果符合原始目标指定的内容、格式、篇幅、受众和资料范围',
       '关键事实和数字有可核对依据，缺失资料及不确定性明确说明',
       '文件成果能够打开或编辑，已有人工内容和已确认事实得到保留',
@@ -94,6 +120,20 @@ function requestsEngineering(text: string): boolean {
       || /(?:代码|程序|软件|前端|后端|组件|接口|数据库|\b(?:API|IPC|bug)\b).{0,16}(?:重构|修复|调试|改造|实现)/i.test(clause)
       || /\b(?:implement|refactor|debug)\b|\b(?:build|develop|create|write|modify|fix)\b.{0,40}\b(?:app|application|website|webpage|software|script|code|component|frontend|backend|api|database|login|bug)\b/i.test(clause)
   })
+}
+
+function requestedProofreading(text: string): 'plan' | 'review' | undefined {
+  // Match a request about a specific text, not a topic, quoted instruction or proofreading product.
+  const instructions = text.replace(/```[\s\S]*?```|“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/g, ' ').trim()
+  const [first, ...rest] = instructions.split(/[，,。；;！!？?\n]|并且?|然后|\b(?:and|then)\b/i).map(part => part.trim())
+  const zh = /^(?:请|帮我|麻烦|先|只需|仅|\s)*(?:核对|校对|审校|审核|审阅|(?:为|给|对).{1,24}(?:进行|制定|整理|拟定|做)(?:一份)?(?:校对|审校|审核))/.test(first)
+    && /(?:文稿|稿件|原稿|讲稿|草稿|书稿|文章|文案|文本|原文|文档)(?=$|中的?错别字|的(?:错别字|语法|标点)|进行|制定|整理|拟定|做)/.test(first)
+  const en = /^(?:please\s+)?(?:proofread|copy-?edit|review|check|(?:prepare|make|create|draft)\s+(?:a\s+)?proofreading plan for)\b.{0,60}\b(?:manuscript|text|article|draft|speech|document|copy)\b(?=$|[.]|\s+(?:for|without|but|only)\b)/i.test(first)
+  if (!zh && !en) return undefined
+  // Keep the existing document path when a separate deliverable is explicitly requested.
+  if (rest.some(part => /^(?:生成|制作|创建|编写|撰写|写成|整理成|做成|转换|导出|create|write|prepare|produce|export|convert)/i.test(part) && requestsDocument(part))) return undefined
+  return /(?:校对|审校|审核)(?:工作)?计划|(?:不要|无需|不得|禁止|暂不|不)执行|只(?:做|要|给出)计划|\b(?:proofreading plan|plan only|(?:do not|don't|without) (?:execute|run|perform|executing|running|performing))\b/i.test(instructions)
+    ? 'plan' : 'review'
 }
 
 function requestsDocument(text: string): boolean {

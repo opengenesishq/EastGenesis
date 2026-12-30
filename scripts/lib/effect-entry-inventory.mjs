@@ -12,16 +12,6 @@ const EFFECT_RECONCILER_DISPATCH_FILES = [
 
 const ACTION_MAP_SPECS = [
   {
-    channel: 'digitalWorker:invoke',
-    file: 'src/main/ipc/digital-worker-handlers.ts',
-    variable: 'DIGITAL_WORKER_ACTION_HANDLERS',
-    additionalReadOnly: ['exportDigitalWorkerHistory'],
-    mutationSet: {
-      file: 'src/main/ipc/digital-worker-project-mutation.ts',
-      variable: 'PROJECT_OWNED_ACTIONS'
-    }
-  },
-  {
     channel: 'projectWorkspace:invoke',
     file: 'src/main/ipc/project-workspace-handlers.ts',
     variable: 'PROJECT_WORKSPACE_HANDLERS',
@@ -40,7 +30,8 @@ const ACTION_MAP_SPECS = [
 ]
 
 const APP_FEATURE_ACTION_SPECS = [
-  { feature: 'office-revision', staticActions: ['inspect', 'plan'], readOnlyActions: ['inspect', 'plan'] },
+  { feature: 'desktop-assist', file: 'src/main/ipc/desktop-assist-handlers.ts', typeAlias: 'DesktopAssistAction', readOnlyActions: ['list', 'observe'] },
+  { feature: 'office-revision', file: 'src/main/ipc/office-revision-handlers.ts', staticActions: ['inspect', 'plan'], readOnlyActions: ['inspect', 'plan'] },
   {
     feature: 'session-query',
     file: 'src/main/ipc/session-query-handlers.ts',
@@ -57,7 +48,7 @@ const APP_FEATURE_ACTION_SPECS = [
     feature: 'studio-result',
     file: 'src/main/ipc/studio-result-handlers.ts',
     typeAlias: 'StudioResultAction',
-    readOnlyActions: ['get', 'audit', 'export']
+    readOnlyActions: ['get', 'audit', 'export', 'check_files', 'rerun_preview']
   },
   {
     feature: 'provider-profile',
@@ -65,7 +56,7 @@ const APP_FEATURE_ACTION_SPECS = [
     typeAlias: 'ProviderProfileAction',
     readOnlyActions: [
       'preview', 'backups',
-      'native-codex-preview', 'native-backups',
+      'native-codex-preview', 'native-backups', 'native-preview',
       'backup-preview'
     ]
   },
@@ -79,19 +70,10 @@ const APP_FEATURE_ACTION_SPECS = [
       's3-config', 's3-preview', 's3-history-list', 's3-history-preview'
     ]
   },
-  {
-    feature: 'media',
-    staticActions: [
-      'get', 'provider:list', 'provider:upsert', 'provider:delete', 'ffmpeg:get',
-      'production:create', 'production:revise', 'shot:create', 'shot:update',
-      'dialogue:upsert', 'dialogue:delete', 'timeline:update', 'budget:update',
-      'storage:update', 'bible:upsert', 'bible:delete', 'continuity-lock:upsert',
-      'continuity-lock:delete', 'continuity:check', 'asset:import', 'asset:bind',
-      'asset:adopt', 'asset:retention', 'asset:purge', 'asset:egress',
-      'asset:voice-clone', 'compose', 'job:submit', 'job:advance', 'job:reconcile', 'job:cancel'
-    ],
-    readOnlyActions: ['get', 'provider:list', 'ffmpeg:get', 'continuity:check', 'job:reconcile']
-  }
+  { feature: 'voice-input', file: 'src/main/ipc/voice-input-handlers.ts', staticActions: ['prepare', 'permission', 'cancel', 'transcribe'], readOnlyActions: ['prepare'] },
+  { feature: 'project-test', file: 'src/main/ipc/project-test-handlers.ts', typeAlias: 'ProjectTestAction', readOnlyActions: ['discover', 'activity'] },
+  { feature: 'project-debug', file: 'src/main/ipc/project-debug-handlers.ts', typeAlias: 'ProjectDebugAction', readOnlyActions: ['discover', 'get-state'] },
+  { feature: 'project-refactor', file: 'src/main/ipc/project-refactor-handlers.ts', typeAlias: 'ProjectRefactorAction', readOnlyActions: ['preview-rename', 'recovery'] }
 ]
 
 const EXTERNAL_ENTRY_SPECS = [
@@ -137,6 +119,8 @@ const MUTATION_NAME = /(?:^|[:/#_-])(?:activate|add|apply|approve|archive|cancel
 const CAMEL_MUTATION_NAME = /(?:activate|add|apply|approve|archive|cancel|capture|close|commit|complete|coordinate|copy|create|delete|discard|dispatch|export|fail|heartbeat|import|install|interrupt|mark|merge|navigate|open|pause|prepare|purge|reassign|recover|reject|release|remove|rename|reorder|restore|resume|retry|review|revoke|rollback|run|save|send|set|stage|start|transition|type|uninstall|unstage|update|write)[A-Z]/
 const READ_ONLY_MUTATION_NAME_EXCEPTIONS = new Set([
   'startSuggestions:get',
+  'sessions:reviewSources', // Extracts only existing, local user text.
+  'migration:rollback-preview', // Previews a rollback without applying it.
   'workflowLedger:export',
   'worktrees:applyCheck',
   'worktrees:mergeInspect',
@@ -267,7 +251,9 @@ function validateReplayPolicy(entry, failures) {
 function discoverTools(resolver) {
   const context = resolver.context(TOOL_ENTRY_FILE)
   const declaration = resolver.variable(context, 'OPENAI_CODING_TOOLS')
-  const names = resolver.toolArray(declaration.initializer, context)
+  const desktop = resolver.context('src/main/desktop-assist/runtime.ts')
+  const scoped = resolver.variable(desktop, 'DESKTOP_ASSIST_TOOLS')
+  const names = new Set([...resolver.toolArray(declaration.initializer, context), ...resolver.toolArray(scoped.initializer, desktop)])
   const accessByName = resolver.policyGroupAccess(
     EFFECT_ENTRY_POLICY_FILE,
     'AGENT_TOOL_EFFECT_ENTRY_POLICIES'
@@ -281,15 +267,48 @@ function discoverTools(resolver) {
   }))
 }
 
+// Expand only a single literal for-of binding directly enclosing a handle.
+// Unknown computed keys, spreads, shadowing or nonliteral inputs fail closed.
+function staticLoopChannels(call) {
+  const template = call.arguments[0]
+  if (!ts.isTemplateExpression(template) || template.templateSpans.length !== 1) return []
+  const span = template.templateSpans[0]
+  if (!ts.isIdentifier(span.expression) || !ts.isExpressionStatement(call.parent)) return []
+  const block = call.parent.parent
+  if (!ts.isBlock(block) || block.statements.length !== 1 || !ts.isForOfStatement(block.parent)) return []
+  const loop = block.parent
+  if (!ts.isVariableDeclarationList(loop.initializer) || !(loop.initializer.flags & ts.NodeFlags.Const)) return []
+  const binding = loop.initializer.declarations[0]?.name
+  const expr = unwrap(loop.expression)
+  let values
+  if (ts.isIdentifier(binding) && binding.text === span.expression.text && ts.isArrayLiteralExpression(expr) &&
+      expr.elements.every(ts.isStringLiteralLike)) values = expr.elements.map(v => v.text)
+  else if (ts.isArrayBindingPattern(binding) && binding.elements[0]?.name?.text === span.expression.text &&
+      ts.isCallExpression(expr) && expr.expression.getText() === 'Object.entries' && expr.arguments.length === 1 &&
+      ts.isIdentifier(expr.arguments[0]) && ts.isBlock(loop.parent)) {
+    const statements = loop.parent.statements
+    const source = statements[statements.indexOf(loop) - 1]
+    if (!source || !ts.isVariableStatement(source) || !(source.declarationList.flags & ts.NodeFlags.Const) ||
+        source.declarationList.declarations.length !== 1) return []
+    const variable = source.declarationList.declarations[0]
+    const table = unwrap(variable.initializer)
+    if (variable.name.getText() !== expr.arguments[0].text || !table || !ts.isObjectLiteralExpression(table) ||
+        !table.properties.every(p => ts.isPropertyAssignment(p) && propertyName(p.name) && ts.isIdentifier(p.initializer))) return []
+    values = table.properties.map(p => propertyName(p.name))
+  }
+  return (values ?? []).map(key => template.head.text + key + span.literal.text)
+}
+
 function discoverIpc(resolver) {
   const entries = []
   for (const relativePath of sourceFiles(path.join(resolver.repoRoot, 'src/main'), resolver.repoRoot)) {
     const context = resolver.context(relativePath)
     visit(context.sourceFile, (node) => {
       if (!isIpcHandle(node)) return
-      const channel = resolver.string(node.arguments[0], context)
-      if (!channel) throw new Error(`${relativePath}:${lineOf(context.sourceFile, node)} ipcMain.handle channel must be static`)
-      entries.push({
+      const direct = resolver.string(node.arguments[0], context)
+      const channels = direct ? [direct] : staticLoopChannels(node)
+      if (!channels.length) throw new Error(`${relativePath}:${lineOf(context.sourceFile, node)} ipcMain.handle channel must be static`)
+      for (const channel of channels) entries.push({
         id: `ipc:${channel}`,
         surface: 'ipc',
         locator: `${relativePath}:${lineOf(context.sourceFile, node)}`,
@@ -322,13 +341,21 @@ function discoverActions(resolver) {
       })
     }
   }
+  const features = resolver.typeUnionStrings('src/main/ipc/app-feature-handlers.ts', 'AppFeature')
+  if (features.length !== APP_FEATURE_ACTION_SPECS.length ||
+      !features.every(name => APP_FEATURE_ACTION_SPECS.some(spec => spec.feature === name))) {
+    throw new Error('AppFeature channels and action contracts diverged')
+  }
   for (const spec of APP_FEATURE_ACTION_SPECS) {
+    if (spec.staticActions && !spec.staticActions.every(action => resolver.context(spec.file).source.includes("'" + action + "'"))) {
+      throw new Error('Missing action in ' + spec.file)
+    }
     const actions = spec.staticActions ?? resolver.typeUnionStrings(spec.file, spec.typeAlias)
     for (const action of actions) {
       entries.push({
         id: `ipc-action:appFeatures:invoke#${spec.feature}/${action}`,
         surface: 'ipc_action',
-        locator: `${spec.file}:${spec.typeAlias}`,
+        locator: `${spec.file}:${spec.typeAlias ?? action}`,
         expectedAccess: spec.readOnlyActions.includes(action) ? 'read_only' : 'mutation'
       })
     }
@@ -358,6 +385,13 @@ function discoverEffectTargetKinds(resolver) {
 }
 
 function collectEffectTargetKinds(type, context, resolver, kinds, seen) {
+  if (ts.isParenthesizedTypeNode(type)) return collectEffectTargetKinds(type.type, context, resolver, kinds, seen)
+  if (ts.isIntersectionTypeNode(type)) {
+    const members = type.types.filter(item => !ts.isTypeLiteralNode(item) || item.members.some(m =>
+      !ts.isPropertySignature(m) || !m.questionToken || propertyName(m.name) !== 'executionEnvironment'))
+    if (members.length !== 1) throw new Error('EffectTarget intersection has ambiguous discriminants')
+    return collectEffectTargetKinds(members[0], context, resolver, kinds, seen)
+  }
   if (ts.isUnionTypeNode(type)) {
     for (const member of type.types) collectEffectTargetKinds(member, context, resolver, kinds, seen)
     return
@@ -674,9 +708,12 @@ function collectKindComparison(propertySide, literalSide, result) {
 }
 
 function isIpcHandle(node) {
-  return ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
-    ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'ipcMain' &&
-    node.expression.name.text === 'handle' && node.arguments.length > 0
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) ||
+      node.expression.name.text !== 'handle' || node.arguments.length === 0) return false
+  const owner = node.expression.expression
+  return (ts.isIdentifier(owner) && owner.text === 'ipcMain') ||
+    (ts.isPropertyAccessExpression(owner) && owner.name.text === 'ipc' &&
+      ts.isPropertyAccessExpression(owner.expression) && owner.expression.name.text === 'webContents')
 }
 
 function isNamedCall(node, name) {

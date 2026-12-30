@@ -16,6 +16,8 @@ export interface PersonalTaskSubmitInput extends BusinessLineBinding {
   driveMode?: CaoGenDriveMode
   taskStrategy?: TaskStrategy
   budgetUsd?: number
+  /** Authorize only a local plan. This intent is part of the immutable request identity. */
+  localPlanOnly?: true
 }
 
 export interface PersonalTaskBinding {
@@ -28,6 +30,7 @@ export interface PersonalTaskBinding {
 export type PersonalTaskSubmissionStatus =
   | 'preparing'
   | 'ready'
+  | 'planned'
   | 'submitted'
   | 'not_sent'
   | 'needs_reconciliation'

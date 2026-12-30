@@ -2,8 +2,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { app } from 'electron'
 import { currentTaskHostExecutionContext, getTaskHostExecutionGate } from '../task-handoff/execution-gate'
 import type { NativeRequestBudgetInput } from '../model/native-request-budget'
-import { releaseUnsentModelBudget, reserveModelAttemptBudget, settleModelAttemptBudget } from './model-attempt-budget'
-import { isModelRouteError } from '../model/model-route-error'
+import {
+  assertModelAttemptBudgetBeforeSend, captureModelAttemptBudget,
+  protectModelAttemptSettlement, releaseUnsentModelBudget, reserveModelAttemptBudget, settleModelAttemptBudget
+} from './model-attempt-budget'
+import { isModelRouteError, ModelRouteError } from '../model/model-route-error'
 import { nativeHttpRefusalEvidence } from '../model/native-http-refusal'
 import type {
   ModelAttemptCompleteInput,
@@ -78,6 +81,8 @@ export interface RuntimeModelAttemptBeginOptions {
   dependencies?: Partial<RuntimeModelAttemptDependencies>
 }
 
+export type BeforeModelTransport = (wireBody: unknown) => void
+
 export interface PersistedModelAttemptHandle {
   readonly attempt: ModelAttemptRecord
   succeed(success?: RuntimeModelAttemptSuccess): Promise<ModelAttemptRecord>
@@ -128,46 +133,92 @@ const DEFAULT_DEPENDENCIES: RuntimeModelAttemptDependencies = {
 
 export async function executePersistedModelAttempt<T>(
   input: RuntimeModelAttemptInput,
-  operation: () => Promise<T>,
+  operation: (beforeTransport: BeforeModelTransport) => Promise<T>,
   options: RuntimeModelAttemptOptions<T> = {}
 ): Promise<T> {
-  const handle = await beginPersistedModelAttempt(input, { dependencies: options.dependencies })
-
-  let value: T
-  try {
-    value = await operation()
-  } catch (error) {
-    const failure = options.failure?.(error) ?? classifyRuntimeModelFailure(error)
-    await handle.fail(failure, error)
-    throw new ModelAttemptOperationError(handle.attempt.id, handle.attempt.requestId, error)
-  }
-
-  await handle.succeed(options.success?.(value))
-  return value
+  return withAdmittedModelAttempt(input, options, async (handle, assertTransport, cancelUnsent) => {
+    let value: T
+    let success: RuntimeModelAttemptSuccess | undefined
+    let denied: Error | undefined
+    let sent = false
+    // Native adapters may await credential refresh or a Council permit inside
+    // operation(). Recheck the exact wire body after the last such await.
+    const beforeTransport: BeforeModelTransport = body => {
+      if (sent) throw new ModelRouteError('ROUTING_INVALID_BUDGET', '一次费用预留不能重复发送请求。')
+      try { assertTransport(body) }
+      catch (error) {
+        denied = isModelRouteError(error) ? error : new ModelAttemptPersistenceError('start', false, handle.attempt.id, error)
+        throw denied
+      }
+      sent = true
+    }
+    try {
+      value = await operation(beforeTransport)
+      success = options.success?.(value)
+    } catch (error) {
+      if (denied) {
+        await cancelUnsent()
+        throw denied
+      }
+      let failure: RuntimeModelAttemptFailure
+      try { failure = options.failure?.(error) ?? classifyRuntimeModelFailure(error) }
+      catch { failure = classifyRuntimeModelFailure(error) }
+      await handle.fail(failure, error)
+      throw new ModelAttemptOperationError(handle.attempt.id, handle.attempt.requestId, error)
+    }
+    await handle.succeed(success)
+    return value
+  })
 }
 
 export async function beginPersistedModelAttempt(
   input: RuntimeModelAttemptInput,
   options: RuntimeModelAttemptBeginOptions = {}
 ): Promise<PersistedModelAttemptHandle> {
+  return withAdmittedModelAttempt(input, options, handle => handle)
+}
+
+async function withAdmittedModelAttempt<T>(
+  input: RuntimeModelAttemptInput,
+  options: RuntimeModelAttemptBeginOptions,
+  dispatch: (handle: PersistedModelAttemptHandle, assertTransport: BeforeModelTransport, cancelUnsent: () => Promise<void>) => T | Promise<T>
+): Promise<T> {
+  const budgetScope = captureModelAttemptBudget(input)
   const inherited = currentTaskHostExecutionContext()
-  const sessionId = input.sessionId ?? input.budgetScope?.scope.sessionId ?? inherited?.claim.sessionId
-  const root = input.rootDir ?? input.budgetScope?.rootDir ?? inherited?.rootDir
+  const sessionId = input.sessionId ?? budgetScope?.scope.sessionId ?? inherited?.claim.sessionId
+  const root = input.rootDir ?? budgetScope?.rootDir ?? inherited?.rootDir
   const permit = sessionId && (root || !options.dependencies)
     ? getTaskHostExecutionGate(root ?? app.getPath('userData')).acquire({ sessionId }) : undefined
   try {
-    const handle = await beginPersistedModelAttemptWithHostPermit(input, options)
-    const finish = async (operation: () => Promise<ModelAttemptRecord>) => {
+    const handle = await beginPersistedModelAttemptWithHostPermit({
+      ...input, budgetScope, rootDir: input.rootDir ?? budgetScope?.rootDir
+    }, options)
+    const finish = async <R>(operation: () => Promise<R>) => {
       try { return await operation() } finally { permit?.release() }
     }
-    return { attempt: handle.attempt, succeed: value => finish(() => handle.succeed(value)), fail: (failure, cause) => finish(() => handle.fail(failure, cause)), cancel: cause => finish(() => handle.cancel(cause)) }
+    // No promise boundary between the last accounting check and invocation of
+    // the physical operation. A start can await disk writes while peers settle.
+    try { handle.assertBeforeSend() }
+    catch (error) {
+      await handle.cancelUnsent()
+      if (isModelRouteError(error)) throw error
+      throw new ModelAttemptPersistenceError('start', false, handle.attempt.id, error)
+    }
+    return dispatch({
+      attempt: handle.attempt,
+      succeed: value => finish(() => handle.succeed(value)),
+      fail: (failure, cause) => finish(() => handle.fail(failure, cause)),
+      cancel: cause => finish(() => handle.cancel(cause))
+    }, body => { budgetScope?.assertWire?.(body); handle.assertBeforeSend() }, () => finish(handle.cancelUnsent))
   } catch (error) { permit?.release(); throw error }
 }
 
-async function beginPersistedModelAttemptWithHostPermit(input: RuntimeModelAttemptInput, options: RuntimeModelAttemptBeginOptions): Promise<PersistedModelAttemptHandle> {
+async function beginPersistedModelAttemptWithHostPermit(input: RuntimeModelAttemptInput, options: RuntimeModelAttemptBeginOptions):
+  Promise<PersistedModelAttemptHandle & { assertBeforeSend(): void; cancelUnsent(): Promise<void> }> {
   const dependencies = { ...DEFAULT_DEPENDENCIES, ...options.dependencies }
   // Freeze caller-owned request identities before the first asynchronous recovery lookup.
   const effectiveInput = await resolveRetryAuthorizedInput({ ...input,
+    ...(input.keyIdentity ? { keyIdentity: { ...input.keyIdentity } } : {}),
     ...(input.executorReceipt ? { executorReceipt: structuredClone(input.executorReceipt) } : {})
   }, dependencies)
   const attemptId = effectiveInput.id ?? dependencies.randomId()
@@ -185,20 +236,47 @@ async function beginPersistedModelAttemptWithHostPermit(input: RuntimeModelAttem
   ): Promise<ModelAttemptRecord> => {
     if (settlementStarted) throw new ModelAttemptSettlementError(attempt.id)
     settlementStarted = true
-    const completed = await persistRuntimeCompletion(
-      attempt,
-      completion,
-      effectiveInput.rootDir,
-      dependencies,
-      cause
-    )
-    try { settleModelAttemptBudget(attemptId, effectiveInput.budgetScope, completion) }
+    // The rate is the one captured for this provider/model when it was sent.
+    // Later configuration edits and generic display estimates cannot reprice it.
+    if (completion.usage && effectiveInput.budgetScope?.priceUsage) {
+      // A broken price resolver must not strand a sent attempt at "started".
+      // Preserve the measured usage, ignore fallback prices and require review.
+      let costUsd: number | undefined
+      try {
+        const charge = effectiveInput.budgetScope.priceUsage(completion.usage, effectiveInput.protocol)
+        if (charge !== undefined && Number.isFinite(charge) && charge >= 0) costUsd = charge
+      } catch { /* The same unresolved-cost policy as missing pricing. */ }
+      completion = { ...completion, costUsd }
+    }
+    const settlementOwner = protectModelAttemptSettlement(attemptId, effectiveInput.budgetScope, completion, cause)
+    let completed: ModelAttemptRecord
+    try {
+      completed = await persistRuntimeCompletion(attempt, completion, effectiveInput.rootDir, dependencies, cause)
+    } catch (error) {
+      // Completion storage and the budget ledger are independent writes. A
+      // failed receipt cannot leave a sent request looking safely in flight.
+      const costUsd = completion.costUsd !== undefined && Number.isFinite(completion.costUsd) && completion.costUsd >= 0
+        ? completion.costUsd : undefined
+      try { settleModelAttemptBudget(attemptId, effectiveInput.budgetScope, { status: 'failed', outcome: 'error', costUsd }, undefined, settlementOwner) }
+      catch (ledgerError) {
+        throw new ModelAttemptPersistenceError('complete', true, attemptId, new AggregateError([error, ledgerError], 'Attempt and budget persistence failed'))
+      }
+      throw error
+    }
+    try { settleModelAttemptBudget(attemptId, effectiveInput.budgetScope, completion, cause, settlementOwner) }
     catch (error) { throw new ModelAttemptPersistenceError('complete', true, attemptId, error) }
     return completed
   }
 
   return {
     attempt,
+    assertBeforeSend: () => assertModelAttemptBudgetBeforeSend({ ...effectiveInput, id: attemptId }),
+    cancelUnsent: async () => {
+      try {
+        await persistRuntimeCompletion(attempt, { status: 'cancelled', outcome: 'cancelled', costUsd: 0 },
+          effectiveInput.rootDir, dependencies, undefined, false)
+      } finally { releaseUnsentModelBudget(attemptId, effectiveInput.budgetScope) }
+    },
     succeed: (success = {}) => settle({
       status: 'succeeded',
       outcome: 'success',
@@ -248,24 +326,7 @@ export function stableModelKeyLabel(identity: RuntimeModelKeyIdentity | undefine
   return stableModelContextDigest({ providerId: identity.providerId, material })
 }
 
-export function modelAttemptUsage(input: {
-  input?: number
-  output?: number
-  cacheRead?: number
-  cacheWrite?: number
-} | undefined): ModelAttemptUsage | undefined {
-  if (!input) return undefined
-  const cacheReadTokens = optionalTokenCount(input.cacheRead)
-  const cacheWriteTokens = optionalTokenCount(input.cacheWrite)
-  const usage = {
-    inputTokens: tokenCount(input.input),
-    outputTokens: tokenCount(input.output),
-    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
-    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens })
-  }
-  if (Object.values(usage).every((value) => value === 0)) return undefined
-  return usage
-}
+export { modelAttemptUsage } from '../model/provider-token-usage'
 
 export function classifyRuntimeModelFailure(
   error: unknown,
@@ -337,7 +398,8 @@ async function persistRuntimeCompletion(
   input: Omit<ModelAttemptCompleteInput, 'commandId' | 'expectedRevision' | 'completedAt'>,
   rootDir: string | undefined,
   dependencies: RuntimeModelAttemptDependencies,
-  operationError?: unknown
+  operationError?: unknown,
+  operationStarted = true
 ): Promise<ModelAttemptRecord> {
   try {
     return await dependencies.complete(attempt.id, {
@@ -350,7 +412,7 @@ async function persistRuntimeCompletion(
     const detail = operationError !== undefined
       ? new Error(`provider operation failed (${errorMessage(operationError)}); ${errorMessage(error)}`)
       : error
-    throw new ModelAttemptPersistenceError('complete', true, attempt.id, detail)
+    throw new ModelAttemptPersistenceError('complete', operationStarted, attempt.id, detail)
   }
 }
 
@@ -372,14 +434,6 @@ function failureCompletion(failure: RuntimeModelAttemptFailure): Pick<
         usage: failure.usage,
         costUsd: failure.costUsd
       }
-}
-
-function tokenCount(value: number | undefined): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
-}
-
-function optionalTokenCount(value: number | undefined): number | undefined {
-  return value === undefined ? undefined : tokenCount(value)
 }
 
 function errorMessage(error: unknown): string {

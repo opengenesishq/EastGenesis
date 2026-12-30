@@ -18,7 +18,11 @@ export async function run(root: string): Promise<void> {
   const server = createServer((_req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(readFileSync(file)) })
   server.listen(0, '127.0.0.1'); await once(server, 'listening')
   const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`
-  const win = new BrowserWindow({ show: true, title: 'EastGenesis local browser style fixture', width: 700, height: 500, webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true } })
+  // Native sendInputEvent requires a visible focused window. Keep the Windows
+  // probe transparent and pass physical mouse events through to the desktop.
+  const win = new BrowserWindow({ show: true, ...(process.platform === 'win32' ? { opacity: 0, skipTaskbar: true } : {}),
+    title: 'EastGenesis local browser style fixture', width: 700, height: 500, webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true } })
+  if (process.platform === 'win32') win.setIgnoreMouseEvents(true)
   const task = 'style-fixture', notices: string[] = []
   let checks = 0
   const pass = (label: string): void => { checks++; console.log(`PASS ${checks}: ${label}`) }
@@ -34,6 +38,11 @@ export async function run(root: string): Promise<void> {
     await waitFor(async () => captured.contents.executeJavaScript(`Array.from(document.documentElement.children).some(node => node.style?.cursor === 'crosshair')`))
     const point = await captured.contents.executeJavaScript(`(() => { const box = document.querySelector('#fixture').getBoundingClientRect();return {x:Math.round(box.x+20),y:Math.round(box.y+20)} })()`)
     win.focus(); captured.contents.focus()
+    // The native view can still be waiting for focus and its first painted
+    // frame after load, resize or tab selection. A click sent then is lost.
+    await waitFor(async () => captured.contents.isFocused() && captured.contents.executeJavaScript(
+      `document.hasFocus() && document.elementFromPoint(${point.x}, ${point.y})?.style?.cursor === 'crosshair'`))
+    await captured.contents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
     captured.contents.sendInputEvent({ type: 'mouseMove', ...point })
     captured.contents.sendInputEvent({ type: 'mouseDown', ...point, button: 'left', clickCount: 1 })
     captured.contents.sendInputEvent({ type: 'mouseUp', ...point, button: 'left', clickCount: 1 })

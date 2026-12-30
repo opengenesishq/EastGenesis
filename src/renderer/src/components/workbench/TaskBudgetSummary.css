@@ -1,16 +1,84 @@
-.task-budget-summary { flex: 0 0 auto; border-bottom: 1px solid var(--border); padding: 6px 16px; font-size: 12px; min-width: 0; }
-.task-budget-summary > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; cursor: pointer; list-style-position: inside; }
-.task-budget-summary > summary::before { content: '▸'; }
-.task-budget-summary[open] > summary::before { content: '▾'; }
-.task-budget-summary > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.task-budget-content { max-height: min(360px, 45vh); overflow-y: auto; padding-top: 8px; }
-.task-budget-content header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.task-budget-content header > span { overflow-wrap: anywhere; }
-.task-budget-content dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
-.task-budget-content dt { color: var(--text-dim); }
-.task-budget-content dd { margin: 4px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.task-budget-content dd small { display: block; margin-top: 2px; color: var(--text-dim); font-size: 11px; }
-.task-budget-content p { margin: 6px 0; line-height: 1.5; overflow-wrap: anywhere; }
-.task-budget-warning { color: var(--warning, #b7791f); }
-.task-budget-note { color: var(--text-dim); }
-@media (max-width: 700px) { .task-budget-content dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.task-budget-summary {
+  container-type: inline-size;
+  min-inline-size: 0;
+  padding-block: var(--eg-s1) var(--eg-s2);
+  border-block: 1px solid var(--eg-border);
+  color: var(--eg-text);
+  font-size: var(--eg-fs-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-budget-summary > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--eg-s2);
+  font-size: var(--eg-fs-md);
+}
+
+.task-budget-summary > header > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--eg-s2);
+}
+
+.task-budget-summary > header > div > span { color: var(--eg-text-dim); font-size: var(--eg-fs-sm); }
+
+.task-budget-summary dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--eg-s2) var(--eg-panel-inset);
+  margin: var(--eg-s2) 0;
+}
+
+.task-budget-summary dt,
+.task-budget-summary small,
+.task-budget-summary details p { color: var(--eg-text-dim); }
+.task-budget-summary dd { margin: 0; }
+.task-budget-amounts dd { font-size: var(--eg-fs-md); font-weight: var(--eg-fw-semibold); }
+.task-budget-summary small { display: block; font-size: var(--eg-fs-sm); font-weight: var(--eg-fw-regular); }
+.task-budget-summary p { margin: var(--eg-s1) 0; }
+.task-charge-review[open] { padding-block-end: var(--eg-s2); }
+.task-charge-row, .task-charge-form, .task-charge-form > label:not(.eg-check) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--eg-s1);
+  min-inline-size: 0;
+}
+.task-charge-row {
+  border-top: 1px solid var(--eg-border);
+  margin-block-start: var(--eg-s2);
+  padding-block-start: var(--eg-s2);
+}
+.task-charge-form { gap: var(--eg-s2); }
+.task-charge-actions { display: flex; gap: var(--eg-s1); flex-wrap: wrap; justify-content: flex-end; }
+.task-charge-form .eg-check { white-space: normal; line-height: 1.45; }
+.task-charge-form .eg-input { inline-size: 100%; }
+.task-budget-summary .task-budget-warning,
+.task-budget-summary .task-budget-warning dt,
+.task-budget-summary details p.task-budget-warning { color: var(--eg-warning-text); }
+.task-budget-summary [role='alert'] { color: var(--eg-error-text); }
+
+/* Reserve the normal rows and disclosure while the ledger is loading or unavailable.
+   Long amounts and warnings still grow naturally after the press. */
+.task-budget-body { display: flow-root; min-block-size: 14em; }
+.task-budget-body > p:only-child {
+  display: grid;
+  align-items: center;
+  min-block-size: inherit;
+  margin: 0;
+  text-align: center;
+}
+
+@container (min-width: 400px) {
+  .task-budget-body { min-block-size: 10em; }
+  .task-budget-summary .task-budget-amounts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@container (max-width: 235px) {
+  .task-budget-body { min-block-size: 25em; }
+  .task-budget-summary dl { grid-template-columns: minmax(0, 1fr); }
+}

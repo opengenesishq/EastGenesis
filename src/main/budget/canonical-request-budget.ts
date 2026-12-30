@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { GoalBudget } from '../../shared/project-workspace-types'
+import { earlierBillingDeadline, isBillingDeadlineAt } from '../../shared/goal-billing-deadline'
 import type { SessionMeta } from '../../shared/types'
 import { parseProjectWorkspaceState, projectWorkspaceFile } from '../project-workspace/persistence'
 import { readSupervisorStateSync } from '../task/supervisor-state'
@@ -12,6 +13,7 @@ export type BudgetOwner = Pick<SessionMeta, 'id' | 'workspaceId' | 'goalId' | 'w
 
 interface GoalBudgetIdentity {
   id: string; title: string; projectId: string
+  createdAt: number; billingDeadlineAt?: number; goalBillingDeadlineAt?: number; runBillingDeadlineAt?: number
   goalLimitUsd?: number; runLimitUsd?: number; effectiveLimitUsd?: number
   missingUsageRunCount: number
 }
@@ -22,6 +24,8 @@ interface GoalBudgetIdentity {
 export function canonicalRequestBudgets(meta: BudgetOwner, history: BudgetOwner[], rootDir: string, includeUnbounded = false): {
   ids: string[]; budgets: NonNullable<RequestBudgetScope['aggregateBudgets']>
   goal?: GoalBudgetIdentity
+  /** Main-only snapshot for consistent task timing in the read projection. */
+  supervisor?: ReturnType<typeof readSupervisorStateSync>
 } {
   if (!meta.goalId) return { ids: [], budgets: [] }
   try {
@@ -36,15 +40,52 @@ export function canonicalRequestBudgets(meta: BudgetOwner, history: BudgetOwner[
       throw new Error('任务与目标归属不一致，无法核对共享预算')
     }
     const id = `goal:${meta.workspaceId}:${meta.goalId}`
-    const runs = readSupervisorStateSync(rootDir).runs.filter((run) => run.projectId === meta.workspaceId && run.goalId === meta.goalId)
-    const activeRunId = taskRuntimeRegistry.get(meta.id)?.id
+    const supervisor = readSupervisorStateSync(rootDir)
+    const runs = supervisor.runs.filter((run) => run.projectId === meta.workspaceId && run.goalId === meta.goalId)
+    const registered = taskRuntimeRegistry.get(meta.id)
+    const activeRunId = registered?.id
     const activeRun = activeRunId ? runs.find((run) => run.id === activeRunId) : undefined
+    if ((registered && registered.sessionId !== meta.id) || (activeRun && meta.workItemId && activeRun.workItemId !== meta.workItemId)) {
+      throw new Error('运行与当前任务归属不一致，无法核对共享预算')
+    }
     const ids = [id, ...(activeRun ? [`run:${activeRun.id}`] : [])]
     // A later Goal edit may tighten the purse, but cannot enlarge the budget
     // frozen on an already-running Run.
-    const goalLimitUsd = usdLimit(goal.budget), runLimitUsd = usdLimit(activeRun?.budget)
-    const limits = [goalLimitUsd, runLimitUsd].filter((value): value is number => value !== undefined)
-    const identity = { id: goal.id, title: goal.title, projectId: goal.projectId, goalLimitUsd, runLimitUsd,
+    const { limitUsd: goalLimitUsd, currency } = budgetMoney(goal.budget)
+    // Legacy goals can predate the contract. When both representations exist,
+    // never interpret a lost or altered copy as permission to spend more.
+    if (goal.contract !== undefined) {
+      if (!goal.contract || typeof goal.contract !== 'object' || Array.isArray(goal.contract)) throw new Error('目标合同无效')
+      const contract = budgetMoney(goal.contract.budget)
+      if (contract.limitUsd !== goalLimitUsd || contract.currency !== currency) {
+        throw new Error('目标预算金额或币种与目标合同不一致')
+      }
+    }
+    const goalBillingDeadlineAt = goal.budget?.billingDeadlineAt
+    if ((goalBillingDeadlineAt !== undefined && !isBillingDeadlineAt(goalBillingDeadlineAt)) ||
+        (goal.contract && goal.contract.budget?.billingDeadlineAt !== goalBillingDeadlineAt)) {
+      throw new Error('目标收费截止时间无效或与目标合同不一致')
+    }
+    // During restart the task registry may not be hydrated yet. Preserve the
+    // strictest open Run limits of this WorkItem until its identity is known.
+    const openRuns = activeRun ? [activeRun] : runs.filter(run =>
+      run.origin === 'task_run' && run.workItemId === meta.workItemId)
+    let runBillingDeadlineAt: number | undefined
+    let openRunLimitUsd: number | undefined
+    for (const run of openRuns) {
+      if (!['completed', 'cancelled', 'failed'].includes(run.status)) {
+        runBillingDeadlineAt = earlierBillingDeadline(runBillingDeadlineAt, run.budget?.billingDeadlineAt)
+        const limit = budgetMoney(run.budget).limitUsd
+        if (limit !== undefined) openRunLimitUsd = Math.min(openRunLimitUsd ?? limit, limit)
+      }
+    }
+    // The last registered Run remains visible after its terminal event. Keep
+    // its own frozen receipt stable without applying it to the next request.
+    const runLimitUsd = activeRun ? budgetMoney(activeRun.budget).limitUsd : openRunLimitUsd
+    const limits = [goalLimitUsd, openRunLimitUsd].filter((value): value is number => value !== undefined)
+    const identity = { id: goal.id, title: goal.title, projectId: goal.projectId, createdAt: goal.createdAt,
+      goalBillingDeadlineAt, runBillingDeadlineAt, billingDeadlineAt: earlierBillingDeadline(goalBillingDeadlineAt, runBillingDeadlineAt),
+      goalLimitUsd, runLimitUsd,
       effectiveLimitUsd: limits.length ? Math.min(...limits) : undefined, missingUsageRunCount: runs.filter(run => !run.usage).length }
     if (!limits.length && !includeUnbounded) return { ids, budgets: [], goal: identity }
     if (identity.missingUsageRunCount && !includeUnbounded) throw new Error('目标已有运行缺少完整费用记录，请先核对预算')
@@ -65,7 +106,7 @@ export function canonicalRequestBudgets(meta: BudgetOwner, history: BudgetOwner[
       floors.set(key, floor)
     }
     const textCostFloors = [...floors.values()]
-    return { ids, goal: identity, budgets: [{ id, sessionIds: [...new Set(entries.map((entry) => entry.id))],
+    return { ids, goal: identity, ...(includeUnbounded ? { supervisor } : {}), budgets: [{ id, sessionIds: [...new Set(entries.map((entry) => entry.id))],
       limitUsd: identity.effectiveLimitUsd, textSpentUsd: totalCost(entries), textCostFloors }] }
   } catch (error) {
     throw new ModelRouteError('ROUTING_INVALID_BUDGET', `无法核对目标共享预算，未发送请求：${error instanceof Error ? error.message : String(error)}`)
@@ -82,11 +123,14 @@ function totalCost(entries: BudgetOwner[]): number {
   return [...costs.values()].reduce((sum, cost) => sum + cost, 0)
 }
 
-function usdLimit(budget: GoalBudget | undefined): number | undefined {
-  if (budget?.amount === undefined) return undefined
-  if (!Number.isFinite(budget.amount) || budget.amount < 0) throw new Error('目标金额预算无效')
-  // Goal's existing zero convention means unlimited, as in Supervisor.
-  if (budget.amount === 0) return undefined
-  if ((budget.currency?.trim().toUpperCase() || 'USD') !== 'USD') throw new Error('目标预算币种无法按 USD 费用账本核对')
-  return budget.amount
+function budgetMoney(budget: GoalBudget | undefined) {
+  if (budget !== undefined && (!budget || typeof budget !== 'object' || Array.isArray(budget))) throw new Error('目标预算无效')
+  const amount = budget?.amount
+  if (amount !== undefined && (!Number.isFinite(amount) || amount < 0)) throw new Error('目标金额预算无效')
+  const unit = budget?.currency
+  if (unit !== undefined && (typeof unit !== 'string' || !unit.trim())) throw new Error('目标预算币种无效')
+  const currency = unit?.trim().toUpperCase() ?? 'USD'
+  // Supervisor treats a missing or zero amount as unlimited and defaults to USD.
+  if (amount && currency !== 'USD') throw new Error('目标预算币种无法按 USD 费用账本核对')
+  return { limitUsd: amount || undefined, currency }
 }

@@ -20,6 +20,7 @@ export const TASK_PLAN_TRANSLATIONS = {
   taskPlanPending: { zh: '待批准', en: 'Pending approval' },
   taskPlanApproved: { zh: '已批准', en: 'Approved' },
   taskPlanExecuting: { zh: '执行中', en: 'Running' },
+  taskPlanWaiting: { zh: '等待执行', en: 'Queued' },
   taskPlanExecutionComplete: { zh: '执行完成', en: 'Completed' },
   taskPlanExecutionFailed: { zh: '执行失败', en: 'Failed' },
   taskPlanCanonicalProjection: { zh: '已同步到 Project', en: 'Synced to Project' },
@@ -30,6 +31,10 @@ export const TASK_PLAN_TRANSLATIONS = {
   taskPlanExpand: { zh: '展开计划', en: 'Expand plan' },
   taskPlanCollapse: { zh: '收起计划', en: 'Collapse plan' },
   taskPlanObjective: { zh: '目标', en: 'Objective' },
+  taskPlanCurrentGoal: { zh: '当前目标', en: 'Current goal' },
+  taskPlanPlannedGoal: { zh: '计划目标', en: 'Plan objective' },
+  taskPlanGoalOutput: { zh: '目标与交付物', en: 'Objective and deliverable' },
+  taskPlanPlannedOutput: { zh: '计划目标与交付物', en: 'Plan objective and deliverable' },
   taskPlanSteps: { zh: '步骤', en: 'Steps' },
   taskPlanAddStep: { zh: '添加步骤', en: 'Add step' },
   taskPlanRemoveStep: { zh: '删除步骤', en: 'Remove step' },
@@ -44,6 +49,22 @@ export const TASK_PLAN_TRANSLATIONS = {
   taskPlanArtifacts: { zh: '预期产物', en: 'Expected artifacts' },
   taskPlanRevisionArtifacts: { zh: '本次修订原稿', en: 'Original files for this revision' },
   taskPlanDataEgress: { zh: '数据外发', en: 'Data egress' },
+  taskPlanUnboundRecipient: {
+    zh: '模型接收方尚未确定，本地规划未外发数据。',
+    en: 'No model provider has been selected. Local planning sent no data. '
+  },
+  taskPlanUnboundMaterials: {
+    zh: '执行时需提供目标、必要资料与上游步骤结果。',
+    en: 'Execution requires the goal, relevant materials and results from earlier steps.'
+  },
+  taskPlanUnboundProject: {
+    zh: '执行时需提供目标、必要项目上下文与上游步骤结果。',
+    en: 'Execution requires the goal, relevant project context and results from earlier steps.'
+  },
+  taskPlanUnboundRevision: {
+    zh: '执行时需提供当前目标要求、必要原成果与修改记录。',
+    en: 'Execution requires current goal requirements, relevant original deliverables and revision history.'
+  },
   taskPlanAcceptance: { zh: '验收条件', en: 'Acceptance criteria' },
   taskPlanRisk: { zh: '风险', en: 'Risk' },
   taskPlanRiskLow: { zh: '低', en: 'Low' },
@@ -57,7 +78,9 @@ export const TASK_PLAN_TRANSLATIONS = {
   taskPlanChangeReason: { zh: '版本变更原因', en: 'Version change reason' },
   taskPlanHistory: { zh: '版本历史', en: 'Version history' },
   taskPlanSaveVersion: { zh: '保存新版本', en: 'Save new version' },
-  taskPlanApprove: { zh: '批准当前版本', en: 'Approve current version' },
+  taskPlanApprove: { zh: '仅批准', en: 'Approve only' },
+  taskPlanApproveHint: { zh: '批准当前版本，稍后手动执行', en: 'Approve this version without starting it' },
+  taskPlanExecuteHint: { zh: '立即提交执行，工具授权仍需单独核对', en: 'Submit now. Tool permissions are checked separately.' },
   taskPlanRevoke: { zh: '撤销批准', en: 'Revoke approval' },
-  taskPlanApproveExecute: { zh: '批准并执行', en: 'Approve and execute' }
+  taskPlanApproveExecute: { zh: '批准并执行', en: 'Approve and run' }
 }

@@ -1,0 +1,754 @@
+import { randomUUID } from 'node:crypto'
+import { setTimeout as pause } from 'node:timers/promises'
+import { BrowserWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import type { DesktopAssistEvent, DesktopAssistRequest, DesktopTarget } from '../../shared/desktop-assist-types'
+import { AUTO_MODEL } from '../../shared/types'
+import { desktopWindowRole } from '../desktop-window-registry'
+import { getSettings } from '../settings'
+import { evaluateToolPermission } from '../permission/tool-permission'
+import { getProvider, getProviderConnectionIdentity, listProviders } from '../providers'
+import { resolveProviderRuntimeTarget } from '../provider/providerRuntimeTarget'
+import type { ProviderConnectionIdentity } from '../../shared/provider-connection-identity'
+import { sessionManager } from '../sessionManager'
+import { ControlMap, DesktopMission, desktopPrompt, projectTarget } from '../desktop-assist/controls'
+import { DesktopBridgeError, WindowsAssistBridge, type NativeTarget, type NativeView } from '../desktop-assist/windows-bridge'
+import { offlineSpeech } from '../desktop-assist/offline-speech'
+import { PracticeAudio } from '../desktop-assist/practice-audio'
+import { canReviewPracticeStep, practiceInstruction } from '../../shared/desktop-practice-handoff'
+import type { PracticeReview, PracticeHandoff } from '../../shared/desktop-assist-types'
+import { practicePosition } from '../../shared/desktop-practice-guide'
+import type { PracticeAudioRequest,PracticeAudioReply,PracticePosition,ChecklistMark } from '../../shared/desktop-assist-types'
+import { PracticeChecklist } from '../desktop-assist/checklist'
+import { CHECKLIST_DURATION, type ChecklistRequest, type ChecklistSnapshot } from '../../shared/desktop-assist-types'
+import { watchPractice, type PracticeHint } from '../desktop-assist/practice'
+import type { LocalSpeechInput, PracticeResult } from '../../shared/desktop-assist-types'
+import { DesktopIndicators } from '../desktop-assist/indicators'
+import { endDesktopTurn, registerDesktopTurn, stopDesktopTurn } from '../desktop-assist/runtime'
+import { assertTrustedWorkflowLedgerSender } from './workflow-ledger-handlers'
+import { createUnassignedSession } from './unassigned-session'
+
+export type DesktopAssistAction = 'list' | 'observe' | 'poll' | 'reopen' | 'point' | 'release' | 'start' | 'stop' | 'speech' | 'cancel-speech' | 'practice' | 'stop-practice' | 'checklist' | 'checklist-poll' | 'practice-audio' | 'review-practice'
+interface Choice { native: NativeTarget; display: DesktopTarget; previewStarted?: boolean }
+interface Picker {
+  owner: WebContents
+  bridge: WindowsAssistBridge
+  indicators: DesktopIndicators
+  choices: Map<string,Choice>
+  connections:Map<string,ProviderConnectionIdentity>
+  timer: NodeJS.Timeout
+  selected?: ControlMap
+  step?: Omit<PracticeReview, 'view'> & { ref:string; zh:boolean }
+  detachReview?: () => void
+  lastPoll?: number
+  busy: boolean
+  starting?: boolean
+  preview?: AbortController
+  speech?: AbortController
+  checklist?:{plan:PracticeChecklist;target:NativeTarget;key:string;last?:number;zh:boolean
+    guide?:ChecklistRequest['guide'];position?:PracticePosition;mark?:ChecklistMark;audio?:PracticeAudio;live?:boolean;detach?:()=>void}
+}
+interface Running {
+  owner: WebContents
+  id: string
+  takeOver(): void
+}
+function canInspect(target: NativeTarget, toolName = 'gui_list_windows'): boolean {
+  const settings = getSettings()
+  return settings.sandboxMode !== 'disabled' && !settings.limitedFileExecutionEnabled && settings.driveMode !== 'spark' &&
+    evaluateToolPermission(settings, { toolName, input:{}, cwd:'', desktopWindow:target }).kind !== 'deny'
+}
+function requireInspection(target: NativeTarget, toolName?: string): void {
+  if (!canInspect(target,toolName)) throw new Error('当前权限规则不允许读取或标注此窗口。')
+}
+const pickers = new Map<WebContents, Picker>()
+const observed = new WeakSet<WebContents>()
+let running: Running | undefined
+let preparing: Picker | undefined
+// Only the most recent window may be offered locally for a short follow-up.
+// A practice hint contains an opaque control identity and an enumerated or
+// numeric state. Opening a one-shot check requires an explicit user action.
+let recent: { owner: WebContents; id: string; target: NativeTarget; until: number; timer: NodeJS.Timeout
+  phase:'stopped'|'ended'; sequence:number; hint?: PracticeHint; watch?: AbortController } | undefined
+let revokeGeneration = 0
+function clearRecent(): void {
+  recent?.watch?.abort()
+  if (recent) clearTimeout(recent.timer)
+  recent = undefined
+}
+
+function discard(owner: WebContents, expected?: Picker): void {
+  const picker = pickers.get(owner)
+  if (!picker || (expected && picker !== expected)) return
+  pickers.delete(owner)
+  picker.preview?.abort()
+  clearTimeout(picker.timer)
+  picker.detachReview?.()
+  picker.speech?.abort()
+  picker.bridge.close()
+  picker.indicators.close()
+  picker.selected = undefined
+  const audio=picker.checklist?.audio
+  if(audio){
+    audio.close()
+    if(!owner.isDestroyed())owner.send('desktop-assist:practice-audio-end',picker.checklist!.plan.id)
+  }
+  picker.checklist?.detach?.()
+  picker.checklist=undefined
+  picker.connections.clear()
+  picker.choices.clear()
+}
+// A submitted preview leaves the picker map before the session's send queue
+// admits it. Closing that same dialog must also revoke this pending grant.
+function releasePicker(picker: Picker): void {
+  if (preparing === picker && running?.owner === picker.owner) running.takeOver()
+  discard(picker.owner,picker)
+}
+function listen(owner: WebContents): void {
+  if (observed.has(owner)) return
+  observed.add(owner)
+  const retire = (): void => {
+    discard(owner)
+    if (recent?.owner===owner) clearRecent()
+    if (running?.owner === owner) { revokeGeneration++; running.takeOver() }
+  }
+  owner.once('destroyed',retire)
+  owner.on('render-process-gone',retire)
+  owner.on('did-start-navigation', (_event,_url,inPlace,main) => { if (main && !inPlace) retire() })
+}
+export function revokeDesktopAccess(): void {
+  revokeGeneration++
+  const prior = recent
+  clearRecent()
+  if (prior && !prior.owner.isDestroyed()) {
+    // Invalidate the shortcut in the original renderer as well. Preserve
+    // visible cancellation feedback for an interrupted one-shot check.
+    const update: DesktopAssistEvent = { sessionId:prior.id, sequence:prior.sequence+1,
+      at:Date.now(), phase:prior.phase, ...(prior.watch ? {practiceStopped:true} : {}) }
+    try { prior.owner.send('desktop-assist:state',update) } catch { /* renderer detached */ }
+  }
+  running?.takeOver()
+  for (const owner of pickers.keys()) discard(owner)
+}
+
+function requireOwner(picker: Picker): void {
+  if (picker.owner.isDestroyed() || pickers.get(picker.owner) !== picker) throw new Error('窗口选择已过期，请刷新。')
+}
+function newPicker(owner: WebContents): Picker {
+  recent?.watch?.abort()
+  if (running || preparing) throw new Error('已有桌面协作，请先接管或等待结束。')
+  discard(owner)
+  const picker: Picker = { owner, busy:true, bridge:new WindowsAssistBridge(), indicators:new DesktopIndicators(),
+    connections:new Map(listProviders().filter(p=>p.ready).map(p=>[p.id,getProviderConnectionIdentity(p.id)])),
+    choices:new Map(), timer:setTimeout(() => discard(owner,picker),5*60_000) }
+  pickers.set(owner,picker)
+  return picker
+}
+// Starting a fresh check never revives the mission's native process or grant.
+// Only a live renderer in the original window may use the one-shot hint.
+async function practice(owner: WebContents, id: unknown): Promise<PracticeResult> {
+  const prior=recent
+  if (!prior || prior.owner!==owner || prior.id!==id || Date.now()>=prior.until ||
+    !prior.hint || prior.watch || running || preparing || pickers.size) return 'unavailable'
+  assertEnabled()
+  requireInspection(prior.target)
+  requireInspection(prior.target,'gui_point')
+  const hint=prior.hint
+  prior.hint=undefined
+  const watch=prior.watch=new AbortController()
+  const bridge=new WindowsAssistBridge()
+  const close=():void=>bridge.close()
+  watch.signal.addEventListener('abort',close,{once:true})
+  let timedOut=false
+  const duration=Math.min(30_000,prior.until-Date.now())
+  const timer=setTimeout(()=>{timedOut=true;watch.abort()},duration)
+  const allowed=():boolean=> !owner.isDestroyed() && recent===prior && prior.watch===watch &&
+    Date.now()<prior.until && !running && !preparing && pickers.size===0 &&
+    canInspect(prior.target) && canInspect(prior.target,'gui_point')
+  try {
+    const result=await watchPractice(hint,()=>bridge.practiceState(prior.target,hint.scope),
+      allowed,watch.signal,duration)
+    if (timedOut) return 'timeout'
+    if (watch.signal.aborted) return 'cancelled'
+    return allowed() ? result : 'unavailable'
+  } finally {
+    clearTimeout(timer)
+    watch.signal.removeEventListener('abort',close)
+    close()
+    if (prior.watch===watch) prior.watch=undefined
+  }
+}
+
+async function reopen(owner: WebContents, id: unknown) {
+  const prior=recent
+  if (!prior || prior.owner!==owner || prior.id!==id || Date.now()>=prior.until || running || preparing) {
+    throw new Error('原窗口快捷入口已失效，请重新选择。')
+  }
+  assertEnabled()
+  requireInspection(prior.target)
+  clearRecent()
+  const picker=newPicker(owner)
+  const display=projectTarget(prior.target)
+  try {
+    const view=await picker.bridge.observe(prior.target,true)
+    requireOwner(picker)
+    assertEnabled()
+    requireInspection(prior.target)
+    picker.choices.set(display.key,{native:prior.target,display})
+    picker.selected=new ControlMap(display,view)
+    picker.busy=false
+    return picker.selected.observation
+  } catch (error) { discard(owner,picker); throw error }
+}
+async function list(owner: WebContents): Promise<DesktopTarget[]> {
+  const picker=newPicker(owner)
+  try {
+    const windows = await picker.bridge.list()
+    requireOwner(picker)
+    for (const native of windows) {
+      if (native.pid === process.pid || !native.title || !Number.isSafeInteger(native.hwnd) || !canInspect(native)) continue
+      const display = projectTarget(native)
+      picker.choices.set(display.key,{ native,display })
+    }
+    picker.busy = false
+    return [...picker.choices.values()].map(choice => choice.display)
+  } catch (error) { discard(owner,picker); throw error }
+}
+
+function validateSelection(picker: Picker, data: Partial<DesktopAssistRequest>): { map: ControlMap; target: NativeTarget } {
+  const map = picker.selected
+  const choice = data.target && picker.choices.get(data.target)
+  if (!map || !choice || data.target !== map.observation.target.key || data.revision !== map.observation.revision ||
+      Date.now() - map.observation.capturedAt > 120_000) throw new Error('画面已过期，请刷新当前窗口。')
+  return { map,target:choice.native }
+}
+
+// Only the first user-selected Chrome preview can wait for its UIA document.
+// Nothing in the poll, approval, capture verification or action paths retries.
+async function initialChromePreview(picker: Picker, choice: Choice, window: BrowserWindow): Promise<NativeView> {
+  const target = Object.freeze({ ...choice.native })
+  const key = choice.display.key
+  const token = picker.preview = new AbortController()
+  const cancel = (): void => {
+    if (picker.preview === token) discard(picker.owner, picker)
+  }
+  const focused = window.isFocused()
+  // One native read budget for the entire selection, including worker startup.
+  // The retry phase is additionally capped, even if the event loop was paused.
+  let expiresAt = performance.now() + 8500
+  const check = (retry: boolean): void => {
+    const live = choice.native
+    if (performance.now() >= expiresAt || token.signal.aborted || picker.preview !== token || picker.choices.get(key) !== choice ||
+        live.hwnd !== target.hwnd || live.pid !== target.pid || live.stamp !== target.stamp ||
+        live.title !== target.title || live.app !== target.app || window.isDestroyed() ||
+        !window.isVisible() || window.isMinimized() || (retry && !focused) || (focused && !window.isFocused())) {
+      cancel()
+      throw new DesktopBridgeError('cancelled')
+    }
+    requireOwner(picker)
+    requireInspection(target)
+  }
+  window.on('blur', cancel)
+  window.on('hide', cancel)
+  window.on('minimize', cancel)
+  let deadline = setTimeout(cancel, 8500)
+  try {
+    for (const [attempt, delay] of [0, 200, 500].entries()) {
+      if (attempt === 1) {
+        const now = performance.now()
+        expiresAt = Math.min(expiresAt, now + 2500)
+        clearTimeout(deadline)
+        deadline = setTimeout(cancel, Math.max(0, expiresAt - now))
+      }
+      if (delay) {
+        try { await pause(delay, undefined, {signal:token.signal}) }
+        catch { throw new DesktopBridgeError('cancelled') }
+      }
+      check(delay !== 0)
+      if (attempt === 2) {
+        // Two document-less reads on the same selected Chrome window. Rebind
+        // UIA once without listing windows again or carrying any control map.
+        // No other result can enter this path, including a changed document.
+        const previous = picker.bridge
+        try { picker.bridge = new WindowsAssistBridge() }
+        catch (error) { cancel(); throw error }
+        previous.close()
+        check(true)
+      }
+      try {
+        const view = await picker.bridge.observe(target, true)
+        check(delay !== 0)
+        return view
+      } catch (error) {
+        if (!(error instanceof DesktopBridgeError) || error.code !== 'browser-pending' || !focused) throw error
+        check(true)
+      }
+    }
+    throw new DesktopBridgeError('browser-pending')
+  } finally {
+    clearTimeout(deadline)
+    window.removeListener('blur', cancel)
+    window.removeListener('hide', cancel)
+    window.removeListener('minimize', cancel)
+    if (picker.preview === token) picker.preview = undefined
+  }
+}
+
+function assertEnabled(): void {
+  const settings = getSettings()
+  if (!settings.guiAutomationEnabled || settings.sandboxMode === 'disabled' || settings.limitedFileExecutionEnabled ||
+      settings.driveMode === 'spark') throw new Error('当前权限不允许桌面协作，请核对权限、执行范围和驱动模式。')
+}
+
+// An explicit handoff consumes the local check, shuts down the audio device,
+// and starts an independent read. No screenshot or model request is made.
+// The review contains one re-identified control, never the rest of the plan.
+async function reviewPractice(picker: Picker, window: BrowserWindow, raw: unknown): Promise<PracticeReview> {
+  const active = picker.checklist
+  const input = raw as PracticeHandoff
+  const { owner } = picker
+  if (!active || !input || typeof input !== 'object' || Array.isArray(input) ||
+      input.id !== active.plan.id || (input.mode !== 'guide' && input.mode !== 'assist') ||
+      Object.keys(input).some(k => !['id', 'ref', 'goal', 'mode'].includes(k))) {
+    throw new Error('无效的练习步骤。')
+  }
+  const { target, zh } = active
+  const { goal, mode } = input
+  const check = (current: Picker): void => {
+    requireOwner(current)
+    assertEnabled()
+    if (!window.isVisible() || window.isMinimized() || running || preparing ||
+        zh !== (getSettings().language === 'zh')) throw new Error('练习不可用。')
+    requireInspection(target)
+    requireInspection(target, 'gui_point')
+  }
+  check(picker)
+  const hint = active.plan.handoff(input.ref, goal)
+  discard(owner, picker)
+  const fresh = newPicker(owner)
+  const hide = (): void => releasePicker(fresh)
+  window.once('hide', hide)
+  window.once('minimize', hide)
+  // Keep the review tied to one continuous visible interaction through
+  // confirmation, including a hide + restore while the send is queued.
+  fresh.detachReview = (): void => {
+    window.removeListener('hide', hide)
+    window.removeListener('minimize', hide)
+    fresh.detachReview = undefined
+  }
+  try {
+    const data = await fresh.bridge.observe(target, false)
+    check(fresh)
+    if (data.truncated || data.preview) throw new Error('无法核对窗口。')
+    // UIA's state check also rejects newly appeared protected content.
+    const [state] = await fresh.bridge.checklistStates(target, [hint.scope], data.version)
+    check(fresh)
+    const display = projectTarget(target)
+    const map = new ControlMap(display, data, 1, Date.now(), new Set([hint.scope]))
+    const [control] = map.observation.controls
+    if (map.observation.controls.length !== 1 || !control || state !== hint.baseline || control.state !== state ||
+        map.practice(control.ref)?.kind !== hint.kind || !canReviewPracticeStep(control, goal, mode)) {
+      throw new Error('控件或目标已变化，请重新选择窗口。')
+    }
+    const instruction = practiceInstruction(goal, mode, zh)
+    fresh.choices.set(display.key, { native:target, display })
+    fresh.selected = map
+    fresh.step = { mode, goal, instruction, ref:control.ref, zh }
+    fresh.busy = false
+    return { view:map.observation, goal, mode, instruction }
+  } catch (error) {
+    discard(owner, fresh)
+    throw error
+  }
+}
+
+async function start(picker: Picker, window: BrowserWindow, request: DesktopAssistRequest): Promise<string> {
+  const { mode,providerId,model,point } = request
+  if (preparing || running) throw new Error('已有桌面协作。')
+  if ((mode !== 'guide' && mode !== 'assist') || typeof request.instruction !== 'string' ||
+      !request.instruction.trim() || request.instruction.length > 4000 || (point !== undefined && !point)) throw new Error('请核对模式和任务要求。')
+  const { map, target } = validateSelection(picker,request)
+  const step = picker.step
+  if (step && (step.mode !== mode || step.instruction !== request.instruction || step.ref !== point ||
+      !Array.isArray(request.sharedRefs) || request.sharedRefs.length !== 1 || request.sharedRefs[0] !== step.ref ||
+      step.zh !== (getSettings().language === 'zh') || window.isMinimized() || !window.isVisible())) {
+    throw new Error('请重新核对这一步，不能扩大授权范围。')
+  }
+  requireInspection(target)
+  const provider = listProviders().find(p => p.id === providerId)
+  if (!provider?.ready || provider.credentialSelectable === false || !model || model === AUTO_MODEL ||
+      !provider.models.includes(model) || provider.baseUrl !== request.expectedEndpoint) {
+    throw new Error('模型或接收方已变化，请重新核对。')
+  }
+  assertEnabled()
+  const identity=picker.connections.get(providerId)
+  if(!identity)throw new Error('模型连接已变化，请重新选择窗口。')
+  const assertReceiver=():void=>{
+    const live=getProviderConnectionIdentity(providerId)
+    const record=getProvider(providerId)
+    if (!record || live.generationId!==identity.generationId || live.revision!==identity.revision)
+      throw new Error('模型连接已变化，请重新选择窗口。')
+    const actual=resolveProviderRuntimeTarget(record,{appId:record.engine,model})
+    if(actual.model!==model || new URL(actual.baseUrl).origin!==new URL(request.expectedEndpoint).origin)
+      throw new Error('所选模型使用其他接收地址或别名，请核对模型连接。')
+  }
+  assertReceiver()
+  if (!map.observation.controls.length) throw new Error('窗口未提供可用控件。')
+  preparing = picker
+  picker.starting = true
+  let sessionId: string | undefined
+  const { owner,bridge,indicators } = picker
+  try {
+    const view = await bridge.observe(target,false)
+    requireOwner(picker)
+    if (view.version !== map.version) throw new Error('窗口已变化，请刷新后核对再发送。')
+    const scoped=map.bind(view,request.sharedRefs)
+    const zh=getSettings().language==='zh'
+    const text=desktopPrompt(request.instruction.trim(),mode,scoped,point,zh)
+    await sessionManager.whenInitialized()
+    requireOwner(picker)
+    const meta = await createUnassignedSession({
+      cwd:'', desktopAssistMode:mode, title:mode === 'guide' ? (zh?'桌面协作 · 教我做':'Desktop assistance · Guide me') : (zh?'桌面协作 · 帮我做':'Desktop assistance · Do it for me'),
+      taskStrategy:mode === 'guide' ? 'view' : 'execute',
+      driveMode:getSettings().driveMode, providerId, model, routingScope:'fixed', isolated:false
+    })
+    requireOwner(picker)
+    const id = sessionId = meta.id
+    let sequence = 0
+    let shortcut: string | undefined
+    let stopping = false
+    let finished = false
+    let pendingWrite: string | undefined
+    const emit = (entry: Omit<DesktopAssistEvent,'at'|'sequence'|'sessionId'>): void => {
+      // A late UIA reply must never replace a completed takeover or restore
+      // the active button. Preserve uncertainty even if the worker hangs.
+      if (finished || owner.isDestroyed() || (stopping && entry.phase !== 'stopped')) return
+      const update: DesktopAssistEvent = { ...entry, sessionId:id, sequence:++sequence, at:Date.now(), shortcut,
+        ...(pendingWrite ? {ref:pendingWrite,verification:'unconfirmed'} : {}) }
+      try { owner.send('desktop-assist:state',update) } catch { /* observer detached */ }
+      if (entry.phase !== 'stopped' && entry.phase !== 'ended') {
+        try { indicators.updateMission(entry,zh) } catch { takeOver() }
+      }
+    }
+    const takeOver = (): void => {
+      if (stopping || running?.id !== id) return
+      stopping = true
+      pendingWrite = mission.pendingWriteRef
+      stopDesktopTurn(id)
+      indicators.close()
+      emit({phase:'stopped'})
+      void sessionManager.interrupt(id).catch(() => { /* already revoked at dispatch */ })
+    }
+    const mission = new DesktopMission(mode,bridge,target,scoped,(rect,ref,view,visible) =>
+      visible ? indicators.point(rect,ref) : indicators.diagram(view,ref,getSettings().language==='zh'), emit, Date.now, step?.goal)
+    const messageId = 'desktop-assist:' + randomUUID()
+    const timer = setTimeout(takeOver,10*60_000)
+    const generation = revokeGeneration
+    let started = false
+    const finish = (): void => {
+      clearTimeout(timer)
+      indicators.close(!stopping)
+      if (running?.id === id) running = undefined
+      pendingWrite ??= mission.pendingWriteRef
+      const phase = stopping ? 'stopped' : 'ended'
+      let returnUntil: number | undefined
+      if (started && generation===revokeGeneration && !owner.isDestroyed() && getSettings().guiAutomationEnabled && canInspect(target)) {
+        clearRecent()
+        returnUntil=Date.now()+120_000
+        recent={ owner, id, target, phase, sequence:sequence+1, until:returnUntil, timer:setTimeout(clearRecent,120_000),
+          hint:!stopping && mode==='guide' ? mission.practice : undefined }
+      }
+      emit({phase,returnUntil,practice:recent?.id===id ? recent.hint?.kind : undefined})
+      finished = true
+    }
+    registerDesktopTurn(id, { mission, messageId, providerId, model, identity, endpoint:request.expectedEndpoint, prompt:text,
+      assertOwner() {
+        if (owner.isDestroyed() || running?.id !== id || stopping) throw new Error('桌面授权已失效。')
+        assertEnabled()
+        assertReceiver()
+        requireInspection(target)
+      }, finish })
+    running = {owner,id,takeOver}
+    shortcut = await indicators.start(window,zh,takeOver,false,()=>{
+      if (started && !stopping && running?.id===id && !owner.isDestroyed()) owner.send('desktop-assist:return',id)
+    })
+    requireOwner(picker)
+    if (stopping) throw new Error('桌面协作已停止。')
+    pickers.delete(owner)
+    clearTimeout(picker.timer)
+    picker.choices.clear()
+    clearRecent()
+    started=true
+    emit({phase:'running'})
+    const accepted = await sessionManager.send(id,{ text:request.instruction.trim(),messageId })
+    if (!accepted) throw new Error('未能提交桌面任务，请查看任务记录。')
+    return id
+  } catch (error) {
+    if (sessionId) endDesktopTurn(sessionId)
+    discard(owner,picker)
+    throw error
+  } finally {
+    picker.detachReview?.()
+    if (preparing === picker) preparing = undefined
+  }
+}
+
+// Tell the owner why a check ended before invalidating an in-flight read.
+// A rejected UIA read must never overtake a user's explicit stop.
+function stopPractice(picker: Picker): void {
+  const {owner,checklist}=picker
+  if(!checklist||pickers.get(owner)!==picker)return
+  try {
+    if(!owner.isDestroyed())owner.send('desktop-assist:checklist-stop',checklist.key)
+  }finally{discard(owner,picker)}
+}
+
+// This channel is independent of the native UIA read queue. It can neither
+// create a practice nor alter the selected controls or grant. At most one
+// short speech exchange can be outstanding per enabled practice.
+async function practiceAudio(picker:Picker,window:BrowserWindow,raw:unknown):Promise<PracticeAudioReply> {
+  const data=raw as PracticeAudioRequest
+  const active=picker.checklist
+  const {owner}=picker
+  if(!data||typeof data!=='object'||Array.isArray(data)||!active||
+     (active.guide!=='speak'&&active.guide!=='listen')||data.id!==active.plan.id||
+     !['ready','hint','progress','command','mute','live'].includes(data.action)||
+     Object.keys(data).some(key=>key!=='action'&&key!=='id'&&(key!=='pcm'||data.action!=='command'))) {
+    throw new Error('练习语音未启用。')
+  }
+  const close=(reason?:'unavailable'|'voice-mute'):void=>{
+    active.audio?.close()
+    active.audio=undefined
+    active.guide='map'
+    active.live=false
+    picker.indicators.setListening(false,active.zh)
+    if(!owner.isDestroyed())owner.send('desktop-assist:practice-audio-end',active.plan.id,reason)
+  }
+  if(data.action==='mute'){close();return {}}
+  const verify=():void=>{
+    requireOwner(picker)
+    assertEnabled()
+    if(!window.isVisible()||window.isMinimized()||preparing||running||active!==picker.checklist||
+        performance.now()>=active.plan.deadline||active.zh!==(getSettings().language==='zh')||
+        !active.position||!active.plan.indicator()||active.guide==='map')throw new Error('练习语音已结束。')
+    requireInspection(active.target)
+    requireInspection(active.target,'gui_point')
+  }
+  verify()
+  if(data.action==='ready'){
+    if(active.audio)throw new Error('语音已初始化。')
+    const audio=active.audio=new PracticeAudio(active.zh?'zh':'en',active.guide==='listen',()=>{
+      if(picker.checklist!==active||!active.audio||pickers.get(owner)!==picker)return
+      close('unavailable')
+    })
+    const caps=await audio.ready
+    verify()
+    return {capabilities:caps}
+  }
+  const audio=active.audio
+  if(!audio)throw new Error('练习语音不可用。')
+  if(data.action==='live'){
+    if(active.guide!=='listen'||!(await audio.ready).listen)throw new Error('本次未启用口令。')
+    verify()
+    picker.indicators.setListening(true,active.zh)
+    active.live=true
+    return {}
+  }
+  if(data.action==='command'){
+    if(active.guide!=='listen'||!active.live||!data.pcm)throw new Error('本次未启用口令。')
+    const command=await audio.hear(data.pcm)
+    verify()
+    if(command==='stop')stopPractice(picker)
+    else if(command==='mute')close('voice-mute')
+    return {command}
+  }
+  const progress=active.plan.indicator()!
+  const position=active.position!
+  const mark=active.mark!
+  const pcm=await audio.speak(data.action==='progress'
+    ?{kind:'progress',count:progress.count,total:progress.total}
+    :{kind:'hint',goal:progress.goal,position,mark})
+  verify()
+  const after=active.plan.indicator()
+  // Drop a slow utterance if a step changed or the user moved the control.
+  if(!after||after.ref!==progress.ref||after.count!==progress.count||mark!==active.mark||
+    active.position?.row!==position.row||active.position?.column!==position.column)return {}
+  return {pcm}
+}
+
+/** Transition from a preview to a read-only checklist. The old preview,
+ * dispatch proposal and receiver bindings are discarded before polling. */
+async function checklist(picker:Picker,window:BrowserWindow,action:'checklist'|'checklist-poll',raw:unknown):Promise<ChecklistSnapshot> {
+  const {owner,bridge}=picker
+  try {
+    const assertCurrent=():void=>{
+      requireOwner(picker)
+      assertEnabled()
+      if(!window.isVisible() || window.isMinimized() || preparing || running)throw new Error('已停止核对。')
+    }
+    assertCurrent()
+    let version:string|undefined
+    if(action==='checklist'){
+      if(picker.checklist || !raw || typeof raw!=='object' || Array.isArray(raw) ||
+          Object.keys(raw).some(k=>!['target','revision','steps','guide'].includes(k)))throw new Error('无效的核对请求。')
+      const data=raw as ChecklistRequest
+      const {map,target}=validateSelection(picker,data)
+      const plan=new PracticeChecklist(map,data.steps)
+      if(data.guide!==undefined&&!['map','speak','listen'].includes(data.guide))throw new Error('练习模式无效。')
+      picker.checklist={plan,target,key:data.target,zh:getSettings().language==='zh',guide:data.guide}
+      version=map.version
+      picker.selected=undefined
+      picker.connections.clear()
+      for(const key of picker.choices.keys())if(key!==data.target)picker.choices.delete(key)
+      clearTimeout(picker.timer)
+      picker.timer=setTimeout(()=>discard(owner,picker),CHECKLIST_DURATION)
+      requireInspection(target)
+      requireInspection(target,'gui_point')
+      // Switching focus to the selected target is expected. Hiding or
+      // minimizing the owner instead ends the practice, even if JS is paused.
+      const finish=():void=>stopPractice(picker)
+      window.once('hide',finish)
+      window.once('minimize',finish)
+      picker.checklist.detach=()=>{
+        window.removeListener('hide',finish)
+        window.removeListener('minimize',finish)
+      }
+      await picker.indicators.start(window,getSettings().language==='zh',finish,true)
+      assertCurrent()
+    }else if(!picker.checklist || typeof raw!=='string' || picker.checklist.plan.id!==raw){
+      throw new Error('核对已结束，请重新选择窗口。')
+    }
+    const {plan,target}=picker.checklist
+    const verify=():void=>{
+      assertCurrent()
+      requireInspection(target)
+      requireInspection(target,'gui_point')
+    }
+    verify()
+    const now=performance.now()
+    if(picker.checklist.last!==undefined && now-picker.checklist.last<600)throw new Error('核对过于频繁。')
+    picker.checklist.last=now
+    const active=picker.checklist
+    if(active.zh!==(getSettings().language==='zh'))throw new Error('语言设置已改变。')
+    const located=active.guide?await bridge.checklistLocations(target,plan.scopes,version):undefined
+    const states=located?located.states:await bridge.checklistStates(target,plan.scopes,version)
+    verify()
+    const snapshot=plan.sample(states)
+    const progress=plan.indicator()
+    if(snapshot.phase!=='watching'||!progress)discard(owner,picker)
+    else {
+      const index=snapshot.marks.findIndex(mark=>mark!=='matched')
+      if(located){
+        if(!Array.isArray(located.positions)||located.positions.length!==states.length)throw new Error('位置不可核对。')
+        snapshot.position=active.position=practicePosition(located.positions[index])
+      }
+      active.mark=snapshot.marks[index]
+      picker.indicators.updateChecklist(progress,active.zh,active.position,active.mark)
+    }
+    return snapshot
+  } catch (error) {
+    discard(owner,picker)
+    throw error
+  }
+}
+
+export async function handleDesktopAssistIpc(event: IpcMainInvokeEvent, action: unknown, raw: unknown): Promise<unknown> {
+  assertTrustedWorkflowLedgerSender(event)
+  const owner = event.sender
+  const window = BrowserWindow.fromWebContents(owner)
+  if (process.platform !== 'win32' || !window || desktopWindowRole(window) !== 'main') throw new Error('请从 Windows 主窗口打开桌面协作。')
+  listen(owner)
+  if (action === 'stop') {
+    if (typeof raw !== 'string' || running?.owner !== owner || running.id !== raw) throw new Error('任务已结束或已切换。')
+    running.takeOver()
+    return
+  }
+  if (action === 'practice') return practice(owner,raw)
+  if (action === 'stop-practice') {
+    if (recent?.owner===owner && recent.id===raw) recent.watch?.abort()
+    return
+  }
+  if (action === 'list') return list(owner)
+  if (action === 'reopen') return reopen(owner,raw)
+  const picker = pickers.get(owner)
+  if (action === 'release') {
+    const current = picker ?? (preparing?.owner===owner ? preparing : undefined)
+    if (current && (raw === undefined || (typeof raw === 'string' &&
+        (current.starting ? current.selected?.observation.target.key===raw : current.choices.has(raw))))) releasePicker(current)
+    return
+  }
+  if (action==='cancel-speech') {
+    picker?.speech?.abort()
+    return
+  }
+  if (action==='review-practice' && picker)return reviewPractice(picker,window,raw)
+  if (action==='practice-audio' && picker)return practiceAudio(picker,window,raw)
+  if (!picker || picker.busy || picker.starting || picker.speech) throw new Error('请刷新窗口列表或等待语音识别完成。')
+  if (picker.step && action!=='start' && action!=='point')throw new Error('本次仅可核对这一项。')
+  if (action==='checklist'||action==='checklist-poll') {
+    picker.busy=true
+    try {return await checklist(picker,window,action,raw)}
+    finally {picker.busy=false}
+  }
+  if (picker.checklist)throw new Error('正在本机核对，请先停止。')
+  if (action==='speech') {
+    if (!picker.selected) throw new Error('请先选择窗口。')
+    const controller=picker.speech=new AbortController()
+    try {
+      const result=await offlineSpeech(raw as LocalSpeechInput,controller.signal)
+      requireOwner(picker)
+      if (controller.signal.aborted) throw new Error('语音输入已取消。')
+      return result
+    } finally { picker.speech=undefined }
+  }
+  picker.busy = true
+  try {
+    if (action === 'observe') {
+      const choice = typeof raw === 'string' && picker.choices.get(raw)
+      if (!choice) throw new Error('目标窗口不在当前列表。')
+      requireInspection(choice.native)
+      const first = !choice.previewStarted && !picker.selected && /^chrome$/i.test(choice.native.app)
+      choice.previewStarted = true
+      picker.selected = undefined
+      const view = first ? await initialChromePreview(picker,choice,window) : await picker.bridge.observe(choice.native,true)
+      requireOwner(picker)
+      requireInspection(choice.native)
+      picker.selected = new ControlMap(choice.display,view)
+      return picker.selected.observation
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('无效窗口请求。')
+    const data = raw as DesktopAssistRequest
+    if (action === 'poll') {
+      const {map,target}=validateSelection(picker,data)
+      requireInspection(target)
+      if (picker.lastPoll && Date.now()-picker.lastPoll<750) throw new Error('刷新过于频繁。')
+      picker.lastPoll=Date.now()
+      // No pixels are requested while the control tree is unchanged.
+      const current=await picker.bridge.observe(target,false)
+      requireOwner(picker)
+      requireInspection(target)
+      if (current.version===map.version) return
+      const view=await picker.bridge.observe(target,true)
+      requireOwner(picker)
+      requireInspection(target)
+      if (view.version===map.version) return
+      const next=new ControlMap(map.observation.target,view)
+      const preview=next.compare(map)
+      picker.selected=next
+      return preview
+    }
+    if (action === 'point') {
+      const {map,target} = validateSelection(picker,data)
+      requireInspection(target)
+      requireInspection(target,'gui_point')
+      const {key,item} = map.resolve(data.point)
+      const position = await picker.bridge.point(target,map.version,key)
+      requireOwner(picker)
+      const shown = position.visible ? await picker.indicators.point(position,item.ref)
+        : await picker.indicators.diagram(map.observation,item.ref,getSettings().language==='zh')
+      if (!shown) throw new Error('无法显示标注，请核对窗口位置。')
+      return position.visible?'window':'diagram'
+    }
+    if (action === 'start') return await start(picker,window,data)
+    throw new Error('不支持的桌面请求。')
+  } finally { picker.busy = false }
+}

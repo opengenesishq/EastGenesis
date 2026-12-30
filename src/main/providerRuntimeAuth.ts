@@ -26,6 +26,9 @@ export interface ProviderCredentialFetchInput {
   url: string
   init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> }
   fetch?: typeof fetch
+  /** Called only for a transport invocation. Headers, exceptions, credentials
+   * and content never enter this observer. Null means no response headers. */
+  onTransportResult?: (status:number|null,elapsedMs:number)=>void
 }
 
 export async function fetchWithProviderCredentialLease(
@@ -39,7 +42,20 @@ export async function fetchWithProviderCredentialLease(
     ? redeemProviderCredentialLease(input.lease, input.scope).token
     : ''
   const headers = mergeProviderCredentialHeaders(input.provider, token, input.init.headers ?? {})
-  return (input.fetch ?? fetch)(input.url, { ...input.init, headers })
+  const send=input.fetch ?? fetch
+  const init={ ...input.init, headers }
+  if(!input.onTransportResult)return send(input.url,init)
+  const start=performance.now()
+  let status:number|null=null
+  try {
+    const response=await send(input.url,init)
+    status=response.status
+    return response
+  } finally {
+    // A local audit rendering problem must never change the retry decision.
+    try { input.onTransportResult(status,Math.max(0,Math.round(performance.now()-start))) }
+    catch { console.warn('Transport metadata unavailable') }
+  }
 }
 
 export function providerCredentialScopeForSession(

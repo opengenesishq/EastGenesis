@@ -16,7 +16,8 @@ export interface VoiceTarget {
 }
 export interface VoiceInputDependencies {
   target(): VoiceTarget
-  execute(target: VoiceTarget, form: FormData, signal: AbortSignal): Promise<string>
+  /** Invoke beforeSend exactly at upload, after target and credential checks. */
+  execute(target: VoiceTarget, form: FormData, signal: AbortSignal, beforeSend: () => void): Promise<string>
   saveUsage(record: VoiceInputUsageRecord): void
   reserve(target: VoiceTarget, requestId: string, contextId: string): { sent(): void; finish(): void }
   now?: () => number
@@ -73,8 +74,7 @@ export function createVoiceInputService(dependencies: VoiceInputDependencies) {
         const timeout = setTimeout(() => controller.abort(), 120_000)
         try {
           if (controller.signal.aborted) throw new Error('语音转写已取消。')
-          budget.sent()
-          const text = await dependencies.execute(entry.target, form, controller.signal)
+          const text = await dependencies.execute(entry.target, form, controller.signal, () => budget.sent())
           if (controller.signal.aborted || !entries.has(entry.public.preparationId)) throw new Error('语音转写已取消。')
           status = 'succeeded'
           return { requestId: input.requestId, contextId: entry.public.contextId, text, providerName: entry.target.providerName,

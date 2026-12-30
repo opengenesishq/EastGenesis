@@ -1,6 +1,7 @@
 import type { Engine } from '../engine'
 import type {
   SessionMeta,
+  TaskPlanApprovalEvent,
   TaskPlanApprovalInput,
   TaskPlanDraftInput,
   TaskPlanMissionCompileInput,
@@ -9,13 +10,52 @@ import type {
 } from '../../shared/types'
 import { requireExecuteTaskStrategy, requireTaskStrategy } from './task-strategy'
 import { assertBusinessLineTaskStrategy } from '../business-line-execution-policy'
+import { sessionRoutingControl } from '../../shared/session-routing-control-types'
+import { isUnroutedLocalPlan } from '../session-local-plan'
+import { validateSessionRoutingControl } from '../session-routing-control'
+import { assertSessionModelChangeReady } from '../session-model-change'
 import { TaskPlanContractStore } from './task-plan-contract-store'
+import { cancelDependentProjectTests, type ProjectTestAuthority } from './project-test-lifetime'
 import { TaskPlanCanonicalProjector } from './task-plan-canonical-projection'
+import { approvedTaskPlanToDag } from './task-plan-dag'
 import { reconcileTaskPlanLedger, syncTaskPlanLedger } from './task-plan-ledger'
 import { buildCanonicalMissionTaskPlan, enrichCanonicalTaskPlanInstitutions } from './mission-task-plan'
 import { readGoalInstitutionContext } from '../project-workspace/institution-goal-binding'
 import { bindTaskPlanInstitutions } from './task-plan-institutions'
 import { currentTaskRequirementSource, assertTaskPlanRequirementsCurrent, requirementContinuationDraft } from './task-plan-requirements'
+
+type ExecutionAuthority = { meta: SessionMeta; version?: TaskPlanVersion; approval?: TaskPlanApprovalEvent }
+
+function localPlanBlocker(meta: SessionMeta): string | undefined {
+  if (meta.modelChange?.firstConnectionDigest && meta.modelChange.state === 'prepared') {
+    return '本地计划的模型选择尚未保存。请在“模型与路由”中重新应用同一模型。'
+  }
+  if (meta.providerId === '') return '本地计划尚未绑定模型。请先在“模型与路由”中锁定可用模型，然后重新核对计划。'
+}
+
+function assertPlanRecipient(meta: SessionMeta, input: TaskPlanApprovalInput): void {
+  const first = meta.modelChange?.firstConnectionDigest ? meta.modelChange : undefined
+  if (input.firstModelDigest !== first?.digest) throw new Error('模型选择已变化，请重新核对接收方。')
+  if (!first) return
+  assertSessionModelChangeReady(meta)
+  validateSessionRoutingControl(meta, meta)
+}
+
+/** A DAG child has its own Run and no copy of its parent's model handoff.
+ * Compare its actual route with the reviewed ancestor before freezing or sending. */
+function assertExecutionRecipient(owner: SessionMeta, sender: SessionMeta): void {
+  const blocked = localPlanBlocker(owner)
+  if (blocked) throw new Error(blocked)
+  if (!owner.modelChange?.firstConnectionDigest) return
+  assertSessionModelChangeReady(owner)
+  if (owner.id === sender.id) return
+  requireExecuteTaskStrategy(owner, '继续执行本地计划子任务')
+  const route = sessionRoutingControl(sender)
+  if (sender.routingScope !== 'fixed' || sender.providerId !== owner.providerId || sender.model !== owner.model ||
+      route.kind !== 'locked' || route.target.providerId !== owner.providerId || route.target.model !== owner.model) {
+    throw new Error('子任务接收方与已审核的本地计划不一致，已阻止发送。')
+  }
+}
 
 export class TaskPlanSessionCoordinator {
   private readonly store: TaskPlanContractStore
@@ -40,11 +80,37 @@ export class TaskPlanSessionCoordinator {
       return
     }
     this.assertIdle(session.meta, '切换任务策略')
+    // An unbound transcript can only be archived in plan mode. Reject before
+    // a strategy mutation could turn it into an invalid active/history record.
+    const blocked = localPlanBlocker(session.meta)
+    if (blocked) throw new Error(blocked)
     if (strategy === 'execute') {
       await this.assertPlanExecutionCurrent(session.meta, session.meta.taskStrategy === 'plan')
       this.assertIdle(session.meta, '切换任务策略')
+      if (session.meta.modelChange?.firstConnectionDigest) {
+        assertSessionModelChangeReady(session.meta)
+        validateSessionRoutingControl(session.meta, session.meta)
+      }
     }
+    if (strategy !== 'execute') cancelDependentProjectTests(id)
     await session.setTaskStrategy(strategy)
+  }
+
+  /** Do not carry an approval granted without a recipient into the first binding. */
+  async withFirstModelBinding(id: string, change: () => Promise<void>): Promise<void> {
+    const session = this.requireSession(id)
+    const firstLock = session.meta.modelChange?.firstConnectionDigest !== undefined
+    if (!localPlanBlocker(session.meta) && !firstLock) return change()
+    this.assertApprovalIdle(id)
+    if (!isUnroutedLocalPlan(session.meta) && !firstLock) {
+      throw new Error('无法确认本地计划的原始身份。')
+    }
+    if (this.store.get(id).approvalStatus === 'approved') {
+      throw new Error('请先撤销本地计划的批准，再锁定模型并重新审核。')
+    }
+    this.approvalsInFlight.add(id)
+    try { await change() }
+    finally { this.approvalsInFlight.delete(id) }
   }
 
   async reconcileLedger(): Promise<void> {
@@ -120,6 +186,7 @@ export class TaskPlanSessionCoordinator {
       if (requireIdle) this.assertIdle(session.meta, '保存计划')
       if (session.meta.taskStrategy !== 'plan') throw new Error('保存计划前请保持规划策略')
       const next = this.store.createVersion(originalBinding, enriched, actor)
+      cancelDependentProjectTests(id)
       await syncTaskPlanLedger(this.userDataRoot(), next)
       return next
     } finally { this.approvalsInFlight.delete(id) }
@@ -148,6 +215,7 @@ export class TaskPlanSessionCoordinator {
       this.assertIdle(session.meta, '保存 Mission 计划')
       if (session.meta.taskStrategy !== 'plan') throw new Error('Mission 会话已离开规划策略')
       const next = this.store.createVersion(binding(session.meta), draft, 'agent')
+      cancelDependentProjectTests(id)
       await syncTaskPlanLedger(this.userDataRoot(), next)
       return next
     } finally {
@@ -161,6 +229,9 @@ export class TaskPlanSessionCoordinator {
   ): Promise<{ version: TaskPlanVersion; projection: TaskPlanStateView['projection'] }> {
     const session = this.requireSession(id)
     this.assertIdle(session.meta, '执行计划')
+    const blocked = localPlanBlocker(session.meta)
+    if (blocked) throw new Error(blocked)
+    assertPlanRecipient(session.meta, input)
     const state = this.store.get(id)
     const current = state.currentVersion
     if (!current || current.version !== input.version || current.digest !== input.digest) {
@@ -171,6 +242,7 @@ export class TaskPlanSessionCoordinator {
       throw new Error(`计划 v${input.version} 尚未批准或已被后续版本取代`)
     }
     await this.assertMissionSourceCurrent(session.meta, current)
+    assertPlanRecipient(session.meta, input)
     this.store.assertExecutionAuthorized(id, true)
     const latest = this.store.get(id)
     if (latest.currentVersion?.digest !== current.digest || latest.approvedDigest !== current.digest) {
@@ -183,6 +255,7 @@ export class TaskPlanSessionCoordinator {
     const session = this.requireSession(id)
     this.assertIdle(session.meta, '审批计划')
     this.assertApprovalIdle(id)
+    assertPlanRecipient(session.meta, input)
     this.approvalsInFlight.add(id)
     try {
       const state = this.store.get(id)
@@ -201,7 +274,9 @@ export class TaskPlanSessionCoordinator {
         reusePreviousReceipt
       )
       await this.assertMissionSourceCurrent(session.meta, current)
+      assertPlanRecipient(session.meta, input)
       const next = this.store.approve(id, input, projection, actorId)
+      if (next.approvalEvents.at(-1)?.id !== state.approvalEvents.at(-1)?.id) cancelDependentProjectTests(id)
       await syncTaskPlanLedger(this.userDataRoot(), next)
       return next
     } finally {
@@ -213,12 +288,20 @@ export class TaskPlanSessionCoordinator {
     const session = this.requireSession(id)
     this.assertIdle(session.meta, '撤销计划审批')
     const next = this.store.revoke(id, input, actorId)
+    cancelDependentProjectTests(id)
     await syncTaskPlanLedger(this.userDataRoot(), next)
     return next
   }
 
   async assertInteractiveExecution(id: string, action: string): Promise<void> {
     await this.assertExecution(this.requireSession(id).meta, action)
+  }
+
+  projectTestAuthority(id: string): ProjectTestAuthority {
+    const meta = this.requireSession(id).meta
+    requireExecuteTaskStrategy(meta, '运行项目测试')
+    const chain = this.executionAuthorities(meta)
+    return { fingerprint: executionAuthorityFingerprint(chain), owners: chain.map(entry => entry.meta.id) }
   }
 
   async assertExecution(meta: SessionMeta, action: string): Promise<void> {
@@ -228,9 +311,11 @@ export class TaskPlanSessionCoordinator {
   }
 
   async authorizeSend(session: Engine): Promise<boolean> {
-    if (session.meta.taskStrategy !== 'execute') return true
     try {
-      await this.assertExecution(session.meta, '发送执行请求')
+      const { meta } = session
+      if (meta.taskStrategy === 'execute') await this.assertExecution(meta, '发送执行请求')
+      else if (meta.parentSessionId && meta.orchestrationId) this.executionAuthorities(meta)
+      else assertExecutionRecipient(meta, meta)
       return true
     } catch (error) {
       session.meta.lastError = error instanceof Error ? error.message : String(error)
@@ -242,11 +327,17 @@ export class TaskPlanSessionCoordinator {
     if (requireOwnPlan) this.store.assertExecutionAuthorized(meta.id, true)
     const authorities = this.executionAuthorities(meta)
     const fingerprint = executionAuthorityFingerprint(authorities)
-    for (const authority of authorities) {
+    for (const [index, authority] of authorities.entries()) {
       // A child WorkItem is not the Mission source. Validate the exact ancestor
       // that owns the approved plan, including when the child has its own plan.
       if (authority.version) await this.assertMissionSourceCurrent(authority.meta, authority.version)
-      else if (await currentTaskRequirementSource(authority.meta, this.userDataRoot())) throw new Error('目标或交付要求已更新，请先生成并确认新计划')
+      else {
+        const parent = authorities[index + 1]
+        const current = await currentTaskRequirementSource(authority.meta, this.userDataRoot())
+        if ((current || parent?.version?.requirementSource) && !isApprovedRevisionStep(authority.meta, parent, current)) {
+          throw new Error('目标或交付要求已更新，请先生成并确认新计划')
+        }
+      }
     }
     const latest = this.executionAuthorities(this.requireSession(meta.id).meta)
     if (executionAuthorityFingerprint(latest) !== fingerprint) {
@@ -254,20 +345,21 @@ export class TaskPlanSessionCoordinator {
     }
   }
 
-  private executionAuthorities(meta: SessionMeta): Array<{ meta: SessionMeta; version?: TaskPlanVersion }> {
+  private executionAuthorities(meta: SessionMeta): ExecutionAuthority[] {
     const visited = new Set<string>()
-    const authorities: Array<{ meta: SessionMeta; version?: TaskPlanVersion }> = []
+    const authorities: ExecutionAuthority[] = []
     let current = meta
     while (true) {
       if (visited.has(current.id)) throw new Error('任务计划父会话链形成循环，已阻止执行')
       visited.add(current.id)
       this.assertApprovalIdle(current.id)
-      const version = this.store.get(current.id).currentVersion
+      assertExecutionRecipient(current, meta)
+      const { currentVersion: version, approvalEvents } = this.store.get(current.id)
       if (current.id !== meta.id && version?.missionSource) {
         requireExecuteTaskStrategy(current, '继续执行 Mission 子任务')
       }
       this.store.assertExecutionAuthorized(current.id, false)
-      authorities.push({ meta: { ...current }, version })
+      authorities.push({ meta: { ...current }, version, approval: approvalEvents.at(-1) })
       if (!current.parentSessionId) return authorities
       const parent = this.findSession(current.parentSessionId)
       if (!parent) throw new Error('任务计划父会话不可用，已阻止子任务执行')
@@ -320,9 +412,30 @@ function binding(meta: SessionMeta) {
   }
 }
 
-function executionAuthorityFingerprint(authorities: Array<{ meta: SessionMeta; version?: TaskPlanVersion }>): string {
-  return JSON.stringify(authorities.map(({ meta, version }) => ({
+/** A projected step has no plan of its own. Only its direct parent's exact
+ * approved DAG can cover it. The parent still goes through all current-source checks. */
+function isApprovedRevisionStep(child: SessionMeta, parent: ExecutionAuthority | undefined,
+  current: Awaited<ReturnType<typeof currentTaskRequirementSource>>): boolean {
+  if (!parent || !current || parent.meta.taskStrategy !== 'execute' || child.parentSessionId !== parent.meta.id) return false
+  const { meta, version, approval } = parent
+  const projection = approval?.projection
+  if (!version?.requirementSource || approval?.kind !== 'approved' || approval.sessionId !== meta.id ||
+      approval.version !== version.version || approval.digest !== version.digest ||
+      version.requirementSource.eventId !== current.source.eventId ||
+      version.requirementSource.contractDigest !== current.source.contractDigest ||
+      projection?.mode !== 'canonical' || version.binding.sessionId !== meta.id ||
+      meta.workspaceId !== child.workspaceId || projection.workspaceId !== meta.workspaceId ||
+      meta.goalId !== child.goalId || projection.goalId !== meta.goalId ||
+      meta.workItemId !== current.item.parentId || projection.parentWorkItemId !== meta.workItemId) return false
+  const dag = approvedTaskPlanToDag(meta.id, version, projection)
+  return dag.id === child.orchestrationId && dag.tasks.some(task =>
+    task.id === child.childTaskId && task.workItemId === child.workItemId && task.role === child.childRole)
+}
+
+function executionAuthorityFingerprint(authorities: ExecutionAuthority[]): string {
+  return JSON.stringify(authorities.map(({ meta, version, approval }) => ({
     binding: binding(meta), parentSessionId: meta.parentSessionId, businessLineId: meta.businessLineId,
+    orchestrationId: meta.orchestrationId, childTaskId: meta.childTaskId, childRole: meta.childRole, approvalId: approval?.id,
     taskStrategy: meta.taskStrategy, version: version?.version, digest: version?.digest
   })))
 }

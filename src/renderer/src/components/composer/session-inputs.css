@@ -9,16 +9,31 @@
 }
 .composer-pending-input + .composer-pending-input { border-top: 1px solid var(--border); margin-top: 8px; }
 .composer-pending-input p { margin: 7px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.composer-pending-actions { display: flex; gap: 8px; }
-.composer-pending-inputs select { margin: 6px; max-width: 100%; }
+.composer-pending-actions { display: flex; flex-wrap: wrap; gap: var(--eg-s2); }
+.composer-pending-inputs .eg-btn { max-width: 100%; }
+.composer-pending-inputs select { margin-block: 6px; max-width: 100%; }
 .composer-follow-up-choice { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; color: var(--text-secondary); margin: 4px 0; }
 .composer-follow-up-choice select { max-width: 230px; font-size: 12px; padding: 3px 7px; }
-.session-routing-picker { max-height: min(420px, 50vh); flex-shrink: 0; }
+.session-routing-picker {
+  flex-shrink: 0;
+  max-height: min(420px, 50dvh);
+  border-radius: var(--eg-r-card);
+  padding: var(--eg-s3);
+  font-size: var(--eg-fs-md);
+  line-height: 1.4;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.session-routing-picker .eg-select:focus-visible { outline: var(--eg-row-focus); outline-offset: -2px; box-shadow: none; }
 .session-routing-fields, .session-routing-target { border: 0; padding: 0; margin: 0; min-width: 0; }
 .session-routing-fields legend, .session-routing-target legend { font-weight: 600; margin: 6px 0; }
 .session-routing-target { display: flex; flex-wrap: wrap; gap: 8px; }
 .session-routing-target label { min-width: 0; flex: 1 1 180px; }
-.session-routing-target select { width: calc(100% - 12px); }
+.session-routing-fields label { display: block; min-width: 0; }
+.session-routing-fields label .eg-select { display: block; width: 100%; min-width: 0; text-overflow: ellipsis; }
+.session-routing-fields label:has(.eg-check-native) { display: inline-flex; align-items: center; gap: var(--eg-s1); margin-inline-end: var(--eg-s3); }
+.session-routing-fields [data-session-routing-add-alternative] { margin-bottom: var(--eg-s2); }
+.session-routing-picker > .eg-btn { margin: var(--eg-s1) var(--eg-s1) 0 0; }
 .session-routing-fields p { margin: 7px 0; color: var(--text-secondary); overflow-wrap: anywhere; }
 .session-routing-alternative { display: flex; gap: 8px; align-items: end; margin-bottom: 6px; }
 .session-routing-alternative .session-routing-target { flex: 1; }

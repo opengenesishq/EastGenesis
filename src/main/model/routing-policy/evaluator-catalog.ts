@@ -60,7 +60,9 @@ function qualifyEntry(entry: RoutingCatalogEntry, input: {
 }): RoutingDiagnostic[] {
   const { snapshots } = input
   const path = `$.catalog.${entry.provider.id}.${entry.profile.model}`
-  if (!entry.provider.ready) return [issue('HARD_CONSTRAINT_EXCLUDED', path, 'Connection is not ready.')]
+  if (!(entry.provider.credentialSelectable ?? entry.provider.ready)) {
+    return [issue('HARD_CONSTRAINT_EXCLUDED', path, entry.provider.credentialRouteReason ?? 'Connection is not ready.')]
+  }
   try {
     if (!providerAllowedByRoutingExpertPolicy(entry.provider, snapshots.expertPolicy, resolveProviderRuntimeTarget(entry.provider, { appId: entry.provider.engine, model: entry.profile.model }))) {
       return [issue('HARD_CONSTRAINT_EXCLUDED', path, 'Expert provider, locality, region, domain or permission policy excludes this connection.')]

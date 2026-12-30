@@ -120,6 +120,26 @@ try {
     failSynchronization = false
   })
 
+  await check('only committed revocation notifies the matching engine before snapshot synchronization', async () => {
+    const current = fixture('current-owner'), other = fixture('other-owner')
+    const observed = []
+    for (const meta of [current, other]) {
+      sessions.get(meta.id).invalidateRevokedPermissions = revision => observed.push({
+        id: meta.id, revision, stored: store.get(meta).status, marker: meta.taskExecutionAuthorityRequired
+      })
+    }
+    const granted = await invoke('grant', current, await grantRequest(current))
+    current.status = 'running'
+    await assert.rejects(invoke('revoke', current, { expectedRevision: 0 }), /版本/)
+    assert.deepEqual(observed, [])
+    const before = markerCalls
+    const revoked = await invoke('revoke', other, { expectedRevision: 0 })
+    assert.equal(markerCalls, before + 1)
+    assert.deepEqual(observed, [{ id: other.id, revision: revoked.revision, stored: 'revoked', marker: undefined }])
+    assert.equal(store.get(current).revision, granted.revision)
+    assert.equal(store.get(current).status, 'granted')
+  })
+
   await check('legacy revoke is durable even when marker synchronization fails before changing SessionMeta', async () => {
     const meta = fixture('legacy-revoke')
     failSynchronization = true

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { SendMessagePayload, TranscriptEntry } from '../shared/types'
-import { redactPortableReplayText, redactPortableReplayValue, type PortableConversationReplay } from './conversation-ledger-replay'
+import { forModelHistory, redactPortableReplayText, redactPortableReplayValue, type PortableConversationReplay } from './conversation-ledger-replay'
 import { ModelContextHandoffError } from './model/context-handoff-error'
 
 /** Completed calls become quoted observations, never native calls to execute.
@@ -9,6 +9,7 @@ import { ModelContextHandoffError } from './model/context-handoff-error'
 export function completedToolReplay(entries: TranscriptEntry[], payload?: SendMessagePayload): PortableConversationReplay {
   if (payload?.images?.length || payload?.documents?.length) blocked('本轮含附件')
   if (!entries.length || entries.length > 900) blocked('会话账本为空或超出完整交接范围')
+  entries = forModelHistory(entries)
   const calls = new Map<string, string>(), results = new Set<string>(), starts = new Map<string, string>()
   const permissions = new Map<string, boolean>(), observations: unknown[] = []
   let reasoningBlocks = 0, messages = 0, observationCharacters = 0

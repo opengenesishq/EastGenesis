@@ -1,6 +1,8 @@
 import type { TranscriptEntry } from '../../shared/types'
 import {
   readTranscriptEntriesStrict,
+  safeRevisionText,
+  TranscriptWriter,
   restoreTranscriptIfMissing
 } from '../transcript'
 import {
@@ -10,6 +12,7 @@ import {
 import {
   archiveConversationLedgerEntries,
   countConversationLedgerSessionResiduals,
+  interruptedRevisionBase,
   purgeConversationLedgerSession,
   selectCurrentConversationLedgerEntries,
   type ConversationLedgerArchiveIdentity,
@@ -59,16 +62,43 @@ export async function backfillConversationLedgerArchives(
     }
   }
 
+  const pending: Array<{ identity: ConversationLedgerArchiveIdentity; head: string; original: TranscriptEntry[] }> = []
   if (sources.length > 0) {
     await mutateTaskSnapshotDatabase(rootDir, (db) => {
       for (const source of sources) {
         try {
-          archiveConversationLedgerEntries(db, source.identity, source.entries, 'backfill')
+          const { identity, entries } = source
+          const index = entries.findLastIndex(entry => entry.event.kind === 'checkpoint-restore')
+          const marker = entries[index]?.event
+          const interrupted = marker?.kind === 'checkpoint-restore' && marker.mode === 'chat' &&
+            marker.pendingRevision?.sessionId === identity.currentSessionId &&
+            !!safeRevisionText(entries.slice(index + 1), 'chat:' + marker.pendingRevision.messageId)
+          // If power was lost immediately after publishing the rollback, its
+          // existing marker must retain the same ancestry on the next startup.
+          const reason = interrupted || (marker?.kind === 'checkpoint-restore' && marker.revertedRevision)
+            ? 'checkpoint_restore' : 'backfill'
+          const archived = archiveConversationLedgerEntries(db, identity, entries, reason)
+          if (interrupted && archived.ledgerHeadDigest) {
+            const original = interruptedRevisionBase(db, identity, archived.ledgerHeadDigest)
+            if (original) pending.push({ identity, head: archived.ledgerHeadDigest, original })
+          }
         } catch (error) {
           failures.push({ sdkSessionId: source.identity.sdkSessionId, error: safeError(error) })
         }
       }
     })
+  }
+  // The first transaction must be durable before touching any JSONL. Recovery
+  // changes only the chat view. Model and tool reconciliation remain pending.
+  for (const { identity, head, original } of pending) {
+    try {
+      const writer = new TranscriptWriter(identity.sdkSessionId)
+      if (writer.restoreInterruptedRevision(identity.currentSessionId, head, original)) {
+        await archiveConversationLedgerFromJsonl(identity, { rootDir, reason: 'checkpoint_restore' })
+      }
+    } catch (error) {
+      failures.push({ sdkSessionId: identity.sdkSessionId, error: safeError(error) })
+    }
   }
   return {
     discovered: latest.size,

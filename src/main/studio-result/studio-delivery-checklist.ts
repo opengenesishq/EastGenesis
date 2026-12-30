@@ -96,9 +96,12 @@ export function buildStudioDeliveryChecklist(
     for (const [name, count] of [...executors].slice(0, MAX_ROWS)) lines.push(`- ${name}: ${count} 次记录 / recorded calls`)
     appendRemaining(lines, executors.size)
     const tools = audit.items.filter(item => item.category === 'tool')
-    const allowed = tools.filter(item => item.permissionDecision === 'allow').length
-    const denied = tools.filter(item => item.permissionDecision === 'deny').length
-    lines.push('', `工具权限 / Tool permissions: ${allowed} 允许 / allowed · ${denied} 拒绝 / denied · ${tools.length - allowed - denied} 未记录决定 / decision unavailable`, '')
+    const allowed = tools.filter(item => item.permissionOutcome ? item.permissionOutcome.finalDecision === 'allowed' : item.permissionDecision === 'allow').length
+    const denied = tools.filter(item => item.permissionOutcome ? item.permissionOutcome.finalDecision === 'denied' : item.permissionDecision === 'deny').length
+    const unavailable = tools.filter(item => item.permissionOutcome?.finalDecision === 'not-authorized').length
+    const auditFailures = tools.filter(item => item.permissionOutcome?.auditWriteFailed).length
+    lines.push('', `工具权限 / Tool permissions　${allowed} 允许 / allowed · ${denied} 拒绝 / denied · ${unavailable} 未获授权 / not authorized · ${tools.length - allowed - denied - unavailable} 未记录决定 / decision unavailable`, '')
+    if (auditFailures) lines.push(`**${auditFailures} 项工具审计写入失败，请核对操作记录。 / Tool audit write failures require review.**`, '')
     if (audit.missingReferences) lines.push(`缺失引用 / Missing references: **${audit.missingReferences}**`, '')
     lines.push('完整审计记录见 [execution-audit.json](execution-audit.json)。 / See the full execution audit.', '')
   }

@@ -1,63 +1,59 @@
 import {
+  Activity,
+  Bell,
   Bookmark,
   Building2,
   Clock3,
+  Coins,
+  ExternalLink,
   Film,
   FileSearch,
+  FileText,
   Files,
   FolderKanban,
   GitBranch,
   Globe2,
+  History,
   LayoutGrid,
   Lightbulb,
   ListTree,
+  Mic,
   Network,
-  PanelRight,
+  Plus,
   Puzzle,
   RotateCcw,
+  Search,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
   SquarePen,
   SquareTerminal,
+  UserRound,
   ZoomIn,
   ZoomOut,
   type LucideIcon
 } from 'lucide-react'
 
-export type HeaderIconName =
-  | 'compose'
-  | 'project'
-  | 'video'
-  | 'office'
-  | 'recovery'
-  | 'settings'
-  | 'summary'
-  | 'panel'
-  | 'tools'
-  | 'review'
-  | 'worktree'
-  | 'subagents'
-  | 'files'
-  | 'plugins'
-  | 'routines'
-  | 'suggestions'
-  | 'memory'
-  | 'browser'
-  | 'terminal'
-  | 'zoomOut'
-  | 'zoomReset'
-  | 'zoomIn'
-  | 'density'
-
-const ICONS: Record<HeaderIconName, LucideIcon> = {
+const ICONS = {
   compose: SquarePen,
+  activity: Bell,
+  taskWindow: ExternalLink,
+  history: History,
+  search: Search,
+  profile: UserRound,
+  usage: Coins,
+  status: Activity,
+  modelSettings: SlidersHorizontal,
+  attach: Plus,
+  permissions: ShieldCheck,
+  context: FileText,
+  dictate: Mic,
   project: FolderKanban,
   video: Film,
   office: Building2,
   recovery: RotateCcw,
   settings: Settings,
   summary: ListTree,
-  panel: PanelRight,
   tools: LayoutGrid,
   review: FileSearch,
   worktree: GitBranch,
@@ -73,7 +69,9 @@ const ICONS: Record<HeaderIconName, LucideIcon> = {
   zoomReset: RotateCcw,
   zoomIn: ZoomIn,
   density: SlidersHorizontal
-}
+} satisfies Record<string, LucideIcon>
+
+export type HeaderIconName = keyof typeof ICONS
 
 export function HeaderIcon({ name }: { name: HeaderIconName }): React.JSX.Element {
   const Icon = ICONS[name]

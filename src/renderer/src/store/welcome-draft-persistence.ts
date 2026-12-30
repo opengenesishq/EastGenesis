@@ -70,7 +70,8 @@ function parseDraft(value: unknown, legacy: boolean): WelcomeDraftState | null {
   return {
     text: draft.text, projectChoice: draft.projectChoice, cwd: draft.cwd, driveMode: draft.driveMode,
     routingMode: draft.routingMode, providerId: draft.providerId, model: draft.model, permissionMode: draft.permissionMode,
-    taskStrategy: draft.taskStrategy, forkFromSdkSessionId: draft.forkFromSdkSessionId,
+    taskStrategy: draft.taskStrategy, ...(draft.localPlanOnly === true ? { localPlanOnly: true } : {}),
+    forkFromSdkSessionId: draft.forkFromSdkSessionId,
     forkCheckpointId: draft.forkCheckpointId, forkSourceTitle: draft.forkSourceTitle,
     draftVersion: Number.isSafeInteger(draft.draftVersion) ? draft.draftVersion : 0,
     computeSelectionSource: legacy
@@ -91,6 +92,7 @@ function validDraftFields(draft: Record<string, unknown>, legacy: boolean): bool
     validNullableString(draft.model, MAX_ID_LENGTH),
     validNullableSet(draft.permissionMode, PERMISSION_MODES),
     validOptionalSet(draft.taskStrategy, TASK_STRATEGIES),
+    draft.localPlanOnly === undefined || draft.localPlanOnly === true,
     validForkFields(draft)
   ].every(Boolean)
 }
@@ -140,7 +142,7 @@ function isEmptyDraft(draft: WelcomeDraftState): boolean {
   return draft.text === '' && draft.projectChoice === null && draft.cwd === null && draft.driveMode === null
     && draft.computeSelectionSource === 'default' && draft.routingMode === 'global'
     && draft.providerId === null && draft.model === null
-    && draft.permissionMode === null && draft.taskStrategy === undefined
+    && draft.permissionMode === null && draft.taskStrategy === undefined && !draft.localPlanOnly
     && draft.forkFromSdkSessionId === undefined && draft.forkCheckpointId === undefined
     && draft.forkSourceTitle === undefined
 }

@@ -16,6 +16,8 @@ export interface WelcomeDraftState {
   model: string | null
   permissionMode: PermissionModeId | null
   taskStrategy?: TaskStrategy
+  /** Keep an offline choice across navigation and a connection recovering while typing. */
+  localPlanOnly?: true
   forkFromSdkSessionId?: string
   forkCheckpointId?: string
   forkSourceTitle?: string

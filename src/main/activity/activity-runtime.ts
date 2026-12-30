@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import type { SessionEventPayload, TranscriptEntry } from '../../shared/types'
 import type { TaskActivityRecord } from '../../shared/activity-types'
+import { recentConversation } from './recent-conversation'
 import { listHistory } from '../history'
 import { sessionManager } from '../sessionManager'
 import { readEventReceipts, readTranscriptEntriesStrict } from '../transcript'
@@ -95,23 +96,5 @@ export async function readActivityRecord(owner: number, snapshotId: string, item
     entries = snapshot?.transcript ?? []
   }
   await activityService().resolveSource(owner, snapshotId, itemId, scope)
-  const messages: TaskActivityRecord['messages'] = []
-  for (const { event } of entries) {
-    if (event.kind === 'user-message') messages.push({ role: 'user', text: event.text })
-    else if (event.kind === 'assistant-message') {
-      const text = event.blocks.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n')
-      if (text) messages.push({ role: 'assistant', text })
-    } else if (event.kind === 'turn-result' && event.resultText && messages[messages.length - 1]?.text !== event.resultText) {
-      messages.push({ role: 'assistant', text: event.resultText })
-    }
-  }
-  const recent = messages.slice(-100)
-  let characters = 0, truncated = recent.length < messages.length
-  for (let index = recent.length - 1; index >= 0; index--) {
-    const remaining = 200_000 - characters
-    if (recent[index].text.length > remaining) { recent[index] = { ...recent[index], text: recent[index].text.slice(-remaining) }; truncated = true }
-    characters += recent[index].text.length
-    if (characters >= 200_000 && index > 0) { recent.splice(0, index); truncated = true; break }
-  }
-  return { sessionId: source.meta.id, title: source.meta.title, messages: recent, truncated }
+  return { sessionId: source.meta.id, title: source.meta.title, ...recentConversation(entries) }
 }

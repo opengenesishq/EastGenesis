@@ -26,7 +26,7 @@ export class PersonalTaskSubmissionError extends Error {
   }
 }
 
-const INPUT_KEYS = new Set(['text', 'businessLineId', 'providerId', 'model', 'routingScope', 'driveMode', 'taskStrategy', 'budgetUsd'])
+const INPUT_KEYS = new Set(['text', 'businessLineId', 'providerId', 'model', 'routingScope', 'driveMode', 'taskStrategy', 'budgetUsd', 'localPlanOnly'])
 const INPUT_CHOICES = {
   routingScope: ['fixed', 'provider', 'global'],
   driveMode: ['spark', 'core', 'forge', 'command', 'genesis'],
@@ -44,6 +44,11 @@ export function freezePersonalTaskInput(value: PersonalTaskDraftInput): Personal
     if (option === undefined) continue
     if (typeof option !== 'string' || !(choices as readonly string[]).includes(option)) invalidInput()
     Object.assign(input, { [key]: option })
+  }
+  if (value.localPlanOnly !== undefined) {
+    if (value.localPlanOnly !== true || input.taskStrategy !== 'plan' ||
+        input.providerId || input.model || input.routingScope) invalidInput()
+    input.localPlanOnly = true
   }
   if (value.budgetUsd !== undefined) {
     if (typeof value.budgetUsd !== 'number' || !Number.isFinite(value.budgetUsd) || value.budgetUsd < 0) invalidInput()

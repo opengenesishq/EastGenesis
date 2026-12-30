@@ -45,6 +45,8 @@ stub('src/main/task/model-attempt-api.ts', {
   getPersistedModelAttemptRetryAuthorization: async () => undefined
 })
 const { nativeRequestBudgetInput, nativeBudgetScope, nativeBudgetSnapshot } = source('src/main/model/native-request-budget.ts')
+const { applyProviderRequestOverrides } = source('src/main/provider/providerRequestOverrides.ts')
+const { measureNativeRequest } = source('src/main/model/native-request-cost.ts')
 const { reserveRequestBudget, settleRequestBudget, readBudgetDocument } = source('src/main/budget/request-budget-store.ts')
 const { beginPersistedModelAttempt } = source('src/main/task/model-attempt-runtime.ts')
 const { SupervisorStateStore } = source('src/main/task/supervisor-state.ts')
@@ -153,6 +155,38 @@ try {
   writeFileSync(join(root, 'supervisor-state.json'), JSON.stringify(supervisorDocument))
   close(snapshot(b).aggregateRemainingUsd[0], .45)
   pass('legacy unlinked Run spend is retained separately from later sessions of the same WorkItem')
+
+  state.goals[1].budget = { amount: 10, currency: 'USD' }
+  save()
+  const bundle = { ...meta('candidates', 'other-goal'), budgetUsd: 100 }
+  const { pricing } = provider.advancedConfig.modelProfiles[0]
+  pricing.outputPerMillion = 1000
+  function quoted(overrides) {
+    const url = 'https://fixture.invalid/v1/chat/completions'
+    const { body } = applyProviderRequestOverrides({ baseUrl: url, advancedConfig: { request: { body: overrides } } },
+      url, { model: 'model', messages: [{ role: 'user', content: 'fixture' }], max_tokens: 6000 })
+    assert.equal(measureNativeRequest(body, true).output, 6000, 'one context window per candidate')
+    return nativeRequestBudgetInput({ meta: bundle, providerId: provider.id, model: 'model', rootDir: root,
+      body: JSON.stringify(body) })
+  }
+  const startedBeforeCandidates = starts
+  close(quoted({}).estimatedUsd, 6)
+  close(quoted({ n: 1 }).estimatedUsd, 6)
+  for (const [i, variant] of [{ n: 2 }, { best_of: 2 }, { generationConfig: { candidateCount: 2 } },
+    { generation_config: { candidate_count: 2 } }, { max_completion_tokens: 1, n: 2 }].entries()) {
+    const hold = quoted(variant)
+    close(hold.estimatedUsd, 12)
+    await assert.rejects(attempt('multiple-' + i, hold), error => error.code === 'ROUTING_BUDGET_UNAFFORDABLE')
+  }
+  for (const [i, variant] of [{ n: '2' }, { n: 0 }, { n: -2 }, { n: 1.5 }, { n: null },
+    { n: 2, best_of: 3 }, { n: 1e20 }, { generationConfig: { candidateCount: null } }].entries()) {
+    const hold = quoted(variant)
+    assert.equal(hold.estimatedUsd, undefined)
+    await assert.rejects(attempt('unknown-' + i, hold), error => error.code === 'ROUTING_BUDGET_UNAFFORDABLE')
+  }
+  assert.equal(starts, startedBeforeCandidates)
+  close(snapshot(bundle).aggregateRemainingUsd[0], 10)
+  pass('multiple candidates cost $12 against a $10 shared Goal, invalid counts remain unpriced, zero attempts started')
 
   console.log(`Canonical request budget checks: ${checks.length}/${checks.length} passed; no Provider calls.`)
 } finally { rmSync(root, { recursive: true, force: true }) }

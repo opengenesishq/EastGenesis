@@ -1,0 +1,27 @@
+/* One hit target and visual state for the title bar, drawer and dock controls. */
+button.eg-btn--icon.icon-btn.panel-toggle {
+  flex: none;
+  width: var(--panel-toggle-size, var(--eg-h-md));
+  height: var(--panel-toggle-size, var(--eg-h-md));
+  padding: 0;
+  border: 0;
+  border-radius: var(--eg-r-md);
+  color: var(--eg-text-dim);
+  background: transparent;
+}
+@media (pointer: coarse) {
+  .panel-toggle { --panel-toggle-size: var(--eg-touch-target); }
+}
+button.eg-btn--icon.icon-btn.panel-toggle:hover:not(:disabled) {
+  color: var(--eg-text);
+  background: color-mix(in srgb, var(--eg-text) 8%, transparent);
+}
+button.eg-btn--icon.icon-btn.panel-toggle:active:not(:disabled) {
+  background: color-mix(in srgb, var(--eg-text) 14%, transparent);
+  transform: none;
+}
+button.eg-btn--icon.icon-btn.panel-toggle:focus-visible {
+  outline: 2px solid var(--eg-focus-ring-color);
+  outline-offset: -2px;
+  box-shadow: none;
+}

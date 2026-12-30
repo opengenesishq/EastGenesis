@@ -1,13 +1,12 @@
+import { EGActionIcon, EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Clock3,
   Download,
   LockKeyhole,
   Plus,
-  RefreshCw,
   Save,
   ShieldAlert,
-  Trash2,
   UnlockKeyhole
 } from 'lucide-react'
 import type {
@@ -241,7 +240,7 @@ export default function DataRetentionSettings(): React.JSX.Element {
     .slice()
     .sort((left, right) => statusRank(left) - statusRank(right) || right.createdAt - left.createdAt)
 
-  if (loading && !authority) return <div className="retention-loading"><RefreshCw size={16} className="spin" />{t('retentionLoading')}</div>
+  if (loading && !authority) return <div className="retention-loading"><EGActionIcon name="loading" />{t('retentionLoading')}</div>
 
   return <div className="data-retention-settings" data-data-retention-settings>
     <div className="retention-toolbar">
@@ -250,12 +249,12 @@ export default function DataRetentionSettings(): React.JSX.Element {
         {authority && <span>{t('retentionRevision', { revision: authority.revision })}</span>}
       </div>
       <div className="retention-toolbar-actions">
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !authority} onClick={() => void saveExport()}>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy || !authority} onClick={() => void saveExport()}>
           <Download size={15} />{t('retentionExport')}
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>
-          <RefreshCw size={15} />{t('retentionRefresh')}
-        </button>
+        </EGButton>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>
+          <EGActionIcon name={loading ? 'loading' : 'refresh'} />{t('retentionRefresh')}
+        </EGButton>
       </div>
     </div>
 
@@ -269,26 +268,28 @@ export default function DataRetentionSettings(): React.JSX.Element {
       </div>
       <div className="settings-section-head retention-subsection-head">
         <h4 className="settings-h4">{t('retentionOverrides')}</h4>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy || overrideKeys.size >= subjectOptions.length - 1} onClick={addOverride}>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy || overrideKeys.size >= subjectOptions.length - 1} onClick={addOverride}>
           <Plus size={15} />{t('retentionOverrideAdd')}
-        </button>
+        </EGButton>
       </div>
       {overrides.length === 0 && <div className="settings-hint">{t('retentionOverrideEmpty')}</div>}
       <div className="retention-override-list">
         {overrides.map((item, index) => <div className="retention-override-row" key={`${index}-${item.subjectKey}`}>
-          <select className="select" value={item.subjectKey} disabled={busy} aria-label={t('legalHoldTarget')} onChange={(event) => setOverrides((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, subjectKey: event.target.value } : candidate))}>
+          <EGSelect native className="select" value={item.subjectKey} disabled={busy} aria-label={t('legalHoldTarget')} onChange={(event) => setOverrides((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, subjectKey: event.target.value } : candidate))}>
             {subjectOptions.filter((option) => option.subject.kind !== 'application').map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
-          </select>
+          </EGSelect>
           <div className="retention-duration-input">
-            <input className="input" type="number" min={0} max={MAX_DAYS} step={1} value={item.days} disabled={busy} onChange={(event) => setOverrides((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, days: event.target.value } : candidate))} />
+            <EGInput bare className="input" type="number" min={0} max={MAX_DAYS} step={1} value={item.days} disabled={busy}
+              aria-label={`${subjectOptions.find(option => option.value === item.subjectKey)?.label ?? t('retentionOverrides')} · ${t('tabDataRetention')} (${t('retentionDays')})`}
+              onChange={(event) => setOverrides((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, days: event.target.value } : candidate))} />
             <span>{t('retentionDays')}</span>
           </div>
-          <button type="button" className="icon-btn" title={t('delete')} aria-label={t('delete')} disabled={busy} onClick={() => setOverrides((current) => current.filter((_, candidateIndex) => candidateIndex !== index))}><Trash2 size={16} /></button>
+          <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="remove" />} type="button" title={t('delete')} aria-label={t('delete')} disabled={busy} onClick={() => setOverrides((current) => current.filter((_, candidateIndex) => candidateIndex !== index))} />
         </div>)}
       </div>
       {!policyValid && <p className="retention-validation" role="alert">{hasDuplicateOverride ? t('retentionDuplicateOverride') : t('retentionInvalidDays')}</p>}
       <div className="retention-actions">
-        <button type="button" className="btn btn-primary" disabled={busy || !authority || !policyValid} onClick={() => void savePolicy()}><Save size={16} />{t('retentionSavePolicy')}</button>
+        <EGButton variant="primary" type="button" className="btn btn-primary" disabled={busy || !authority || !policyValid} onClick={() => void savePolicy()}><Save size={16} />{t('retentionSavePolicy')}</EGButton>
       </div>
     </section>
 
@@ -320,16 +321,16 @@ export default function DataRetentionSettings(): React.JSX.Element {
     <section className="settings-section legal-hold-section">
       <div className="settings-section-head"><h3 className="settings-h3">{t('legalHoldTitle')}</h3></div>
       <div className="legal-hold-scope" role="group" aria-label={t('legalHoldScope')}>
-        {(['application', 'project', 'session'] as const).map((scope) => <button type="button" key={scope} className={holdScope === scope ? 'active' : ''} aria-pressed={holdScope === scope} disabled={busy} onClick={() => setHoldScope(scope)}>{scopeLabel(scope, t)}</button>)}
+        {(['application', 'project', 'session'] as const).map((scope) => <EGButton bare type="button" key={scope} className={holdScope === scope ? 'active' : ''} aria-pressed={holdScope === scope} disabled={busy} onClick={() => setHoldScope(scope)}>{scopeLabel(scope, t)}</EGButton>)}
       </div>
       <div className="legal-hold-create-grid">
-        {holdScope === 'application' ? <div className="legal-hold-application-target"><ShieldAlert size={17} />{t('retentionApplicationSubject')}</div> : <label className="field-label">{t('legalHoldTarget')}<select className="select select-block" value={holdTargetId} disabled={busy || scopedTargets.length === 0} onChange={(event) => setHoldTargetId(event.target.value)}>{scopedTargets.length === 0 && <option value="">{t('retentionSubjectUnavailable')}</option>}{scopedTargets.map((option) => <option value={subjectId(option.subject)} key={option.value}>{option.label}</option>)}</select></label>}
-        <label className="field-label legal-hold-reason-field">{t('legalHoldReason')}<input className="input input-block" value={holdReason} maxLength={2_000} disabled={busy} placeholder={t('legalHoldReasonPlaceholder')} onChange={(event) => setHoldReason(event.target.value)} /></label>
-        <button type="button" className="btn btn-primary legal-hold-create-button" disabled={busy || !authority || !holdReason.trim() || (holdScope !== 'application' && !holdTargetId)} onClick={() => void createHold()}><LockKeyhole size={16} />{t('legalHoldCreate')}</button>
+        {holdScope === 'application' ? <div className="legal-hold-application-target"><ShieldAlert size={17} />{t('retentionApplicationSubject')}</div> : <label className="field-label">{t('legalHoldTarget')}<EGSelect native className="select select-block" value={holdTargetId} disabled={busy || scopedTargets.length === 0} onChange={(event) => setHoldTargetId(event.target.value)}>{scopedTargets.length === 0 && <option value="">{t('retentionSubjectUnavailable')}</option>}{scopedTargets.map((option) => <option value={subjectId(option.subject)} key={option.value}>{option.label}</option>)}</EGSelect></label>}
+        <label className="field-label legal-hold-reason-field">{t('legalHoldReason')}<EGInput bare className="input input-block" value={holdReason} maxLength={2_000} disabled={busy} placeholder={t('legalHoldReasonPlaceholder')} onChange={(event) => setHoldReason(event.target.value)} /></label>
+        <EGButton variant="primary" type="button" className="btn btn-primary legal-hold-create-button" disabled={busy || !authority || !holdReason.trim() || (holdScope !== 'application' && !holdTargetId)} onClick={() => void createHold()}><LockKeyhole size={16} />{t('legalHoldCreate')}</EGButton>
       </div>
       {holdScope !== 'application' && <PurgeDecisionView decision={purgeDecision} t={t} />}
 
-      <label className="settings-check retention-show-released"><input type="checkbox" checked={showReleased} onChange={(event) => setShowReleased(event.target.checked)} />{t('legalHoldShowReleased')}</label>
+      <label className="settings-check retention-show-released"><EGCheck bare checked={showReleased} onChange={(event) => setShowReleased(event.target.checked)} />{t('legalHoldShowReleased')}</label>
       <div className="legal-hold-list">
         {holds.length === 0 && <div className="settings-hint">{t('legalHoldEmpty')}</div>}
         {holds.map((hold) => <article className="legal-hold-row" key={hold.id}>
@@ -340,8 +341,8 @@ export default function DataRetentionSettings(): React.JSX.Element {
             {hold.releasedAt && <small>{t('retentionReleasedAt', { date: formatDate(hold.releasedAt) })} · {hold.releaseReason}</small>}
           </div>
           {hold.status === 'active' && <div className="legal-hold-release-controls">
-            <input className="input" maxLength={2_000} value={releaseReasons[hold.id] ?? ''} disabled={busy} placeholder={t('legalHoldReleasePlaceholder')} aria-label={t('legalHoldReleaseReason')} onChange={(event) => setReleaseReasons((current) => ({ ...current, [hold.id]: event.target.value }))} />
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !releaseReasons[hold.id]?.trim()} onClick={() => void releaseHold(hold)}><UnlockKeyhole size={15} />{t('legalHoldRelease')}</button>
+            <EGInput bare className="input" maxLength={2_000} value={releaseReasons[hold.id] ?? ''} disabled={busy} placeholder={t('legalHoldReleasePlaceholder')} aria-label={t('legalHoldReleaseReason')} onChange={(event) => setReleaseReasons((current) => ({ ...current, [hold.id]: event.target.value }))} />
+            <EGButton variant="danger" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy || !releaseReasons[hold.id]?.trim()} onClick={() => void releaseHold(hold)}><UnlockKeyhole size={15} />{t('legalHoldRelease')}</EGButton>
           </div>}
         </article>)}
       </div>
@@ -356,7 +357,7 @@ function DurationField({ label, value, disabled, onChange }: {
   onChange: (value: string) => void
 }): React.JSX.Element {
   const t = useT()
-  return <label className="field-label">{label}<div className="retention-duration-input"><input className="input input-block" type="number" min={0} max={MAX_DAYS} step={1} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} /><span>{t('retentionDays')}</span></div></label>
+  return <label className="field-label">{label}<div className="retention-duration-input"><EGInput bare className="input input-block" type="number" min={0} max={MAX_DAYS} step={1} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} /><span>{t('retentionDays')}</span></div></label>
 }
 
 function PurgeDecisionView({ decision, t }: {

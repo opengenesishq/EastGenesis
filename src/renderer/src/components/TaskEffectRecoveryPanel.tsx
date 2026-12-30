@@ -1,3 +1,5 @@
+import { DisclosureSummary } from './DisclosureSummary'
+import { EGButton, EGTextarea } from '../design-system'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EffectRecord, EffectResolution, TaskEffectRecoveryView } from '../../../shared/types'
 import { useStore } from '../store'
@@ -90,15 +92,15 @@ function BoundEffectRecoveryPanel({ sessionId, runId, taskId, onChanged }: TaskE
     <p className="task-recovery-meta">{english
       ? 'Check the original operation before continuing. Unknown results are not failures and are not automatically retried.'
       : '继续工作前先核对原操作。结果未知不会被当成失败或自动重放。'}</p>
-    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void refresh()}>{english ? 'Refresh records' : '刷新记录'}</button>
+    <EGButton variant="ghost" size="sm" type="button" disabled={busy} onClick={() => void refresh()}>{english ? 'Refresh records' : '刷新记录'}</EGButton>
     {error && <p role="alert" className="notice notice-error">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {(entries.length > 0 || notice) && view && !view.snapshots.some(snapshot => snapshot.effects.some(effect =>
       ['prepared', 'executing', 'waiting_reconciliation'].includes(effect.status))) && <p>
       {english ? 'The recorded operations are resolved. Continue explicitly from recovery controls.' : '已完成这些操作的处置。请通过“核对后继续”或恢复中心明确继续任务。'}
-      <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => openRecovery(true)}>
+      <EGButton variant="ghost" size="sm" type="button" disabled={busy} onClick={() => openRecovery(true)}>
         {english ? 'Open Recovery Center' : '打开恢复中心'}
-      </button>
+      </EGButton>
     </p>}
     {entries.map(({ snapshot, effect }) => {
       const receipt = [...effect.evidence].reverse().find(item => item.resolutionReceipt)
@@ -107,7 +109,7 @@ function BoundEffectRecoveryPanel({ sessionId, runId, taskId, onChanged }: TaskE
           <strong>{effect.toolName} · {effect.status}</strong>
           <span>{targetLabel(effect)}</span>
           <small>{effect.error}</small>
-          <details><summary>{english ? 'Original operation and version' : '原操作与版本'}</summary>
+          <details><DisclosureSummary>{english ? 'Original operation and version' : '原操作与版本'}</DisclosureSummary>
             <p>Run: {effect.runId} · Effect: {effect.id} · v{effect.revision}</p>
             <p>{english ? 'Target digest' : '目标摘要'}: <code>{effect.targetDigest}</code></p>
             {receipt?.resolutionReceipt && <p>{receipt.resolutionReceipt.resolution} · v{receipt.resolutionReceipt.expectedRevision} · {receipt.resolutionReceipt.note}</p>}
@@ -117,20 +119,20 @@ function BoundEffectRecoveryPanel({ sessionId, runId, taskId, onChanged }: TaskE
               ? (english ? 'Recheck queries the recorded target without repeating the operation.' : '重新核对只查询原目标，不重复执行操作。')
               : (english ? 'No result query is available. Check the original system and record your conclusion.' : '没有结果查询服务，请在原系统核对，并记录结论。')}</p>
             <label>{english ? 'What you checked' : '核对说明'}
-              <textarea value={notes[effect.id] ?? ''} maxLength={2000} rows={2} disabled={busy || !snapshot.canResolve}
+              <EGTextarea value={notes[effect.id] ?? ''} maxLength={2000} rows={2} disabled={busy || !snapshot.canResolve}
                 placeholder={english ? 'Result, reference, or reason for abandonment' : '核对结果、原记录位置或放弃原因'}
                 onChange={event => setNotes(value => ({ ...value, [effect.id]: event.target.value }))} />
             </label>
             {!snapshot.canResolve && <p>{english ? 'Pause the active task before resolving this operation.' : '请先暂停正在执行的任务，再处置此操作。'}</p>}
             <div className="task-recovery-effect-actions">
-              {effect.reconcilability === 'queryable' && <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !snapshot.canResolve}
-                onClick={() => void act(snapshot, effect, 'recheck')}>{english ? 'Recheck original result' : '重新核对原结果'}</button>}
-              {(['confirmed_applied', 'confirmed_not_applied', 'abandoned_by_user'] as const).map(action => <button type="button" className="btn btn-ghost btn-sm" key={action}
+              {effect.reconcilability === 'queryable' && <EGButton variant="ghost" size="sm" type="button" disabled={busy || !snapshot.canResolve}
+                onClick={() => void act(snapshot, effect, 'recheck')}>{english ? 'Recheck original result' : '重新核对原结果'}</EGButton>}
+              {(['confirmed_applied', 'confirmed_not_applied', 'abandoned_by_user'] as const).map(action => <EGButton variant="ghost" size="sm" type="button" key={action}
                 disabled={busy || !snapshot.canResolve || !notes[effect.id]?.trim()} onClick={() => void act(snapshot, effect, action)}>
                 {action === 'confirmed_applied' ? (english ? 'Confirm applied' : '确认已执行')
                   : action === 'confirmed_not_applied' ? (english ? 'Not applied; allow retry' : '确认未执行并允许重试')
                     : (english ? 'Abandon; keep retry blocked' : '放弃本次操作，禁止重放')}
-              </button>)}
+              </EGButton>)}
             </div>
           </>}
         </div>

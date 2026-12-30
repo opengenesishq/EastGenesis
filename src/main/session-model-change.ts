@@ -4,11 +4,33 @@ import { digest } from './task/workflow-ledger-canonical'
 import { assertSessionModelHandoff } from './agent/session-model-handoff'
 import { normalizeSessionRoutingControl } from '../shared/session-routing-control'
 import { sessionRoutingControl } from '../shared/session-routing-control-types'
+import { getProviderConnectionIdentity } from './providers'
 import { frozenRoutingPolicyForRun } from './task/frozen-routing-policy'
 
 export function sealSessionModelChange(input: Omit<SessionModelChange, 'digest'> & { digest?: string }): SessionModelChange {
   const { digest: _previous, ...body } = structuredClone(input)
   return { ...body, digest: digest(body) }
+}
+
+/** A local plan keeps its recipient boundary when a second lock replaces the first. */
+function validLocalPlanLock(meta: SessionMeta, record: SessionModelChange): boolean {
+  const { from, to } = record
+  if (from?.providerId === '') {
+    if (from.model !== 'auto' || from.routingScope !== 'global' || from.routingControl?.kind !== 'auto' ||
+        from.routingControl.scope?.kind !== 'global' || record.sourceRunId !== undefined ||
+        record.sourcePolicyDigest !== undefined) return false
+  } else if (!from?.providerId || from.routingControl?.kind !== 'locked') return false
+  if (to?.routingControl?.kind !== 'locked' || to.routingScope !== 'fixed' || to.model === 'auto' ||
+      !/^[a-f0-9]{64}$/.test(record.firstConnectionDigest ?? '') ||
+      !meta.workspaceId || !meta.goalId || !meta.workItemId || !meta.sdkSessionId ||
+      record.handoff?.transcript?.sdkSessionId !== meta.sdkSessionId ||
+      meta.engine !== 'openai' || meta.parentSessionId || meta.sideChat || meta.conversationForkSourceSdkSessionId) return false
+  if (record.state === 'prepared' && meta.providerId === from.providerId && meta.model === from.model &&
+      meta.routingScope === from.routingScope && digest(sessionRoutingControl(meta)) === digest(from.routingControl)) {
+    return from.providerId !== '' || (meta.taskStrategy === 'plan' && meta.permissionMode === 'default')
+  }
+  return meta.providerId === to.providerId && meta.model === to.model && meta.routingScope === 'fixed' &&
+    digest(sessionRoutingControl(meta)) === digest(to.routingControl)
 }
 
 export function assertSessionModelChange(meta: SessionMeta): SessionModelChange | undefined {
@@ -18,7 +40,8 @@ export function assertSessionModelChange(meta: SessionMeta): SessionModelChange 
   if (record.schemaVersion !== 1 || !record.id || !['prepared', 'committed'].includes(record.state) ||
       record.sessionId !== meta.id || record.projectId !== (meta.workspaceId ?? meta.projectId) ||
       record.goalId !== meta.goalId || record.workItemId !== meta.workItemId ||
-      !record.from?.providerId || !record.to?.providerId || !record.to.model ||
+      ((!record.from?.providerId || record.firstConnectionDigest !== undefined) && !validLocalPlanLock(meta, record)) ||
+      !record.to?.providerId || !record.to.model ||
       !['fixed', 'provider', 'global'].includes(record.to.routingScope) ||
       !Number.isFinite(record.createdAt) || saved !== digest(body)) {
     throw new Error('模型切换记录与当前任务不一致，请恢复原任务记录。')
@@ -42,8 +65,12 @@ export function assertSessionModelChange(meta: SessionMeta): SessionModelChange 
 }
 
 export function assertSessionModelChangeReady(meta: SessionMeta): void {
-  if (assertSessionModelChange(meta)?.state === 'prepared') {
+  const record = assertSessionModelChange(meta)
+  if (record?.state === 'prepared') {
     throw new Error('模型切换尚未确认保存，请重新选择同一模型完成切换后继续。')
+  }
+  if (record?.firstConnectionDigest && record.firstConnectionDigest !== digest(getProviderConnectionIdentity(meta.providerId))) {
+    throw new Error('模型连接已变化，请重新核对接收方。')
   }
 }
 

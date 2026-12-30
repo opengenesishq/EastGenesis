@@ -1,4 +1,8 @@
 import type { AppTheme, PluginRegistryItem } from '../../shared/types'
+import {
+  formatShortcut, shortcutFor, type DesktopShortcutAction,
+  type DesktopShortcutSettings, type ShortcutPlatform
+} from '../../shared/desktop-shortcuts'
 import type { TParams } from './i18n'
 import {
   buildPluginSlashCommands,
@@ -60,6 +64,8 @@ export interface PluginCommandHandlers {
 }
 
 export interface PaletteCommandContext extends ComposerCommandContext {
+  desktopShortcuts?: DesktopShortcutSettings
+  shortcutPlatform?: ShortcutPlatform
   setShowNewSession(value: boolean): void
   setShowSettings(value: boolean): void
   focusSidebarSearch(): void
@@ -175,6 +181,10 @@ export function buildPluginCommands(
 }
 
 export function buildPaletteCommands(ctx: PaletteCommandContext): CommandDescriptor[] {
+  const hint = (action: DesktopShortcutAction): string => {
+    const binding = shortcutFor(action, ctx.desktopShortcuts)
+    return binding ? formatShortcut(binding, ctx.shortcutPlatform ?? 'other') : ''
+  }
   const slashCommands = buildComposerSlashCommands(ctx).map((cmd) => ({
     ...cmd,
     id: `slash:${cmd.id}`,
@@ -183,7 +193,7 @@ export function buildPaletteCommands(ctx: PaletteCommandContext): CommandDescrip
   const primaryCommand: CommandDescriptor = {
     id: 'app:new-session',
     title: ctx.t('commandNewSession'),
-    hint: 'Cmd+N',
+    hint: hint('newTask'),
     searchText: 'new session 新建 会话',
     run: () => ctx.setShowNewSession(true)
   }
@@ -192,14 +202,14 @@ export function buildPaletteCommands(ctx: PaletteCommandContext): CommandDescrip
     {
       id: 'app:settings',
       title: ctx.t('commandSettings'),
-      hint: 'Cmd+,',
+      hint: hint('settings'),
       searchText: 'settings preferences 设置 偏好',
       run: () => ctx.setShowSettings(true)
     },
     {
       id: 'app:search',
       title: ctx.t('commandSearchSessions'),
-      hint: 'Cmd+F',
+      hint: hint('searchTasks'),
       searchText: 'find search sessions 搜索 会话',
       run: () => ctx.focusSidebarSearch()
     },

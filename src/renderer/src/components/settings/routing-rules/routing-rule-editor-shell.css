@@ -12,7 +12,7 @@
 .rr-rule-list button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .rr-rule-list span { font-size: 13px; color: var(--text-dim); }
 .rr-template-picker { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; background: var(--bg-raised); }
-.rr-template-picker select { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; color: var(--text); background: var(--bg-input); }
+.rr-template-picker select { width: 100%; }
 .rr-template-picker small { color: var(--text-dim); font-size: 12px; }
 .rr-editor-detail { min-width: 0; border: 0; padding: 0; margin: 0; }
 .rr-editor-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

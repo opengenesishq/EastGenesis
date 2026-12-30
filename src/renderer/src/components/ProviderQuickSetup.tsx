@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { DisclosureSummary } from './DisclosureSummary'
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react'
 import type {
   LocalComputeActivationOptions,
   LocalComputeActivationResult,
@@ -13,12 +14,16 @@ import type {
   ProviderAuthorizationService,
   ProviderQuickDeviceAuthorizationView
 } from '../../../shared/provider-authorization-types'
+import { ArrowLeft } from 'lucide-react'
 import { useT } from '../i18n'
+import { providerPresetText } from '../i18n/providerPresetText'
+import { EGButton, EGCheck, EGInput, EGSelect, EGTextarea } from '../design-system'
 import { PROVIDER_PRESETS, useStore, type ProviderPreset } from '../store'
 import ProviderConnectionDiagnostic from './ProviderConnectionDiagnostic'
 import ProviderPresetCatalog from './ProviderPresetCatalog'
 import ProviderGenerationProbe from './ProviderGenerationProbe'
 import ProviderSetupReceipt, { useProviderSetupCompletion } from './ProviderSetupReceipt'
+import { useProviderExit, type ProviderExitGuard } from './use-provider-exit'
 
 const QUICK_API_PRESETS = PROVIDER_PRESETS
 type QuickProtocol = 'chat' | 'responses' | 'anthropic' | 'gemini'
@@ -28,7 +33,8 @@ function presetProtocol(preset: ProviderPreset): QuickProtocol {
 }
 
 interface ProviderQuickSetupProps {
-  onAdvanced: (draft?: ProviderInput) => void
+  exitGuard?: Ref<ProviderExitGuard>
+  onAdvanced: (draft?: ProviderInput, namePreset?: ProviderPreset) => void
   onCancel: () => void
   onSaved: (provider: ProviderView) => void
   onEditSaved: (provider: ProviderView) => void
@@ -47,9 +53,11 @@ function providerQuickLocalErrorKey(reason: LocalComputeUnavailableReason | null
 
 function ProviderQuickErrorNotice({
   error,
+  id,
   localReason
 }: {
   error: string
+  id: string
   localReason: LocalComputeUnavailableReason | null
 }): React.JSX.Element | null {
   const t = useT()
@@ -60,7 +68,7 @@ function ProviderQuickErrorNotice({
       ? { href: 'https://ollama.com/library', label: t('assistantBrowseOllamaModels') }
       : null
   return (
-    <div className="notice notice-error" role="alert" data-local-compute-reason={localReason ?? undefined}>
+    <div className="notice notice-error" id={id} role="alert" data-local-compute-reason={localReason ?? undefined}>
       <span>{error}</span>
       {help && (
         <a className="btn btn-ghost btn-sm" href={help.href} target="_blank" rel="noreferrer">
@@ -106,7 +114,7 @@ function ProviderQuickAccountOptions({ oauthFlow, oauthBusy, busy, localBusy, on
     {!oauthFlow && <div className="provider-quick-oauth-options">
       {services.map(([service, nameKey, hintKey, actionKey]) => <div className="provider-quick-oauth-option" key={service}>
         <div><strong>{t(nameKey)}</strong><span>{t(hintKey)}</span></div>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={oauthBusy || busy || localBusy} onClick={() => void onConnectOAuth(service)}>{oauthBusy ? t('providerQuickOAuthStarting') : t(actionKey)}</button>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={oauthBusy || busy || localBusy} onClick={() => void onConnectOAuth(service)}>{oauthBusy ? t('providerQuickOAuthStarting') : t(actionKey)}</EGButton>
       </div>)}
     </div>}
     {oauthFlow && <div className="provider-authorization-device provider-quick-device" data-provider-quick-authorization-flow>
@@ -115,9 +123,9 @@ function ProviderQuickAccountOptions({ oauthFlow, oauthBusy, busy, localBusy, on
       <span>{t('providerAuthorizationWaiting')}</span>
     </div>}
     <div className="provider-quick-divider"><span>{t('providerQuickOtherWays')}</span></div>
-    <button type="button" className="btn btn-ghost provider-quick-local" disabled={localBusy || busy || oauthBusy || Boolean(oauthFlow)} onClick={() => void onConnectLocal()}>
+    <EGButton variant="ghost" type="button" className="btn btn-ghost provider-quick-local" disabled={localBusy || busy || oauthBusy || Boolean(oauthFlow)} onClick={() => void onConnectLocal()}>
       {localBusy ? t('assistantComputeCheckingLocal') : t('providerQuickUseLocal')}
-    </button>
+    </EGButton>
   </>
 }
 
@@ -125,23 +133,24 @@ function modelNames(text: string): string[] {
   return [...new Set(text.split(/\r?\n/).map(value => value.trim()).filter(Boolean))]
 }
 
-function ModelChoices({ preset, value, onChange }: { preset: ProviderPreset; value: string; onChange(value: string): void }): React.JSX.Element {
+function ModelChoices({ preset, value, onChange, errorId }: { preset: ProviderPreset; value: string; onChange(value: string): void; errorId?: string }): React.JSX.Element {
   const t = useT()
   const selected = modelNames(value)
-  const manualField = <textarea className="input input-block textarea" data-provider-quick-field="models" rows={3} value={value}
+  const manualField = <EGTextarea code className="input input-block textarea" data-provider-quick-field="models" rows={3} value={value}
+    required={preset.requiresModelId} error={!!errorId} aria-describedby={errorId}
     aria-label={t('providerSimpleModels')} placeholder={t('providerSimpleModelPlaceholder')} onChange={event => onChange(event.target.value)} />
   return <>
     {preset.models.length > 0 && <div className="provider-simple-model-options">
-      {preset.models.map(model => <label key={model}><input type="checkbox" checked={selected.includes(model)}
+      {preset.models.map(model => <label key={model}><EGCheck bare checked={selected.includes(model)}
         onChange={event => onChange((event.target.checked ? [...selected, model] : selected.filter(item => item !== model)).join('\n'))} />{model}</label>)}
     </div>}
     {preset.models.length ? <details className="provider-simple-manual-models">
-      <summary>{t('providerSimpleOtherModels')}</summary>{manualField}
+      <DisclosureSummary>{t('providerSimpleOtherModels')}</DisclosureSummary>{manualField}
     </details> : manualField}
   </>
 }
 
-export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEditSaved }: ProviderQuickSetupProps): React.JSX.Element {
+export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEditSaved, exitGuard }: ProviderQuickSetupProps): React.JSX.Element {
   const t = useT()
   const setupRef = useRef<HTMLElement>(null)
   const connecting = useRef(false)
@@ -150,14 +159,18 @@ export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEd
   const { saved, complete } = useProviderSetupCompletion()
   const [presetKey, setPresetKey] = useState('')
   const preset = useMemo(() => QUICK_API_PRESETS.find(item => item.key === presetKey), [presetKey])
+  const language = useStore(state => state.settings.language)
+  const presetLabel = preset ? providerPresetText(preset, language).label : ''
   const [choosing, setChoosing] = useState(true)
   const [token, setToken] = useState('')
-  const [name, setName] = useState('')
+  const [name, setName] = useState<string>()
   const [baseUrl, setBaseUrl] = useState('')
   const [modelsText, setModelsText] = useState('')
   const [protocol, setProtocol] = useState<QuickProtocol>('chat')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const errorId = useId()
+  const fieldId = useId()
   const [diagnostic, setDiagnostic] = useState<ProviderModelFetchError | null>(null)
   const [generationProbe, setGenerationProbe] = useState<ProviderGenerationProbeResult | null>(null)
   const [probingGeneration, setProbingGeneration] = useState(false)
@@ -168,6 +181,22 @@ export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEd
   const [nextPollAt, setNextPollAt] = useState(0)
   const [showConnectionDetails, setShowConnectionDetails] = useState(false)
   const pending = busy || localBusy || oauthBusy || Boolean(oauthFlow) || probingGeneration
+  const dirty = !!preset && (name !== undefined || !!token || baseUrl !== preset.baseUrl ||
+    modelsText !== preset.models.join('\n') || protocol !== presetProtocol(preset))
+  const canLeave = useProviderExit(saved ? undefined : exitGuard, dirty, busy || localBusy || oauthBusy)
+  const missingAddress = error === t('providerQuickBaseUrlRequired') && !baseUrl.trim()
+  const missingKey = error === t('providerQuickKeyRequired') && !token.trim()
+  const missingModels = (error === t('providerSimpleModelRequired') || error === t('providerGenerationProbeModelRequired')) && !modelsText.trim()
+
+  useEffect(() => {
+    const field = missingAddress ? 'base-url' : missingKey ? 'api-key' : missingModels ? 'models' : ''
+    if (!field || choosing) return
+    const target = setupRef.current?.querySelector<HTMLElement>(`[data-provider-quick-field="${field}"]`)
+    for (let node = target?.parentElement; node; node = node.parentElement) {
+      if (node instanceof HTMLDetailsElement) node.open = true
+    }
+    target?.focus()
+  }, [missingAddress, missingKey, missingModels, choosing])
   const authMode = preset?.auth === 'none' ? 'none' : 'api-key'
   const engine = protocol === 'anthropic' || protocol === 'gemini' ? protocol : 'openai'
   const credentialHeaderNames = preset?.key === 'custom' ? [engine === 'anthropic'
@@ -218,7 +247,7 @@ export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEd
     } finally { setLocalBusy(false) }
   }
   const input = (models = modelNames(modelsText)): ProviderInput | undefined => preset ? {
-    name: name.trim() || preset.label, baseUrl: baseUrl.trim(), models,
+    name: name?.trim() || presetLabel, baseUrl: baseUrl.trim(), models,
     engine, openaiProtocol: protocol === 'responses' ? 'responses' : 'chat', authMode,
     credentialHeaderNames, ...(authMode === 'api-key' ? { token: token.trim(), tokenLabel: t('providerQuickKeyLabel') } : {})
   } : undefined
@@ -271,12 +300,19 @@ export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEd
   }
   const selectPreset = (next: ProviderPreset): void => {
     if (pending) return
-    if (next.key !== presetKey) setToken('')
-    setPresetKey(next.key); setName(next.label); setBaseUrl(next.baseUrl); setModelsText(next.models.join('\n'))
-    setProtocol(presetProtocol(next))
-    setChoosing(false); setDiagnostic(null); setGenerationProbe(null); setError(''); setLocalReason(null); setShowConnectionDetails(false)
-    requestAnimationFrame(() => setupRef.current?.querySelector<HTMLInputElement>(next.requiresBaseUrl
-      ? '[data-provider-quick-field="base-url"]' : '[data-provider-quick-field="api-key"]')?.focus())
+    if (next.key !== presetKey) {
+      setToken(''); setPresetKey(next.key); setName(undefined)
+      setBaseUrl(next.baseUrl); setModelsText(next.models.join('\n')); setProtocol(presetProtocol(next))
+      setDiagnostic(null); setGenerationProbe(null); setError(''); setLocalReason(null); setShowConnectionDetails(false)
+    }
+    setChoosing(false)
+    const previousFocus = document.activeElement
+    requestAnimationFrame(() => {
+      const active = document.activeElement
+      if (active && active !== document.body && active !== previousFocus) return
+      setupRef.current?.querySelector<HTMLInputElement>(next.requiresBaseUrl
+        ? '[data-provider-quick-field="base-url"]' : '[data-provider-quick-field="api-key"]')?.focus()
+    })
   }
   const handleDiagnosticAction = (action: ProviderModelSuggestedAction): void => {
     setShowConnectionDetails(true)
@@ -292,10 +328,10 @@ export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEd
     else void connect()
   }
 
-  if (saved) return <ProviderSetupReceipt {...saved} onDone={onSaved} onEdit={onEditSaved} />
+  if (saved) return <ProviderSetupReceipt {...saved} exitGuard={exitGuard} onDone={onSaved} onEdit={onEditSaved} />
   return <section ref={setupRef} className="provider-editor" aria-label={t('providerQuickTitle')} data-provider-quick-setup>
     <header className="provider-editor-header">
-      <button type="button" className="provider-editor-back" disabled={pending} aria-label={t('backToProviders')} onClick={onCancel}>←</button>
+      <EGButton variant="text" type="button" icon={<ArrowLeft size={16} />} className="provider-editor-back" disabled={busy || localBusy || oauthBusy} aria-label={t('backToProviders')} onClick={() => { if (canLeave()) onCancel() }} />
       <h2 className="provider-editor-title">{t('providerQuickTitle')}</h2>
     </header>
     <div className="provider-quick-setup">
@@ -303,17 +339,18 @@ export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEd
       {choosing && <ProviderPresetCatalog compact presets={QUICK_API_PRESETS} selectedKey={presetKey} disabled={pending} onSelect={selectPreset} />}
       {preset && !choosing && <>
         <div className="provider-simple-selection" data-provider-selected={preset.key}>
-          <div><strong>{preset.label}</strong><code>{baseUrl || t('providerSimpleAddressHint')}</code>
+          <div><strong>{presetLabel}</strong><code>{baseUrl || t('providerSimpleAddressHint')}</code>
             {preset.docsUrl && <a className="provider-simple-docs" href={preset.docsUrl} target="_blank" rel="noreferrer">{t('providerSimpleDocs')}</a>}</div>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => setChoosing(true)}>{t('providerSimpleChange')}</button>
+          <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => setChoosing(true)}>{t('providerSimpleChange')}</EGButton>
         </div>
         <fieldset className="provider-simple-fields" disabled={pending}>
           {preset.requiresBaseUrl && <label className="field-label">{t('providerSimpleAddress')}
-            <input className="input input-block" data-provider-quick-field="base-url" value={baseUrl}
+            <EGInput bare className="input input-block" data-provider-quick-field="base-url" value={baseUrl}
+              required error={missingAddress} aria-describedby={missingAddress ? errorId : undefined}
               placeholder={preset.baseUrlPlaceholder || 'https://your-service.example.com/v1'}
               onChange={event => { setBaseUrl(event.target.value); setDiagnostic(null); setGenerationProbe(null) }} /></label>}
           {preset.key === 'custom' && <label className="field-label">{t('providerSimpleProtocol')}
-            <select className="select select-block" data-provider-quick-field="protocol" value={protocol}
+            <EGSelect native className="select select-block" data-provider-quick-field="protocol" value={protocol}
               onChange={event => {
                 setProtocol(event.target.value as QuickProtocol); setModelsText(''); setDiagnostic(null); setGenerationProbe(null)
               }}>
@@ -321,13 +358,14 @@ export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEd
               <option value="responses">OpenAI Responses</option>
               <option value="anthropic">Anthropic Messages</option>
               <option value="gemini">Google Gemini</option>
-            </select>
+            </EGSelect>
             <span className="field-hint">{t('providerSimpleProtocolHint')}</span>
           </label>}
           {authMode === 'none' ? <p className="field-hint">{t('providerSimpleLocal')}</p> : <>
-            <div className="provider-simple-key-heading"><label className="field-label" htmlFor="provider-quick-key">{t('apiKeyLabel')}</label>
+            <div className="provider-simple-key-heading"><label className="field-label" htmlFor={fieldId}>{t('apiKeyLabel')}</label>
               {preset.apiKeyUrl && <a href={preset.apiKeyUrl} target="_blank" rel="noreferrer">{t('providerSimpleGetKey')}</a>}</div>
-            <input id="provider-quick-key" className="input input-block" data-provider-quick-field="api-key" type="password" autoComplete="off"
+            <EGInput bare id={fieldId} className="input input-block" data-provider-quick-field="api-key" type="password" autoComplete="off"
+              required error={missingKey} aria-describedby={missingKey ? errorId : undefined}
               value={token} placeholder={t('providerQuickKeyPlaceholder')}
               onChange={event => { setToken(event.target.value); setDiagnostic(null); setGenerationProbe(null); setError('') }}
               onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) void connect() }} />
@@ -335,41 +373,42 @@ export default function ProviderQuickSetup({ onAdvanced, onCancel, onSaved, onEd
           {preset.requiresModelId ? <>
             <label className="field-label">{t('providerSimpleModels')}</label>
             <p className="field-hint">{t('providerSimpleModelsHint')}</p>
-            <ModelChoices preset={preset} value={modelsText} onChange={value => { setModelsText(value); setGenerationProbe(null) }} />
+            <ModelChoices preset={preset} value={modelsText} errorId={missingModels ? errorId : undefined} onChange={value => { setModelsText(value); setGenerationProbe(null); setError('') }} />
           </> : <p className="field-hint">{t('providerSimpleModelsAuto')}</p>}
           <details className="provider-quick-connection-details" data-provider-quick-connection-details open={showConnectionDetails}
             onToggle={event => setShowConnectionDetails(event.currentTarget.open)}>
-            <summary>{t('providerQuickConnectionDetails')}</summary>
-            <label className="field-label">{t('nameLabel')}<input className="input input-block" data-provider-quick-field="name" value={name} onChange={event => setName(event.target.value)} /></label>
-            {!preset.requiresBaseUrl && <label className="field-label">{t('baseUrlLabel')}<input className="input input-block" data-provider-quick-field="base-url" value={baseUrl}
+            <DisclosureSummary>{t('providerQuickConnectionDetails')}</DisclosureSummary>
+            <label className="field-label">{t('nameLabel')}<EGInput bare className="input input-block" data-provider-quick-field="name" value={name ?? presetLabel} onChange={event => setName(event.target.value)} /></label>
+            {!preset.requiresBaseUrl && <label className="field-label">{t('baseUrlLabel')}<EGInput bare className="input input-block" data-provider-quick-field="base-url" value={baseUrl}
+              required error={missingAddress} aria-describedby={missingAddress ? errorId : undefined}
               onChange={event => { setBaseUrl(event.target.value); setDiagnostic(null); setGenerationProbe(null) }} /></label>}
             <div className="provider-quick-protocol"><span>{t(engine === 'anthropic' ? 'providerEngineAnthropic' : engine === 'gemini' ? 'providerEngineGemini' : 'providerEngineOpenAI')}</span>
               {engine === 'openai' && <span>{t(protocol === 'responses' ? 'openaiProtocolResponses' : 'openaiProtocolChat')}</span>}</div>
             {authMode === 'none' && <p className="field-hint">{t('providerSimpleLocalOnly')}</p>}
             {!preset.requiresModelId && <><label className="field-label">{t('providerQuickFallbackModelsLabel')}</label>
-              <ModelChoices preset={preset} value={modelsText} onChange={value => { setModelsText(value); setGenerationProbe(null) }} />
+              <ModelChoices preset={preset} value={modelsText} errorId={missingModels ? errorId : undefined} onChange={value => { setModelsText(value); setGenerationProbe(null); setError('') }} />
               {modelsText.trim() && <><p className="field-hint">{t('providerSimpleManualHint')}</p>
-                <button type="button" className="btn btn-ghost" data-provider-quick-action="manual-save" onClick={() => void connect(true)}>{t('providerSimpleManualSave')}</button></>}
+                <EGButton variant="ghost" type="button" className="btn btn-ghost" data-provider-quick-action="manual-save" onClick={() => void connect(true)}>{t('providerSimpleManualSave')}</EGButton></>}
             </>}
             <p className="field-hint">{t('providerGenerationProbeBillingNotice')}</p>
-            <button type="button" className="btn btn-ghost" disabled={!modelNames(modelsText).length} onClick={() => void probeGeneration()}>{t('providerGenerationProbeButton')}</button>
+            <EGButton variant="ghost" type="button" className="btn btn-ghost" disabled={!modelNames(modelsText).length} onClick={() => void probeGeneration()}>{t('providerGenerationProbeButton')}</EGButton>
             {generationProbe && <ProviderGenerationProbe result={generationProbe} />}
           </details>
         </fieldset>
         {diagnostic && <ProviderConnectionDiagnostic error={diagnostic} onAction={() => handleDiagnosticAction(diagnostic.suggestedAction)} />}
       </>}
-      <ProviderQuickErrorNotice error={error} localReason={localReason} />
+      <ProviderQuickErrorNotice id={errorId} error={error} localReason={localReason} />
       <details className="provider-simple-other-methods" open={oauthFlow ? true : undefined}>
-        <summary>{t('providerSimpleOtherMethods')}</summary>
+        <DisclosureSummary>{t('providerSimpleOtherMethods')}</DisclosureSummary>
         <ProviderQuickAccountOptions oauthFlow={oauthFlow} oauthBusy={oauthBusy} busy={busy || probingGeneration} localBusy={localBusy}
           onConnectOAuth={connectOAuth} onConnectLocal={connectLocal} />
       </details>
     </div>
     <div className="provider-editor-actions">
-      <button className="btn btn-ghost" data-provider-quick-action="advanced" disabled={pending} onClick={() => onAdvanced(input())}>{t('providerQuickAdvanced')}</button>
-      <button className="btn btn-primary" data-provider-quick-action="save" disabled={pending || !preset || choosing} onClick={() => void connect()}>
+      <EGButton type="button" variant="ghost" className="btn btn-ghost" data-provider-quick-action="advanced" disabled={pending} onClick={() => onAdvanced(input(), name?.trim() ? undefined : preset)}>{t('providerQuickAdvanced')}</EGButton>
+      <EGButton type="button" variant="primary" className="btn btn-primary" data-provider-quick-action="save" disabled={pending || !preset || choosing} onClick={() => void connect()}>
         {t(busy ? 'providerQuickConnecting' : 'providerQuickConnect')}
-      </button>
+      </EGButton>
     </div>
   </section>
 }

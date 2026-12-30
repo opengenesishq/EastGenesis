@@ -8,6 +8,7 @@
  * Electron CDP and never calls a real Provider.
  */
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
@@ -15,6 +16,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import net from 'node:net'
+import { seedPlanFixture, verifyPlanFixture } from './lib/plan-goal-ui.mjs'
 
 const repoRoot = path.resolve(process.env.CAOGEN_REPO_ROOT || process.cwd())
 const require = createRequire(path.join(repoRoot, 'package.json'))
@@ -31,6 +33,7 @@ const report = {
   schemaVersion: 1,
   kind: 'caogen.packaged-ui-click-report',
   gate: 'test:packaged-ui-click:required',
+  runId: process.env.CAOGEN_UI_CLICK_RUN_ID || randomUUID(),
   startedAt,
   status: 'failed',
   evidenceStrength: args.artifact ? 'packaged-renderer-click-observed' : 'built-source-renderer-click-observed',
@@ -41,13 +44,18 @@ const report = {
 }
 
 function parseArgs(argv) {
-  const parsed = { artifact: null, source: false }
+  const parsed = { artifact: null, source: false, fixture: null }
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index]
     if (value === '--artifact') parsed.artifact = argv[++index]
+    else if (value === '--fixture') {
+      const fixture = argv[++index]
+      if (!['plan-confirmation', 'mission-compile', 'run-detail-delivery'].includes(fixture)) throw new Error('unknown or missing UI fixture')
+      parsed.fixture = fixture
+    }
     else if (value === '--source') parsed.source = true
     else if (value === '--help' || value === '-h') {
-      console.log('Usage: node scripts/packaged-ui-click-required.mjs --source | --artifact PATH')
+      console.log('Usage: node scripts/packaged-ui-click-required.mjs (--source | --artifact PATH) [--fixture plan-confirmation|mission-compile|run-detail-delivery]')
       process.exit(0)
     } else throw new Error(`unknown option: ${value}`)
   }
@@ -133,29 +141,35 @@ async function main() {
   })
 
   const userData = await mkdtemp(path.join(realpathSync(tmpdir()), 'eastgenesis-packaged-ui-click-'))
-  const port = await findFreePort()
-  const electronBin = require('electron')
-  const executable = args.artifact ? executableForArtifact(args.artifact) : electronBin
-  const launchArgs = args.artifact
-    ? [`--remote-debugging-port=${port}`, '--user-data-dir', userData]
-    : [`--remote-debugging-port=${port}`, path.join(repoRoot, 'out', 'main', 'index.js')]
-  const child = spawn(executable, launchArgs, {
-    cwd: repoRoot,
-    detached: process.platform !== 'win32',
-    env: {
-      ...process.env,
-      CAOGEN_USER_DATA_DIR: userData,
-      CAOGEN_MEMORY_DIR: path.join(userData, 'memory'),
-      OPENAI_API_KEY: '',
-      ANTHROPIC_API_KEY: '',
-      ANTHROPIC_AUTH_TOKEN: '',
-      CAOGEN_RUN_REAL_PROVIDER: ''
-    },
-    stdio: 'ignore'
-  })
   let browser
   let page
+  let child
   try {
+    const seed = args.fixture ? seedPlanFixture(repoRoot, userData, args.fixture) : null
+    const port = await findFreePort()
+    const electronBin = require('electron')
+    const executable = args.artifact ? executableForArtifact(args.artifact) : electronBin
+    const launchArgs = args.artifact
+      ? [`--remote-debugging-port=${port}`, '--user-data-dir', userData]
+      : [`--remote-debugging-port=${port}`, path.join(repoRoot, 'out', 'main', 'index.js')]
+    const env = { ...process.env }
+    for (const key of Object.keys(env)) {
+      if (/^(?:ELECTRON_RUN_AS_NODE|ELECTRON_RENDERER_URL|OPENAI_|ANTHROPIC_|AZURE_OPENAI_|GEMINI_|DEEPSEEK_|CAOGEN_PROFILE|CAOGEN_TEMPORARY)/i.test(key)) delete env[key]
+    }
+    child = spawn(executable, launchArgs, {
+      cwd: repoRoot,
+      detached: process.platform !== 'win32',
+      env: {
+        ...env,
+        CAOGEN_USER_DATA_DIR: userData,
+        CAOGEN_MEMORY_DIR: path.join(userData, 'memory'),
+        OPENAI_API_KEY: '',
+        ANTHROPIC_API_KEY: '',
+        ANTHROPIC_AUTH_TOKEN: '',
+        CAOGEN_RUN_REAL_PROVIDER: ''
+      },
+      stdio: 'ignore'
+    })
     await waitForDebugPort(port)
     browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${port}`, defaultViewport: null })
     page = await waitForPage(browser)
@@ -183,12 +197,26 @@ async function main() {
     pass('retired project/video/institution entry points are hidden')
     await page.click('.first-launch-onboarding button.btn-ghost')
     await page.waitForSelector('.first-launch-onboarding', { hidden: true, timeout: 10_000 })
+    if (seed) {
+      await runCheck(`Electron ${args.fixture} fixture`, () =>
+        verifyPlanFixture({ page, browser, fixture: args.fixture, seed, report, outputPath }))
+      report.status = 'passed'
+      return
+    }
     const input = '.welcome-composer-input'
     await page.type(input, '请把今天的工作整理成三条要点')
     check(await page.$eval(input, node => node.value) === '请把今天的工作整理成三条要点', 'composer did not retain the user sentence')
     mkdirSync(outputDir, { recursive: true })
     await page.screenshot({ path: path.join(outputDir, 'packaged-ui-click.png'), fullPage: false })
     pass('one-sentence composer accepts direct input')
+    await page.click('[data-welcome-choose-plan]')
+    await page.waitForSelector('[data-welcome-local-plan]:enabled', { visible: true })
+    check(Boolean(await page.$('[data-welcome-connect]')) && !await page.$('[data-composer-action="send"]'),
+      'offline planning must offer a connection without a send action')
+    await page.click('[data-welcome-leave-plan]')
+    await page.waitForSelector('[data-composer-action="connect"]:enabled', { visible: true })
+    check(await page.$eval(input, node => node.value) === '请把今天的工作整理成三条要点', 'returning from planning lost the sentence')
+    pass('offline planning and return preserve input without enabling send')
     await page.click('.welcome-send')
     await page.waitForSelector('.settings-page', { visible: true, timeout: 15_000 })
     pass('missing model routes to model settings without another workflow')
@@ -196,12 +224,78 @@ async function main() {
     await page.waitForSelector(input, { visible: true, timeout: 10_000 })
     check(await page.$eval(input, node => node.value) === '请把今天的工作整理成三条要点', 'returning from model settings discarded the sentence')
     pass('returning from settings preserves the sentence')
+    // Routing is available after connecting. Use a credential-free loopback
+    // entry and do not send a request. Verify the empty-profile UX first.
+    await page.click('[data-composer-action="connect"]')
+    await page.waitForSelector('.settings-page', { visible: true, timeout: 15000 })
+    const prepared = await page.evaluate(async () => {
+      const api = window.agentDesk
+      if ((await api.listProviders()).length || (await api.listSessions()).length) return false
+      const provider = await api.createProvider({ name: 'Local scope fixture', engine: 'openai', authMode: 'none',
+        openaiProtocol: 'chat', baseUrl: 'http://127.0.0.1:1/v1', models: ['local-scope-test'] })
+      await api.updateSettings({ defaultProviderId: provider.id, defaultModel: 'auto' })
+      return provider.ready && !provider.hasToken
+    })
+    check(prepared, 'expected an isolated local provider and no task submissions')
+    // Returning from settings refreshes providers through the normal store.
+    await page.click('.settings-page-back')
+    await page.waitForSelector('.welcome-model-menu > summary', { visible: true, timeout: 15000 })
+    check(await page.$eval(input, node => node.value) === '请把今天的工作整理成三条要点', 'connecting discarded the draft')
+    await page.waitForSelector('[data-welcome-scope="fixed"]:enabled', { timeout: 15000 })
+    // Welcome-screen acceptance must exercise the three routing-scope buttons
+    // (厂商内自动 / 跨厂商自动 / 固定模型) instead of the retired model dropdown.
+    const scopeState = await page.evaluate(() => {
+      const group = document.querySelector('.welcome-scope-control')
+      if (!group) return null
+      const buttons = [...group.querySelectorAll('button.welcome-scope-option')].map((btn) => ({
+        scope: btn.getAttribute('data-welcome-scope'),
+        active: btn.getAttribute('aria-pressed') === 'true',
+        disabled: btn.disabled === true,
+        label: (btn.textContent || '').trim()
+      }))
+      const preview = (document.querySelector('.welcome-scope-hint[data-welcome-scope-preview]')?.textContent || '').trim()
+      return { present: true, buttons, preview }
+    })
+    check(scopeState && scopeState.present, 'routing scope selector is not mounted')
+    if (scopeState && scopeState.present) {
+      const { buttons, preview } = scopeState
+      const scopes = buttons.map((b) => b.scope)
+      check(JSON.stringify(scopes.slice().sort()) === JSON.stringify(['fixed', 'global', 'provider']),
+        `scope selector must expose provider/global/fixed, got ${scopes.join(',')}`)
+      const active = buttons.filter((b) => b.active)
+      check(active.length === 1, `exactly one scope should be active (got ${active.length})`)
+      const zhLabel = { provider: '厂商内自动', global: '跨厂商自动', fixed: '固定模型' }
+      const enLabel = { provider: 'In provider', global: 'Across providers', fixed: 'Fixed model' }
+      for (const b of buttons) {
+        check(b.label === zhLabel[b.scope] || b.label === enLabel[b.scope], `scope ${b.scope} label mismatch: ${JSON.stringify(b.label)}`)
+      }
+      const providerBtn = buttons.find((b) => b.scope === 'provider')
+      const globalBtn = buttons.find((b) => b.scope === 'global')
+      check(providerBtn.disabled === globalBtn.disabled, 'provider and global scopes must share the same availability')
+      check(active[0].scope === 'provider' && preview, 'an explicitly configured default provider must start within that provider')
+      check(buttons.every(b => !b.disabled), 'connected fixture must enable all three scopes')
+      let last = preview
+      for (const mode of ['fixed','global','provider']) {
+        const selector = '[data-welcome-scope="' + mode + '"]'
+        if (!await page.$eval('.welcome-model-menu', el => el.open)) await page.click('.welcome-model-menu > summary')
+        await page.waitForSelector(selector, { visible: true })
+        await page.click(selector)
+        await page.waitForFunction((css, prior) => {
+          const current = document.querySelector('[data-welcome-scope-preview]')?.textContent.trim()
+          return document.querySelector(css)?.getAttribute('aria-pressed') === 'true' && current && current !== prior &&
+            document.querySelectorAll('[data-welcome-scope][aria-pressed="true"]').length === 1
+        }, { timeout: 5000 }, selector, last)
+        last = await page.$eval('[data-welcome-scope-preview]', el => el.textContent.trim())
+        pass('routing scope activated and preview updated: ' + mode)
+      }
+      check(await page.evaluate(async () => !(await window.agentDesk.listSessions()).length), 'switching routes must not submit a task')
+    }
     report.status = 'passed'
     report.screenshot = 'test-results/packaged-ui-click/packaged-ui-click.png'
   } finally {
     try { if (browser) await Promise.race([browser.close(), new Promise(resolve => setTimeout(resolve, 1_000))]) } catch {}
     await stop(child)
-    await rm(userData, { recursive: true, force: true })
+    await rm(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 }
 
@@ -213,6 +307,7 @@ try { await main() } catch (error) {
 report.checks = checks
 report.finishedAt = new Date().toISOString()
 mkdirSync(outputDir, { recursive: true })
+mkdirSync(path.dirname(outputPath), { recursive: true })
 writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`)
 console.log(`packaged UI click: ${report.status}`)
 console.log(`report: ${outputPath}`)

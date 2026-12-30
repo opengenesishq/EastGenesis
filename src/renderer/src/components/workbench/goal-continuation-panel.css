@@ -4,8 +4,9 @@
 .goal-continuation-panel p { margin: 10px 0; line-height: 1.5; overflow-wrap: anywhere; }
 .goal-continuation-note { color: var(--text-dim); }
 .goal-continuation-fields { display: flex; gap: 12px; flex-wrap: wrap; }
-.goal-continuation-fields label { display: grid; gap: 6px; flex: 1 1 160px; }
-.goal-continuation-fields input { width: 100%; min-width: 0; }
+.goal-continuation-fields label { display: grid; gap: 6px; flex: 1 1 160px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.goal-continuation-fields .goal-continuation-deadline { flex-basis: 212px; }
+.goal-continuation-fields input { width: 100%; min-width: 0; box-sizing: border-box; }
 .goal-continuation-actions { display: flex; gap: 8px; }
 .goal-continuation-panel [role=alert] { color: var(--red); }
 

@@ -36,8 +36,19 @@ function makeWindow() {
   contents.send = (channel, sessionId) => { contents.sent.push({ channel, sessionId }); onActivation(sessionId) }
   return { destroyed: false, isDestroyed() { return this.destroyed }, webContents: contents }
 }
+const registry = load('src/main/desktop-window-registry.ts')
+const preferences = load('src/shared/desktop-behavior-preferences.ts')
+let focusedWindow = null
+const settings = { notificationsEnabled: true }
+const settingsSource = { getSettings: () => settings }
 const desktop = load('src/main/desktopNotify.ts', {
-  electron: { app: { focus() {} }, ipcMain, Notification: FakeNotification }
+  electron: {
+    app: { focus() {} }, ipcMain, Notification: FakeNotification,
+    BrowserWindow: { getFocusedWindow: () => focusedWindow }
+  },
+  './desktop-window-registry': registry,
+  './settings': settingsSource,
+  '../shared/desktop-behavior-preferences': preferences
 })
 let mainWindow = makeWindow(), focusCount = 0
 desktop.configureDesktopNotifications({
@@ -46,7 +57,7 @@ desktop.configureDesktopNotifications({
 })
 const { SessionNotificationCoordinator } = load('src/main/notification/session-notification-coordinator.ts', {
   '../desktopNotify': desktop,
-  '../settings': { getSettings: () => ({ notificationsEnabled: true }) }
+  '../settings': settingsSource
 })
 const coordinator = new SessionNotificationCoordinator((id) => ({ id, title: '审批中的原任务', cwd: '/fixture' }))
 const emit = (event) => coordinator.handle('original-session', event)
@@ -135,4 +146,29 @@ emit({ kind: 'turn-result', isError: false })
 assert.equal(notices.length, 5)
 assert.equal(focusCount, 4)
 checks.push('terminal event remains deduplicated and creating notifications never steals task focus')
+
+const taskWindow = makeWindow()
+registry.registerDesktopWindow(mainWindow, 'main')
+registry.registerDesktopWindow(taskWindow, 'task')
+registry.registerDesktopWindow(quickbar, 'quickbar')
+settings.notificationPreferences = { completion: 'background', sound: false }
+const notify = kind => desktop.showDesktopNotification({ title: kind, body: 'fixture', sessionId: 'original-session', kind })
+for (focusedWindow of [mainWindow, taskWindow]) notify('complete')
+assert.equal(notices.length, 5)
+focusedWindow = quickbar
+notify('complete')
+assert.equal(notices.length, 6)
+assert.equal(notices.at(-1).input.silent, true)
+focusedWindow = null
+notify('complete')
+assert.equal(notices.length, 7)
+checks.push('background-only completion respects main and task focus, other windows and mute preferences')
+
+settings.notificationPreferences = { completion: 'never', approvals: false, failures: false }
+for (const kind of ['complete', 'approval', 'failure']) notify(kind)
+settings.notificationsEnabled = false
+notify('update')
+assert.equal(notices.length, 7)
+assert.equal(focusCount, 4)
+checks.push('disabled notification kinds and the global switch suppress notices without taking focus')
 console.log(`Desktop notification navigation: ${checks.length}/${checks.length} passed\n${checks.join('\n')}\nProvider calls: 0`)

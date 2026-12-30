@@ -1,5 +1,5 @@
+import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { FileScan, RotateCcw, Trash2, X } from 'lucide-react'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import ProviderImportedModelRecovery from './ProviderImportedModelRecovery'
@@ -37,40 +37,40 @@ export default function ProviderProfileManager({ providers, onAdd, onEdit, child
     <>
       {context === 'welcome-provider-import' && <div className="provider-first-import" data-provider-first-import>
         <p>{zh ? '选择本机客户端后扫描配置，再预览并确认导入。你的任务草稿已保留。' : 'Choose a local client, scan its configuration, then review and confirm the import. Your task draft is kept.'}</p>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+        <EGButton variant="ghost" size="sm" type="button" onClick={() => {
           const state = useStore.getState()
           if (usable) state.updateWelcomeDraft({ computeSelectionSource: 'user', providerId: usable.id, model: state.welcomeDraft.routingMode === 'fixed' ? usable.models[0] : AUTO_MODEL })
           state.setShowSettings(false)
-        }}>{zh ? '返回任务草稿' : 'Back to task draft'}</button>
+        }}>{zh ? '返回任务草稿' : 'Back to task draft'}</EGButton>
       </div>}
       <div className="settings-section-head">
         <h3 className="settings-h3">{t('tabProviders')}</h3>
         <div className="provider-profile-actions">
-          <select ref={nativeClientRef} className="select" aria-label={t('providerNativeClient')} data-provider-native-client value={profile.nativeClient} disabled={Boolean(profile.busy)} onChange={(event) => profile.setNativeClient(event.target.value as ProviderNativeClient)}>
+          <EGSelect native selectRef={nativeClientRef} className="select" aria-label={t('providerNativeClient')} data-provider-native-client value={profile.nativeClient} disabled={Boolean(profile.busy)} onChange={(event) => profile.setNativeClient(event.target.value as ProviderNativeClient)}>
             <option value="codex">Codex</option><option value="claude">Claude Code</option>
             <option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option><option value="cc-switch">CC Switch</option>
-          </select>
-          <button className="btn btn-ghost btn-sm" data-provider-native-scan disabled={Boolean(profile.busy)} onClick={() => void profile.scanNative()}>
-            <FileScan size={14} aria-hidden="true" /> {t('providerNativeScan')}
-          </button>
-          <button className="btn btn-ghost btn-sm" disabled={Boolean(profile.busy)} onClick={() => void profile.chooseImport()}>
+          </EGSelect>
+          <EGButton variant="ghost" size="sm" data-provider-native-scan icon={<EGActionIcon name="scan" />} loading={profile.busy === 'native-scan'} disabled={Boolean(profile.busy)} onClick={() => void profile.scanNative()}>
+            {t('providerNativeScan')}
+          </EGButton>
+          <EGButton variant="ghost" size="sm" loading={profile.busy === 'import'} disabled={Boolean(profile.busy)} onClick={() => void profile.chooseImport()}>
             {t('providerProfileImport')}
-          </button>
-          <button
-            className="btn btn-ghost btn-sm"
+          </EGButton>
+          <EGButton variant="ghost" size="sm"
+            loading={profile.busy === 'export'}
             disabled={Boolean(profile.busy) || providers.length === 0}
             onClick={() => void profile.exportProfile()}
           >
             {t('providerProfileExport')}
-          </button>
-          <button className="btn btn-ghost btn-sm" data-provider-add disabled={Boolean(profile.busy)} onClick={onAdd}>
+          </EGButton>
+          <EGButton variant="ghost" size="sm" data-provider-add icon={<EGActionIcon name="add" />} disabled={Boolean(profile.busy)} onClick={onAdd}>
             {t('addProvider')}
-          </button>
+          </EGButton>
         </div>
       </div>
       <p className="settings-hint provider-profile-hint">{t('providerProfileSafetyHint')}</p>
-      {profile.message && <div className="notice notice-info provider-profile-notice">{profile.message}</div>}
-      {profile.error && <div className="notice notice-error provider-profile-notice">{profile.error}</div>}
+      {profile.message && <div role="status" className="notice notice-info provider-profile-notice">{profile.message}</div>}
+      {profile.error && <div role="alert" className="notice notice-error provider-profile-notice">{profile.error}</div>}
       {profile.nativePreview && <ProviderNativeCodexPreview profile={profile} />}
       {profile.preview && <ProviderProfilePreviewPanel profile={profile} />}
       {profile.backupPreview && <ProviderProfileBackupPreviewPanel profile={profile} />}
@@ -297,9 +297,9 @@ function ProviderNativeCodexPreview({ profile }: { profile: ProfileController })
       <div className="provider-native-preview-head">
         <div>
           <h4>{t('providerNativePreviewTitle', { client: nativeClientLabel(preview.client) })}</h4>
-          {profile.nativeCandidates.length > 1 && <select className="select" aria-label={t('providerNativeSelectProvider')} value={preview.previewId} onChange={(event) => profile.selectNativeCandidate(event.target.value)}>
+          {profile.nativeCandidates.length > 1 && <EGSelect native className="select" aria-label={t('providerNativeSelectProvider')} value={preview.previewId} onChange={(event) => profile.selectNativeCandidate(event.target.value)}>
             {profile.nativeCandidates.map((candidate) => <option key={candidate.previewId} value={candidate.previewId}>{candidate.providerName} · {candidate.sourceLabel}</option>)}
-          </select>}
+          </EGSelect>}
           <p>{t('providerNativeCodexSource', {
             source: preview.source === 'environment-override'
               ? t('providerNativeEnvironmentOverride')
@@ -308,9 +308,7 @@ function ProviderNativeCodexPreview({ profile }: { profile: ProfileController })
             auth: preview.client === 'codex' ? preview.authPresent ? 'auth.json' : '-' : nativeCredentialLabel(preview, t)
           })}</p>
         </div>
-        <button type="button" className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} onClick={profile.closeNativePreview}>
-          <X size={15} aria-hidden="true" />
-        </button>
+        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} type="button" title={t('cancel')} aria-label={t('cancel')} onClick={profile.closeNativePreview} />
       </div>
       <div className="provider-native-summary">
         <NativeFact label={t('providerNativeCodexTarget')} value={preview.targetProviderName || t('providerNativeCodexNewProvider')} />
@@ -344,12 +342,12 @@ function ProviderNativeCodexPreview({ profile }: { profile: ProfileController })
       <div className="provider-profile-preview-footer">
         <span>{t('providerNativeCodexSafety')}</span>
         <div className="provider-native-apply-actions">
-          <select className="select" value={profile.nativeAction} disabled={profile.busy === 'native-apply'} onChange={(event) => profile.setNativeAction(event.target.value as ProviderProfileImportAction)}>
+          <EGSelect native className="select" aria-label={t('providerProfileActionFor', { name: preview.providerName })} value={profile.nativeAction} disabled={profile.busy === 'native-apply'} onChange={(event) => profile.setNativeAction(event.target.value as ProviderProfileImportAction)}>
             {preview.allowedActions.map((action) => <option key={action} value={action}>{t(`providerProfileAction_${action}`)}</option>)}
-          </select>
-          <button className="btn btn-primary btn-sm" disabled={profile.busy === 'native-apply' || profile.nativeAction === 'skip'} onClick={() => void profile.applyNativeImport()}>
+          </EGSelect>
+          <EGButton variant="primary" size="sm" data-provider-native-apply loading={profile.busy === 'native-apply'} disabled={Boolean(profile.busy) || profile.nativeAction === 'skip'} onClick={() => void profile.applyNativeImport()}>
             {profile.busy === 'native-apply' ? t('providerProfileApplying') : t('providerNativeApply')}
-          </button>
+          </EGButton>
         </div>
       </div>
     </section>
@@ -381,9 +379,9 @@ function ProviderNativeBackups({ profile }: { profile: ProfileController }): Rea
             <strong>{backup.providerName}</strong>
             <span>{formattedTime(backup.createdAt)} · {t(`providerProfileAction_${backup.action}`)}</span>
           </div>
-          <button className="btn btn-ghost btn-sm" disabled={Boolean(profile.busy)} onClick={() => void profile.rollbackNativeImport(backup)}>
-            <RotateCcw size={14} aria-hidden="true" /> {t('providerProfileRollback')}
-          </button>
+          <EGButton variant="danger" size="sm" icon={<EGActionIcon name="rollback" />} disabled={Boolean(profile.busy)} onClick={() => void profile.rollbackNativeImport(backup)}>
+            {t('providerProfileRollback')}
+          </EGButton>
         </div>
       ))}
     </section>
@@ -401,9 +399,9 @@ function ProviderProfilePreviewPanel({ profile }: { profile: ProfileController }
           <h4>{t('providerProfilePreviewTitle')}</h4>
           <p>{preview.fileName} · {t('providerProfilePreviewCounts', profile.selectedCounts)}</p>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={profile.busy === 'apply'} onClick={profile.closePreview}>
+        <EGButton variant="ghost" size="sm" type="button" disabled={profile.busy === 'apply'} onClick={profile.closePreview}>
           {t('cancel')}
-        </button>
+        </EGButton>
       </div>
       {preview.warnings.map((warning) => (
         <div key={warning} className="provider-profile-warning">{warning}</div>
@@ -427,7 +425,7 @@ function ProviderProfilePreviewPanel({ profile }: { profile: ProfileController }
                 <span>{t('providerProfileChangedFields', { fields: item.changedFields.join(', ') })}</span>
               )}
             </div>
-            <select
+            <EGSelect native
               className="select provider-profile-action-select"
               aria-label={t('providerProfileActionFor', { name: item.name })}
               value={profile.decisions[item.id] ?? item.defaultAction}
@@ -440,19 +438,19 @@ function ProviderProfilePreviewPanel({ profile }: { profile: ProfileController }
               {item.allowedActions.map((action) => (
                 <option key={action} value={action}>{t(`providerProfileAction_${action}`)}</option>
               ))}
-            </select>
+            </EGSelect>
           </div>
         ))}
       </div>
       <div className="provider-profile-preview-footer">
         <span>{t('providerProfileBackupBeforeApply')}</span>
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={profile.busy === 'apply' || profile.selectedCounts.create + profile.selectedCounts.update === 0}
+        <EGButton variant="primary" size="sm"
+          loading={profile.busy === 'apply'}
+          disabled={Boolean(profile.busy) || profile.selectedCounts.create + profile.selectedCounts.update === 0}
           onClick={() => void profile.applyImport()}
         >
           {profile.busy === 'apply' ? t('providerProfileApplying') : t('providerProfileApply')}
-        </button>
+        </EGButton>
       </div>
     </section>
   )
@@ -520,18 +518,18 @@ function ProviderProfileBackups({ profile }: { profile: ProfileController }): Re
               </span>
             )}
           </div>
-          <button className="btn btn-ghost btn-sm" disabled={Boolean(profile.busy)} onClick={() => void profile.previewBackup(backup)}>
+          <EGButton variant="ghost" size="sm" disabled={Boolean(profile.busy)} onClick={() => void profile.previewBackup(backup)}>
             {t('providerProfilePreviewVersion')}
-          </button>
-          <button
-            className="btn btn-icon btn-sm"
+          </EGButton>
+          <EGButton
+            variant="danger"
+            size="sm"
+            icon={<EGActionIcon name="remove" />}
             aria-label={t('providerProfileBackupDelete')}
             title={t('providerProfileBackupDelete')}
             disabled={Boolean(profile.busy)}
             onClick={() => void profile.deleteBackup(backup)}
-          >
-            <Trash2 size={14} aria-hidden="true" />
-          </button>
+          />
         </div>
       ))}
     </section>
@@ -554,9 +552,7 @@ function ProviderProfileBackupPreviewPanel({ profile }: { profile: ProfileContro
             unchanged: preview.unchangedCount
           })}</p>
         </div>
-        <button className="btn btn-icon btn-sm" aria-label={t('close')} onClick={profile.closeBackupPreview}>
-          <X size={14} aria-hidden="true" />
-        </button>
+        <EGButton variant="ghost" size="sm" data-provider-backup-close icon={<EGActionIcon name="close" />} aria-label={t('close')} onClick={profile.closeBackupPreview} />
       </div>
       <div className="provider-profile-version-list">
         {preview.items.map((item) => (
@@ -576,10 +572,9 @@ function ProviderProfileBackupPreviewPanel({ profile }: { profile: ProfileContro
       )}
       <div className="provider-profile-preview-footer">
         <span>{t('providerProfileVersionDriftHint')}</span>
-        <button className="btn btn-primary btn-sm" disabled={Boolean(profile.busy)} onClick={() => void profile.rollback()}>
-          <RotateCcw size={14} aria-hidden="true" />
+        <EGButton variant="danger" size="sm" icon={<EGActionIcon name="rollback" />} loading={profile.busy === 'rollback'} disabled={Boolean(profile.busy)} onClick={() => void profile.rollback()}>
           {profile.busy === 'rollback' ? t('providerProfileRollingBack') : t('providerProfileRollback')}
-        </button>
+        </EGButton>
       </div>
     </section>
   )

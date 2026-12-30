@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto'
 import type { SessionMeta, TaskRunRecord } from '../../shared/types'
 import { prepareSessionModelHandoff } from '../agent/session-model-handoff'
 import { assertSessionModelChange, sealSessionModelChange } from '../session-model-change'
+import { isUnroutedLocalPlan } from '../session-local-plan'
+import { getProviderConnectionIdentity } from '../providers'
 import { isTaskRunTerminal } from '../task/task-run'
 import { runHasUnresolvedEffects } from '../task/effect-runtime'
 import { sessionRoutingControl } from '../../shared/session-routing-control-types'
@@ -41,6 +43,13 @@ export async function applySessionRoutingControl(
   const control = normalizeSessionRoutingControl(requestedControl, session.meta)
   const targetMeta = routingControlProjection(session.meta, control)
   const sourceRun = context.getRun()
+  // A first recipient must be explicit. In particular, preferred/global
+  // routing keeps the previous physical Provider, which here does not exist.
+  if (session.meta.providerId === '' && (!isUnroutedLocalPlan(session.meta) || sourceRun ||
+      !session.meta.sdkSessionId || session.meta.engine !== 'openai' || session.meta.permissionMode !== 'default' ||
+      control.kind !== 'locked')) {
+    throw new Error('请在“模型与路由”中为本地计划锁定一个兼容模型。')
+  }
   const validate = () => {
     if (!context.isCurrent(session) || context.getRun()?.id !== sourceRun?.id ||
         context.getRun()?.revision !== sourceRun?.revision) throw new Error('任务状态已变化，请重新选择路由。')
@@ -53,7 +62,10 @@ export async function applySessionRoutingControl(
   }
   validate()
   const previous = assertSessionModelChange(session.meta)
-  if (digest(sessionRoutingControl(session.meta)) === digest(control) && previous?.state !== 'prepared') return
+  const localPlan = session.meta.providerId === '' || previous?.firstConnectionDigest !== undefined
+  if (localPlan && control.kind !== 'locked') throw new Error('请为本地计划锁定一个兼容模型。')
+  if (digest(sessionRoutingControl(session.meta)) === digest(control) && previous?.state !== 'prepared' &&
+      (!localPlan || previous?.firstConnectionDigest === digest(getProviderConnectionIdentity(targetMeta.providerId)))) return
   if (previous?.state === 'prepared' && digest(sessionRoutingControl(previous.to)) !== digest(control)) {
     throw new Error('上次切换的保存状态尚未确认，请先重新选择同一模型或路由完成交接。')
   }
@@ -66,6 +78,8 @@ export async function applySessionRoutingControl(
   validate()
   if (context.validateTarget) context.validateTarget(targetMeta)
   else validateSessionRoutingControl(targetMeta, session.meta)
+  const firstConnectionDigest = localPlan
+    ? digest(getProviderConnectionIdentity(targetMeta.providerId)) : undefined
   const handoff = previous?.state === 'prepared' ? previous.handoff
     : await (context.prepareHandoff ?? prepareSessionModelHandoff)(session.meta, sourceRun, context.rootDir)
   validate()
@@ -75,11 +89,18 @@ export async function applySessionRoutingControl(
     schemaVersion: 1, id: randomUUID(), state: 'prepared', sessionId: session.meta.id,
     projectId: session.meta.workspaceId ?? session.meta.projectId, goalId: session.meta.goalId, workItemId: session.meta.workItemId,
     sourceRunId: sourceRun?.id, sourcePolicyDigest: sourceRun?.routingPolicy?.policyDigest,
+    ...(firstConnectionDigest ? { firstConnectionDigest } : {}),
     from: { providerId: session.meta.providerId, model: session.meta.model, routingScope: session.meta.routingScope ?? (session.meta.model === 'auto' ? 'provider' : 'fixed'),
       routingControl: structuredClone(sessionRoutingControl(session.meta)) },
     to: { providerId: targetMeta.providerId, model: targetMeta.model, routingScope: targetMeta.routingScope!, routingControl: structuredClone(control) },
     handoff, createdAt: Date.now()
   })
+  if (prepared.firstConnectionDigest) {
+    assertSessionModelChange({ ...session.meta, modelChange: prepared })
+    if (prepared.firstConnectionDigest !== digest(getProviderConnectionIdentity(targetMeta.providerId))) {
+      throw new Error('模型连接已变化，请重新核对接收方。')
+    }
+  }
   session.meta.modelChange = prepared
   try {
     // No effective model/provider change precedes the durable prepared boundary.
@@ -92,6 +113,9 @@ export async function applySessionRoutingControl(
       routingControl: structuredClone(sessionRoutingControl(prepared.to)), modelRoutingDecision: undefined })
     session.meta.modelChange = sealSessionModelChange({ ...prepared, state: 'committed' })
     await context.persist()
+    // Before the first Run all explicit locks are recorded by the handoff and
+    // committed meta. Preserve the objective-only transcript for the Run gate.
+    if (prepared.firstConnectionDigest && !sourceRun) return
     session.emitSyntheticEvent?.({ kind: 'hook-event', event: 'session-model-changed',
       detail: JSON.stringify({ changeId: prepared.id, sourceRunId: sourceRun?.id,
         fromModel: prepared.from.model, toModel: prepared.to.model, routingControl: prepared.to.routingControl,

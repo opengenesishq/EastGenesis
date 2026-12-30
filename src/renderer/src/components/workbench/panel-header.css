@@ -1,0 +1,66 @@
+/* Tool panels can be narrow even on a wide desktop. Let long action groups flow onto a second row. */
+header.wb-panel-head {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  min-height: var(--eg-panel-head-h);
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--eg-s1) var(--eg-s2);
+  padding: var(--eg-s1) var(--eg-panel-inset);
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+}
+header.wb-panel-head > div.wb-panel-heading {
+  flex: 1 1 96px;
+  min-width: 0;
+  max-width: 100%;
+}
+header.wb-panel-head .wb-panel-title,
+header.wb-panel-head .wb-panel-sub {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--eg-s1);
+  margin: 0;
+  max-width: none;
+  font-family: var(--eg-font-sans);
+  white-space: nowrap;
+}
+.wb-panel-head .wb-panel-title {
+  font-size: var(--eg-panel-title-size);
+  font-weight: var(--eg-fw-semibold);
+  color: var(--eg-text);
+  line-height: 17px;
+}
+.wb-panel-head .wb-panel-sub {
+  font-size: var(--eg-fs-xs);
+  font-weight: var(--eg-fw-regular);
+  color: var(--eg-text-dim);
+  line-height: 14px;
+}
+.wb-panel-head .wb-panel-title > svg, .wb-panel-head > .workbench-panel-close { flex: none; }
+.wb-panel-head :is(.wb-panel-title, .wb-panel-sub) > :is(span, strong) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-panel-head .wb-panel-sub strong { flex: 0 0 auto; max-width: 100%; }
+.wb-panel-head .wb-panel-actions {
+  display: flex;
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--eg-s1);
+}
+.wb-panel-head .wb-panel-actions > .eg-btn { flex: none; max-width: 100%; }
+.terminal-panel > header.wb-panel-head > .wb-panel-heading { flex-basis: 80px; }
+@media (pointer: coarse) {
+  /* Leave room for the 3px resize handle and touch adjustment near its edge. */
+  .terminal-panel > header.wb-panel-head:has(.panel-toggle) { padding-block: var(--eg-s2) 0; }
+}

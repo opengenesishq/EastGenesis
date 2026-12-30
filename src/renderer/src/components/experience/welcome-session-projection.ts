@@ -75,7 +75,7 @@ export function resolveWelcomeComputeSelection(
 
   if (stored.computeSelectionSource === 'default') {
     const provider = providers.find(
-      (candidate) => candidate.id === defaultProviderId && candidate.ready && candidate.models.length > 0
+      (candidate) => candidate.id === defaultProviderId && candidate.models.length > 0
     )
     const selection = welcomeDefaultComputeSelection(provider, defaultModel)
     return {
@@ -87,16 +87,13 @@ export function resolveWelcomeComputeSelection(
 
   const provider = stored.providerId
     ? providers.find(
-      (candidate) => candidate.id === stored.providerId && candidate.ready && candidate.models.length > 0
+      (candidate) => candidate.id === stored.providerId && candidate.models.length > 0
     )
     : undefined
   if (!provider) return { providerId: '', model: '', routingMode: stored.routingMode }
-  // A global route with exactly one usable Provider has no meaningful
-  // cross-Provider choice and some runtimes reject the AUTO_PROVIDER_ID
-  // sentinel when there is no routing catalog yet. Bind the automatic route
-  // to that sole Provider so a freshly configured first task can run.
-  const usableProviderCount = providers.filter(candidate => candidate.ready && candidate.models.length > 0).length
-  const routingMode = stored.routingMode === 'global' && usableProviderCount === 1 ? 'provider' : stored.routingMode
+  // Availability is transient. Keep the explicit scope and model intact even
+  // when a credential is cooling down or only one provider is configured.
+  const routingMode = stored.routingMode
   return {
     providerId: provider.id,
     model: routingMode === 'fixed'
@@ -109,9 +106,16 @@ export function resolveWelcomeComputeSelection(
 }
 
 export function hasAvailableCompute(
-  providers: Array<Pick<ProviderView, 'ready' | 'models'>>
+  providers: Array<Pick<ProviderView, 'ready' | 'credentialSelectable' | 'models'>>
 ): boolean {
-  return providers.some((provider) => provider.ready && provider.models.length > 0)
+  return providers.some((provider) => (provider.credentialSelectable ?? provider.ready) && provider.models.length > 0)
+}
+
+export function welcomeCredentialIssue(providers: ProviderView[], providerId: string, scope: WelcomeRoutingMode): string | undefined {
+  if (scope === 'global' && hasAvailableCompute(providers)) return
+  const selected = providers.find(provider => provider.id === providerId)
+  const blocked = selected ?? (scope === 'global' ? providers.find(provider => provider.credentialSelectable === false) : undefined)
+  if (blocked?.credentialSelectable === false) return blocked.credentialRouteReason
 }
 
 export function welcomeValidationKey(

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { createDirectoryLinkFixture } from './lib/directory-link-fixture'
 import type { ProjectSubmissionReceiptSlice } from '../src/shared/submission-receipt-portability-types'
 import type { SessionInputRecord } from '../src/shared/session-input-types'
 import type { SessionMeta } from '../src/shared/types'
@@ -94,7 +95,7 @@ async function main() {
     assert.throws(() => importProjectSessionPortableSlice(conflict, projectId, runtime), /conflict/)
     assert(!existsSync(join(conflict, 'sessions.json')))
     const unsafe = makeRoot(), outside = makeRoot()
-    symlinkSync(outside, join(unsafe, 'attachments'))
+    createDirectoryLinkFixture(outside, join(unsafe, 'attachments'))
     assert.throws(() => importProjectSessionPortableSlice(unsafe, projectId, runtime), /unsafe receipt target/)
     assert(!existsSync(join(unsafe, 'sessions.json')))
   })

@@ -1,5 +1,6 @@
+import { EGActionIcon, EGButton, EGCheck, EGInput, EGSelect } from '../../design-system'
 import { useEffect, useMemo, useState } from 'react'
-import { CloudCog, Download, History, RefreshCw, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
+import { CloudCog, Download, History, Save, ShieldCheck, Upload } from 'lucide-react'
 import type {
   ProviderProfileImportAction,
   ProviderProfileImportDecision,
@@ -166,12 +167,12 @@ function S3Header({ s3 }: { s3: S3Controller }): React.JSX.Element {
   return <div className="provider-webdav-head">
     <div><h4><CloudCog size={15} aria-hidden="true" /> {t('providerS3Title')}</h4><span>{config?.endpointLabel ?? t('providerS3NotConfigured')}</span></div>
     <div className="provider-webdav-actions">
-      <button className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => s3.setEditing(!s3.editing)}>{t(s3.editing ? 'cancel' : 'providerS3Edit')}</button>
+      <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => s3.setEditing(!s3.editing)}>{t(s3.editing ? 'cancel' : 'providerS3Edit')}</EGButton>
       {config?.configured && <>
-        <button className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void s3.testConnection()}><ShieldCheck size={14} aria-hidden="true" /> {t(busy === 'test' ? 'providerS3Testing' : 'providerS3Test')}</button>
-        <button className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void s3.inspect()}><RefreshCw size={14} aria-hidden="true" /> {t(busy === 'preview' ? 'providerS3Checking' : 'providerS3Check')}</button>
-        <button className="btn btn-ghost btn-sm" disabled={Boolean(busy) || s3.history.busy} onClick={() => void s3.history.toggle()}><History size={14} aria-hidden="true" /> {t('providerSyncHistoryTitle')}</button>
-        <button className="btn btn-ghost btn-icon-sm" title={t('providerS3Remove')} aria-label={t('providerS3Remove')} disabled={Boolean(busy)} onClick={() => void s3.remove()}><Trash2 size={14} aria-hidden="true" /></button>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void s3.testConnection()}><ShieldCheck size={14} aria-hidden="true" /> {t(busy === 'test' ? 'providerS3Testing' : 'providerS3Test')}</EGButton>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy)} onClick={() => void s3.inspect()}><EGActionIcon name={busy === 'preview' ? 'loading' : 'refresh'} /> {t(busy === 'preview' ? 'providerS3Checking' : 'providerS3Check')}</EGButton>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy) || s3.history.busy} onClick={() => void s3.history.toggle()}><History size={14} aria-hidden="true" /> {t('providerSyncHistoryTitle')}</EGButton>
+        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="remove" />} title={t('providerS3Remove')} aria-label={t('providerS3Remove')} disabled={Boolean(busy)} onClick={() => void s3.remove()} />
       </>}
     </div>
   </div>
@@ -181,19 +182,19 @@ function S3ConfigForm({ s3 }: { s3: S3Controller }): React.JSX.Element {
   const { t, draft, setDraft, config, busy } = s3
   const patch = (value: Partial<S3Draft>): void => setDraft((current) => ({ ...current, ...value }))
   return <div className="provider-webdav-form">
-    <label><span>{t('providerS3Endpoint')}</span><input className="input" type="url" value={draft.endpoint} placeholder="https://s3.example.com" disabled={Boolean(busy)} onChange={(event) => patch({ endpoint: event.target.value })} /></label>
-    <label><span>{t('providerS3Region')}</span><input className="input" value={draft.region} placeholder="us-east-1" disabled={Boolean(busy)} onChange={(event) => patch({ region: event.target.value })} /></label>
-    <label><span>{t('providerS3Bucket')}</span><input className="input" value={draft.bucket} disabled={Boolean(busy)} onChange={(event) => patch({ bucket: event.target.value })} /></label>
-    <label><span>{t('providerS3Prefix')}</span><input className="input" value={draft.prefix} disabled={Boolean(busy)} onChange={(event) => patch({ prefix: event.target.value })} /></label>
-    <label><span>{t('providerS3AccessKey')}</span><input className="input" type="password" value={draft.accessKeyId} placeholder={config?.credentialsConfigured ? t('providerS3CredentialKeep') : ''} disabled={Boolean(busy)} onChange={(event) => patch({ accessKeyId: event.target.value })} /></label>
-    <label><span>{t('providerS3SecretKey')}</span><input className="input" type="password" value={draft.secretAccessKey} placeholder={config?.credentialsConfigured ? t('providerS3CredentialKeep') : ''} disabled={Boolean(busy)} onChange={(event) => patch({ secretAccessKey: event.target.value })} /></label>
-    <label><span>{t('providerS3SessionToken')}</span><input className="input" type="password" value={draft.sessionToken} placeholder={config?.sessionTokenConfigured ? t('providerS3CredentialKeep') : t('providerS3Optional')} disabled={Boolean(busy) || draft.clearSessionToken} onChange={(event) => patch({ sessionToken: event.target.value })} /></label>
-    <label><span>{t('providerS3Interval')}</span><input className="input" type="number" min={5} max={1440} value={draft.autoSyncIntervalMinutes} disabled={Boolean(busy) || !draft.autoSyncEnabled} onChange={(event) => patch({ autoSyncIntervalMinutes: Number(event.target.value) })} /></label>
-    <label className="provider-webdav-check"><input type="checkbox" checked={draft.forcePathStyle} disabled={Boolean(busy)} onChange={(event) => patch({ forcePathStyle: event.target.checked })} /><span>{t('providerS3PathStyle')}</span></label>
-    <label className="provider-webdav-check"><input type="checkbox" checked={draft.autoSyncEnabled} disabled={Boolean(busy)} onChange={(event) => patch({ autoSyncEnabled: event.target.checked })} /><span>{t('providerS3AutoSync')}</span></label>
-    <label className="provider-webdav-check"><input type="checkbox" checked={draft.autoPullEnabled} disabled={Boolean(busy) || !draft.autoSyncEnabled} onChange={(event) => patch({ autoPullEnabled: event.target.checked })} /><span>{t('providerS3AutoPull')}</span></label>
-    {config?.sessionTokenConfigured && <label className="provider-webdav-check"><input type="checkbox" checked={draft.clearSessionToken} disabled={Boolean(busy)} onChange={(event) => patch({ clearSessionToken: event.target.checked, sessionToken: '' })} /><span>{t('providerS3ClearSessionToken')}</span></label>}
-    <div className="provider-webdav-form-actions"><button className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void s3.save()}><Save size={14} aria-hidden="true" /> {t(busy === 'save' ? 'providerS3Saving' : 'save')}</button></div>
+    <label><span>{t('providerS3Endpoint')}</span><EGInput bare className="input" type="url" value={draft.endpoint} placeholder="https://s3.example.com" disabled={Boolean(busy)} onChange={(event) => patch({ endpoint: event.target.value })} /></label>
+    <label><span>{t('providerS3Region')}</span><EGInput bare className="input" value={draft.region} placeholder="us-east-1" disabled={Boolean(busy)} onChange={(event) => patch({ region: event.target.value })} /></label>
+    <label><span>{t('providerS3Bucket')}</span><EGInput bare className="input" value={draft.bucket} disabled={Boolean(busy)} onChange={(event) => patch({ bucket: event.target.value })} /></label>
+    <label><span>{t('providerS3Prefix')}</span><EGInput bare className="input" value={draft.prefix} disabled={Boolean(busy)} onChange={(event) => patch({ prefix: event.target.value })} /></label>
+    <label><span>{t('providerS3AccessKey')}</span><EGInput bare className="input" type="password" value={draft.accessKeyId} placeholder={config?.credentialsConfigured ? t('providerS3CredentialKeep') : ''} disabled={Boolean(busy)} onChange={(event) => patch({ accessKeyId: event.target.value })} /></label>
+    <label><span>{t('providerS3SecretKey')}</span><EGInput bare className="input" type="password" value={draft.secretAccessKey} placeholder={config?.credentialsConfigured ? t('providerS3CredentialKeep') : ''} disabled={Boolean(busy)} onChange={(event) => patch({ secretAccessKey: event.target.value })} /></label>
+    <label><span>{t('providerS3SessionToken')}</span><EGInput bare className="input" type="password" value={draft.sessionToken} placeholder={config?.sessionTokenConfigured ? t('providerS3CredentialKeep') : t('providerS3Optional')} disabled={Boolean(busy) || draft.clearSessionToken} onChange={(event) => patch({ sessionToken: event.target.value })} /></label>
+    <label><span>{t('providerS3Interval')}</span><EGInput bare className="input" type="number" min={5} max={1440} value={draft.autoSyncIntervalMinutes} disabled={Boolean(busy) || !draft.autoSyncEnabled} onChange={(event) => patch({ autoSyncIntervalMinutes: Number(event.target.value) })} /></label>
+    <label className="provider-webdav-check"><EGCheck bare checked={draft.forcePathStyle} disabled={Boolean(busy)} onChange={(event) => patch({ forcePathStyle: event.target.checked })} /><span>{t('providerS3PathStyle')}</span></label>
+    <label className="provider-webdav-check"><EGCheck bare checked={draft.autoSyncEnabled} disabled={Boolean(busy)} onChange={(event) => patch({ autoSyncEnabled: event.target.checked })} /><span>{t('providerS3AutoSync')}</span></label>
+    <label className="provider-webdav-check"><EGCheck bare checked={draft.autoPullEnabled} disabled={Boolean(busy) || !draft.autoSyncEnabled} onChange={(event) => patch({ autoPullEnabled: event.target.checked })} /><span>{t('providerS3AutoPull')}</span></label>
+    {config?.sessionTokenConfigured && <label className="provider-webdav-check"><EGCheck bare checked={draft.clearSessionToken} disabled={Boolean(busy)} onChange={(event) => patch({ clearSessionToken: event.target.checked, sessionToken: '' })} /><span>{t('providerS3ClearSessionToken')}</span></label>}
+    <div className="provider-webdav-form-actions"><EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void s3.save()}><Save size={14} aria-hidden="true" /> {t(busy === 'save' ? 'providerS3Saving' : 'save')}</EGButton></div>
   </div>
 }
 
@@ -213,12 +214,12 @@ function S3Preview({ s3 }: { s3: S3Controller }): React.JSX.Element | null {
   if (!preview || preview.status.relation === 'in_sync') return null
   const overwrite = preview.status.relation === 'diverged' || preview.status.relation === 'remote_ahead'
   return <div className="provider-webdav-preview">
-    <div className="provider-webdav-preview-head"><div><strong>{t('providerS3Preview')}</strong><span>{t(`providerSyncRelation_${preview.status.relation}`)}</span></div><button className="btn btn-ghost btn-icon-sm" title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => s3.setPreview(null)}><X size={14} aria-hidden="true" /></button></div>
+    <div className="provider-webdav-preview-head"><div><strong>{t('providerS3Preview')}</strong><span>{t(`providerSyncRelation_${preview.status.relation}`)}</span></div><EGButton variant="ghost" size="sm" icon={<EGActionIcon name="close" />} title={t('cancel')} aria-label={t('cancel')} disabled={Boolean(busy)} onClick={() => s3.setPreview(null)} /></div>
     {preview.requiresConflictChoice && <p className="provider-profile-warning">{t('providerS3Conflict')}</p>}
     {preview.importPreview && <S3ImportItems preview={preview} decisions={decisions} setDecisions={s3.setDecisions} busy={Boolean(busy)} />}
     <div className="provider-webdav-preview-actions">
-      {preview.canPull && <button className="btn btn-ghost btn-sm" disabled={Boolean(busy) || selectedChanges === 0} onClick={() => void s3.pull()}><Download size={14} aria-hidden="true" /> {t(busy === 'pull' ? 'providerS3Applying' : 'providerS3UseRemote')}</button>}
-      {preview.canPublish && <button className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void s3.publish(overwrite)}><Upload size={14} aria-hidden="true" /> {t(busy === 'publish' ? 'providerS3Publishing' : 'providerS3UseLocal')}</button>}
+      {preview.canPull && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={Boolean(busy) || selectedChanges === 0} onClick={() => void s3.pull()}><Download size={14} aria-hidden="true" /> {t(busy === 'pull' ? 'providerS3Applying' : 'providerS3UseRemote')}</EGButton>}
+      {preview.canPublish && <EGButton variant="approve" size="sm" className="btn btn-primary btn-sm" disabled={Boolean(busy)} onClick={() => void s3.publish(overwrite)}><Upload size={14} aria-hidden="true" /> {t(busy === 'publish' ? 'providerS3Publishing' : 'providerS3UseLocal')}</EGButton>}
     </div>
   </div>
 }
@@ -232,7 +233,7 @@ function S3ImportItems({ preview, decisions, setDecisions, busy }: {
   const t = useT()
   return <div className="provider-webdav-import-list">{preview.importPreview?.items.map((item) => <div className="provider-webdav-import-row" key={item.id}>
     <div><strong>{item.name}</strong><span>{item.changedFields.length ? t('providerProfileChangedFields', { fields: item.changedFields.join(', ') }) : t('providerProfileConflictNone')}</span></div>
-    <select className="select provider-profile-action-select" value={decisions[item.id] ?? item.defaultAction} disabled={busy} aria-label={t('providerProfileActionFor', { name: item.name })} onChange={(event) => setDecisions((current) => ({ ...current, [item.id]: event.target.value as ProviderProfileImportAction }))}>{item.allowedActions.map((action) => <option value={action} key={action}>{t(`providerProfileAction_${action}`)}</option>)}</select>
+    <EGSelect native className="select provider-profile-action-select" value={decisions[item.id] ?? item.defaultAction} disabled={busy} aria-label={t('providerProfileActionFor', { name: item.name })} onChange={(event) => setDecisions((current) => ({ ...current, [item.id]: event.target.value as ProviderProfileImportAction }))}>{item.allowedActions.map((action) => <option value={action} key={action}>{t(`providerProfileAction_${action}`)}</option>)}</EGSelect>
   </div>)}</div>
 }
 

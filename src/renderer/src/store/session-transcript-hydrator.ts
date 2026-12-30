@@ -1,31 +1,23 @@
-import type { PermissionRequestInfo, SessionMeta, TranscriptEntry } from '../../../shared/types'
-
-export interface EagerTranscriptHydrationDependencies {
-  listPendingPermissions(sessionId: string): Promise<PermissionRequestInfo[]>
-  apply(meta: SessionMeta, permissions: PermissionRequestInfo[], transcript: TranscriptEntry[]): void
-}
-
-export function mergeHydratedSessionPermissions<
-  T extends { pendingPermissions: PermissionRequestInfo[] }
->(session: T, permissions: readonly PermissionRequestInfo[]): T {
-  if (permissions.length === 0) return session
-  const known = new Set(session.pendingPermissions.map((request) => request.requestId))
-  return {
-    ...session,
-    pendingPermissions: [
-      ...session.pendingPermissions,
-      ...permissions.filter((request) => !known.has(request.requestId))
-    ]
-  }
-}
+import type { SessionMeta, TranscriptEntry } from '../../../shared/types'
 
 export class SessionTranscriptHydrator {
   private readonly requests = new Map<string, Promise<TranscriptEntry[]>>()
 
+  // A reopened session may reuse the ID, but never a previous engine's read.
+  invalidate(sessionId: string): void {
+    this.requests.delete(sessionId)
+  }
+
   load(sessionId: string): Promise<TranscriptEntry[]> {
     const existing = this.requests.get(sessionId)
     if (existing) return existing
-    const request = window.agentDesk.getTranscript(sessionId)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const request = Promise.race([
+      window.agentDesk.getTranscript(sessionId),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('聊天记录暂时无法加载，请重试。')), 15000)
+      })
+    ]).finally(() => clearTimeout(timer))
     this.requests.set(sessionId, request)
     void request.then(
       () => { if (this.requests.get(sessionId) === request) this.requests.delete(sessionId) },
@@ -37,27 +29,14 @@ export class SessionTranscriptHydrator {
   hydrateEager(
     metas: readonly SessionMeta[],
     initialActiveId: string | null,
-    dependencies: EagerTranscriptHydrationDependencies
+    restore: (sessionId: string) => Promise<void>
   ): Promise<void> {
     const eagerMetas = metas.filter((meta) =>
       meta.id === initialActiveId || meta.status === 'running' || meta.status === 'starting'
     )
     return Promise.all(eagerMetas.map(async (meta) => {
-      const [permissionsResult, transcriptResult] = await Promise.allSettled([
-        dependencies.listPendingPermissions(meta.id),
-        this.load(meta.id)
-      ])
-      if (permissionsResult.status === 'rejected') {
-        console.warn(`Failed to restore pending permissions for ${meta.id}`, permissionsResult.reason)
-      }
-      if (transcriptResult.status === 'rejected') {
-        console.warn(`Failed to restore transcript for ${meta.id}`, transcriptResult.reason)
-      }
-      dependencies.apply(
-        meta,
-        permissionsResult.status === 'fulfilled' ? permissionsResult.value : [],
-        transcriptResult.status === 'fulfilled' ? transcriptResult.value : []
-      )
+      try { await restore(meta.id) }
+      catch (error) { console.warn(`Failed to restore transcript for ${meta.id}`, error) }
     })).then(() => undefined)
   }
 }

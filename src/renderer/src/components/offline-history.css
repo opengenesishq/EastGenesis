@@ -1,0 +1,66 @@
+/* This dialog replaces the command palette (140), including over onboarding (130). */
+.offline-history-layer { position: fixed; inset: 0; z-index: 140; }
+.offline-history-layer .eg-dialog { width: min(var(--eg-conversation-width), 100%); }
+.offline-history-title {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.offline-history-layer .eg-dialog > .eg-dialog__body {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.offline-history-record {
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--eg-panel-inset);
+  scroll-padding-block: var(--eg-s2);
+  color: var(--eg-text);
+  font-size: var(--eg-fs-base);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.offline-history-record:focus-visible {
+  outline: 2px solid var(--eg-focus-ring-color);
+  outline-offset: -2px;
+}
+.offline-history-record p { margin: 0; }
+.offline-history-note,
+.offline-history-alert {
+  padding: var(--eg-s2) var(--eg-s3);
+  border-radius: var(--eg-r-md);
+  font-size: var(--eg-fs-md);
+  background: var(--eg-bg-subtle);
+}
+.offline-history-note strong { margin-inline-end: var(--eg-s2); }
+.offline-history-hint,
+.offline-history-message > strong,
+.offline-history-draft [role="status"] {
+  font-size: var(--eg-fs-md);
+  color: var(--eg-text-dim);
+}
+.offline-history-record .offline-history-hint,
+.offline-history-message { margin-block-start: var(--eg-s3); }
+.offline-history-message p { white-space: break-spaces; }
+.offline-history-draft {
+  margin-block-start: var(--eg-s2);
+  padding-inline-start: var(--eg-s2);
+  border-inline-start: 2px solid var(--eg-border-strong);
+}
+.offline-history-draft > summary { width: fit-content; font-size: var(--eg-fs-md); }
+.offline-history-draft > p { margin-block: var(--eg-s1); }
+.offline-history-draft [role="status"]:not(:empty) {
+  display: block;
+  margin-block-start: var(--eg-s2);
+}
+.offline-history-alert {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  background: var(--eg-warning-soft);
+  color: var(--eg-warning-text);
+}

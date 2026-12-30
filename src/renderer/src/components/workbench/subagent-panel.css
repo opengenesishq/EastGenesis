@@ -1,0 +1,12 @@
+.subagent-panel .subagent-panel-body > .eg-btn .eg-btn__label { text-align: center; }
+.subagent-panel .subagent-panel-body > * { flex-shrink: 0; min-width: 0; }
+.subagent-panel .subagent-panel-label {
+  color: var(--eg-text-dim);
+  font-size: var(--eg-fs-sm);
+  font-weight: 400;
+  white-space: normal;
+}
+.subagent-panel .subagent-panel-textarea.eg-textarea { min-height: 96px; font-family: var(--eg-font-sans); }
+.subagent-panel .subagent-verify { display: grid; gap: var(--eg-s1); font-size: var(--eg-fs-sm); }
+.subagent-panel .subagent-verify input { min-width: 0; width: 100%; font-family: var(--eg-font-mono); }
+.subagent-panel .subagent-panel-result-head { flex-wrap: wrap; }

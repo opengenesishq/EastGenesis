@@ -1,0 +1,159 @@
+.desktop-assist-shell .eg-overlay { z-index: 1250; padding: clamp(8px, 3vw, 32px); }
+.desktop-assist-shell .eg-dialog { width: min(960px, 100%); }
+.desktop-assist-shell .eg-dialog:has(.da-choose) { width: min(670px, 100%); }
+.desktop-assist-shell .eg-dialog__body { max-height: none; padding: 0; }
+.desktop-assist-shell { color: var(--eg-text); font-size: var(--eg-fs-md); }
+.desktop-assist-shell :is(h3,p) { margin: 0; }
+.desktop-assist-shell :is(small,p) { color: var(--eg-text-dim); font-size: var(--eg-fs-sm); line-height: 1.55; }
+.desktop-assist-shell :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+.desktop-assist-shell button:focus-visible { outline: 2px solid var(--eg-text); outline-offset: -2px; }
+.da-title, .da-line, .da-consent > div, .desktop-assist-progress {
+  display: flex; align-items: center; gap: var(--eg-s2); min-width: 0;
+}
+.da-title svg { color: var(--eg-brand-red-text); }
+.da-line > :first-child:not(button), .da-line > strong {
+  flex: 1; min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+}
+.da-line > button { flex: none; }
+.da-line > .eg-input { overflow: visible; }
+.da-choose, .da-command, .da-review {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: clamp(12px, 2.1vw, 22px);
+}
+.da-choose > h3 { font-size: var(--eg-fs-lg); font-weight: 600; }
+.da-choose > p { margin-top: -6px; }
+.da-windows {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px;
+  overflow-y: auto; max-height: min(420px, 48vh); padding: 2px;
+}
+.da-windows button.da-window {
+  display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center;
+  color: var(--eg-text); background: var(--eg-bg-card); text-align: left;
+  border: 1px solid var(--eg-border); border-radius: 10px; padding: 12px; min-height: 64px; cursor: pointer;
+}
+.da-window svg { color: var(--eg-text-dim); }
+.da-window strong { font-size: var(--eg-fs-md); font-weight: 550; }
+.da-window :is(strong,small) { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.da-window span { min-width: 0; }
+.da-window:hover:enabled, .da-controls button:hover:enabled { background: var(--eg-bg-hover); border-color: var(--eg-border-strong); }
+.da-work { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); }
+.da-review { background-color: var(--eg-bg); border-right: 1px solid var(--eg-border); }
+.da-preview {
+  display:flex; justify-content:center; align-items:center; min-height: 104px;
+  border: 1px solid var(--eg-border); border-radius: 10px; padding: 12px;
+  background-color: var(--eg-bg-app); background-image: radial-gradient(var(--eg-border-strong) 0.65px, transparent 0.8px);
+  background-size: 12px 12px;
+}
+.da-picture { position: relative; max-width: 100%; box-shadow: 0 3px 15px #0002; }
+.da-picture img { width: 100%; display: block; cursor: crosshair; height: 100%; }
+.da-outline { position: absolute; box-shadow: 0 0 0 2px #0969da, 0 0 0 4px white; border-radius: 3px; pointer-events: none; background: #0969da14; }
+.da-outline span { position: absolute; background:#0957ba; color: white; padding: 1px 4px; font-size: 11px; border-radius: 4px; right: -3px; top: -6px; }
+.da-no-frame { padding: 16px; display: flex; align-items: center; gap: 8px; background: var(--eg-bg-subtle); border-radius: 10px; color: var(--eg-text-dim); }
+.da-no-frame svg { flex: none; }
+.da-controls {
+  display:grid; grid-template-columns: minmax(0,1fr); align-content:start; max-height: min(22vh, 180px);
+  overflow: auto; border: 1px solid var(--eg-border); border-radius: 10px; background: var(--eg-bg-card);
+}
+.da-controls > p { padding: 10px; }
+.da-follow { display:flex; gap:4px 10px; flex-wrap:wrap; align-items:center; }
+.da-follow label { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:var(--eg-fs-sm); font-weight:550; }
+.da-follow[data-follow-state="on"] label { color:var(--eg-brand-red-text); }
+.da-follow small { font-size:var(--eg-fs-sm); overflow-wrap:anywhere; }
+.da-covered {
+  position: absolute; display: grid; place-items: center; pointer-events: none; overflow: hidden;
+  color: #344f66; white-space: nowrap; font-size: 11px; border: 1px solid #7790a4; border-radius: 2px;
+}
+.da-difference {
+  position: absolute; pointer-events: none; border-radius: 3px;
+  outline: 2px dashed #08684f; box-shadow: 0 0 0 3px #ffffffc9, inset 0 0 0 1px #ffffffeb;
+}
+.da-differences {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px;
+  font-size: var(--eg-fs-sm); color: var(--eg-text-dim); overflow-wrap: anywhere;
+}
+.da-differences label { display: flex; align-items: center; gap: 6px; color: var(--eg-text); cursor: pointer; }
+.da-diff-tag {
+  display: inline-block; max-width: 100%; margin-inline-start: 6px; padding: 0 5px; border-radius: 4px;
+  color: var(--eg-text); background: var(--eg-bg-hover); border: 1px solid var(--eg-border);
+  font-size: var(--eg-fs-sm); font-weight: 550;
+}
+.da-scope,.da-row { display:flex; align-items:center; gap:8px; }
+.da-scope { font-size:var(--eg-fs-sm); cursor:pointer; }
+.da-scope small { margin-inline-start:auto; }
+.da-row > input { margin-left:10px; flex:none; }
+.da-row > button { flex:1; min-width:0; }
+.da-row > input:not(:checked) + .da-control { color:var(--eg-text-dim); }
+.da-controls button.da-control {
+  display: flex; font-weight: 450; align-items: center; gap: 10px; text-align: left;
+  background: transparent; color: var(--eg-text); padding: 6px 10px; min-height: 34px;
+  border: 0; border-bottom: 1px solid var(--eg-border-soft); cursor: pointer;
+}
+.da-control > span { color: var(--eg-text-dim); font-size: var(--eg-fs-sm); font-variant-numeric: tabular-nums; }
+.da-control > b { flex: 1; overflow-wrap:anywhere; font-weight: 500; }
+.da-controls button[aria-pressed=true] { background: var(--eg-brand-red-soft); }
+.da-controls button[aria-pressed=true] svg { color: var(--eg-brand-red-text); }
+.da-modes { display:flex; gap: 3px; border-radius: 10px; background: var(--eg-bg-subtle); padding: 4px; }
+.da-modes button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 4px; color: var(--eg-text-dim);
+  background: transparent; border: 0; border-radius: 7px; font-size: var(--eg-fs-md); font-weight: 550; cursor: pointer;
+}
+.da-modes button[aria-pressed=true] { color: var(--eg-text); background: var(--eg-bg-raised); box-shadow: 0 1px 4px #0002; }
+.da-modes button[aria-pressed=true] svg { color: var(--eg-brand-red-text); }
+.da-command .da-line { margin-bottom: -8px; }
+.da-command :is(label,.da-consent strong) { font-weight: 550; }
+.da-command textarea { resize: vertical; max-height: 195px; min-height: 68px; width: 100%; }
+.da-model { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.da-model select { width: 100%; }
+.da-command > small { margin-top: -7px; }
+.da-consent { display:grid; gap: 7px; background: var(--eg-bg); border-radius: 10px; padding: 12px; margin-top: auto; }
+.da-consent > label { display: flex; gap: 8px; font-size: var(--eg-fs-sm); line-height: 1.5; cursor:pointer; }
+.da-shared { min-width: 0; font-size:var(--eg-fs-sm); }
+.da-shared summary { cursor:pointer; color:var(--eg-text); font-weight:550; padding:3px 0; }
+.da-shared ol { display:grid; gap:7px; max-height:135px; margin:5px 0; padding:8px; overflow:auto; list-style:none; background:var(--eg-bg-raised); border-radius:7px; }
+.da-shared li { overflow-wrap:anywhere; line-height:1.45; }
+.da-shared li > div span { font-variant-numeric:tabular-nums; color:var(--eg-text-dim); margin-right:3px; }
+.da-shared em { padding-left:6px; color:var(--eg-brand-red-text); font-style:normal; }
+.da-shared small { display:block; }
+.da-shared :is(summary,ol):focus-visible { outline:2px solid var(--eg-brand-red-text); outline-offset:2px; }
+.da-consent input { flex: none; margin: 2px 0; }
+.da-footer-status { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; color: var(--eg-text-dim); font-size:var(--eg-fs-sm); }
+.da-footer-status[role=alert], .da-command [role=alert] { color:var(--eg-error-text); }
+.da-command .da-line > label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.da-command .da-speech-mode { flex:none; width:auto; max-width:48%; font-size:var(--eg-fs-sm); }
+.da-command .voice-draft-panel { overflow:auto; position:fixed; inset: auto auto 50% 50%; transform:translate(-50%,50%); width:min(420px, 86vw); max-height:74vh; z-index:3; }
+.da-practice {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--eg-border, var(--border));
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--eg-text);
+  font-size: var(--eg-fs-sm);
+  line-height: 1.55;
+}
+.da-practice > div { flex: 1 1 220px; overflow-wrap: anywhere; }
+.da-practice small { display: block; color: var(--eg-text-dim); font-size: 12px; }
+.da-practice [data-practice-timer] { font-variant-numeric: tabular-nums; }
+.da-practice[data-practice-state=watching] { background: var(--eg-bg-hover); }
+.da-record { width:min(100%, 780px); margin:0 auto; padding:8px 16px 16px; flex:none; }
+.da-record-end { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; justify-content:space-between; margin-top:6px; color:var(--eg-text-dim); font-size:var(--eg-fs-sm); }
+.da-record-end > span { flex:1 1 190px; overflow-wrap:anywhere; }
+.da-record-end .eg-btn { flex:none; }
+.desktop-assist-progress { color: var(--eg-text); background:var(--eg-bg-hover); padding: 5px 9px; border-radius: 10px; font-size:var(--eg-fs-sm); }
+.desktop-assist-progress > div { flex:1; overflow-wrap:anywhere; }
+.desktop-assist-progress > :is(button,svg) { flex:none; }
+.composer-toolbar > .desktop-assist-button.eg-btn { width:var(--composer-size); flex:none; padding:0; }
+@container (width < 368px) { .composer-toolbar:has(.desktop-assist-button) { flex-wrap: wrap; } }
+@media (max-width: 760px) {
+  .da-work { grid-template-columns:minmax(0,1fr); }
+  .da-review { border:0; border-bottom:1px solid var(--eg-border); }
+  .da-controls { max-height: 125px; }
+}
+@media (max-width: 520px) {
+  .da-windows { grid-template-columns:minmax(0,1fr); max-height: 44vh; }
+  .da-line { flex-wrap: wrap; }
+  .da-footer-status { flex-basis:100%; }
+  .desktop-assist-shell .eg-dialog__foot { gap: 5px; }
+}

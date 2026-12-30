@@ -1,5 +1,8 @@
-import { createHash } from 'node:crypto'
-import { app } from 'electron'
+import { projectTestReportBytes } from '../projectTestReport'
+import { app, BrowserWindow } from 'electron'
+import { desktopWindowRole } from '../desktop-window-registry'
+import { taskSessionForWindow } from '../task-window'
+import type { ProjectTestActivity } from '../../shared/project-test-types'
 import type { IpcMainInvokeEvent } from 'electron'
 import {
   cancelProjectTest,
@@ -9,9 +12,30 @@ import {
 import { sessionManager } from '../sessionManager'
 import { assertTrustedWorkflowLedgerSender } from './workflow-ledger-handlers'
 import { registerSessionProducedArtifacts } from '../task/session-artifact-producer'
-import { redactSensitiveValue } from '../security/secret-redaction'
+import type { SessionMeta, TaskRunRecord } from '../../shared/types'
+import { withProjectTestRun } from '../task/operation-effect-gateway'
+import { getTaskHostExecutionGate, taskHostSubject } from '../task-handoff/execution-gate'
+import { withSessionOperationQueue } from '../session-operation-queue'
+import { beginProjectTest, cancelPendingProjectTest, projectTestActivity } from '../task/project-test-lifetime'
+import { assertTaskExecutionEnvironment } from '../wsl/binding'
+import { clearProjectTestReview, projectTestRevision, rememberProjectTest } from '../projectTestReviewGate'
 
-type ProjectTestAction = 'discover' | 'run' | 'cancel'
+type ProjectTestAction = 'discover' | 'run' | 'cancel' | 'activity'
+
+function ownsTestWindow(win: BrowserWindow | null, sessionId: string): boolean {
+  if (!win || win.isDestroyed()) return false
+  const role = desktopWindowRole(win)
+  return role === 'main' || (role === 'task' && taskSessionForWindow(win) === sessionId)
+}
+
+function notifyTest(activity: ProjectTestActivity | null): void {
+  if (!activity) return
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!ownsTestWindow(win, activity.sessionId)) continue
+    try { win.webContents.send('project-test:activity', activity) }
+    catch { /* Closing a view never changes the result or prevents cleanup. */ }
+  }
+}
 
 export async function handleProjectTestIpc(
   event: IpcMainInvokeEvent,
@@ -22,45 +46,92 @@ export async function handleProjectTestIpc(
   assertTrustedWorkflowLedgerSender(event)
   const action = requiredAction(rawAction)
   const sessionId = requiredIdentifier(rawSessionId, 'Session ID')
+  if (!ownsTestWindow(BrowserWindow.fromWebContents(event.sender), sessionId)) {
+    throw new Error('请从主工作台或原任务窗口操作项目测试。')
+  }
   const session = sessionManager.get(sessionId)
   if (!session) throw new Error('Session was not found')
   if (action === 'discover') return discoverProjectTests(session.meta.cwd)
-  if (action === 'cancel') return cancelProjectTest(sessionId)
+  if (action === 'activity') return projectTestActivity(sessionId)
+  if (action === 'cancel') {
+    if (rawCommandId !== undefined) return cancelPendingProjectTest(sessionId, requiredIdentifier(rawCommandId, 'Test request ID'))
+    return cancelPendingProjectTest(sessionId) || cancelProjectTest(sessionId)
+  }
   const commandId = requiredIdentifier(rawCommandId, 'Test command ID')
-  const projectId = session.meta.workspaceId ?? session.meta.projectId
-  const result = await runProjectTest(
-    session.meta.cwd,
-    sessionId,
-    commandId,
-    projectId
-  )
+  const source = { ...session.meta }
+  const gate = getTaskHostExecutionGate(app.getPath('userData'))
+  const subject = taskHostSubject(source), claim = gate.claim(subject)
+  const authority = sessionManager.projectTestAuthority(sessionId)
+  const request = beginProjectTest(sessionId, commandId, authority, () => {
+    cancelProjectTest(sessionId)
+    notifyTest(projectTestActivity(sessionId))
+  })
+  let outcome: ProjectTestActivity['outcome']
+  const authorize = () => authorizeProjectTest(source, request.signal, authority.fingerprint)
+  try {
+    notifyTest(projectTestActivity(sessionId))
+    return await withSessionOperationQueue(sessionId, () => gate.withPermit(subject, async () => {
+      await authorize()
+      clearProjectTestReview(sessionId)
+      const before = await projectTestRevision(source.cwd)
+      const execute = async (run?: TaskRunRecord) => {
+        await authorize()
+        return executeProjectTest(source, commandId, authorize, () => {
+          if (request.finalize()) notifyTest(projectTestActivity(sessionId))
+        }, before?.digest, run)
+      }
+      const result = source.workspaceId && source.workItemId
+        ? await withProjectTestRun(source, execute)
+        : await execute(sessionManager.getTaskRun(sessionId))
+      if (!request.signal.aborted) rememberProjectTest(sessionId, result, before)
+      else if (result.status === 'passed' && !result.evidenceError) {
+        result.evidenceError = '测试结束时许可已变化，请重新确认后再测试。'
+      }
+      outcome = result.status === 'passed' && result.evidenceError ? 'unverified' : result.status
+      return { ...result, requestId: request.requestId }
+    }, claim))
+  } finally {
+    request.release()
+    notifyTest({sessionId, commandId, requestId: request.requestId, phase: 'finished',
+      outcome: outcome ?? (request.signal.aborted ? 'cancelled' : 'unverified')})
+  }
+}
+
+async function authorizeProjectTest(source: SessionMeta, signal: AbortSignal, fingerprint: string): Promise<void> {
+  signal.throwIfAborted()
+  await sessionManager.assertInteractiveExecutionAuthorized(source.id, '运行项目测试')
+  signal.throwIfAborted()
+  const current = sessionManager.get(source.id)?.meta
+  if (!current || current.createdAt !== source.createdAt || current.cwd !== source.cwd || current.sideChat ||
+      current.workspaceId !== source.workspaceId || current.projectId !== source.projectId ||
+      current.goalId !== source.goalId || current.workItemId !== source.workItemId ||
+      sessionManager.projectTestAuthority(source.id).fingerprint !== fingerprint) {
+    throw new Error('Project test session changed before execution')
+  }
+  assertTaskExecutionEnvironment(current)
+}
+
+async function executeProjectTest(source: SessionMeta, commandId: string, authorize: () => Promise<void>, finalize: () => void, testedDigest?: string, creatingRun?: TaskRunRecord) {
+  const sessionId = source.id
+  const projectId = source.workspaceId ?? source.projectId
+  const result = await runProjectTest(source.cwd, sessionId, commandId, projectId, testedDigest)
+  finalize()
+  if (testedDigest && (await projectTestRevision(source.cwd))?.digest !== testedDigest) {
+    result.evidenceError = appendEvidenceError(result.evidenceError, '测试期间项目内容已变化，请核对改动后重新测试。')
+  }
+  if (result.status === 'passed') {
+    try { await authorize() }
+    catch { result.evidenceError = appendEvidenceError(result.evidenceError, '测试所依据的任务或许可已变化，请重新核对。') }
+    if (result.evidenceError) return result
+  }
   if (!projectId) return result
-  const creatingRun = sessionManager.getTaskRun(sessionId)
   if (!creatingRun) {
     result.evidenceError = appendEvidenceError(result.evidenceError, 'Canonical test Artifact lacks current TaskRun')
     return result
   }
   try {
-    const report = redactSensitiveValue({
-      schemaVersion: 1,
-      kind: 'caogen-project-test-report',
-      testRunId: result.runId,
-      commandId: result.commandId,
-      label: result.label,
-      source: result.source,
-      status: result.status,
-      startedAt: result.startedAt,
-      finishedAt: result.finishedAt,
-      durationMs: result.durationMs,
-      exitCode: result.exitCode,
-      signal: result.signal,
-      stdoutDigest: createHash('sha256').update(result.stdout).digest('hex'),
-      stderrDigest: createHash('sha256').update(result.stderr).digest('hex'),
-      stdoutTruncated: result.stdoutTruncated,
-      stderrTruncated: result.stderrTruncated
-    })
     const [binding] = await registerSessionProducedArtifacts({
-      sessionId,
+      sessionId: creatingRun.sessionId,
       projectId,
       creatingRunId: creatingRun.id,
       producerInvocationId: `project-test:${result.runId}`,
@@ -69,13 +140,14 @@ export async function handleProjectTestIpc(
         title: `Project test: ${result.label}`,
         content: {
           storageKind: 'blob',
-          bytes: Buffer.from(`${JSON.stringify(report, null, 2)}\n`, 'utf8')
+          bytes: projectTestReportBytes(result, testedDigest)
         },
         lineageKey: `project-test:${result.commandId}`,
         mediaType: 'application/vnd.caogen.test-report+json',
         producer: 'project_test_runner',
         metadata: {
           projectTestRunId: result.runId,
+          testedDigest,
           commandId: result.commandId,
           status: result.status,
           localEvidenceId: result.evidenceId
@@ -111,7 +183,7 @@ function appendEvidenceError(existing: string | undefined, next: string): string
 }
 
 function requiredAction(value: unknown): ProjectTestAction {
-  if (value === 'discover' || value === 'run' || value === 'cancel') return value
+  if (value === 'discover' || value === 'run' || value === 'cancel' || value === 'activity') return value
   throw new Error('Project test action is invalid')
 }
 

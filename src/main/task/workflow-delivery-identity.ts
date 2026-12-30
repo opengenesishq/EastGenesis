@@ -139,11 +139,22 @@ export async function getWorkflowDeliverySigningIdentity(
 }
 
 export async function getWorkflowDeliveryIdentityProfile(rootDir: string): Promise<WorkflowDeliveryIdentityProfile> {
-  const resolved = await loadOrCreateWorkflowDeliveryIdentity(rootDir)
-  return {
-    ...resolved.identity,
-    createdAt: resolved.createdAt,
-    retiredIdentities: resolved.retiredIdentities.map((item) => ({ ...item }))
+  return profile(await loadOrCreateWorkflowDeliveryIdentity(rootDir))
+}
+
+class DeliveryIdentityDecryptionError extends Error {}
+
+export async function getWorkflowDeliveryTrustIdentity(rootDir: string): Promise<WorkflowDeliveryIdentityProfile | undefined> {
+  if (workflowDeliveryIdentityStorageStatus() !== 'available') return undefined
+  if (protectedStorage.canEncryptNewValues?.() !== false) return getWorkflowDeliveryIdentityProfile(rootDir)
+  // With writes disabled, verify the existing file without using a cached
+  // signing key or creating a replacement. Keep integrity errors visible.
+  try {
+    const existing = await loadExistingWorkflowDeliveryIdentity(rootDir)
+    return existing && profile(existing)
+  } catch (error) {
+    if (error instanceof DeliveryIdentityDecryptionError) return undefined
+    throw error
   }
 }
 
@@ -393,7 +404,7 @@ function createWorkflowDeliveryIdentity(retiredIdentities: WorkflowDeliveryRetir
   stored: StoredWorkflowDeliveryIdentity
   resolved: ResolvedWorkflowDeliveryIdentity
 } {
-  assertProtectedStorageAvailable()
+  assertProtectedStorageAvailable('write')
   const pair = generateKeyPairSync('ed25519')
   return createStoredWorkflowDeliveryIdentity(pair.privateKey, Date.now(), retiredIdentities)
 }
@@ -403,7 +414,7 @@ function createStoredWorkflowDeliveryIdentity(
   createdAt: number,
   retiredIdentities: WorkflowDeliveryRetiredIdentity[]
 ): { stored: StoredWorkflowDeliveryIdentity; resolved: ResolvedWorkflowDeliveryIdentity } {
-  assertProtectedStorageAvailable()
+  assertProtectedStorageAvailable('write')
   const publicDer = createPublicKey(privateKey).export({ type: 'spki', format: 'der' })
   const privateDer = privateKey.export({ type: 'pkcs8', format: 'der' })
   const publicKey = publicDer.toString('base64')
@@ -468,7 +479,7 @@ function parseStoredIdentity(raw: unknown): StoredWorkflowDeliveryIdentity {
 }
 
 function decryptPrivateKey(value: string): ReturnType<typeof createPrivateKey> {
-  assertProtectedStorageAvailable()
+  assertProtectedStorageAvailable('read')
   try {
     const decrypted = protectedStorage.decryptString(Buffer.from(value.slice(4), 'base64'))
     if (!isBoundedBase64(decrypted, 1024)) throw new Error('invalid key encoding')
@@ -476,13 +487,13 @@ function decryptPrivateKey(value: string): ReturnType<typeof createPrivateKey> {
     if (key.asymmetricKeyType !== 'ed25519') throw new Error('wrong key type')
     return key
   } catch {
-    throw new Error('EastGenesis delivery identity private key cannot be decrypted')
+    throw new DeliveryIdentityDecryptionError('EastGenesis delivery identity private key cannot be decrypted')
   }
 }
 
-function assertProtectedStorageAvailable(): void {
+function assertProtectedStorageAvailable(access: 'read' | 'write'): void {
   const status = workflowDeliveryIdentityStorageStatus()
-  if (status === 'encryption_unavailable') {
+  if (status === 'encryption_unavailable' || (access === 'write' && protectedStorage.canEncryptNewValues?.() === false)) {
     throw new Error('System credential encryption is unavailable; the delivery package was not created')
   }
   if (status === 'insecure_linux_backend') {

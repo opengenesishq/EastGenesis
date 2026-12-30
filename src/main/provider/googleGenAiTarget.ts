@@ -44,7 +44,7 @@ export function resolveGoogleGenAiTarget(
   configureProviderReliabilityPolicy(provider)
   const selection = dependencies.selectProviderCredential(provider)
   if (selection.authMode !== 'none' && !selection.available) {
-    throw new Error(`${provider.name} has no available API key`)
+    throw new Error(`${provider.name} · ${selection.blockedReason ?? '当前连接凭据不可用，请检查连接设置'}。`)
   }
   const runtimeTarget = resolveProviderRuntimeTarget(provider, { appId: 'gemini', model: input.model })
   const baseUrl = safeBaseUrl(runtimeTarget.baseUrl || provider.baseUrl)

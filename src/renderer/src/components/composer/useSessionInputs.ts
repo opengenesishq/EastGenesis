@@ -70,7 +70,7 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
     return () => window.removeEventListener(COMPOSER_DRAFTS_DELETED_EVENT, clear)
   }, [sessionId])
 
-  const queueRecord = async (payload: SendMessagePayload): Promise<SessionInputRecord> => {
+  const queueRecord = async (payload: SendMessagePayload, manualOnly = false): Promise<SessionInputRecord> => {
     if (!sessionId) throw new Error('请先选择当前任务')
     if (isDeletedComposerDraft(sessionId)) throw new Error('当前任务已删除')
     const key = `caogen.session-input-request.v1:${sessionId}`
@@ -84,11 +84,19 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
       pending = null
     }
     pending ??= { id: crypto.randomUUID(), payload: serialized, options: { followUpBehavior: behavior } }
+    // Retain the original receipt identity across an IPC retry. Never replay an
+    // automatic continuation when this click authorizes only a local save.
+    if (manualOnly || behavior === 'manual') pending.options = { followUpBehavior: 'manual' }
     // Preserve the same request identity if IPC response or renderer is lost.
     if (isDeletedComposerDraft(sessionId)) throw new Error('当前任务已删除')
     window.localStorage.setItem(key, JSON.stringify(pending))
     const record = await window.agentDesk.queueSessionInput(sessionId, pending.id, payload, pending.options ?? { followUpBehavior: 'manual' })
     if (record.sessionId !== sessionId || record.id !== pending.id) throw new Error('补充要求回执身份不一致')
+    if (manualOnly && (record.phase !== 'queued' || record.followUp?.state === 'armed')) {
+      if (currentSessionId.current === sessionId) void refresh().catch(() => undefined)
+      throw new Error(useStore.getState().settings.language === 'zh'
+        ? '此前的补充已有处理记录，请核对后再保存。' : 'Check the previous follow-up receipt before saving again.')
+    }
     if (currentSessionId.current === sessionId && !isDeletedComposerDraft(sessionId)) {
       refreshSequence.current++
       setState((current) => ({ sessionId, records: [...(current.sessionId === sessionId ? current.records : []).filter((item) => item.id !== record.id), record] }))
@@ -98,7 +106,7 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
     return record
   }
 
-  const queue = async (payload: SendMessagePayload): Promise<void> => { await queueRecord(payload) }
+  const queue = async (payload: SendMessagePayload, manualOnly = false): Promise<void> => { await queueRecord(payload, manualOnly) }
 
   const act = async (record: SessionInputRecord, action: 'apply' | 'cancel'): Promise<void> => {
     if (operation.current || record.sessionId !== sessionId) return

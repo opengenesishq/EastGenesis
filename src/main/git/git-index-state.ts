@@ -20,6 +20,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { runtimeExclusions } from './runtime-paths'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { EffectTarget, FileSystemIdentity, GitOperationResult } from '../../shared/types'
 import {
@@ -288,7 +289,14 @@ function copyIndexForPlanning(
 
 function runPlannedOperation(context: RepositoryContext, request: NormalizedGitIndexRequest, env: NodeJS.ProcessEnv): void {
   if (request.operation === 'stage_paths') gitBuffer(context.repoRoot, ['add', '--', ...request.paths], env)
-  else if (request.operation === 'stage_all') gitBuffer(context.repoRoot, ['add', '-A', '--', request.scopePath ?? '.'], env)
+  else if (request.operation === 'stage_all') {
+    // Only this internally generated command uses pathspec magic. Treat cwd
+    // literally even if it contains brackets, glob characters or a colon.
+    const scopedEnv = { ...env }
+    delete scopedEnv.GIT_LITERAL_PATHSPECS
+    const scope = request.scopePath === '.' ? '.' : ':(literal)' + request.scopePath
+    gitBuffer(context.repoRoot, ['add', '-A', '--', scope, ...runtimeExclusions], scopedEnv)
+  }
   else if (request.operation === 'unstage_paths' && context.preHeadState === 'unborn') {
     gitBuffer(context.repoRoot, ['update-index', '--force-remove', '--', ...request.paths], env)
   } else if (request.operation === 'unstage_paths') {

@@ -38,7 +38,9 @@ export function reviseGoalObjective(persistence: ProjectWorkspacePersistence, go
         title: child.title, description: child.description, acceptanceSpec: clone(child.acceptanceSpec), acceptance: clone(child.acceptance) })) }
     goal.contract = normalizeContract(previewSessionGoalRevision(goal, input.text))
     flattenContract(goal, goal.contract)
-    goal.title = input.text.replace(/\s+/g, ' ').slice(0, 72)
+    // Canonical text fields are trimmed. A boundary space or the first half
+    // of a surrogate pair cannot be persisted as part of the short title.
+    goal.title = input.text.replace(/\s+/g, ' ').slice(0, 72).replace(/[\uD800-\uDBFF]$/, '').trimEnd()
     goal.acceptanceResult = undefined; goal.completedAt = undefined; goal.status = 'planned'
     goal.revision++; goal.updatedAt = now
     for (const child of children) {

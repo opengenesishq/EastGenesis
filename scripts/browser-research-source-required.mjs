@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { buildSync } from 'esbuild'
 
 const require = createRequire(import.meta.url)
@@ -11,9 +12,10 @@ const root = mkdtempSync(join(tmpdir(), 'caogen-browser-research-'))
 const data = join(root, 'user-data')
 try {
   mkdirSync(data)
-  symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'), 'dir')
+  symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
   const bundle = join(root, 'browser-source.cjs')
   buildSync({ entryPoints: [resolve('scripts/browser-research-source-required.ts')], outfile: bundle,
+    define: { 'import.meta.url': JSON.stringify(pathToFileURL(bundle).href) },
     bundle: true, platform: 'node', format: 'cjs', target: 'node22', packages: 'external' })
   const runner = join(root, 'runner.cjs')
   writeFileSync(runner, `const { app } = require('electron');

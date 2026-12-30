@@ -5,7 +5,7 @@ import type { SessionGoalModeClearResult } from '../../shared/session-goal-mode'
 import { createHash, randomUUID } from 'node:crypto'
 import type { SessionInputRecord } from '../../shared/session-input-types'
 import type { SessionMeta, TaskRunRecord } from '../../shared/types'
-import { listRoutines, updateRoutine, type Routine } from '../routineStore'
+import { listRoutines, updateRoutine, updateRoutineFromCurrent, type Routine } from '../routineStore'
 import { assertRoutineSessionTarget, sameRoutineSessionTarget } from './routine-heartbeat-target'
 import { listRoutineRuns, patchRoutineHeartbeat, reserveRoutineHeartbeat, settleRoutineRun, type RoutineRunRecord } from './routine-runner'
 import type { GoalContinuationDecision } from './goal-continuation-policy'
@@ -55,10 +55,15 @@ export class RoutineHeartbeatService {
       const routines = (await listRoutines(this.root)).filter(item => item.executionTarget?.sessionId === sessionId)
       for (const routine of routines) {
         assertRoutineSessionTarget(routine.executionTarget!, this.runtime.meta(sessionId) ?? originalMeta)
-        await updateRoutine(this.root, routine.id, { enabled: false,
-          ...(routine.goalContinuation ? { goalContinuationState: {
-            ...(routine.goalContinuationState ?? { turns: 0, repeatedResults: 0 }), generation: goalModeGeneration(routine) + 1,
-            status: 'exited', exitedAt: Date.now(), reason: '已清除持续目标模式；任务历史、费用和已用轮数保留。' } } : {}) })
+        await updateRoutineFromCurrent(this.root,routine.id,current => {
+          if (!sameRoutineSessionTarget(current.executionTarget,routine.executionTarget)) throw new Error('计划绑定已改变，请刷新原任务。')
+          // An exited generation cannot deliver again. Keep the charged turn
+          // count and original run ledger, not a reservation in a future generation.
+          return { enabled:false, ...(current.goalContinuation ? {goalContinuationState:{
+            ...(current.goalContinuationState ?? {turns:0,repeatedResults:0}), generation:goalModeGeneration(current)+1,
+            reservedRunId:undefined, status:'exited', exitedAt:Date.now(), reason:'已清除持续目标模式；任务历史、费用和已用轮数保留。'
+          }} : {}) }
+        })
         result.routineIds.push(routine.id)
       }
       const runs = await this.runtime.runs(sessionId)
@@ -131,7 +136,14 @@ export class RoutineHeartbeatService {
         if (run.status === 'completed' || run.status === 'failed' || run.status === 'cancelled') {
           const result = this.runtime.result(sessionId, heartbeat.messageId)
           const succeeded = run.status === 'completed' && !result?.isError
-          const evidence = succeeded && record.projectId && record.workItemId && this.runtime.persistResult
+          // Keep an already-sent reply in its original run and transcript.
+          // It must not add a new unreviewed deliverable after sign-off.
+          const latest = routine?.goalContinuation
+            ? (await listRoutines(this.root)).find(item => item.id === record.routineId)
+            : undefined
+          const signedOff = latest?.goalContinuationState?.status === 'completed' &&
+            sameRoutineSessionTarget(latest.executionTarget, heartbeat.target)
+          const evidence = succeeded && !signedOff && record.projectId && record.workItemId && this.runtime.persistResult
             ? await this.runtime.persistResult(record, run, result?.text) : undefined
           const settled = await settleRoutineRun(this.root, record.id, { status: succeeded ? 'succeeded' : 'failed',
             workflowRunId: run.id, ...evidence, resultText: result?.text,
@@ -154,6 +166,15 @@ export class RoutineHeartbeatService {
       assertRoutineSessionTarget(heartbeat.target, this.runtime.meta(sessionId))
       if (!routine) return this.pauseAndFail(record, '计划已删除，尚未发送的定时补充已停止。')
       if (!currentGoalModeOccurrence(routine, record)) return this.retireOccurrence(record)
+      if (routine.goalContinuation && routine.goalContinuationState?.status === 'completed' &&
+          sameRoutineSessionTarget(routine.executionTarget, heartbeat.target)) {
+        if (input?.phase === 'queued') {
+          if (!this.runtime.inputs.cancel) throw new Error('已完成目标缺少撤回排队的能力。')
+          await this.runtime.inputs.cancel(sessionId, input.id)
+        }
+        return (await settleRoutineRun(this.root, record.id, { status: 'succeeded',
+          resultText: '已有完成记录，本轮未派发。' })) ?? record
+      }
       if (!routine.enabled) return record
       if (!sameRoutineSessionTarget(routine.executionTarget, heartbeat.target)) return this.pauseAndFail(record, '计划绑定已变化，旧定时补充不会发送。')
       const meta = this.runtime.meta(sessionId)!
@@ -218,12 +239,20 @@ export class RoutineHeartbeatService {
   }
 
   private async deferGoal(record: RoutineRunRecord, decision: GoalContinuationDecision): Promise<RoutineRunRecord> {
-    const routine = (await listRoutines(this.root)).find(item => item.id === record.routineId)
-    if (!routine?.goalContinuation || !sameRoutineSessionTarget(routine.executionTarget, record.heartbeat?.target)) return record
-    const state = routine.goalContinuationState ?? { turns: 0, repeatedResults: 0, status: 'active' as const }
-    await updateRoutine(this.root, routine.id, { ...(decision.action === 'stop' ? { enabled: false, lastError: decision.status === 'completed' ? null : decision.reason } : {}),
-      goalContinuationState: { ...state, status: decision.status, reason: decision.reason } })
-    if (decision.action === 'wait') return record
+    let applied = false
+    await updateRoutineFromCurrent(this.root,record.routineId,current => {
+      if (!current.enabled || !current.goalContinuation || !currentGoalModeOccurrence(current,record) ||
+          !sameRoutineSessionTarget(current.executionTarget,record.heartbeat?.target)) return
+      const state = current.goalContinuationState ?? {turns:0,repeatedResults:0}
+      applied = true
+      return { ...(decision.action === 'stop' ? {enabled:false, lastError:decision.status === 'completed' ? null : decision.reason} : {}),
+        goalContinuationState:{ ...state, status:decision.status, reason:decision.reason } }
+    })
+    if (!applied) return record
+    if (decision.action === 'wait') {
+      const inboxStatus = decision.awaitingApproval ? 'waiting_approval' : 'running'
+      return record.inboxStatus === inboxStatus ? record : patchRoutineHeartbeat(this.root, record.id, { inboxStatus })
+    }
     return (await settleRoutineRun(this.root, record.id, { status: decision.status === 'completed' ? 'succeeded' : 'failed',
       resultText: decision.reason, ...(decision.status === 'completed' ? {} : { error: decision.reason }) })) ?? record
   }
@@ -236,10 +265,20 @@ export class RoutineHeartbeatService {
   }
 
   private async pauseOriginalPlan(record: RoutineRunRecord, error: string): Promise<Routine | null> {
-    const routine = (await listRoutines(this.root)).find((item) => item.id === record.routineId)
-    if (!routine || !sameRoutineSessionTarget(routine.executionTarget, record.heartbeat?.target)) return null
-    return updateRoutine(this.root, record.routineId, { enabled: false, lastError: error, runState: 'failed',
-      ...(routine.goalContinuation ? { goalContinuationState: { ...(routine.goalContinuationState ?? { turns: 0, repeatedResults: 0 }), status: routine.goalContinuationState?.status === 'exited' ? 'exited' : 'paused', reason: error } } : {}) })
+    let applied = false
+    const result = await updateRoutineFromCurrent(this.root,record.routineId,current => {
+      if (!sameRoutineSessionTarget(current.executionTarget,record.heartbeat?.target)) return
+      // A pending receipt can still need review after sign-off. Preserve
+      // the completion marker so a later reply cannot restart the plan.
+      if (current.goalContinuationState?.status === 'completed') return
+      applied = true
+      return {enabled:false,lastError:error,runState:'failed',
+        ...(current.goalContinuation ? {goalContinuationState:{
+          ...(current.goalContinuationState ?? {turns:0,repeatedResults:0}),
+          status:current.goalContinuationState?.status === 'exited' ? 'exited' : 'paused',reason:error
+        }} : {}) }
+    })
+    return applied ? result : null
   }
 
   private serial<T>(id: string, operation: () => Promise<T>): Promise<T> {

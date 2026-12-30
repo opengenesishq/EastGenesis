@@ -237,10 +237,21 @@ export async function issueProviderAuthorizationAccountLease(
   const service = requireAuthorizationService(provider)
   const normalizedAccountId = accountId.trim()
   if (!normalizedAccountId) throw new Error('Provider authorization account was not found')
+  // Revalidate the exact, already-selected account. A parallel revocation,
+  // policy edit or connection replacement must not authorize a refresh/send.
+  const stillAllowed = (): boolean => {
+    const current = getProvider(provider.id)
+    if (!current || current.authorization?.status !== 'authorized' || current.authorization.provider !== service ||
+      current.connectionIdentity?.generationId !== provider.connectionIdentity?.generationId ||
+      current.connectionIdentity?.revision !== provider.connectionIdentity?.revision) return false
+    return resolveProviderAuthorizationAccountSelection(current, normalizedAccountId).account?.id === normalizedAccountId
+  }
+  if (!stillAllowed()) throw new Error('绑定账号的授权或策略已变化，请重新确认连接。')
   const credentials = await runtimeAccountCredentials(provider.id, normalizedAccountId, service, fetchImpl, now)
+  if (!stillAllowed()) throw new Error('绑定账号的授权或策略已变化，请重新确认连接。')
   const token = runtimeAccessToken(credentials)
   const keyId = runtimeAccountKeyId(provider.id, service, normalizedAccountId)
-  const selection = issueDirectProviderCredentialLease(provider.id, keyId, token, scope)
+  const selection = issueDirectProviderCredentialLease(provider.id, keyId, token, scope, { stillAllowed })
   if (!selection.lease) throw new Error('Provider authorization credential lease is unavailable')
   return {
     accountId: normalizedAccountId,

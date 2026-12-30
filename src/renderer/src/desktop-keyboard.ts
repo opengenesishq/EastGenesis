@@ -1,5 +1,5 @@
 import type { MenuCommand } from '../../shared/types'
-import { matchesShortcut, shortcutFor, type DesktopShortcutAction, type DesktopShortcutSettings, type ShortcutKeyEvent, type ShortcutPlatform } from '../../shared/desktop-shortcuts'
+import { isShortcutComposition, matchesShortcut, shortcutFor, type DesktopShortcutAction, type DesktopShortcutSettings, type ShortcutKeyEvent, type ShortcutPlatform } from '../../shared/desktop-shortcuts'
 
 export function desktopShortcutPlatform(): ShortcutPlatform { return /Mac|iPhone|iPad/.test(navigator.platform) ? 'darwin' : 'other' }
 export function isShortcutCapture(target: EventTarget | null): boolean { return target instanceof Element && Boolean(target.closest('[data-shortcut-capture]')) }
@@ -22,7 +22,8 @@ export function desktopMenuCommand(event: KeyboardEvent, settings?: DesktopShort
 export function createRewindShortcutMatcher(): (event: KeyboardEvent, settings?: DesktopShortcutSettings) => boolean {
   let lastEscape = 0
   return (event, settings) => {
-    if (isShortcutCapture(event.target) || event.isComposing || event.repeat || event.defaultPrevented) return false
+    if (isShortcutComposition(event)) { lastEscape = 0; return false }
+    if (isShortcutCapture(event.target) || event.repeat || event.defaultPrevented) return false
     if (shortcutFor('rewind', settings) !== 'Escape Escape') return matchesDesktopShortcut(event, 'rewind', settings)
     if (event.key !== 'Escape' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) { lastEscape = 0; return false }
     const now = Date.now(), matched = lastEscape > 0 && now - lastEscape < 700

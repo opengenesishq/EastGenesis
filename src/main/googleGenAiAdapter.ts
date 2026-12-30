@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { NativeProviderHttpError } from './model/native-http-refusal'
+import { GoogleUsage, usageTotals } from './model/provider-token-usage'
 import type {
   AnthropicMessagesContentBlock,
   AnthropicMessagesMessage,
@@ -221,7 +222,7 @@ function consumeGoogleChunk(value: unknown, state: GoogleStreamState, input: Ant
   for (const raw of parts) consumeGooglePart(raw, state, input)
   state.id = optionalText(response.responseId) ?? state.id
   state.stopReason = mapFinishReason(optionalText(candidate.finishReason), state.toolUses.length > 0)
-  if (response.usageMetadata !== undefined) state.usage = googleUsage(response.usageMetadata)
+  state.usage.observe(response.usageMetadata)
 }
 
 function consumeGooglePart(raw: unknown, state: GoogleStreamState, input: AnthropicMessagesStreamInput): void {
@@ -265,6 +266,7 @@ function resultFromState(state: GoogleStreamState): AnthropicMessagesResult {
   if (state.thinking && !state.thinkingSignature) {
     throw new GoogleGenAiProtocolError('Google thought response is missing its replay signature')
   }
+  const reported = state.usage.reported()
   return {
     id: state.id,
     text: state.text,
@@ -272,18 +274,8 @@ function resultFromState(state: GoogleStreamState): AnthropicMessagesResult {
     contentBlocks: state.contentBlocks,
     toolUses: state.toolUses,
     stopReason: state.stopReason ?? (state.toolUses.length > 0 ? 'tool_use' : 'end_turn'),
-    usage: state.usage
-  }
-}
-
-function googleUsage(value: unknown): AnthropicMessagesResult['usage'] {
-  const usage = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown> : {}
-  return {
-    input: nonNegativeInteger(usage.promptTokenCount),
-    output: nonNegativeInteger(usage.candidatesTokenCount) + nonNegativeInteger(usage.thoughtsTokenCount),
-    cacheRead: nonNegativeInteger(usage.cachedContentTokenCount),
-    cacheCreation: 0
+    usage: usageTotals(reported),
+    reportedUsage: reported ?? null
   }
 }
 
@@ -317,7 +309,7 @@ interface GoogleStreamState {
   contentBlocks: AnthropicMessagesResult['contentBlocks']
   toolUses: AnthropicMessagesToolUseBlock[]
   stopReason?: string
-  usage: AnthropicMessagesResult['usage']
+  usage: GoogleUsage
   seenToolIds: Set<string>
   thinkingBlock?: Extract<AnthropicMessagesContentBlock, { type: 'thinking' }>
   thinkingSignature?: string
@@ -326,7 +318,7 @@ interface GoogleStreamState {
 function emptyState(): GoogleStreamState {
   return {
     text: '', thinking: '', contentBlocks: [], toolUses: [],
-    usage: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, seenToolIds: new Set()
+    usage: new GoogleUsage(), seenToolIds: new Set()
   }
 }
 
@@ -362,10 +354,6 @@ function requiredText(value: unknown, label: string): string {
 
 function optionalText(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
-}
-
-function nonNegativeInteger(value: unknown): number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0
 }
 
 function cleanObject(value: Record<string, unknown>): Record<string, unknown> {

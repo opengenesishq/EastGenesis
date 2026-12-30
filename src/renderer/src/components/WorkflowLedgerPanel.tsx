@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { EGButton } from '../design-system'
 import type {
   WorkflowAcceptanceRecord,
   WorkflowEvidenceRecord,
@@ -129,7 +130,7 @@ function WorkflowLedgerHeader({
         <p className="settings-hint">{t('workflowLedgerSubtitle')}</p>
       </div>
       <div className="workflow-ledger-actions">
-        <button
+        <EGButton variant="primary" size="sm"
           type="button"
           className="btn btn-primary btn-sm"
           onClick={onToggleAuthoring}
@@ -137,8 +138,8 @@ function WorkflowLedgerHeader({
           title={t('workflowLedgerCreateAcceptanceTitle')}
         >
           {authoring ? t('workflowLedgerCloseAuthoring') : t('workflowLedgerNewAcceptance')}
-        </button>
-        <button
+        </EGButton>
+        <EGButton variant="ghost" size="sm"
           type="button"
           className="btn btn-ghost btn-sm"
           onClick={() => void onRefresh()}
@@ -146,7 +147,7 @@ function WorkflowLedgerHeader({
           title={t('workflowLedgerRefreshTitle')}
         >
           {loading ? t('workflowLedgerRefreshing') : t('refresh')}
-        </button>
+        </EGButton>
       </div>
     </div>
   )

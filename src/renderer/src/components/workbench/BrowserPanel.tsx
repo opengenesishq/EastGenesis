@@ -1,3 +1,6 @@
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { PanelClose, PanelHeader, PanelRefresh } from './PanelHeader'
+import { EGButton, EGInput, EGTextarea } from '../../design-system'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BrowserViewState } from '../../../../shared/types'
 import { useT } from '../../i18n'
@@ -95,33 +98,26 @@ function BrowserPanelHeader(props: {
   onToggleManualTakeover(): void
 }): React.JSX.Element {
   const t = useT()
+  const zh = useStore((state) => state.settings.language === 'zh')
   const closeBrowser = useStore((state) => state.closeBrowserPanel)
   const goBack = useStore((state) => state.browserGoBack)
   const goForward = useStore((state) => state.browserGoForward)
   const reload = useStore((state) => state.reloadBrowser)
   return (
-    <header className="workspace-diff-top">
-      <div>
-        <div className="workspace-diff-title">{t('browserPanelTitle')}</div>
-        <div className="workspace-diff-sub">{props.browserState?.title || props.browserState?.url || ''}</div>
-      </div>
-      <div className="workspace-diff-actions">
-        <button className="btn btn-ghost btn-sm" disabled={!props.browserState?.canGoBack} onClick={() => void goBack()}>
-          ←
-        </button>
-        <button className="btn btn-ghost btn-sm" disabled={!props.browserState?.canGoForward} onClick={() => void goForward()}>
-          →
-        </button>
-        <button className="btn btn-ghost btn-sm" disabled={!props.browserState?.tabId} onClick={() => void reload()}>{t('refresh')}</button>
-        <button
-          className={`btn ${props.manualTakeover ? 'btn-primary' : 'btn-ghost'} btn-sm`}
-          onClick={props.onToggleManualTakeover}
-        >
-          {props.manualTakeover ? '交还 Agent' : '人工接管'}
-        </button>
-        <button className="btn btn-ghost btn-sm" onClick={() => void closeBrowser()}>{t('close')}</button>
-      </div>
-    </header>
+    <PanelHeader title={t('browserPanelTitle')} subtitle={props.browserState?.title || props.browserState?.url}>
+      <EGButton variant="ghost" size="sm" icon={<ArrowLeft size={14} aria-hidden="true" />}
+        aria-label={zh ? '后退' : 'Back'} title={zh ? '后退' : 'Back'}
+        disabled={!props.browserState?.canGoBack} onClick={() => void goBack()} />
+      <EGButton variant="ghost" size="sm" icon={<ArrowRight size={14} aria-hidden="true" />}
+        aria-label={zh ? '前进' : 'Forward'} title={zh ? '前进' : 'Forward'}
+        disabled={!props.browserState?.canGoForward} onClick={() => void goForward()} />
+      <PanelRefresh label={t('refresh')} disabled={!props.browserState?.tabId} onClick={() => void reload()} />
+      <EGButton variant={props.manualTakeover ? 'approve' : 'ghost'} size="sm" aria-pressed={props.manualTakeover}
+        onClick={props.onToggleManualTakeover}>
+        {props.manualTakeover ? (zh ? '交还 Agent' : 'Return to agent') : (zh ? '人工接管' : 'Take control')}
+      </EGButton>
+      <PanelClose label={t('close')} onClick={() => void closeBrowser()} />
+    </PanelHeader>
   )
 }
 
@@ -255,7 +251,7 @@ function EmbeddedBrowserPanel({ active = true }: { active?: boolean }): React.JS
 
       <BrowserTabStrip contextId={browserState ? activeId ?? undefined : undefined} onSnapshot={updateTabs} />
       <div className="browser-toolbar">
-        <input
+        <EGInput bare aria-label={zh ? '网址' : 'Website address'}
           className="input browser-url"
           value={urlDraft}
           placeholder={t('browserUrlPlaceholder')}
@@ -263,19 +259,20 @@ function EmbeddedBrowserPanel({ active = true }: { active?: boolean }): React.JS
           onBlur={() => { addressFocused.current = false }}
           onChange={(e) => { addressRevision.current++; addressDirty.current = true; setUrlDraft(e.target.value) }}
           onKeyDown={(e) => {
+            if (e.defaultPrevented || e.repeat || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
             if (e.key === 'Enter') {
               e.preventDefault()
               submitUrl()
             }
           }}
         />
-        <button className="btn btn-primary btn-sm" disabled={!urlDraft.trim() || !browserState?.tabId} onClick={submitUrl}>
+        <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" disabled={!urlDraft.trim() || !browserState?.tabId} onClick={submitUrl}>
           {browserLoading ? t('loadingDiff') : t('browserGo')}
-        </button>
+        </EGButton>
       </div>
 
       <div className="browser-assistant-toggle no-drag">
-        <button className="btn btn-ghost btn-sm" aria-expanded={showAnnotations} aria-controls="browser-research-annotations" onClick={() => setShowAnnotations(value => !value)}>{showAnnotations ? (zh ? '收起研究与批注' : 'Hide research & notes') : (zh ? '研究与批注' : 'Research & notes')}{browserAnnotations.length ? ` (${browserAnnotations.length})` : ''}</button>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" aria-expanded={showAnnotations} aria-controls="browser-research-annotations" onClick={() => setShowAnnotations(value => !value)}>{showAnnotations ? (zh ? '收起研究与批注' : 'Hide research & notes') : (zh ? '研究与批注' : 'Research & notes')}{browserAnnotations.length ? ` (${browserAnnotations.length})` : ''}</EGButton>
       </div>
       <BrowserSiteControls state={browserState} />
 
@@ -287,29 +284,29 @@ function EmbeddedBrowserPanel({ active = true }: { active?: boolean }): React.JS
       <BrowserSendNotice error={submission.error} state={submission.state} />
       {manualTakeover && (
         <div className="notice notice-info workspace-diff-notice browser-manual-takeover">
-          人工接管中：你可以直接操作页面；需要 Agent 继续自动化时点击“交还 Agent”。
+          {zh ? '你已接管页面。点击“交还 Agent”恢复自动化。' : 'You have control. Choose “Return to agent” to resume automation.'}
         </div>
       )}
 
       <div className={`browser-body ${showAnnotations ? 'has-assistant-sidebar' : 'browser-page-full-width'}`}>
         <div className="browser-viewport" ref={viewportRef}>
           {!browserState && <div className="browser-placeholder">{t('browserStarting')}</div>}
-          {browserState && !browserState.tabId && <div className="browser-placeholder">点击 + 新建标签页</div>}
+          {browserState && !browserState.tabId && <div className="browser-placeholder">{zh ? '点击 + 新建标签页' : 'Click + to open a tab'}</div>}
         </div>
         <aside id="browser-research-annotations" className="browser-annotations" hidden={!showAnnotations}>
           {activeId && <ResearchSearchPanel key={activeId} sessionId={activeId} />}
           <div className="browser-annotation-editor">
-            <textarea
+            <EGTextarea aria-label={zh ? '网页批注' : 'Page note'}
               className="input browser-note"
               value={note}
               placeholder={t('browserNotePlaceholder')}
               onChange={(e) => { noteRevision.current++; setNote(e.target.value) }}
             />
             <div className="browser-annotation-actions">
-              <button className="btn btn-primary btn-sm" disabled={!browserState?.tabId} onClick={() => void captureSelection()}>
+              <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" disabled={!browserState?.tabId} onClick={() => void captureSelection()}>
                 {t('browserCapture')}
-              </button>
-              <button
+              </EGButton>
+              <EGButton variant="ghost" size="sm"
                 className="btn btn-ghost btn-sm"
                 disabled={browserPicking || !browserState?.tabId}
                 title={t('browserPickHint')}
@@ -319,15 +316,15 @@ function EmbeddedBrowserPanel({ active = true }: { active?: boolean }): React.JS
                 }}
               >
                 {browserPicking ? t('browserPicking') : t('browserPickElement')}
-              </button>
-              <button
+              </EGButton>
+              <EGButton variant="ghost" size="sm"
                 className="btn btn-ghost btn-sm"
                 title={t('browserObserveHint')}
                 disabled={!browserState?.tabId}
                 onClick={() => void observeForAgent()}
               >
                 {t('browserObserve')}
-              </button>
+              </EGButton>
             </div>
           </div>
           <div className="browser-annotation-list">
@@ -338,13 +335,13 @@ function EmbeddedBrowserPanel({ active = true }: { active?: boolean }): React.JS
                 <div key={item.id} className="browser-annotation-item" title={item.url}>
                   <div className="browser-annotation-note">{annotationLabel(item.note)}</div>
                   <div className="browser-annotation-url">{item.title || item.url}</div>
-                  <button
+                  <EGButton variant="ghost" size="sm"
                     className="btn btn-ghost btn-sm browser-annotation-send"
                     disabled={!submission.canSend}
                     onClick={() => void submission.send(item)}
                   >
                     {submission.state === 'sending' ? t('browserAnnotationSending') : t('sendToAgent')}
-                  </button>
+                  </EGButton>
                 </div>
               ))
             )}

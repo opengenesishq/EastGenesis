@@ -1,5 +1,21 @@
 import type { AppSettings, HistoryEntry, ProviderView, SessionMeta } from './types'
 
+/** Read-only main-process projection. Includes locally reviewed amounts and outstanding holds. */
+export interface MonthlyRequestUsage {
+  state: 'ready'
+  monthKey: string
+  textUsd: number
+  mediaUsd: number
+  legacyUsd: number
+  heldUsd: number
+  heldCount: number
+  unknownCount: number
+  accountedUsd: number
+  providers: Array<{ providerId: string; usd: number }>
+}
+
+export type MonthReadout = MonthlyRequestUsage | { state: 'checking' | 'unavailable' }
+
 export interface MonthlyBudgetSnapshot {
   monthKey: string
   limitUsd: number
@@ -33,6 +49,7 @@ export interface BudgetReportProvider {
 }
 
 export interface BudgetReportSnapshot {
+  monthReadout?: MonthReadout
   monthKey: string
   monthlyLimitUsd: number
   monthlySpentUsd: number
@@ -81,6 +98,7 @@ export function calculateBudgetReport(input: {
   providers: ProviderView[]
   history: HistoryEntry[]
   activeSessions: SessionMeta[]
+  monthReadout?: MonthReadout
   now?: number
 }): BudgetReportSnapshot {
   const now = input.now ?? Date.now()
@@ -101,24 +119,33 @@ export function calculateBudgetReport(input: {
   )
   const activeCostUsd = roundUsd(activeSessions.reduce((total, session) => total + session.costUsd, 0))
   const historicalCostUsd = roundUsd(historicalSessions.reduce((total, session) => total + session.costUsd, 0))
-  const monthlySpentUsd = roundUsd(activeCostUsd + historicalCostUsd)
+  const monthReadout = input.monthReadout?.state === 'ready' && input.monthReadout.monthKey !== monthKey
+    ? { state: 'checking' as const } : input.monthReadout
+  const ledger = monthReadout?.state === 'ready' ? monthReadout : undefined
+  const monthlySpentUsd = ledger?.accountedUsd ?? (monthReadout ? 0 : roundUsd(activeCostUsd + historicalCostUsd))
   const monthlyLimitUsd = normalizePositiveNumber(input.settings.budgetUsdPerMonth) ?? 0
-  const monthlyRemainingUsd = monthlyLimitUsd > 0 ? roundUsd(Math.max(0, monthlyLimitUsd - monthlySpentUsd)) : undefined
+  const monthlyRemainingUsd = monthlyLimitUsd <= 0 || (monthReadout && (!ledger || ledger.unknownCount > 0))
+    ? undefined : ledger ? Math.max(0, monthlyLimitUsd - monthlySpentUsd) : roundUsd(Math.max(0, monthlyLimitUsd - monthlySpentUsd))
   const allSessions = [...activeSessions, ...historicalSessions]
+  const providers = monthReadout ? (ledger?.providers ?? []).map(({ providerId, usd }) => ({
+    providerId, providerName: providerById.get(providerId)?.name ?? '', spentUsd: usd,
+    sessionCount: 0, activeSessions: 0, currentSessionLimitUsd: normalizePositiveNumber(providerById.get(providerId)?.budgetUsd)
+  })).sort((a, b) => b.spentUsd - a.spentUsd) : aggregateProviders(allSessions, providerById)
 
   return {
     monthKey,
+    monthReadout,
     monthlyLimitUsd,
     monthlySpentUsd,
     monthlyRemainingUsd,
-    monthlyRatio: monthlyLimitUsd > 0 ? Math.min(1, monthlySpentUsd / monthlyLimitUsd) : undefined,
+    monthlyRatio: monthlyLimitUsd > 0 && (!monthReadout || ledger) ? Math.min(1, monthlySpentUsd / monthlyLimitUsd) : undefined,
     monthlyExceeded: monthlyLimitUsd > 0 && monthlySpentUsd >= monthlyLimitUsd,
     defaultSessionLimitUsd: normalizePositiveNumber(input.settings.budgetUsdPerSession) ?? 0,
     activeCostUsd,
     historicalCostUsd,
     activeSessions: [...activeSessions].sort((a, b) => b.costUsd - a.costUsd),
     topSessions: [...allSessions].sort((a, b) => b.costUsd - a.costUsd).slice(0, 8),
-    providers: aggregateProviders(allSessions, providerById)
+    providers
   }
 }
 

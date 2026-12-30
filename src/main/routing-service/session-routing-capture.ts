@@ -102,7 +102,9 @@ function buildTargetEligibility(
 ): RoutingEvaluationSnapshots['targetEligibility'] {
   return catalog.map((entry) => {
     const reasons: string[] = []
-    if (!entry.provider.ready) reasons.push('Provider connection is not ready or has no usable credential.')
+    if (!(entry.provider.credentialSelectable ?? entry.provider.ready)) {
+      reasons.push(entry.provider.credentialRouteReason ?? 'Provider connection is not ready or has no usable credential.')
+    }
     try {
       const runtimeTarget = resolveProviderRuntimeTarget(entry.provider, { appId: entry.provider.engine, model: entry.profile.model })
       if (!providerAllowedByRoutingExpertPolicy(entry.provider, policy, runtimeTarget)) reasons.push('Routing expert provider/region/domain/permission policy excludes this target.')

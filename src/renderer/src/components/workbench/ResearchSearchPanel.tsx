@@ -1,3 +1,4 @@
+import { EGButton, EGInput } from '../../design-system'
 import { useEffect, useRef, useState } from 'react'
 import type { AssistantSearchAttempt } from '../../../../shared/assistant-search-types'
 import { useStore } from '../../store'
@@ -60,16 +61,16 @@ export default function ResearchSearchPanel({ sessionId }: { sessionId: string }
     <h3>{en ? 'Research sources' : '搜索资料'}</h3>
     <form onSubmit={event => { event.preventDefault(); void search() }}>
       <label className="research-search-label" htmlFor={`research-query-${sessionId}`}>{en ? 'Search query' : '想查找什么'}</label>
-      <input id={`research-query-${sessionId}`} className="input" maxLength={512} value={query} disabled={pending}
+      <EGInput bare id={`research-query-${sessionId}`} maxLength={512} value={query} disabled={pending}
         placeholder={en ? 'A question, topic, or source' : '输入问题、主题或来源'} onChange={event => setQuery(event.target.value)} />
       <p className="research-search-help">{en ? 'Search sends this query to Bing. Results are saved as sources for this task.' : '搜索会将这段查询发送给 Bing，结果登记为当前任务的来源。'}</p>
       <div className="research-search-actions">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={!query.trim() || !available || pending}>
+        <EGButton variant="primary" size="sm" type="submit" disabled={!query.trim() || !available || pending}>
           {pending ? (en ? 'Searching…' : '搜索中…') : (en ? 'Search' : '搜索')}
-        </button>
-        {pending && <button type="button" className="btn btn-ghost btn-sm" disabled={cancelling} onClick={() => void cancel()}>
+        </EGButton>
+        {pending && <EGButton type="button" variant="ghost" size="sm" disabled={cancelling} onClick={() => void cancel()}>
           {cancelling ? (en ? 'Cancelling…' : '取消中…') : (en ? 'Cancel search' : '取消搜索')}
-        </button>}
+        </EGButton>}
       </div>
       {!available && <p className="research-search-help">{en ? 'Pause the task before using its browser to search.' : '先暂停当前任务，再使用它的浏览器搜索资料。'}</p>}
     </form>
@@ -81,9 +82,9 @@ export default function ResearchSearchPanel({ sessionId }: { sessionId: string }
       <ol className="research-search-results">{attempt.citations.map(citation => <li key={citation.evidenceId}>
         <p>{citation.summary}</p>
         <time className="research-search-help" dateTime={new Date(citation.fetchedAt).toISOString()}>{new Date(citation.fetchedAt).toLocaleString(en ? 'en-US' : 'zh-CN')}</time>
-        <button type="button" className="btn btn-ghost btn-sm" title={citation.url} onClick={() => void open(citation.url)}>
+        <EGButton type="button" variant="ghost" size="sm" title={citation.url} onClick={() => void open(citation.url)}>
           {en ? 'Open source' : '打开来源'} · {sourceHost(citation.url)}
-        </button>
+        </EGButton>
       </li>)}</ol>
     </div>}
   </section>

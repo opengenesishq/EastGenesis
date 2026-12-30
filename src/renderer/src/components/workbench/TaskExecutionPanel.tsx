@@ -1,14 +1,29 @@
+import { PanelHeader, PanelRefresh } from './PanelHeader'
+import { EGButton } from '../../design-system'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SessionMeta, WorkflowLedgerRendererSelection } from '../../../../shared/types'
-import { createRunDetailRoute, resolveRunRecoverySnapshotId } from '../../../../shared/run-detail-projection'
+import { createRunDetailRoute } from '../../../../shared/run-detail-projection'
 import { useStore } from '../../store'
 import RunDetailPanel from '../studio/RunDetailPanel'
-import { mergeWorkflowLedgerPages } from '../studio/workInboxNavigation'
+import { readTaskExecution, recoverVerifiedRun, ownsExecution } from '../studio/task-execution'
 import SessionRawRecords from './SessionRawRecords'
 import GoalContinuationPanel from './GoalContinuationPanel'
+import { lastTurnWasLocalReview } from '../experience/task-display'
+import { requestTaskPlanNavigation } from '../experience/task-plan-navigation'
 import './task-execution-panel.css'
 
 type Binding = Pick<SessionMeta, 'id' | 'workspaceId' | 'goalId' | 'workItemId'>
+
+// While a control below the budget is pressed, let the figures refresh in
+// place. The browser releases :active on cancellation as well as on keyup.
+function measureBudget({ currentTarget, target }: React.SyntheticEvent<HTMLElement>): void {
+  if (!(target instanceof Element) || !target.closest('button, summary')) return
+  const budget = currentTarget.querySelector<HTMLElement>('.task-budget-summary')
+  if (!budget || budget.contains(target)) return
+  // Chromium may already match :active here. Discard the previous press's size first.
+  budget.style.removeProperty('--pressed-budget-height')
+  budget.style.setProperty('--pressed-budget-height', `${budget.getBoundingClientRect().height}px`)
+}
 
 export default function TaskExecutionPanel({ sessionId, active = true }: { sessionId: string | null; active?: boolean }): React.JSX.Element | null {
   const session = useStore(state => sessionId ? state.sessions[sessionId] : undefined)
@@ -55,64 +70,36 @@ function BoundExecutionPanel({ binding }: { binding: Binding }): React.JSX.Eleme
     return () => { sequence.current++; window.clearInterval(timer); unsubscribe() }
   }, [refresh, binding.id])
   const recover = async (requestedId: string): Promise<void> => {
-    // Re-read ownership before issuing any mutation; displayed data may be old.
-    const current = await readTaskExecution(binding)
-    const run = current.ledger?.runs.items.find(item => item.id === requestedId)
-    if (current.runId !== requestedId || !run) throw new Error(zh ? '当前执行已变化，请刷新记录。' : 'The current execution changed. Refresh the records.')
-    const snapshots = await window.agentDesk.listTaskSnapshots()
-    const snapshotId = resolveRunRecoverySnapshotId(run, snapshots)
-    const latest = await readTaskExecution(binding)
-    if (latest.runId !== requestedId || useStore.getState().activeId !== binding.id) throw new Error(zh ? '任务已切换，请重新打开恢复记录。' : 'The task changed. Reopen its recovery records.')
-    await useStore.getState().recoverTaskSnapshot(snapshotId, { activate: false })
+    await recoverVerifiedRun(binding, requestedId, () => {
+      const state = useStore.getState()
+      return state.activeId === binding.id && ownsExecution(state.sessions[binding.id]?.meta, binding)
+    })
     await refresh()
   }
-  return <section className="task-execution-panel" data-task-execution-session={binding.id}>
-    <header><strong>{zh ? '执行记录' : 'Execution records'}</strong>
-      <button className="btn btn-ghost btn-sm" type="button" disabled={loading} onClick={() => void refresh()}>{zh ? '刷新' : 'Refresh'}</button></header>
-    <nav aria-label={zh ? '任务执行详情' : 'Task execution details'}>
-      <button className="btn btn-ghost btn-sm" type="button" aria-pressed={tab === 'run'} onClick={() => setTab('run')}>{zh ? '进度、验收与恢复' : 'Progress, acceptance and recovery'}</button>
-      <button className="btn btn-ghost btn-sm" type="button" aria-pressed={tab === 'records'} onClick={() => setTab('records')}>{zh ? '工具与原始记录' : 'Tools and source records'}</button>
+  return <section className="task-execution-panel" data-task-execution-session={binding.id}
+    onPointerDownCapture={measureBudget}
+    onKeyDownCapture={event => { if (!event.repeat && event.key === ' ') measureBudget(event) }}>
+    <PanelHeader title={zh ? '执行记录' : 'Execution records'}>
+      <PanelRefresh label={zh ? '刷新' : 'Refresh'} loading={loading} onClick={() => void refresh()} />
+    </PanelHeader>
+    <nav style={{ flexWrap: 'wrap' }} aria-label={zh ? '任务执行详情' : 'Task execution details'}>
+      <EGButton variant={tab === 'run' ? 'secondary' : 'ghost'} size="sm" type="button" aria-pressed={tab === 'run'} onClick={() => setTab('run')}>{zh ? '进度、验收与恢复' : 'Progress, acceptance and recovery'}</EGButton>
+      <EGButton variant={tab === 'records' ? 'secondary' : 'ghost'} size="sm" type="button" aria-pressed={tab === 'records'} onClick={() => setTab('records')}>{zh ? '工具与原始记录' : 'Tools and source records'}</EGButton>
     </nav>
     {session && <GoalContinuationPanel key={binding.id} meta={session.meta} runId={runId} />}
     {tab === 'records' && session ? <SessionRawRecords session={session} zh={zh} /> : <>
       {loading && !ledger && <p role="status">{zh ? '正在读取执行记录…' : 'Reading execution records…'}</p>}
       {error && <p role="alert">{error}</p>}
       {!loading && !error && !runId && <p>{zh ? '当前任务尚无执行记录。可以继续对话或查看计划与审批。' : 'This task has no execution record yet. Continue the conversation or review its plan and approvals.'}</p>}
-      {error && <button className="btn btn-secondary btn-sm" type="button" onClick={() => useStore.getState().setShowTaskRecovery(true)}>{zh ? '打开恢复中心' : 'Open Recovery'}</button>}
-      {ledger && route && runId && <RunDetailPanel route={route} onNavigate={setRoute} onRecover={recover} onRecoveryChanged={refresh}
+      {error && <EGButton variant="secondary" size="sm" type="button" onClick={() => useStore.getState().setShowTaskRecovery(true)}>{zh ? '打开恢复中心' : 'Open Recovery'}</EGButton>}
+      {ledger && route && runId && <RunDetailPanel route={route}
+        localReview={session && lastTurnWasLocalReview(session.items) ? { sessionId:binding.id, runId } : undefined} onNavigate={setRoute} onRecover={recover} onRecoveryChanged={refresh}
+        onOpenPlan={(id, run) => {
+          if (id === binding.id && run === runId && useStore.getState().activeId === id) requestTaskPlanNavigation(id)
+        }}
         input={{ runs: ledger.runs.items, workItems: ledger.workItems.items, artifacts: ledger.artifacts.items,
           acceptances: ledger.acceptances.items, evidenceLinks: ledger.evidenceLinks.items, events: ledger.events.items }}
         onOpenDelivery={() => { if (useStore.getState().activeId === binding.id) useStore.getState().openPanel('result') }} />}
     </>}
   </section>
-}
-
-/** Scope reads to the current work item, then verify its explicit current Run.
- * An absent or different owner never falls back to an earlier execution. */
-async function readTaskExecution(binding: Binding): Promise<{ ledger?: WorkflowLedgerRendererSelection; runId?: string }> {
-  if (!binding.workItemId) return {}
-  const pages: WorkflowLedgerRendererSelection[] = [], seen = new Set<string>()
-  let cursor: string | undefined
-  do {
-    const page = await window.agentDesk.listWorkflowLedger({ projectId: binding.workspaceId,
-      goalId: binding.goalId, workItemId: binding.workItemId, limit: 500, cursor })
-    pages.push(page)
-    const more = Object.values(page).filter(value => value.hasMore)
-    cursor = more[0]?.nextCursor
-    if (more.length && (!cursor || seen.has(cursor))) throw new Error('执行记录分页不完整，请刷新重试。 / Incomplete execution records.')
-    if (cursor) seen.add(cursor)
-  } while (cursor)
-  const ledger = mergeWorkflowLedgerPages(pages)
-  if (!ledger) throw new Error('执行记录未读取，请刷新。 / Execution records unavailable.')
-  const items = ledger.workItems.items.filter(item => item.id === binding.workItemId &&
-    item.projectId === binding.workspaceId && item.goalId === binding.goalId)
-  if (items.length !== 1) throw new Error('任务归属无法核对，请重新打开任务。 / Task ownership could not be verified.')
-  const currentRunId = items[0].currentRunId ?? items[0].runIds.at(-1)
-  if (!currentRunId) return { ledger }
-  const runs = ledger.runs.items.filter(run => run.id === currentRunId)
-  if (!items[0].runIds.includes(currentRunId) || runs.length !== 1 || runs[0].sessionId !== binding.id || runs[0].projectId !== binding.workspaceId ||
-    runs[0].goalId !== binding.goalId || runs[0].workItemId !== binding.workItemId) {
-    throw new Error('当前执行记录缺失或属于另一会话，请从收件箱重新打开当前任务。 / Reopen the current task from the inbox.')
-  }
-  return { ledger, runId: currentRunId }
 }

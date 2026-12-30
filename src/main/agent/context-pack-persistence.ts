@@ -9,6 +9,13 @@ export interface PersistedContextPack {
   sessionId: string
   sourceMessageCount: number
   boundarySeq: number
+  /** Identifies the exact ledger prefix even after a rewind and sequence reuse. */
+  boundaryDigest?: string
+  recentFromSeq?: number
+  providerId?: string
+  model?: string
+  /** Recipient and account selection when this derived summary was produced. */
+  targetDigest?: string
   summary: string
   recent: ChatMessage[]
   digest: string
@@ -22,13 +29,18 @@ export function contextPackPath(rootDir: string, sessionId: string): string {
 export function persistContextPack(
   rootDir: string,
   sessionId: string,
-  input: { sourceMessageCount: number; boundarySeq: number; summary: string; recent: ChatMessage[] }
+  input: Omit<PersistedContextPack, 'sessionId' | 'schemaVersion' | 'savedAt' | 'digest'>
 ): PersistedContextPack {
   const body = {
     schemaVersion: 1 as const,
     sessionId: required(sessionId, 'sessionId'),
     sourceMessageCount: positiveInteger(input.sourceMessageCount, 'sourceMessageCount'),
     boundarySeq: positiveInteger(input.boundarySeq, 'boundarySeq'),
+    ...(input.boundaryDigest ? { boundaryDigest: input.boundaryDigest } : {}),
+    ...(input.recentFromSeq !== undefined ? { recentFromSeq: positiveInteger(input.recentFromSeq, 'recentFromSeq') } : {}),
+    ...(input.providerId ? { providerId: input.providerId } : {}),
+    ...(input.model ? { model: input.model } : {}),
+    ...(input.targetDigest ? { targetDigest: input.targetDigest } : {}),
     summary: required(input.summary, 'summary'),
     recent: input.recent.map(cloneMessage),
     savedAt: Date.now()
@@ -49,6 +61,12 @@ export function restoreContextPack(rootDir: string, sessionId: string): Persiste
   if (!isRecord(parsed) || parsed.schemaVersion !== 1 || parsed.sessionId !== sessionId ||
       !Number.isSafeInteger(parsed.sourceMessageCount) || parsed.sourceMessageCount < 1 ||
       !Number.isSafeInteger(parsed.boundarySeq) || parsed.boundarySeq < 1 ||
+      (parsed.recentFromSeq !== undefined && (!Number.isSafeInteger(parsed.recentFromSeq) ||
+        parsed.recentFromSeq < 1 || parsed.recentFromSeq > parsed.boundarySeq)) ||
+      [parsed.boundaryDigest, parsed.providerId, parsed.model].some(value => value !== undefined &&
+        (typeof value !== 'string' || !value.trim())) ||
+      (parsed.targetDigest !== undefined && (typeof parsed.targetDigest !== 'string' ||
+        !/^sha256:[a-f0-9]{64}$/.test(parsed.targetDigest))) ||
       typeof parsed.summary !== 'string' || !parsed.summary.trim() ||
       !Array.isArray(parsed.recent) || typeof parsed.savedAt !== 'number' ||
       typeof parsed.digest !== 'string') {
@@ -61,6 +79,11 @@ export function restoreContextPack(rootDir: string, sessionId: string): Persiste
     sessionId,
     sourceMessageCount: parsed.sourceMessageCount,
     boundarySeq: parsed.boundarySeq,
+    ...(parsed.boundaryDigest ? { boundaryDigest: parsed.boundaryDigest } : {}),
+    ...(parsed.recentFromSeq ? { recentFromSeq: parsed.recentFromSeq } : {}),
+    ...(parsed.providerId ? { providerId: parsed.providerId } : {}),
+    ...(parsed.model ? { model: parsed.model } : {}),
+    ...(parsed.targetDigest ? { targetDigest: parsed.targetDigest } : {}),
     summary: parsed.summary,
     recent: parsed.recent.map(parseMessage),
     digest: savedDigest,

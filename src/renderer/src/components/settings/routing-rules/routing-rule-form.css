@@ -16,22 +16,15 @@
 .rr-form h4 { font-size: 17px; }
 .rr-form h5 { font-size: 14px; }
 .rr-form label { display: grid; gap: 5px; margin: 10px 0; font-size: 14px; }
-.rr-form input:not([type="checkbox"]), .rr-form select {
-  box-sizing: border-box;
-  width: 100%; min-width: 0;
-  padding: 9px 10px;
-  background: var(--bg-input); color: inherit;
-  border: 1px solid var(--rr-border); border-radius: 6px;
-  font: inherit;
-}
+.rr-form :is(.eg-input-native, .eg-select) { width: 100%; }
 .rr-form button {
   padding: 7px 11px;
   border: 1px solid var(--rr-border);
   background: var(--bg-input); color: var(--text);
   border-radius: 6px; font: inherit; cursor: pointer;
 }
-.rr-form button:disabled, .rr-form select:disabled { opacity: .65; cursor: default; }
-.rr-form :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rr-form button:disabled { opacity: .65; cursor: default; }
+.rr-form :is(button, summary):focus-visible { outline: var(--eg-row-focus); outline-offset: 2px; }
 .rr-form fieldset { margin: 12px 0; padding: 12px; border: 1px solid var(--rr-border); border-radius: 8px; min-width: 0; }
 .rr-form .rr-body { border: 0; margin: 0; padding: 0; }
 .rr-form legend { padding: 0 5px; font-weight: 600; }

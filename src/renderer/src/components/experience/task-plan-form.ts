@@ -90,7 +90,7 @@ export function taskPlanDraftFromForm(form: PlanForm): TaskPlanDraftInput {
       title: step.title,
       description: step.description,
       ...copyStepContractFields(step),
-      dependsOn: lineList(step.dependsOn),
+      dependsOn: dependencyList(step.dependsOn),
       expectedArtifacts: lineList(step.expectedArtifacts),
       dataEgress: lineList(step.dataEgress),
       estimatedCostUsd: step.estimatedCostUsd.trim() ? Number(step.estimatedCostUsd) : null,
@@ -124,6 +124,10 @@ export function updatePlanStep(setForm: PlanFormSetter, index: number, patch: Pa
   }))
 }
 
-export function lineList(value: string): string[] {
-  return value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean)
+function lineList(value: string): string[] {
+  return value.split(/\r?\n/).map(item => item.trim()).filter(Boolean)
+}
+
+export function dependencyList(value: string): string[] {
+  return lineList(value.replace(/[,，]/g, '\n'))
 }

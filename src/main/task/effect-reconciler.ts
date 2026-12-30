@@ -124,6 +124,7 @@ export async function buildEffectDescriptor(input: {
   toolInput: Record<string, unknown>
   cwd: string
   officeSourceCwd?: string
+  fileReadSha256?: string
 }, observationOptions: EffectFileObservationOptions = {}): Promise<EffectDescriptor> {
   const { toolName, target } = await buildEffectTarget(
     input,
@@ -243,10 +244,11 @@ async function fileWriteTarget(
   }
 }
 
-async function searchReplaceTarget(cwd: string, toolInput: Record<string, unknown>): Promise<EffectTarget> {
+async function searchReplaceTarget(cwd: string, toolInput: Record<string, unknown>, readDigest?: string): Promise<EffectTarget> {
   const plan = await planSearchReplace(cwd, {
     file_path: stringValue(toolInput.file_path ?? toolInput.path),
     replacements: searchReplacementArgs(toolInput.replacements),
+    readDigest,
     dry_run: false
   })
   if (plan.ok === false) throw new Error(`无法冻结 search_replace 目标:${plan.error}`)

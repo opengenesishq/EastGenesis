@@ -31,6 +31,7 @@ import { getTaskSnapshot, saveTaskRunBarrier, saveTaskSnapshot } from './task-sn
 import { taskRuntimeRegistry } from './task-runtime-registry'
 import { isTaskRunTerminal, transitionTaskRun } from './task-run'
 import { isSideEffectingToolCall, stableValueDigest } from './tool-idempotency'
+import { assertRunCsvReport } from '../agent/tools/csv-report'
 
 const PROCESS_OWNER_ID = `caogen:${process.pid}:${randomUUID()}`
 const sessionQueues = new Map<string, Promise<unknown>>()
@@ -42,6 +43,8 @@ export interface PrepareEffectExecutionInput {
   cwd: string
   /** Host-owned source context for isolated Office drafts; never supplied by tool arguments. */
   officeSourceCwd?: string
+  /** Main-owned read evidence. Kept separate from provider-visible arguments. */
+  fileReadSha256?: string
   toolUseId: string
   toolName: string
   toolInput: Record<string, unknown>
@@ -85,7 +88,8 @@ export async function prepareEffectExecution(
       toolName: input.toolName,
       toolInput: input.toolInput,
       cwd: input.cwd,
-      officeSourceCwd: input.officeSourceCwd
+      officeSourceCwd: input.officeSourceCwd,
+      fileReadSha256: input.fileReadSha256
     })
     // The inventory is the policy authority for native tool entrypoints. An
     // opaque/delegated/direct-user entry must stay opaque even when its target
@@ -97,6 +101,7 @@ export async function prepareEffectExecution(
     // removes only automatic retry authorization from a `not_applied` probe;
     // an observed confirmed state remains safe to accept.
     const gatedDescriptor = descriptor
+    assertRunCsvReport(gatedDescriptor.target, run.effects)
     const prepared = prepareEffect(run, {
       sessionId: input.sessionId,
       cwd: input.cwd,
@@ -110,6 +115,9 @@ export async function prepareEffectExecution(
     return { ...effectHandleFromRecord(requireEffect(persisted, prepared.handle.effectId)), rootDir: input.rootDir }
   })
 }
+
+/** A changed target was already durably abandoned. Its released lease must not be cancelled twice. */
+export class AbandonedEffectAuthorizationError extends Error {}
 
 export async function markEffectExecutionStarted(
   handle: EffectExecutionHandle | null,
@@ -131,13 +139,15 @@ export async function markEffectExecutionStarted(
         toolName: input.toolName,
         toolInput: input.toolInput,
         cwd: input.cwd,
-        officeSourceCwd: input.officeSourceCwd
+        officeSourceCwd: input.officeSourceCwd,
+        fileReadSha256: input.fileReadSha256
       })
+      assertRunCsvReport(descriptor.target, run.effects)
     } catch (error) {
       const reason = `执行前无法重新验证效果目标:${error instanceof Error ? error.message : String(error)}`
       const abandoned = abandonPreparedEffect(run, handle, reason)
       if (abandoned !== run) await persistRun(abandoned, handle.effectId, input.rootDir ?? handle.rootDir)
-      throw new Error(reason)
+      throw new AbandonedEffectAuthorizationError(reason)
     }
     if (
       input.sessionId !== handle.sessionId ||
@@ -149,7 +159,7 @@ export async function markEffectExecutionStarted(
       const reason = '执行前目标或输入已变化，旧审批与效果意图失效；请基于当前状态重新审批'
       const abandoned = abandonPreparedEffect(run, handle, reason)
       if (abandoned !== run) await persistRun(abandoned, handle.effectId, input.rootDir ?? handle.rootDir)
-      throw new Error(reason)
+      throw new AbandonedEffectAuthorizationError(reason)
     }
     assertHost()
     const next = markEffectExecuting(run, handle)

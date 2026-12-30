@@ -1,30 +1,30 @@
-import { createElement, memo, Suspense, useEffect, useState } from 'react'
+import { PanelBack } from './PanelHeader'
+import { EGButton } from '../../design-system'
+import { createElement, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type * as React from 'react'
 import { createPortal } from 'react-dom'
-import { Globe2, PanelBottom, PanelRight, PanelRightClose, SquareTerminal } from 'lucide-react'
+import { Globe2, SquareTerminal } from 'lucide-react'
+import { PanelToggle } from '../PanelToggle'
 import ChatView from '../ChatView'
 import RoutineEditor from '../RoutineEditor'
 import { HeaderIcon } from '../ChatHeaderIcons'
 import { PANEL_REGISTRY, type PanelId } from './panels'
+import { PanelTabs } from './PanelTabs'
+import { DOCK_MAX_HEIGHT, DOCK_MIN_HEIGHT, SIDE_MAX_WIDTH, SIDE_MIN_WIDTH } from './workbench-layout'
+import { useWorkbenchPanels } from './use-workbench-panels'
 import './modern-workbench.css'
 import WorkspaceBrowserPanel from './WorkspaceBrowserPanel'
 import { useStore } from '../../store'
-import { isShortcutCapture, matchesDesktopShortcut } from '../../desktop-keyboard'
+import { desktopShortcutPlatform, isShortcutCapture, matchesDesktopShortcut } from '../../desktop-keyboard'
+import { formatShortcut, shortcutFor } from '../../../../shared/desktop-shortcuts'
 import { useT } from '../../i18n'
 import type { LayoutSettings, PluginRegistryItem, Routine, SessionMeta } from '../../../../shared/types'
 import {
-  deriveFirstTaskOnboardingStatus,
-  deriveFirstTaskProgress,
   restartFirstTaskOnboardingCandidate,
   useFirstTaskOnboardingRecord
 } from '../experience/first-task-onboarding'
 
 type RoutineEditorState = { mode: 'create'; sessionId?: string } | { mode: 'edit'; id: string }
-
-const SIDE_MIN_WIDTH = 320
-const SIDE_MAX_WIDTH = 720
-const DOCK_MIN_HEIGHT = 220
-const DOCK_MAX_HEIGHT = 520
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)))
@@ -33,6 +33,7 @@ function clamp(value: number, min: number, max: number): number {
 function startWorkbenchSideResize(
   event: React.PointerEvent<HTMLDivElement>,
   sideWidth: number,
+  maxWidth: number,
   setSideWidth: (width: number) => void,
   patchLayout: (patch: Partial<LayoutSettings>) => void
 ): void {
@@ -47,24 +48,27 @@ function startWorkbenchSideResize(
   const startWidth = sideWidth
   let nextWidth = startWidth
   const move = (moveEvent: PointerEvent): void => {
-    nextWidth = clamp(startWidth - (moveEvent.clientX - startX), SIDE_MIN_WIDTH, SIDE_MAX_WIDTH)
+    nextWidth = clamp(startWidth - (moveEvent.clientX - startX), SIDE_MIN_WIDTH, maxWidth)
     setSideWidth(nextWidth)
   }
   const stop = (): void => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', stop)
+    window.removeEventListener('pointercancel', stop)
     if (gutter.hasPointerCapture(event.pointerId)) gutter.releasePointerCapture(event.pointerId)
     document.body.classList.remove('is-resizing-layout')
-    patchLayout({ workbenchSideWidth: nextWidth })
+    if (nextWidth !== startWidth) patchLayout({ workbenchSideWidth: nextWidth })
   }
   document.body.classList.add('is-resizing-layout')
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', stop, { once: true })
+  window.addEventListener('pointercancel', stop, { once: true })
 }
 
 function startWorkbenchDockResize(
   event: React.PointerEvent<HTMLDivElement>,
   dockHeight: number,
+  maxHeight: number,
   setDockHeight: (height: number) => void,
   patchLayout: (patch: Partial<LayoutSettings>) => void
 ): void {
@@ -79,19 +83,21 @@ function startWorkbenchDockResize(
   const startHeight = dockHeight
   let nextHeight = startHeight
   const move = (moveEvent: PointerEvent): void => {
-    nextHeight = clamp(startHeight - (moveEvent.clientY - startY), DOCK_MIN_HEIGHT, DOCK_MAX_HEIGHT)
+    nextHeight = clamp(startHeight - (moveEvent.clientY - startY), DOCK_MIN_HEIGHT, maxHeight)
     setDockHeight(nextHeight)
   }
   const stop = (): void => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', stop)
+    window.removeEventListener('pointercancel', stop)
     if (gutter.hasPointerCapture(event.pointerId)) gutter.releasePointerCapture(event.pointerId)
     document.body.classList.remove('is-resizing-layout')
-    patchLayout({ workbenchDockHeight: nextHeight })
+    if (nextHeight !== startHeight) patchLayout({ workbenchDockHeight: nextHeight })
   }
   document.body.classList.add('is-resizing-layout')
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', stop, { once: true })
+  window.addEventListener('pointercancel', stop, { once: true })
 }
 
 function workbenchDimensions(sideWidth: number, dockHeight: number): React.CSSProperties {
@@ -119,7 +125,8 @@ function resizeWorkbenchFromKeyboard(
   else if (orientation === 'horizontal' && event.key === 'ArrowDown') next = current - step
   if (next === null) return
   event.preventDefault()
-  apply(clamp(next, min, max))
+  const value = clamp(next, min, max)
+  if (value !== current) apply(value)
 }
 
 const workspacePanels = new Set<PanelId>(['routine', 'pluginRegistry'])
@@ -137,6 +144,15 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
   const activePanelId = useStore((s) => s.workbench.activePanelId)
   const mountedPanels = useStore((s) => s.workbench.mountedPanels)
   const terminalDockOpen = useStore((s) => s.workbench.terminalDockOpen)
+  const terminalShortcut = useStore((s) => shortcutFor('toggleTerminal', s.settings.desktopShortcuts))
+  const sideToggle = useRef<HTMLButtonElement>(null)
+  const dockToggle = useRef<HTMLButtonElement>(null)
+  const focusedTool = useRef<'side' | 'terminal' | null>(null)
+  const terminalOpen = terminalDockOpen || activePanelId === 'terminal'
+  const { root, limits, sideOpen, sideVisible, terminalVisible, sidePage, dockPage, showSide, showTerminal, showConversation } =
+    useWorkbenchPanels(activePanelId, mountedPanels, sideLauncherOpen, terminalOpen)
+  const terminalLabel = t(terminalVisible ? 'collapseBottomPanel' : 'expandBottomPanel')
+  const sideLabel = t(sideVisible ? 'collapseToolPanel' : 'expandToolPanel')
   const layout = useStore((s) => s.settings.layout)
   const updateSettings = useStore((s) => s.updateSettings)
   const openPanel = useStore((s) => s.openPanel)
@@ -166,7 +182,11 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
     if (panel) useStore.getState().closePanel()
     setSideLauncherOpen(false)
   }, [welcome])
+  useEffect(() => {
+    if (activePanelId && activePanelId !== 'terminal') setSideLauncherOpen(false)
+  }, [activePanelId])
   const selectWorkPanel = (id: PanelId): void => {
+    setSideLauncherOpen(false)
     if (!welcome || workspacePanels.has(id)) { openPanel(id); return }
     // New-task panels must not operate on whichever task was selected previously.
     useStore.setState((state) => ({ workbench: { ...state.workbench, activePanelId: id } }))
@@ -217,6 +237,8 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
   const closeMemoryPanel = useStore((s) => s.closeMemoryPanel)
   const [sideWidth, setSideWidth] = useState(clamp(layout.workbenchSideWidth, SIDE_MIN_WIDTH, SIDE_MAX_WIDTH))
   const [dockHeight, setDockHeight] = useState(clamp(layout.workbenchDockHeight, DOCK_MIN_HEIGHT, DOCK_MAX_HEIGHT))
+  const visibleWidth = Math.min(sideWidth, limits.maxSideWidth)
+  const visibleHeight = Math.min(dockHeight, limits.maxDockHeight)
   useEffect(() => {
     setSideWidth(clamp(layout.workbenchSideWidth, SIDE_MIN_WIDTH, SIDE_MAX_WIDTH))
   }, [layout.workbenchSideWidth])
@@ -232,6 +254,11 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
   const collapseSidePanel = (): void => {
     setSideLauncherOpen(false)
     if (activePanelId && activePanelId !== 'terminal') closePanel()
+    sideToggle.current?.focus({ preventScroll: true })
+  }
+  const collapseDock = (): void => {
+    closeTerminalPanel()
+    dockToggle.current?.focus({ preventScroll: true })
   }
   const closeRoutineEditor = (): void => {
     setRoutineEditor(null)
@@ -246,42 +273,61 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
         .filter((meta): meta is SessionMeta => Boolean(meta && meta.parentSessionId === activeId))
     : []
   const childResults = activeId ? sessions[activeId]?.childResults ?? {} : {}
-  const terminalOpen = terminalDockOpen || activePanelId === 'terminal'
-  const sideOpen = sideLauncherOpen || (activePanelId !== null && activePanelId !== 'terminal')
-  const toggleTerminal = (): void => {
-    if (terminalOpen) closeTerminalPanel()
+  const toggleSide = (): void => {
+    if (sideVisible) collapseSidePanel()
+    else if (sideOpen) showSide()
+    else setSideLauncherOpen(true)
+  }
+  const toggleTerminal = useCallback((): void => {
+    if (terminalVisible) closeTerminalPanel()
+    else if (terminalOpen) showTerminal()
     else {
-      useStore.setState((state) => ({ workbench: { ...state.workbench, terminalScope: children ? 'workspace' : 'task' } }))
+      useStore.setState((state) => ({ workbench: { ...state.workbench, terminalScope: welcome ? 'workspace' : 'task' } }))
       void openTerminalPanel()
     }
-  }
+  }, [terminalVisible, terminalOpen, closeTerminalPanel, openTerminalPanel, showTerminal, welcome])
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || isShortcutCapture(event.target) || !matchesDesktopShortcut(event, 'toggleTerminal', useStore.getState().settings.desktopShortcuts) || !active) return
       event.preventDefault()
-      const state = useStore.getState()
-      if (state.workbench.terminalDockOpen || state.workbench.activePanelId === 'terminal') state.closeTerminalPanel()
-      else {
-        useStore.setState((current) => ({ workbench: { ...current.workbench, terminalScope: children ? 'workspace' : 'task' } }))
-        void state.openTerminalPanel()
-      }
+      toggleTerminal()
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [active, children])
+  }, [active, toggleTerminal])
+  useLayoutEffect(() => {
+    if (sidePage) root.current?.querySelector<HTMLButtonElement>('.workbench-panel-close')?.focus({ preventScroll: true })
+    if (dockPage) root.current?.querySelector<HTMLElement>('.workbench-bottom-dock')?.focus({ preventScroll: true })
+  }, [sidePage, dockPage, root])
+  useLayoutEffect(() => {
+    const focused = document.activeElement
+    if (focused !== document.body && !focused?.closest('.workbench-side, .workbench-bottom-dock')) return
+    if (!sideVisible && focusedTool.current === 'side') sideToggle.current?.focus({ preventScroll: true })
+    if (!terminalVisible && focusedTool.current === 'terminal') dockToggle.current?.focus({ preventScroll: true })
+  }, [sideVisible, terminalVisible])
+
+  function closePageOnEscape(event: React.KeyboardEvent<HTMLElement>): void {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat) return
+    if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
+    if (event.target.closest('input, textarea, select, [contenteditable], [role="dialog"], .monaco-editor, .xterm')) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (dockPage) collapseDock()
+    else if (sidePage) collapseSidePanel()
+  }
 
   const renderPanelContent = (id: PanelId): Record<string, unknown> => {
     switch (id) {
       case 'terminal':
-        return { workspaceMode: Boolean(children), active }
+        return { workspaceMode: Boolean(children), active, presented: terminalVisible, onReturn: dockPage ? collapseDock : undefined }
       case 'browser':
-        return { active: active && !welcome && activePanelId === 'browser' }
+        return { active: active && sideVisible && !welcome && activePanelId === 'browser' }
       case 'execution':
-        return { sessionId: activeId, active: active && !welcome && activePanelId === 'execution' }
+        return { sessionId: activeId, active: active && sideVisible && !welcome && activePanelId === 'execution' }
       case 'sources':
-        return { sessionId: activeId, active: active && !welcome && activePanelId === 'sources' }
+        return { sessionId: activeId, active: active && sideVisible && !welcome && activePanelId === 'sources' }
       case 'result':
-        return { sessionId: activeId, standalone: false }
+        return { sessionId: activeId, standalone: false, onShowTerminal: terminalOpen ? showTerminal : undefined }
       case 'pluginRegistry':
         return {
           items: pluginRegistry?.items ?? [],
@@ -309,6 +355,7 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
         }
       case 'subagent':
         return {
+          zh,
           childSessions,
           childResults,
           busy: subagentBusy,
@@ -322,7 +369,7 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
           onDecomposeAndDispatch: decomposeAndDispatchTaskDag
         }
       case 'sidechat':
-        return { sourceSessionId: activeId, active: active && !welcome && activePanelId === 'sidechat' }
+        return { sourceSessionId: activeId, active: active && sideVisible && !welcome && activePanelId === 'sidechat' }
       case 'routine':
         return {
           routines,
@@ -339,7 +386,7 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
           onOpenSession: selectSession,
           onEditRoutine: (routine: Routine) => setRoutineEditor({ mode: 'edit', id: routine.id }),
           onDeleteRoutine: (routine: Routine) => {
-            if (window.confirm(`删除 Routine「${routine.name}」?`)) void deleteRoutine(routine.id)
+            if (window.confirm(zh ? `删除计划任务「${routine.name}」？` : `Delete scheduled task “${routine.name}”?`)) void deleteRoutine(routine.id)
           },
           onToggleRoutine: (routine: Routine, enabled: boolean) => void toggleRoutine(routine.id, enabled),
           onRunRoutine: (routine: Routine) => void markRoutineRun(routine.id)
@@ -354,38 +401,57 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
   }
 
   const layoutControls = active ? <div className="workbench-layout-controls no-drag">
-    <button type="button" className={`icon-btn${terminalOpen ? ' icon-btn-active' : ''}`} aria-label={zh ? '切换底部面板' : 'Toggle bottom panel'} title={zh ? '切换底部面板 · ⌘J / Ctrl+J' : 'Toggle bottom panel · ⌘J / Ctrl+J'} aria-pressed={Boolean(terminalOpen)} onClick={toggleTerminal}><PanelBottom size={17} /></button>
-    <button type="button" className={`icon-btn${sideOpen ? ' icon-btn-active' : ''}`} aria-label={zh ? '切换右侧面板' : 'Toggle side panel'} title={zh ? '切换右侧面板' : 'Toggle side panel'} aria-pressed={sideOpen} onClick={() => sideOpen ? collapseSidePanel() : setSideLauncherOpen(true)}><PanelRight size={17} /></button>
+    <PanelToggle ref={dockToggle} data-workbench-dock-toggle edge="bottom" expanded={terminalVisible}
+      label={terminalLabel} aria-pressed={terminalVisible} onClick={toggleTerminal}
+      title={terminalShortcut ? `${terminalLabel} · ${formatShortcut(terminalShortcut, desktopShortcutPlatform())}` : terminalLabel} />
+    <PanelToggle ref={sideToggle} data-workbench-side-toggle edge="right" expanded={sideVisible}
+      label={sideLabel} aria-pressed={sideVisible} onClick={toggleSide} />
   </div> : null
   return (
     <div
-      className={`workbench modern-workbench ${sideOpen ? 'workbench-split' : ''} ${terminalOpen ? 'workbench-dock-open' : ''}`}
-      style={workbenchDimensions(sideWidth, dockHeight)}
+      ref={root}
+      onFocusCapture={(event) => {
+        focusedTool.current = event.target.closest('.workbench-side') ? 'side'
+          : event.target.closest('.workbench-bottom-dock') ? 'terminal' : null
+      }}
+      className={`workbench modern-workbench ${sideVisible && !sidePage ? 'workbench-split' : ''} ${terminalVisible && !dockPage ? 'workbench-dock-open' : ''}`}
+      style={workbenchDimensions(visibleWidth, visibleHeight)}
+      data-workbench-side-page={sidePage || undefined}
+      data-workbench-dock-page={dockPage || undefined}
       data-workbench-welcome={children ? "true" : undefined}
       data-layout-hosted={layoutControlsSlot ? 'true' : undefined}
     >
       {layoutControlsSlot ? createPortal(layoutControls, layoutControlsSlot) : layoutControls}
-      <div className="workbench-main-row">
-      <section className="workbench-pane workbench-primary">
+      <div className="workbench-main-row" {...(dockPage ? { inert: '' } : {})}>
+      <section className="workbench-pane workbench-primary" {...(sidePage ? { inert: '' } : {})}>
         <section className="workbench-chat">
-          {children ?? <><FirstTaskWorkbenchStatus /><ChatView /></>}
+          {children ?? <>
+            <FirstTaskRecovery />
+            <ChatView sideVisible={sideVisible} terminalVisible={terminalVisible}
+              onToggleTerminal={toggleTerminal} onShowConversation={showConversation} />
+          </>}
         </section>
       </section>
       <WorkbenchSidePanel
         activePanelId={activePanelId}
-        open={sideOpen}
-        sideWidth={sideWidth}
+        open={sideVisible}
+        page={sidePage}
+        onPageKeyDown={closePageOnEscape}
+        sideWidth={visibleWidth}
+        maxWidth={limits.maxSideWidth}
         onCollapse={collapseSidePanel}
         onSelect={selectWorkPanel}
-        onPointerDown={(event) => startWorkbenchSideResize(event, sideWidth, setSideWidth, patchLayout)}
+        onPointerDown={(event) => startWorkbenchSideResize(event, visibleWidth, limits.maxSideWidth, setSideWidth, patchLayout)}
         onResize={(value) => { setSideWidth(value); patchLayout({ workbenchSideWidth: value }) }}
       >
         {(activePanelId === null || activePanelId === 'terminal') && <div className="workbench-panel-launcher">
-          <button type="button" onClick={() => selectWorkPanel('browser')}><Globe2 size={17} /><span>{zh ? '浏览器' : 'Browser'}</span></button>
-          <button type="button" onClick={toggleTerminal}><SquareTerminal size={17} /><span>{zh ? '终端' : 'Terminal'}</span></button>
+          <EGButton variant="ghost" type="button" icon={<Globe2 size={16} aria-hidden="true" />}
+            onClick={() => selectWorkPanel('browser')}>{zh ? '浏览器' : 'Browser'}</EGButton>
+          <EGButton variant="ghost" type="button" icon={<SquareTerminal size={16} aria-hidden="true" />}
+            onClick={() => { setSideLauncherOpen(false); toggleTerminal() }}>{zh ? '终端' : 'Terminal'}</EGButton>
         </div>}
         <div className="workbench-panel" style={{ display: welcome && activePanelId === 'browser' ? 'flex' : 'none' }}>
-          <WorkspaceBrowserPanel active={active && welcome && activePanelId === 'browser'} />
+          <WorkspaceBrowserPanel active={active && sideVisible && welcome && activePanelId === 'browser'} />
         </div>
         {welcome && activePanelId && activePanelId !== 'terminal' && activePanelId !== 'browser' && !workspacePanels.has(activePanelId) && <WelcomePanelEmpty panelId={activePanelId} zh={zh} />}
         <Suspense fallback={<div className="workbench-panel-loading" />}>
@@ -414,20 +480,24 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
           tabIndex={0}
           aria-orientation="horizontal"
           aria-valuemin={DOCK_MIN_HEIGHT}
-          aria-valuemax={DOCK_MAX_HEIGHT}
-          aria-valuenow={dockHeight}
+          aria-valuemax={limits.maxDockHeight}
+          aria-valuenow={visibleHeight}
           aria-label={t('resizeToolPanel')}
           title={t('resizeToolPanel')}
-          onPointerDown={(event) => startWorkbenchDockResize(event, dockHeight, setDockHeight, patchLayout)}
+          onPointerDown={(event) => startWorkbenchDockResize(event, visibleHeight, limits.maxDockHeight, setDockHeight, patchLayout)}
           onKeyDown={(event) => resizeWorkbenchFromKeyboard(
-            event, dockHeight, 'horizontal', DOCK_MIN_HEIGHT, DOCK_MAX_HEIGHT,
+            event, visibleHeight, 'horizontal', DOCK_MIN_HEIGHT, limits.maxDockHeight,
             (value) => { setDockHeight(value); patchLayout({ workbenchDockHeight: value }) }
           )}
-          style={{ display: terminalOpen ? undefined : 'none' }}
+          style={{ display: terminalVisible && !dockPage ? undefined : 'none' }}
         />
         <section
           className="workbench-pane workbench-bottom-dock"
-          style={{ display: terminalOpen ? 'flex' : 'none' }}
+          id="workbench-terminal"
+          tabIndex={-1}
+          aria-label={t('terminalPanelTitle')}
+          onKeyDown={dockPage ? closePageOnEscape : undefined}
+          style={{ display: terminalVisible ? 'flex' : 'none' }}
           data-workbench-terminal-dock
         >
           <Suspense fallback={<div className="workbench-panel-loading" />}>
@@ -510,7 +580,10 @@ function WelcomePanelEmpty({ panelId, zh }: { panelId: PanelId; zh: boolean }): 
 function WorkbenchSidePanel({
   activePanelId,
   open,
+  page,
+  onPageKeyDown,
   sideWidth,
+  maxWidth,
   onCollapse,
   onSelect,
   onPointerDown,
@@ -519,7 +592,10 @@ function WorkbenchSidePanel({
 }: {
   activePanelId: PanelId | null
   open: boolean
+  page: boolean
+  onPageKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
   sideWidth: number
+  maxWidth: number
   onCollapse: () => void
   onSelect: (id: PanelId) => void
   onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void
@@ -527,31 +603,55 @@ function WorkbenchSidePanel({
   children: React.ReactNode
 }): React.JSX.Element {
   const t = useT()
+  const zh = useStore((state) => state.settings.language === 'zh')
+  const tabs: Array<{ id: PanelId; label: string }> = [
+    { id: 'execution', label: zh ? '执行' : 'Run' },
+    { id: 'result', label: zh ? '结果' : 'Result' },
+    { id: 'sources', label: zh ? '资料' : 'Sources' },
+    { id: 'files', label: zh ? '文件' : 'Files' },
+    { id: 'diff', label: zh ? '差异' : 'Diff' },
+    { id: 'browser', label: zh ? '浏览器' : 'Browser' }
+  ]
+  const activeTab = activePanelId === 'preview' ? 'files' : activePanelId === 'worktree' ? 'diff' : activePanelId
+  const selected = tabs.find((item) => item.id === activeTab)
+  const current = activePanelId !== 'terminal' && PANEL_REGISTRY.find((panel) => panel.id === activePanelId)
+  const panelTitle = zh ? '工作面板' : 'Workspace panels'
+  const closeTitle = t('collapseToolPanel')
+  const closeButton = page ? (
+    <PanelBack zh={zh} onClick={onCollapse} />
+  ) : (
+    <PanelToggle edge="right" expanded className="workbench-panel-close" label={closeTitle} onClick={onCollapse} />
+  )
   return (
     <>
       <div className="workbench-side-gutter no-drag" role="separator" tabIndex={0} aria-orientation="vertical"
-        aria-valuemin={SIDE_MIN_WIDTH} aria-valuemax={SIDE_MAX_WIDTH} aria-valuenow={sideWidth}
+        aria-valuemin={SIDE_MIN_WIDTH} aria-valuemax={maxWidth} aria-valuenow={sideWidth}
         aria-label={t('resizeToolPanel')} title={t('resizeToolPanel')} onPointerDown={onPointerDown}
         onKeyDown={(event) => resizeWorkbenchFromKeyboard(
-          event, sideWidth, 'vertical', SIDE_MIN_WIDTH, SIDE_MAX_WIDTH, onResize
+          event, sideWidth, 'vertical', SIDE_MIN_WIDTH, maxWidth, onResize
         )}
-        style={{ display: open ? undefined : 'none' }}
-      >
-        <button type="button" className="workbench-side-collapse" aria-label={t('collapseToolPanel')}
-          title={t('collapseToolPanel')} onPointerDown={(event) => event.stopPropagation()} onClick={onCollapse}>
-          <PanelRightClose size={15} strokeWidth={1.9} aria-hidden="true" />
-        </button>
-      </div>
+        style={{ display: open && !page ? 'block' : 'none' }}
+      />
       <section className={`workbench-pane workbench-side ${activePanelId === 'files' ? 'workbench-side-files' : ''}`}
+        id="workbench-side" aria-label={panelTitle} onKeyDown={page ? onPageKeyDown : undefined}
         style={{ display: open ? 'flex' : 'none' }}>
-        {activePanelId && activePanelId !== 'terminal' && <WorkbenchPanelTabs activePanelId={activePanelId} onSelect={onSelect} onClose={onCollapse} />}
-        <div className="workbench-side-content">{children}</div>
+        {open && <header className="workbench-panel-tabs no-drag">
+          {page && closeButton}
+          <PanelTabs idPrefix="workbench" label={panelTitle} tabs={tabs} selected={selected?.id ?? null} onSelect={onSelect} />
+          {current && !selected && <span className="workbench-current-panel">{t(current.titleKey)}</span>}
+          {!page && closeButton}
+        </header>}
+        <div id="workbench-panel" className="workbench-side-content"
+          role={selected ? 'tabpanel' : undefined}
+          aria-labelledby={open && selected ? `workbench-tab-${selected.id}` : undefined}>
+          {children}
+        </div>
       </section>
     </>
   )
 }
 
-function FirstTaskWorkbenchStatus(): React.JSX.Element | null {
+function FirstTaskRecovery(): React.JSX.Element | null {
   const t = useT()
   const onboardingRecord = useFirstTaskOnboardingRecord()
   const activeId = useStore((s) => s.activeId)
@@ -575,9 +675,7 @@ function FirstTaskWorkbenchStatus(): React.JSX.Element | null {
           <strong>{t('firstTaskFailedTitle')}</strong>
           <span>{t('firstTaskFailedDetail')}</span>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
+        <EGButton variant="primary" size="sm" type="button"
           onClick={() => {
             if (!activeId) return
             restartFirstTaskOnboardingCandidate(activeId)
@@ -585,69 +683,12 @@ function FirstTaskWorkbenchStatus(): React.JSX.Element | null {
           }}
         >
           {t('firstTaskRestart')}
-        </button>
+        </EGButton>
       </div>
     )
   }
 
-  const firstTaskStatus = deriveFirstTaskOnboardingStatus({
-    record: onboardingRecord,
-    providersHydrated: true,
-    computeAvailable: true,
-    activatingLocal: false,
-    sessionStatus: candidateSession?.meta.status
-  })
-  const firstTaskProgress = deriveFirstTaskProgress(firstTaskStatus, onboardingRecord)
-
-  return (
-    <div className="first-task-workbench-progress" role="status" data-first-task-status={firstTaskStatus}>
-      <strong>{t(firstTaskStatus === 'reviewing_result' ? 'firstTaskReviewing' : 'firstTaskRunning')}</strong>
-      <div className="first-task-progress" aria-label={t('firstTaskProgressRun')}>
-        <span className={firstTaskProgress.compute}>{t('firstTaskProgressCompute')}</span>
-        <span className={firstTaskProgress.task}>{t('firstTaskProgressRun')}</span>
-        <span className={firstTaskProgress.result}>{t('firstTaskProgressResult')}</span>
-        <span className={firstTaskProgress.acceptance}>{t('firstTaskProgressAcceptance')}</span>
-      </div>
-    </div>
-  )
+  return null
 }
 
 export default memo(WorkbenchRoot)
-
-function WorkbenchPanelTabs({ activePanelId, onSelect, onClose }: {
-  activePanelId: PanelId | null
-  onSelect: (id: PanelId) => void
-  onClose: () => void
-}): React.JSX.Element {
-  const t = useT()
-  const zh = useStore((state) => state.settings.language === 'zh')
-  const tabs: Array<{ id: PanelId; label: string; icon: 'files' | 'review' | 'browser' | 'summary' }> = [
-    { id: 'execution', label: zh ? '执行' : 'Run', icon: 'summary' },
-    { id: 'result', label: zh ? '结果' : 'Result', icon: 'summary' },
-    { id: 'sources', label: zh ? '资料' : 'Sources', icon: 'files' },
-    { id: 'files', label: zh ? '文件' : 'Files', icon: 'files' },
-    { id: 'diff', label: zh ? '差异' : 'Diff', icon: 'review' },
-    { id: 'browser', label: zh ? '浏览器' : 'Browser', icon: 'browser' }
-  ]
-  const activeTab = activePanelId === 'preview' ? 'files' : activePanelId === 'worktree' ? 'diff' : activePanelId
-  const current = PANEL_REGISTRY.find((panel) => panel.id === activePanelId)
-  return <header className="workbench-panel-tabs no-drag">
-    <div role="tablist" aria-label={zh ? '工作面板' : 'Workspace panels'}>
-      {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab"
-        id={`workbench-tab-${tab.id}`} aria-selected={activeTab === tab.id}
-        tabIndex={activeTab === tab.id || (!tabs.some((item) => item.id === activeTab) && index === 0) ? 0 : -1}
-        onClick={() => onSelect(tab.id)} onKeyDown={(event) => {
-          const nextIndex = event.key === 'ArrowRight' ? (index + 1) % tabs.length
-            : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
-              : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1
-          if (nextIndex < 0) return
-          event.preventDefault(); onSelect(tabs[nextIndex].id)
-          requestAnimationFrame(() => document.getElementById(`workbench-tab-${tabs[nextIndex].id}`)?.focus())
-        }}><HeaderIcon name={tab.icon} /><span>{tab.label}</span></button>)}
-    </div>
-    {current && !tabs.some((tab) => tab.id === activeTab) && <span className="workbench-current-panel">{t(current.titleKey)}</span>}
-    <button type="button" className="icon-btn workbench-panel-close" aria-label={t('collapseToolPanel')} title={t('collapseToolPanel')} onClick={onClose}>
-      <PanelRightClose size={15} aria-hidden="true" />
-    </button>
-  </header>
-}

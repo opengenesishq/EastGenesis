@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { EGButton, EGInput, EGSelect } from '../design-system'
 import type { MemoryRetentionLayer, MemoryRetentionPreview, MemoryRetentionView } from '../../../shared/memory-retention-types'
 
 const LABELS: Record<MemoryRetentionLayer, string> = {
@@ -81,16 +82,16 @@ export default function MemoryRetentionPanel({ sessionId, onChanged }: {
   return <div className="memory-group" data-memory-retention="true">
     <div className="settings-section-head">
       <h4 className="settings-h3">记忆保留期限</h4>
-      <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void read()}>
+      <EGButton type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void read()}>
         {busy ? '处理中…' : view ? '刷新保留设置' : '设置保留期限'}
-      </button>
+      </EGButton>
     </div>
     <p className="field-hint">默认永久保留。各范围分别设置，按最近一次修改计时，读取不会延长期限。</p>
     {error && <div className="notice notice-error" role="alert">{error}</div>}
     {notice && <div className="notice notice-info" role="status">{notice}</div>}
     {view && <div className="memory-form">
       <label className="field-label">适用范围
-        <select className="input input-block" aria-label="记忆保留范围" value={layer} disabled={busy}
+        <EGSelect native aria-label="记忆保留范围" value={layer} disabled={busy}
           onChange={(event) => {
             const value = event.target.value as MemoryRetentionLayer
             setLayer(value)
@@ -100,21 +101,21 @@ export default function MemoryRetentionPanel({ sessionId, onChanged }: {
           {view.settings.map((setting) => <option key={setting.layer} value={setting.layer} disabled={!setting.available}>
             {LABELS[setting.layer]}{setting.available ? ` · ${setting.days === null ? '永久保留' : `${setting.days} 天`}` : ' · 尚未关联项目'}
           </option>)}
-        </select>
+        </EGSelect>
       </label>
       <label className="field-label">保留天数（留空为永久）
-        <input className="input input-block" aria-label="记忆保留天数" type="number" min={1} max={36500} step={1}
+        <EGInput bare aria-label="记忆保留天数" type="number" min={1} max={36500} step={1}
           placeholder="永久保留" value={days} disabled={busy} onChange={(event) => {
             setDays(event.target.value); setPreview(null); setNotice('')
           }} />
       </label>
       <p className="field-hint">到期后停止检索并清理记忆，保留原任务、文件、转录和审计。项目规则包括已采纳记忆及待确认草稿；旧目录记忆导入后才适用。</p>
-      <button className="btn btn-ghost btn-sm" disabled={busy || !view.settings.find((setting) => setting.layer === layer)?.available}
-        onClick={() => void prepare()}>预览保留变更</button>
+      <EGButton type="button" variant="ghost" size="sm" disabled={busy || !view.settings.find((setting) => setting.layer === layer)?.available}
+        onClick={() => void prepare()}>预览保留变更</EGButton>
       {preview && <div className="notice notice-info" data-memory-retention-preview="true">
         <p>{LABELS[preview.layer]}：{preview.days === null ? '永久保留' : `保留 ${preview.days} 天`}。
           当前将清理 {preview.layeredCount} 条记忆，并将 {preview.projectCount} 条项目记忆或草稿标记为到期。</p>
-        <button className="btn btn-sm" disabled={busy} onClick={() => void save()}>保存保留规则</button>
+        <EGButton type="button" variant="approve" size="sm" disabled={busy} onClick={() => void save()}>保存保留规则</EGButton>
       </div>}
     </div>}
   </div>

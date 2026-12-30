@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { EGButton } from '../../design-system'
 import type {
   RunDetailCanonicalInput,
   RunDetailProjection,
@@ -16,6 +17,8 @@ import './run-detail-panel.css'
 export interface RunDetailPanelProps {
   /** Current canonical Ledger selection; no renderer-created Run state is accepted. */
   input: RunDetailCanonicalInput
+  /** Conversation annotation only. Never changes the ledger or acceptance. */
+  localReview?: { sessionId:string; runId:string }
   route: string | RunDetailRoute
   onNavigate?: (route: string) => void
   /** Main/store-owned recovery action. This component never calls a Provider. */
@@ -24,6 +27,7 @@ export interface RunDetailPanelProps {
   onRecoveryChanged?: () => void | Promise<void>
   /** Navigate to the project Delivery/Acceptance surface using canonical IDs. */
   onOpenDelivery?: (projectId: string, workItemId?: string) => void
+  onOpenPlan?: (sessionId: string, runId: string) => void
 }
 
 /**
@@ -31,7 +35,7 @@ export interface RunDetailPanelProps {
  * Recovery. The parent owns Run fetching and recovery; the embedded Effect
  * panel reads and resolves only the same persisted Run's outstanding effects.
  */
-export default function RunDetailPanel({ input, route, onNavigate, onRecover, onRecoveryChanged, onOpenDelivery }: RunDetailPanelProps): React.JSX.Element {
+export default function RunDetailPanel({ input, localReview, route, onNavigate, onRecover, onRecoveryChanged, onOpenDelivery, onOpenPlan }: RunDetailPanelProps): React.JSX.Element {
   const detail = useMemo(() => projectRunDetail(input, route), [input, route])
   const zh = useStore(state => state.settings.language) === 'zh'
   if (!detail) {
@@ -42,17 +46,21 @@ export default function RunDetailPanel({ input, route, onNavigate, onRecover, on
   }
   // A different canonical Run owns a different action state. Unmounting the
   // previous view also prevents its pending callback from updating this Run.
-  return <RunDetailContent key={detail.run.id} detail={detail} onNavigate={onNavigate} onRecover={onRecover} onRecoveryChanged={onRecoveryChanged} onOpenDelivery={onOpenDelivery} />
+  return <RunDetailContent key={detail.run.id} detail={detail} localReview={localReview} onNavigate={onNavigate} onRecover={onRecover} onRecoveryChanged={onRecoveryChanged} onOpenDelivery={onOpenDelivery} onOpenPlan={onOpenPlan} />
 }
 
-function RunDetailContent({ detail, onNavigate, onRecover, onRecoveryChanged, onOpenDelivery }: {
+function RunDetailContent({ detail, localReview, onNavigate, onRecover, onRecoveryChanged, onOpenDelivery, onOpenPlan }: {
   detail: RunDetailProjection
-} & Pick<RunDetailPanelProps, 'onNavigate' | 'onRecover' | 'onRecoveryChanged' | 'onOpenDelivery'>): React.JSX.Element {
+} & Pick<RunDetailPanelProps, 'localReview' | 'onNavigate' | 'onRecover' | 'onRecoveryChanged' | 'onOpenDelivery' | 'onOpenPlan'>): React.JSX.Element {
   const [recovering, setRecovering] = useState(false)
   const [recoveryError, setRecoveryError] = useState<string | undefined>()
   const [recoveryNotice, setRecoveryNotice] = useState<string | undefined>()
   const zh = useStore(state => state.settings.language) === 'zh'
+  const handled = !!recoveryNotice && !onRecover && detail.recovery.state === 'available'
   const activeSection = detail.route.section
+  const waiting = detail.run.status === 'completed' && localReview?.sessionId === detail.run.sessionId &&
+    localReview?.runId === detail.run.id
+  const runLabel = waiting ? (zh ? '本轮结束，等你选择' : 'Turn ended, awaiting your choice') : statusLabel(detail.run.status, zh)
   return <section className="run-detail-panel" data-run-detail-panel="true" data-run-id={detail.run.id} data-run-status={detail.run.status} data-run-section={activeSection} data-run-detail-section={activeSection} aria-labelledby="run-detail-title">
     <header className="run-detail-header">
       <div>
@@ -60,11 +68,11 @@ function RunDetailContent({ detail, onNavigate, onRecover, onRecoveryChanged, on
         <h2 id="run-detail-title">{detail.workItem?.title ?? `${zh ? '执行' : 'Run'} ${detail.run.id}`}</h2>
         <span className="run-detail-identity">{detail.run.id} · {zh ? `第 ${detail.run.attempt} 次尝试` : `attempt ${detail.run.attempt}`}</span>
       </div>
-      <span className={`run-detail-status run-detail-status-${detail.run.status}`}>{statusLabel(detail.run.status, zh)}</span>
+      <span data-run-awaiting-choice={waiting || undefined} className={`run-detail-status run-detail-status-${waiting ? 'waiting_approval' : detail.run.status}`}>{runLabel}</span>
     </header>
 
     <nav className="run-detail-nav" aria-label={zh ? '执行详情分类' : 'Run detail sections'}>
-      {(['run', 'acceptance', 'recovery'] as const).map((section) => <button
+      {(['run', 'acceptance', 'recovery'] as const).map((section) => <EGButton bare
         key={section}
         type="button"
         data-run-detail-section={section}
@@ -72,18 +80,22 @@ function RunDetailContent({ detail, onNavigate, onRecover, onRecoveryChanged, on
         aria-current={activeSection === section ? 'page' : undefined}
         onClick={() => onNavigate?.(createRunDetailRoute(detail.run.id, section))}
         disabled={!onNavigate}
-      >{sectionLabel(section, zh)}</button>)}
+      >{sectionLabel(section, zh)}</EGButton>)}
     </nav>
 
     <div className="run-detail-grid">
       <article className="run-detail-card" data-run-detail-run>
         <h3>{zh ? '执行记录' : 'Run'}</h3>
         <dl>
-          <div><dt>{zh ? '状态' : 'Status'}</dt><dd>{statusLabel(detail.run.status, zh)}</dd></div>
+          <div><dt>{zh ? '状态' : 'Status'}</dt><dd>{runLabel}</dd></div>
           <div><dt>{zh ? '记录版本' : 'Revision'}</dt><dd>{detail.run.revision}</dd></div>
           <div><dt>{zh ? '会话' : 'Session'}</dt><dd>{detail.run.sessionId}</dd></div>
           <div><dt>{zh ? '任务' : 'WorkItem'}</dt><dd>{detail.run.workItemId}</dd></div>
         </dl>
+        {onOpenPlan && detail.run.sessionId && <EGButton variant="secondary" size="sm" data-run-open-plan
+          onClick={() => onOpenPlan(detail.run.sessionId, detail.run.id)}>
+          {zh ? '查看执行计划' : 'View task plan'}
+        </EGButton>}
       </article>
 
       <article className="run-detail-card" data-run-detail-acceptance>
@@ -98,18 +110,23 @@ function RunDetailContent({ detail, onNavigate, onRecover, onRecoveryChanged, on
             {detail.evidenceLinks.length > 0 ? <ul>{detail.evidenceLinks.map((link) => <li key={link.linkId}><code>{link.evidenceId}</code> · {link.relation}</li>)}</ul> : <small>{zh ? '尚无关联证据。' : 'No EvidenceLink binding is present.'}</small>}
           </div>
         </> : <p className="run-detail-blocker" role="alert">{zh ? '这次执行尚未绑定可核对的验收要求。' : 'No canonical Acceptance is attached to this Run.'}</p>}
-        {onOpenDelivery && detail.run.projectId && detail.run.workItemId && <button type="button" className="btn btn-ghost btn-sm" data-run-open-delivery onClick={() => onOpenDelivery(detail.run.projectId!, detail.run.workItemId)}>
+        {onOpenDelivery && detail.run.projectId && detail.run.workItemId && <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" data-run-open-delivery onClick={() => onOpenDelivery(detail.run.projectId!, detail.run.workItemId)}>
           {zh ? '查看成果与验收' : 'Open delivery review'}
-        </button>}
+        </EGButton>}
       </article>
 
       <article className="run-detail-card" data-run-detail-recovery>
-        <div className="run-detail-card-heading"><h3>{zh ? '运行恢复' : 'Recovery'}</h3><span data-recovery-state={detail.recovery.state}>{statusLabel(detail.recovery.state, zh)}</span></div>
-        <p className="run-detail-muted">{recoveryDescription(detail.recovery.state, zh)}</p>
+        <div className="run-detail-card-heading">
+          <h3>{zh ? '运行恢复' : 'Recovery'}</h3>
+          <span data-recovery-state={detail.recovery.state} data-recovery-receipt={handled ? 'processed' : undefined}>
+            {handled ? (zh ? '已处理' : 'Processed') : statusLabel(detail.recovery.state, zh)}
+          </span>
+        </div>
+        {!handled && <p className="run-detail-muted">{recoveryDescription(detail.recovery.state, zh)}</p>}
         <TaskEffectRecoveryPanel sessionId={detail.run.sessionId} runId={detail.run.id}
           taskId={detail.run.taskId} onChanged={onRecoveryChanged} />
         {detail.recovery.action !== 'none' && onRecover && <>
-          <button type="button" className="btn btn-primary btn-sm" disabled={recovering} onClick={() => {
+          <EGButton variant="primary" size="sm" type="button" className="btn btn-primary btn-sm" disabled={recovering} onClick={() => {
             setRecovering(true)
             setRecoveryError(undefined)
             setRecoveryNotice(undefined)
@@ -125,7 +142,7 @@ function RunDetailContent({ detail, onNavigate, onRecover, onRecoveryChanged, on
             })()
           }} data-run-recover>{recovering ? (zh ? '正在处理…' : 'Recovering…')
             : detail.recovery.action === 'reconcile' ? (zh ? '核对后继续' : 'Continue after checking')
-              : (zh ? '恢复运行' : 'Recover Run')}</button>
+              : (zh ? '恢复运行' : 'Recover Run')}</EGButton>
         </>}
         {recoveryNotice && <p className="run-detail-success" role="status" data-run-recovery-result="completed">{recoveryNotice}</p>}
         {recoveryError && <p className="run-detail-blocker" role="alert" data-run-recovery-error>{recoveryError}</p>}

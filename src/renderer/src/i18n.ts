@@ -9,6 +9,7 @@ import { TASK_PLAN_TRANSLATIONS } from './i18n/taskPlanTranslations'
 import { PROVIDER_SETUP_TRANSLATIONS } from './i18n/providerSetupTranslations'
 import { OUTBOUND_CONTEXT_TRANSLATIONS } from './i18n/outboundContextTranslations'
 import { ROUTING_RECOVERY_TRANSLATIONS } from './i18n/routingRecoveryTranslations'
+import { ROUTING_RULE_TRANSLATIONS } from './i18n/routingRuleTranslations'
 import { WORKBENCH_TRANSLATIONS } from './i18n/workbenchTranslations'
 import { PROVIDER_GATEWAY_TRANSLATIONS } from './i18n/providerGatewayTranslations'
 import { PLUGIN_REGISTRY_TRANSLATIONS } from './i18n/pluginRegistryTranslations'
@@ -52,6 +53,8 @@ const DICT: Dict = {
   copyPath: { zh: '复制路径', en: 'Copy path' },
   copyMessage: { zh: '复制消息', en: 'Copy message' },
   editMessage: { zh: '编辑消息', en: 'Edit message' },
+  recoverRevision: { zh: '取回改稿', en: 'Recover draft' },
+  recoverRevisionHint: { zh: '取回上次发送失败的改稿，确认后再发送', en: 'Restore your last failed edit for review before sending' },
   forkFromMessage: { zh: '从此处分支', en: 'Branch from here' },
   regenerateResponse: { zh: '重新生成', en: 'Regenerate response' },
   messageRevisionRunning: { zh: '任务运行中，停止后才能编辑或重新生成', en: 'Stop the running task before editing or regenerating' },
@@ -77,7 +80,7 @@ const DICT: Dict = {
   },
   awaitingApproval: { zh: '等待授权', en: 'Awaiting approval' },
   resumeSessionTitle: { zh: '恢复会话:{cwd}', en: 'Resume session: {cwd}' },
-  forkConversation: { zh: '切换 Provider / 模型继续', en: 'Continue with another provider / model' },
+  forkConversation: { zh: '切换厂商或模型继续', en: 'Continue with another provider / model' },
   conversationForkSource: { zh: '对话分叉 · {title}', en: 'Conversation fork · {title}' },
   conversation: { zh: '原对话', en: 'Source conversation' },
   taskExperienceAssistant: { zh: '助手', en: 'Assistant' },
@@ -131,16 +134,22 @@ const DICT: Dict = {
   routingManualOverride: { zh: '规则命中', en: 'Rule matched' },
   routingBudgetDowngraded: { zh: '预算降级', en: 'Budget downgrade' },
   ...ROUTING_RECOVERY_TRANSLATIONS,
+  ...ROUTING_RULE_TRANSLATIONS,
   // 输入区
   composerRunningPlaceholder: {
     zh: '当前任务运行中,可继续输入;完成后再发送',
     en: 'Current task is running. Keep drafting; send when it finishes.'
   },
   composerPlaceholder: {
-    zh: '让 Agent 做点什么…(Enter 发送,Shift+Enter 换行)',
-    en: 'Ask the Agent to do something… (Enter to send, Shift+Enter for newline)'
+    zh: '继续追问或补充要求…',
+    en: 'Ask a follow-up…'
   },
   send: { zh: '发送', en: 'Send' },
+  composerConnect: { zh: '连接模型', en: 'Connect model' },
+  composerAdding: { zh: '添加中', en: 'Adding' },
+  composerSaveAddition: { zh: '保存补充要求', en: 'Save addition' },
+  taskContextSummary: { zh: '查看任务说明', en: 'Task instructions' },
+  taskProcessSummary: { zh: '查看过程', en: 'View details' },
   addAttachment: { zh: '添加图片或文本文件', en: 'Add image or text file' },
   attachmentSessionRequired: { zh: '请先创建或选择一个会话', en: 'Create or select a session first' },
   attachmentNothingSelected: { zh: '没有选择可添加的文件', en: 'No files selected' },
@@ -151,7 +160,7 @@ const DICT: Dict = {
   documentOnlyPrompt: { zh: '请阅读并处理随附文档。', en: 'Read and work with the attached documents.' },
   documentAttachments: { zh: '文档附件', en: 'Document attachments' },
   sensitiveAttachmentBlocked: {
-    zh: '敏感文档不会发送到 Provider',
+    zh: '敏感文档不会发送到厂商',
     en: 'Sensitive documents are blocked from Provider requests'
   },
   removeAttachment: { zh: '移除附件 {name}', en: 'Remove attachment {name}' },
@@ -162,8 +171,22 @@ const DICT: Dict = {
   // 欢迎页
   welcomeSub: { zh: '多厂商 AI 工作桌面', en: 'Multi-vendor AI work desktop' },
   welcomeCta: { zh: '选择项目目录,开始工作', en: 'Pick a project folder to start' },
-  welcomeAsk: { zh: '今天想完成什么？', en: 'What do you want to get done today?' },
+  welcomeAsk: { zh: '想做点什么？', en: 'What can I help with?' },
   welcomeAskHint: { zh: '输入一句话，EastGenesis 直接开始工作。', en: 'Write one sentence and EastGenesis will get to work.' },
+  // 首次启动引导（首页）
+  onboardingTitle: { zh: '先连接一个模型，再开始工作', en: 'Connect a model to get started' },
+  onboardingLede: { zh: '只需要配置一次。之后直接输入一句话，EastGenesis 会执行并返回结果。', en: 'Configure once. Then type a request and EastGenesis will run it and return results.' },
+  onboardingStepConnect: { zh: '连接模型', en: 'Connect a model' },
+  onboardingStepConnectDesc: { zh: '选择厂商，填写凭据或导入本机配置。', en: 'Pick a vendor, enter credentials or import local config.' },
+  onboardingStepDescribe: { zh: '写下要求', en: 'Describe what you want' },
+  onboardingStepDescribeDesc: { zh: '写下想完成的事情，按 {key} 开始。', en: 'Describe your goal and press {key} to start.' },
+  onboardingStepDescribeButton: { zh: '写下想完成的事情，点击发送按钮开始。', en: 'Describe your goal and click Send to start.' },
+  onboardingStepResult: { zh: '查看结果', en: 'See the result' },
+  onboardingStepResultDesc: { zh: '任务完成后，结果和后续操作会回到当前对话。', en: 'When it finishes, the result and next steps return to this conversation.' },
+  onboardingConnectCta: { zh: '现在配置模型', en: 'Set up a model' },
+  onboardingEnterWorkbench: { zh: '先进入工作台', en: 'Skip to the workspace' },
+  onboardingExamplesLabel: { zh: '试试这些', en: 'Try these' },
+  onboardingFootnote: { zh: '稍后也可以在首屏的“连接模型”按钮中继续配置。', en: 'You can set up a model later from the “Connect model” button on the home screen.' },
   welcomeInputPlaceholder: { zh: '描述你希望 EastGenesis 完成的工作', en: 'Describe what you want EastGenesis to do' },
   firstTaskRecommended: { zh: '推荐', en: 'Recommended' },
   firstTaskProgressCompute: { zh: '算力', en: 'Compute' },
@@ -203,11 +226,11 @@ const DICT: Dict = {
     zh: '先阅读这个项目，告诉我启动方式、关键入口和最值得修的 3 个问题；先不要改代码。',
     en: 'Read this project first. Tell me how to start it, its key entry points, and the three most worthwhile issues to fix. Do not change any code yet.'
   },
-  welcomeConfigureProvider: { zh: '配置 Provider', en: 'Set up Provider' },
-  welcomeRetryProviders: { zh: '重新加载 Provider', en: 'Reload Providers' },
+  welcomeConfigureProvider: { zh: '配置厂商', en: 'Set up Provider' },
+  welcomeRetryProviders: { zh: '重新加载厂商列表', en: 'Reload Providers' },
   welcomeRefreshingProviders: { zh: '加载中…', en: 'Reloading…' },
   welcomeProviderRefreshFailed: {
-    zh: '无法刷新 Provider。请检查配置后重试。',
+    zh: '无法加载厂商列表，请检查配置后重试。',
     en: 'Providers could not be reloaded. Check the configuration and try again.'
   },
   welcomeExploreCode: { zh: '探索并理解代码', en: 'Explore and understand code' },
@@ -261,21 +284,21 @@ const DICT: Dict = {
   recentProjects: { zh: '最近项目', en: 'Recent projects' },
   projectDir: { zh: '项目目录', en: 'Project directory' },
   browse: { zh: '浏览…', en: 'Browse…' },
-  providerLabel: { zh: '厂商 / Provider', en: 'Provider' },
+  providerLabel: { zh: '厂商', en: 'Provider' },
   engineLabel: { zh: 'Agent 引擎', en: 'Agent engine' },
   explicitEngineRequired: { zh: '请选择 Agent 引擎', en: 'Select an Agent engine' },
-  explicitProviderRequired: { zh: '请选择已配置 API key 的 Provider', en: 'Select a Provider with an API key' },
+  explicitProviderRequired: { zh: '请选择已配置 API Key 的厂商', en: 'Select a Provider with an API key' },
   explicitModelRequired: { zh: '请选择模型或自动调度', en: 'Select a model or auto route' },
   ...ASSISTANT_PROJECTION_TRANSLATIONS,
   selectEnginePlaceholder: { zh: '请选择 Agent 引擎', en: 'Select Agent engine' },
   optionalEngine: { zh: '有凭据，兼容性未验证', en: 'Credential found, compatibility unverified' },
   optionalEngineNotConfigured: { zh: '未保存凭据，可选', en: 'No saved credential, optional' },
-  selectProviderPlaceholder: { zh: '请选择 Provider', en: 'Select Provider' },
+  selectProviderPlaceholder: { zh: '请选择厂商', en: 'Select Provider' },
   selectModelPlaceholder: { zh: '请选择模型', en: 'Select model' },
-  localAnthropicLogin: { zh: '未选择 Provider', en: 'No Provider selected' },
-  noDefaultProvider: { zh: '不设置 Provider 偏好', en: 'No Provider preference' },
+  localAnthropicLogin: { zh: '未选择厂商', en: 'No Provider selected' },
+  noDefaultProvider: { zh: '不设置厂商偏好', en: 'No Provider preference' },
   noDefaultModel: { zh: '不设置模型偏好', en: 'No model preference' },
-  officialAnthropicDefault: { zh: '未选择 Provider', en: 'No Provider selected' },
+  officialAnthropicDefault: { zh: '未选择厂商', en: 'No Provider selected' },
   noKeyConfigured: { zh: '未配置密钥', en: 'No API key' },
   ...PROVIDER_CREDENTIAL_TRANSLATIONS,
   autoRoute: { zh: '🧭 自动调度', en: '🧭 Auto route' },
@@ -351,6 +374,14 @@ const DICT: Dict = {
   updateTodoList: { zh: '更新任务清单', en: 'Update todo list' },
   toolDone: { zh: '完成', en: 'Done' },
   toolFailed: { zh: '失败', en: 'Failed' },
+  toolDeclined: { zh: '已拒绝', en: 'Declined' },
+  toolPolicyBlocked: { zh: '策略拦截', en: 'Blocked by policy' },
+  toolAuthorizationLost: { zh: '授权已失效', en: 'Authorization expired' },
+  toolInterrupted: { zh: '已中断', en: 'Interrupted' },
+  toolNotAuthorized: { zh: '未获授权', en: 'Not authorized' },
+  toolWriteFile: { zh: '写入文件', en: 'Write file' },
+  toolReadFile: { zh: '读取文件', en: 'Read file' },
+  toolPreviewCurrent: { zh: '预览当前文件 · {path}', en: 'Preview current file · {path}' },
   toolPending: { zh: '等待', en: 'Pending' },
   toolWaitingReconciliation: { zh: '等待对账', en: 'Needs reconciliation' },
   toolReconciliationOutput: { zh: '结果尚未确认', en: 'Outcome not confirmed' },
@@ -461,17 +492,17 @@ const DICT: Dict = {
     en: 'Last merge: {files} files +{insertions}/-{deletions} · {time}'
   },
   worktreeApplyConfirm: {
-    zh: '确定把这个隔离 worktree 的 patch 应用到主工作区吗? 应用前会再次做 git apply --check。',
-    en: 'Apply this isolated worktree patch to the main workspace? EastGenesis will run git apply --check again first.'
+    zh: '将「{branch}」的补丁应用到主工作区？\n来源：{path}\n目标：{target}\n应用前会再次执行 git apply --check。',
+    en: 'Apply the patch from “{branch}” to the main workspace?\nFrom {path}\nTo {target}\nEastGenesis will run git apply --check again first.'
   },
   worktreeRemove: { zh: '丢弃隔离副本', en: 'Discard worktree' },
   worktreeRemoveConfirm: {
-    zh: '确定丢弃这个隔离 worktree 并删除分支吗? 请先导出 patch 或确认不需要这些改动。',
-    en: 'Discard this isolated worktree and delete its branch? Export a patch first if you need the changes.'
+    zh: '丢弃隔离工作树并删除分支「{branch}」？\n{path}\n未合并和未提交的改动可能丢失。如需保留，请先导出补丁。',
+    en: 'Discard this worktree and delete branch “{branch}”?\n{path}\nUnmerged or uncommitted changes may be lost. Export a patch first if needed.'
   },
   exportingPatch: { zh: '导出中…', en: 'Exporting…' },
   removingWorktree: { zh: '丢弃中…', en: 'Discarding…' },
-  terminalShort: { zh: '❯ 终端', en: '❯ Terminal' },
+  terminalShort: { zh: '终端', en: 'Terminal' },
   terminalPanelTitle: { zh: '内置终端', en: 'Terminal' },
   terminalNotStarted: { zh: '尚未启动', en: 'Not started' },
   terminalRestart: { zh: '启动/复用', en: 'Start/reuse' },
@@ -510,7 +541,7 @@ const DICT: Dict = {
     zh: '系统首屏缩略图，不代表完整文档版式。',
     en: 'System first-page thumbnail; it does not represent the complete document layout.'
   },
-  browserShort: { zh: '◉ 浏览器', en: '◉ Browser' },
+  browserShort: { zh: '浏览器', en: 'Browser' },
   browserPanelTitle: { zh: '内置浏览器', en: 'Browser' },
   browserUrlPlaceholder: { zh: '输入 URL 或域名', en: 'Enter URL or domain' },
   browserGo: { zh: '打开', en: 'Open' },
@@ -529,7 +560,7 @@ const DICT: Dict = {
     en: 'Send a read-only page snapshot (text, console errors, network failures) to the agent'
   },
   browserNoAnnotations: { zh: '暂无网页批注', en: 'No browser annotations yet' },
-  filesShort: { zh: '▣ 文件', en: '▣ Files' },
+  filesShort: { zh: '文件', en: 'Files' },
   subagentsShort: { zh: '子 Agent', en: 'Subagents' },
   pluginsShort: { zh: '插件', en: 'Plugins' },
   routinesShort: { zh: 'Routines', en: 'Routines' },
@@ -622,7 +653,7 @@ const DICT: Dict = {
   notificationChannelDingTalk: { zh: '钉钉', en: 'DingTalk' },
   migrateTitle: { zh: '导入历史工具资产', en: 'Import existing tool assets' },
   migrateHint: {
-    zh: '扫描受支持的本机规则、MCP 和 Skill 资产。所有导入均需确认；Provider、凭据和发送权限不会自动复制。',
+    zh: '扫描受支持的本机规则、MCP 和 Skill 资产。所有导入均需确认；厂商、凭据和发送权限不会自动复制。',
     en: 'Scan supported local rule, MCP, and Skill assets. Every import requires confirmation; providers, credentials, and send authority are never copied.'
   },
   migrateScan: { zh: '扫描', en: 'Scan' },
@@ -665,7 +696,7 @@ const DICT: Dict = {
     zh: '仅作为新任务起点;在 Welcome 或会话中切换只影响当前任务。',
     en: 'Used only as the starting point for new tasks; Welcome and in-session changes affect that task only.'
   },
-  defaultProvider: { zh: 'Provider 偏好', en: 'Provider preference' },
+  defaultProvider: { zh: '厂商偏好', en: 'Provider preference' },
   defaultModel: { zh: '模型偏好', en: 'Model preference' },
   modelSettingsIntro: { zh: '先选一个默认模型', en: 'Choose a default model first' },
   modelSettingsIntroHint: {
@@ -689,13 +720,13 @@ const DICT: Dict = {
   modelRoleTesting: { zh: '测试', en: 'Testing' },
   modelRoleDocumentation: { zh: '文档', en: 'Documentation' },
   modelRolesAdvanced: { zh: '高级降级与复核', en: 'Advanced fallback and review' },
-  modelRoleProvider: { zh: 'Provider', en: 'Provider' },
+  modelRoleProvider: { zh: '厂商', en: 'Provider' },
   modelRoleModel: { zh: '模型', en: 'Model' },
   modelRoleLowCost: { zh: '低成本', en: 'Low cost' },
   modelRoleStrongReasoning: { zh: '强推理', en: 'Strong reasoning' },
   modelRoleReview: { zh: '审查', en: 'Review' },
   modelRoleFallback: { zh: '备用', en: 'Fallback' },
-  noRoleProvider: { zh: '不指定 Provider', en: 'No provider' },
+  noRoleProvider: { zh: '不指定厂商', en: 'No provider' },
   noRoleModel: { zh: '不指定模型', en: 'No model' },
   customRoutingRules: { zh: '自定义调度规则', en: 'Custom routing rules' },
   customRoutingRulesHint: {
@@ -716,7 +747,7 @@ const DICT: Dict = {
     zh: '可选。例如:发布,部署,release,deploy',
     en: 'Optional, e.g. release,deploy,migration'
   },
-  routingRuleProvider: { zh: '命中 Provider', en: 'Provider on hit' },
+  routingRuleProvider: { zh: '命中厂商', en: 'Provider on hit' },
   routingRuleModel: { zh: '命中模型', en: 'Model on hit' },
   routingRuleKeywordMode: { zh: '关键词关系', en: 'Keyword relation' },
   routingRuleKeywordAny: { zh: '任一关键词命中', en: 'Any keyword' },
@@ -736,14 +767,14 @@ const DICT: Dict = {
   routingLocalityAny: { zh: '允许本地与远程', en: 'Allow local and remote' },
   routingLocalityPreferLocal: { zh: '优先本地', en: 'Prefer local' },
   routingLocalityLocalOnly: { zh: '仅本地（禁止外发）', en: 'Local only (no egress)' },
-  routingAllowedProviders: { zh: '允许的 Provider', en: 'Allowed providers' },
-  routingAllowedProvidersAll: { zh: '未限制 Provider', en: 'All providers allowed' },
+  routingAllowedProviders: { zh: '允许的厂商', en: 'Allowed providers' },
+  routingAllowedProvidersAll: { zh: '未限制厂商', en: 'All providers allowed' },
   failoverEnabled: { zh: '厂商故障自动切换(任务不中断)', en: 'Auto failover across providers' },
   failoverHint: {
     zh: '当前厂商余额不足/限流/宕机时,自动切到健康厂商重试本轮任务。',
     en: 'On credit/rate-limit/outage errors, retry the turn on a healthy provider.'
   },
-  providerCircuitSettings: { zh: 'Provider 熔断器', en: 'Provider circuit breaker' },
+  providerCircuitSettings: { zh: '厂商熔断器', en: 'Provider circuit breaker' },
   providerCircuitFailureThreshold: { zh: '连续失败阈值', en: 'Consecutive failure threshold' },
   providerCircuitSuccessThreshold: { zh: '半开恢复成功阈值', en: 'Half-open success threshold' },
   providerCircuitTimeout: { zh: '恢复等待时间（秒）', en: 'Recovery cooldown (seconds)' },
@@ -846,10 +877,10 @@ const DICT: Dict = {
     zh: '技能、插件、MCP 服务器和子代理从 EastGenesis 的本机扩展目录加载。外部工具资产需先通过迁移中心导入并批准。',
     en: 'Skills, plugins, MCP servers, and subagents load from EastGenesis local extension directories. Import and approve external tool assets in Migration first.'
   },
-  addProvider: { zh: '+ 添加', en: '+ Add' },
-  officialAnthropic: { zh: '未选择 Provider', en: 'No Provider selected' },
+  addProvider: { zh: '添加', en: 'Add' },
+  officialAnthropic: { zh: '未选择厂商', en: 'No Provider selected' },
   providerEmpty: {
-    zh: '尚未配置可用 Provider。新建会话前请先添加并填写 API key。',
+    zh: '尚未配置可用厂商。新建会话前请先添加并填写 API Key。',
     en: 'No usable Provider is configured. Add one with an API key before starting a session.'
   },
   providerProbe: { zh: '检测', en: 'Probe' },
@@ -872,8 +903,8 @@ const DICT: Dict = {
   // Provider 编辑器
   ...PROVIDER_SETUP_TRANSLATIONS,
   ...OUTBOUND_CONTEXT_TRANSLATIONS,
-  providerEditTitle: { zh: '编辑 Provider', en: 'Edit Provider' },
-  providerAddTitle: { zh: '添加 Provider', en: 'Add Provider' },
+  providerEditTitle: { zh: '编辑厂商', en: 'Edit Provider' },
+  providerAddTitle: { zh: '添加厂商', en: 'Add Provider' },
   providerQuickTitle: { zh: '快速开始', en: 'Quick start' },
   providerQuickRecommended: { zh: '推荐', en: 'Recommended' },
   providerQuickName: { zh: 'EastGenesis 快速服务', en: 'EastGenesis Quick Service' },
@@ -946,12 +977,12 @@ const DICT: Dict = {
   providerAuthModeNone: { zh: '本机服务无需密钥', en: 'No key for local service' },
   providerAuthModeNoneHint: { zh: '仅允许本机回环地址，不会保存或发送 API Key。', en: 'Only loopback addresses are allowed. No API key is stored or sent.' },
   providerAuthModeNoneDeletesKeysHint: {
-    zh: '保存后将永久删除此 Provider 已存的 {n} 个 API Key；切回 API Key 模式时必须重新录入。',
+    zh: '保存后将永久删除此厂商已存的 {n} 个 API Key；切回 API Key 模式时必须重新录入。',
     en: 'Saving will permanently delete {n} stored API key(s) for this Provider. They must be entered again if API key mode is restored.'
   },
   providerAuthModeNoneDeleteKeysConfirm: {
-    zh: '确认切换为本机无需密钥模式并永久删除 {n} 个已存 API Key？此操作不可撤销。',
-    en: 'Switch to local no-key mode and permanently delete {n} stored API key(s)? This cannot be undone.'
+    zh: '确认将「{name}」切换为免密钥模式并永久删除 {n} 个已存 API Key？此操作不可撤销。',
+    en: 'Switch “{name}” to no-key mode and permanently delete {n} stored API key(s)? This cannot be undone.'
   },
   providerLocalNoKey: { zh: '本机 · 无需密钥', en: 'Local · no key required' },
   fetchedModels: { zh: '已获取 {n} 个模型', en: 'Fetched {n} models' },
@@ -961,7 +992,7 @@ const DICT: Dict = {
   },
   fetchModelsFailed: { zh: '模型列表获取失败', en: 'Failed to fetch models' },
   modelListStale: {
-    zh: '当前模型列表来自旧 Provider/Base URL；请重新获取或手动确认后再保存。',
+    zh: '厂商或接口地址已更改。请重新获取模型列表或手动确认后再保存。',
     en: 'This model list came from a previous Provider/Base URL. Fetch again or confirm it manually before saving.'
   },
   modelListStaleAfterFailure: {

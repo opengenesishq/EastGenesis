@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { EFFECT_ENTRY_REGISTRY } from './effect-entry-registry.mjs'
+import { EFFECT_ENTRY_REGISTRY, INACTIVE_EFFECT_CONTRACTS } from './effect-entry-registry.mjs'
 import {
   discoverEffectEntries,
   validateEffectEntryRegistry
@@ -105,7 +105,9 @@ function assertMergedIpcCoverage() {
     ],
     localCompute: ['providers:activateLocalCompute'],
     routineReview: ['routines:reviewRun'],
-    outboundPreview: ['sessions:outboundContextPreview']
+    outboundPreview: ['sessions:outboundContextPreview', 'sessions:reviewSources', 'sessions:saveDraftCopy'],
+    loopBindings: ['learning:approve', 'learning:reject', 'learning:rollback', 'learning:delete', 'learning:revoke',
+      'taskExecutionAuthority:grant', 'taskExecutionAuthority:revoke', 'preparationPermission:grant', 'preparationPermission:revoke']
   }
   const discovered = new Set(discovery.entries.map((entry) => entry.id))
   for (const [group, channels] of Object.entries(groups)) {
@@ -113,6 +115,12 @@ function assertMergedIpcCoverage() {
       assert(discovered.has(`ipc:${channel}`), `${group} IPC was not discovered: ${channel}`)
     }
   }
+  const inactive = new Set(INACTIVE_EFFECT_CONTRACTS.map(e => e.id))
+  assert(inactive.size === INACTIVE_EFFECT_CONTRACTS.length && [...inactive].every(id => !discovered.has(id)),
+    'an inactive contract became reachable without review')
+  const save = EFFECT_ENTRY_REGISTRY.find(e => e.id === 'ipc:sessions:saveDraftCopy')
+  assert(save?.effectPolicy === 'direct_user' && save.replayPolicy === 'never', 'draft export requires an explicit new choice')
+  assertFailure(replaceEntry(save.id, { replayPolicy: 'automatic' }), /must never be replayed/, 'draft export cannot be replayed')
   check('merged app feature, migration, notification, local compute, routine review, and outbound preview IPCs are discovered')
 }
 
@@ -129,6 +137,7 @@ function assertFailure(registry, expected, label) {
 function summarize(registry, currentDiscovery) {
   return {
     entries: registry.length,
+    inactive: INACTIVE_EFFECT_CONTRACTS.length,
     surfaces: countBy(registry, (entry) => entry.id.split(':')[0]),
     access: countBy(registry, (entry) => entry.access),
     effectPolicies: countBy(registry, (entry) => entry.effectPolicy),

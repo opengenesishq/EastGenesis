@@ -1,5 +1,8 @@
+import { moveViewTabFocus, useViewTabFocusRestore } from './view-tab-keys'
+import { PanelClose, PanelHeader, PanelRefresh } from './PanelHeader'
+import { EGActionIcon, EGButton, EGInput } from '../../design-system'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Braces, CircleAlert, FolderTree, Info, Search, X } from 'lucide-react'
+import { Braces, CircleAlert, FolderTree, Info, Search } from 'lucide-react'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { isShortcutCapture, matchesDesktopShortcut } from '../../desktop-keyboard'
@@ -15,12 +18,12 @@ import {
   focusFileTreeEntry,
   formatFileBytes,
   handleFileTreeKeyDown,
-  moveFileBrowserModeFocus,
   type FileBrowserMode
 } from './file-panel-tree'
 import type { MonacoFileEditorHandle } from './MonacoFileEditor'
 import HtmlFileWorkspace from './HtmlFileWorkspace'
 import { normalizeWorkspaceBehavior } from '../../../../shared/workspace-behavior-types'
+import './file-workspace-controls.css'
 
 const MonacoFileEditor = lazy(() => import('./MonacoFileEditor'))
 
@@ -68,7 +71,7 @@ function SearchResultRow({ match, active, onOpen }: {
   const hit = match.snippet.slice(match.matchStart, match.matchStart + match.matchLength)
   const after = match.snippet.slice(match.matchStart + match.matchLength)
   return (
-    <button
+    <EGButton bare
       type="button"
       className={`file-search-result ${active ? 'active' : ''}`}
       title={`${match.path}:${match.line}:${match.column}`}
@@ -77,7 +80,7 @@ function SearchResultRow({ match, active, onOpen }: {
       <span className="file-search-result-path">{match.path}</span>
       <span className="file-search-result-position">{match.line}:{match.column}</span>
       <span className="file-search-result-snippet">{before}<mark>{hit}</mark>{after}</span>
-    </button>
+    </EGButton>
   )
 }
 
@@ -87,7 +90,7 @@ function DiagnosticRow({ diagnostic, active, onOpen }: {
   onOpen: (diagnostic: ProjectDiagnostic) => void
 }): React.JSX.Element {
   return (
-    <button
+    <EGButton bare
       type="button"
       className={`file-diagnostic-row ${active ? 'active' : ''}`}
       data-diagnostic-path={diagnostic.path}
@@ -100,7 +103,7 @@ function DiagnosticRow({ diagnostic, active, onOpen }: {
       <span className="file-diagnostic-message">{diagnostic.message}</span>
       <span className="file-diagnostic-path">{diagnostic.path}</span>
       <span className="file-diagnostic-position">{diagnostic.line}:{diagnostic.column}</span>
-    </button>
+    </EGButton>
   )
 }
 
@@ -129,7 +132,7 @@ function FileBrowserToolbar({
 }): React.JSX.Element {
   return (
     <div className="file-browser-toolbar">
-      <div className="file-browser-modes" role="tablist" aria-label={t('fileBrowserMode')}>
+      <div className="file-browser-modes" role="tablist" onKeyDown={moveViewTabFocus} aria-label={t('fileBrowserMode')}>
         <FileBrowserModeButton mode="tree" active={mode === 'tree'} label={t('fileTreeMode')} selectMode={selectMode}>
           <FolderTree size={14} aria-hidden="true" />
         </FileBrowserModeButton>
@@ -141,17 +144,15 @@ function FileBrowserToolbar({
         </FileBrowserModeButton>
       </div>
       {mode === 'tree' ? (
-        <input className="input file-search" value={nameQuery} placeholder={t('fileSearchPlaceholder')}
+        <EGInput bare className="input file-search" value={nameQuery} aria-label={t('fileSearchPlaceholder')} placeholder={t('fileSearchPlaceholder')}
           onChange={(event) => setNameQuery(event.target.value)} />
       ) : mode === 'search' ? (
         <div className="file-content-search">
-          <input className="input" value={searchDraft} placeholder={t('fileContentSearchPlaceholder')}
+          <EGInput bare className="input" value={searchDraft} aria-label={t('fileContentSearchPlaceholder')} placeholder={t('fileContentSearchPlaceholder')}
             onChange={(event) => setSearchDraft(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') submitSearch() }} />
-          <button type="button" className="btn btn-ghost btn-icon-sm" title={t('fileContentSearchAction')}
-            aria-label={t('fileContentSearchAction')} disabled={searchLoading || !searchDraft.trim()} onClick={submitSearch}>
-            <Search size={14} aria-hidden="true" />
-          </button>
+            onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && !searchLoading) submitSearch() }} />
+          <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-icon-sm" title={t('fileContentSearchAction')}
+            aria-label={t('fileContentSearchAction')} disabled={searchLoading || !searchDraft.trim()} onClick={submitSearch} icon={<Search size={14} aria-hidden="true" />} />
         </div>
       ) : null}
     </div>
@@ -171,11 +172,11 @@ function FileBrowserModeButton({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <button type="button" role="tab" title={label} aria-label={label} aria-selected={active}
+    <EGButton bare type="button" role="tab" title={label} aria-label={label} aria-selected={active}
       tabIndex={active ? 0 : -1} data-file-browser-mode={mode} className={active ? 'active' : ''}
-      onClick={() => selectMode(mode)} onKeyDown={(event) => moveFileBrowserModeFocus(event, mode, selectMode)}>
+      onClick={() => selectMode(mode)}>
       {children}
-    </button>
+    </EGButton>
   )
 }
 export default function FilePanel(): React.JSX.Element {
@@ -263,7 +264,14 @@ export default function FilePanel(): React.JSX.Element {
     setSemanticDiagnostics([])
     setSemanticDiagnosticsError('')
     clearProjectFileSearch()
-    if (activeId) void refresh()
+    // Explicit panel opens already list the directory. Only a newly visible
+    // workspace without a listing needs a read on mount or session change.
+    const state = useStore.getState()
+    const view = state.workbench
+    if (activeId && state.activeId === activeId && !state.showNewSession &&
+        view.activePanelId === 'files' && !view.filesLoading && !view.filesRoot && !view.filesError) {
+      void refresh()
+    }
   }, [activeId, clearProjectFileSearch, refresh])
   const dirty = currentFileContent !== savedFileContent
   const problemDiagnostics = useMemo(
@@ -274,14 +282,18 @@ export default function FilePanel(): React.JSX.Element {
     () => fileTabs.filter((tab) => tab.sessionId === activeId),
     [activeId, fileTabs]
   )
+  const { container, rememberFocus } = useViewTabFocusRestore(
+    activeId ?? undefined, false, '.file-editor-tabs [role="tab"][aria-selected="true"]:enabled',
+    '.file-browser-modes [role="tab"][aria-selected="true"]:enabled')
   const requestCloseTab = useCallback((path: string): void => {
     const tab = sessionTabs.find((candidate) => candidate.path === path)
     if (!tab) return
     if (tab.content !== tab.savedContent && !window.confirm(t('closeDirtyFileConfirm', { name: fileName(path) }))) {
       return
     }
+    rememberFocus()
     closeFileTab(path)
-  }, [closeFileTab, sessionTabs, t])
+  }, [closeFileTab, rememberFocus, sessionTabs, t])
   useEffect(() => {
     if (activePanelId !== 'files') return
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -529,24 +541,11 @@ export default function FilePanel(): React.JSX.Element {
   }, [currentFileContent, openFile, symbolMode, updateDraft])
 
   return (
-    <div className="file-panel">
-      <header className="workspace-diff-top">
-        <div>
-          <div className="workspace-diff-title">{t('filePanelTitle')}</div>
-          <div className="workspace-diff-sub">
-            {filesRoot ?? ''}
-            {filesTruncated ? ` · ${t('filesTruncated')}` : ''}
-          </div>
-        </div>
-        <div className="workspace-diff-actions">
-          <button className="btn btn-ghost btn-sm" disabled={filesLoading} onClick={() => void refresh()}>
-            {filesLoading ? t('loadingDiff') : t('refresh')}
-          </button>
-          <button className="btn btn-ghost btn-sm" onClick={close}>
-            {t('close')}
-          </button>
-        </div>
-      </header>
+    <div className="file-panel" ref={container}>
+      <PanelHeader title={t('filePanelTitle')} subtitle={filesRoot ?? ''} notice={filesTruncated ? t('filesTruncated') : undefined}>
+        <PanelRefresh label={t('refresh')} loading={filesLoading} loadingLabel={t('loadingDiff')} onClick={() => void refresh()} />
+        <PanelClose label={t('close')} onClick={close} />
+      </PanelHeader>
 
       {(filesError || fileError || fileSearchError || fileDiagnosticsError || (mode === 'problems' && semanticDiagnosticsError)) && (
         <div className="notice notice-error workspace-diff-notice">{filesError || fileError || fileSearchError || fileDiagnosticsError || semanticDiagnosticsError}</div>
@@ -620,7 +619,9 @@ export default function FilePanel(): React.JSX.Element {
                   focused={item.node.path === focusedTreePath}
                   onToggle={toggleDirectory}
                   onOpen={(path) => void openFile(path)}
-                  onPreview={(path) => void openPreview(path)}
+                  onPreview={(path) => {
+                    if (activeId && useStore.getState().activeId === activeId) void openPreview(path)
+                  }}
                   onFocus={setFocusedTreePath}
                   onKeyDown={(event) => handleFileTreeKeyDown({
                     item,
@@ -640,8 +641,8 @@ export default function FilePanel(): React.JSX.Element {
 
         <section className="file-editor" data-file-tabs-position={workspacePreferences.fileTabsPosition}>
           {sessionTabs.length > 0 && (
-            <div className="file-editor-tabs" role="tablist" aria-label={t('fileOpenTabs')}>
-              {sessionTabs.map((tab) => {
+            <div className="file-editor-tabs" role="tablist" onKeyDown={moveViewTabFocus} aria-label={t('fileOpenTabs')}>
+              {sessionTabs.map((tab, index) => {
                 const active = tab.path === currentFilePath
                 const tabDirty = tab.content !== tab.savedContent
                 return (
@@ -652,9 +653,10 @@ export default function FilePanel(): React.JSX.Element {
                     data-file-tab-active={active || undefined}
                     data-file-tab-dirty={tabDirty || undefined}
                   >
-                    <button
+                    <EGButton bare
                       type="button"
                       className="file-editor-tab-select"
+                      tabIndex={active || (index === 0 && !sessionTabs.some(item => item.path === currentFilePath)) ? 0 : -1}
                       role="tab"
                       aria-selected={active}
                       title={tab.path}
@@ -662,80 +664,73 @@ export default function FilePanel(): React.JSX.Element {
                     >
                       <span className="file-editor-tab-name">{fileName(tab.path)}</span>
                       {tabDirty && <span className="file-editor-tab-dirty" aria-label={t('fileUnsaved')} />}
-                    </button>
-                    <button
+                    </EGButton>
+                    <EGButton variant="text" size="sm"
                       type="button"
                       className="file-editor-tab-close"
                       data-file-tab-close={tab.path}
                       aria-label={t('closeFileTab', { name: fileName(tab.path) })}
                       title={t('close')}
                       disabled={fileSaving && active}
-                      onClick={() => requestCloseTab(tab.path)}
-                    >
-                      <X size={13} aria-hidden="true" />
-                    </button>
+                      onClick={() => requestCloseTab(tab.path)} icon={<EGActionIcon name="close" />} />
                   </div>
                 )
               })}
             </div>
           )}
-          <div className="file-editor-head">
-            <div className="file-editor-title" title={currentFilePath}>
-              {currentFilePath ?? t('fileNoSelection')}
-              {dirty ? ' *' : ''}
+          {currentFilePath && <div className="file-editor-head">
+            <div className="file-editor-identity">
+              <div className="file-editor-title" title={currentFilePath}>
+                {currentFilePath}
+                {dirty ? ' *' : ''}
+              </div>
+              <div className="file-editor-meta">
+                {formatFileBytes(currentFileBytes)}{currentFileMtimeMs ? ` · ${new Date(currentFileMtimeMs).toLocaleString()}` : ''}
+              </div>
             </div>
-            <div className="file-editor-meta">
-              {currentFilePath
-                ? `${formatFileBytes(currentFileBytes)}${currentFileMtimeMs ? ` · ${new Date(currentFileMtimeMs).toLocaleString()}` : ''}`
-                : ''}
+            <div className="file-editor-actions">
+              <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={!currentFilePath || externalEditorBusy || fileLoading}
+                title={dirty ? (zh ? '打开磁盘上的已保存版本；当前草稿仍保留在工作台' : 'Open the saved version on disk; keep the draft in this workspace') : undefined}
+                onClick={() => {
+                  if (!activeId || !currentFilePath || externalEditorBusy) return
+                  const originalId = activeId, originalPath = currentFilePath
+                  setExternalEditorBusy(true); setExternalEditorError('')
+                  void window.agentDesk.openWorkspaceFileInEditor({ sessionId: activeId, path: currentFilePath })
+                    .catch(cause => { const current = useStore.getState(); if (current.activeId === originalId && current.workbench.currentFilePath === originalPath) setExternalEditorError(String(cause)) })
+                    .finally(() => setExternalEditorBusy(false))
+                }}>{zh ? '外部编辑器' : 'External editor'}</EGButton>
+              <EGButton variant="ghost" size="sm"
+                type="button"
+                className="btn btn-ghost btn-icon-sm file-editor-hover"
+                title={t('fileSemanticHover')}
+                aria-label={t('fileSemanticHover')}
+                disabled={!supportsTypeScriptLanguageServer(currentFilePath) || hoverLoading}
+                onClick={() => void requestHover()} icon={<Info size={14} aria-hidden="true" />} />
+              <EGButton variant="ghost" size="sm"
+                type="button"
+                className="btn btn-ghost btn-icon-sm file-editor-symbols"
+                title={t('fileWorkspaceSymbols')}
+                aria-label={t('fileWorkspaceSymbols')}
+                disabled={!currentFilePath || symbolLoading}
+                onClick={() => void requestSymbols('completion')} icon={<Braces size={14} aria-hidden="true" />} />
+              {!currentFilePath || !/\.html?$/i.test(currentFilePath) ? <EGButton variant="ghost" size="sm"
+                className="btn btn-ghost btn-sm"
+                disabled={!currentFilePath}
+                onClick={() => {
+                  if (activeId && useStore.getState().activeId === activeId && currentFilePath) void openPreview(currentFilePath)
+                }}
+              >
+                {t('preview')}
+              </EGButton> : null}
+              <EGButton variant="primary" size="sm"
+                className="btn btn-primary btn-sm"
+                disabled={!currentFilePath || !dirty || fileSaving || fileLoading}
+                onClick={() => void saveOpenFile()}
+              >
+                {fileSaving ? t('saving') : t('save')}
+              </EGButton>
             </div>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={!currentFilePath || externalEditorBusy || fileLoading}
-              title={dirty ? (zh ? '打开磁盘上的已保存版本；当前草稿仍保留在工作台' : 'Open the saved version on disk; keep the draft in this workspace') : undefined}
-              onClick={() => {
-                if (!activeId || !currentFilePath || externalEditorBusy) return
-                const originalId = activeId, originalPath = currentFilePath
-                setExternalEditorBusy(true); setExternalEditorError('')
-                void window.agentDesk.openWorkspaceFileInEditor({ sessionId: activeId, path: currentFilePath })
-                  .catch(cause => { const current = useStore.getState(); if (current.activeId === originalId && current.workbench.currentFilePath === originalPath) setExternalEditorError(String(cause)) })
-                  .finally(() => setExternalEditorBusy(false))
-              }}>{zh ? '外部编辑器' : 'External editor'}</button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon-sm file-editor-hover"
-              title={t('fileSemanticHover')}
-              aria-label={t('fileSemanticHover')}
-              disabled={!supportsTypeScriptLanguageServer(currentFilePath) || hoverLoading}
-              onClick={() => void requestHover()}
-            >
-              <Info size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon-sm file-editor-symbols"
-              title={t('fileWorkspaceSymbols')}
-              aria-label={t('fileWorkspaceSymbols')}
-              disabled={!currentFilePath || symbolLoading}
-              onClick={() => void requestSymbols('completion')}
-            >
-              <Braces size={14} aria-hidden="true" />
-            </button>
-            {!currentFilePath || !/\.html?$/i.test(currentFilePath) ? <button
-              className="btn btn-ghost btn-sm"
-              disabled={!currentFilePath}
-              onClick={() => {
-                if (currentFilePath) void openPreview(currentFilePath)
-              }}
-            >
-              {t('preview')}
-            </button> : null}
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={!currentFilePath || !dirty || fileSaving || fileLoading}
-              onClick={() => void saveOpenFile()}
-            >
-              {fileSaving ? t('saving') : t('save')}
-            </button>
-          </div>
+          </div>}
           {externalEditorError && <p className="notice notice-error" role="alert">{externalEditorError}</p>}
           {hoverOpen && (
             <div className="file-hover-popover" data-file-hover-popover aria-busy={hoverLoading || undefined}>
@@ -744,7 +739,7 @@ export default function FilePanel(): React.JSX.Element {
                   <strong>{t('fileSemanticHover')}</strong>
                   <span>{t('fileSemanticSource')}</span>
                 </div>
-                <button type="button" className="btn btn-ghost btn-icon-sm" title={t('close')} aria-label={t('close')} onClick={() => setHoverOpen(false)}><X size={13} aria-hidden="true" /></button>
+                <EGButton variant="text" size="sm" type="button" title={t('close')} aria-label={t('close')} onClick={() => setHoverOpen(false)} icon={<EGActionIcon name="close" />} />
               </div>
               {hoverLoading ? (
                 <div className="file-symbol-empty">{t('fileSemanticLoading')}</div>
@@ -764,7 +759,7 @@ export default function FilePanel(): React.JSX.Element {
                   <strong>{symbolMode === 'definition' ? t('fileDefinitions') : t('fileCompletions')}</strong>
                   <span data-file-symbol-source={symbolSource}>{symbolSource === 'typescript-lsp' ? t('fileSemanticSource') : t('fileIndexSource')}</span>
                 </div>
-                <button type="button" className="btn btn-ghost btn-icon-sm" title={t('close')} aria-label={t('close')} onClick={() => setSymbolMode(null)}><X size={13} aria-hidden="true" /></button>
+                <EGButton variant="text" size="sm" type="button" title={t('close')} aria-label={t('close')} onClick={() => setSymbolMode(null)} icon={<EGActionIcon name="close" />} />
               </div>
               {symbolLoading ? (
                 <div className="workspace-diff-empty">{t('fileSymbolsLoading')}</div>
@@ -775,12 +770,12 @@ export default function FilePanel(): React.JSX.Element {
               ) : (
                 <div className="file-symbol-results">
                   {symbolResults.map((symbol, index) => (
-                    <button type="button" key={`${symbol.path}:${symbol.line}:${symbol.name}:${index}`} className="file-symbol-result" onClick={() => selectSymbol(symbol)}>
+                    <EGButton bare type="button" key={`${symbol.path}:${symbol.line}:${symbol.name}:${index}`} className="file-symbol-result" onClick={() => selectSymbol(symbol)}>
                       <span className="file-symbol-kind">{symbol.kind}</span>
                       <strong>{symbol.name}</strong>
                       <span className="file-symbol-signature">{symbol.signature}</span>
                       <span className="file-symbol-location">{symbol.path}:{symbol.line}</span>
-                    </button>
+                    </EGButton>
                   ))}
                 </div>
               )}

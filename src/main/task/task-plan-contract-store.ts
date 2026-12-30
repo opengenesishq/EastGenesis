@@ -15,6 +15,7 @@ import {
 import path from 'node:path'
 import { isWorkItemType } from '../../shared/project-workspace-types'
 import { normalizeAcceptanceSpecs } from '../project-workspace/codec'
+import { approvedPlanDagId } from './task-plan-dag'
 import { isProjectInstitutionTemplateRef, projectInstitutionTemplate, type ProjectInstitutionTemplateRef } from '../../shared/project-institution-template'
 import {
   TASK_PLAN_SCHEMA_VERSION,
@@ -317,6 +318,7 @@ function stateView(sessionId: string, record?: TaskPlanSessionRecord): TaskPlanS
   return clone({
     sessionId,
     currentVersion,
+    expectedExecutionId: currentVersion && approvedPlanDagId(sessionId, currentVersion.version, currentVersion.digest),
     versions: record.versions,
     approvalEvents: record.approvalEvents,
     approvalStatus: currentVersion && active?.version === currentVersion.version && active.digest === currentVersion.digest

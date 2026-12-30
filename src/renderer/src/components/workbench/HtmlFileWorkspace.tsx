@@ -1,3 +1,5 @@
+import { moveViewTabFocus } from './view-tab-keys'
+import { EGButton, EGSelect } from '../../design-system'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Code2, Eye, Globe2 } from 'lucide-react'
 import { useStore } from '../../store'
@@ -54,23 +56,23 @@ export default function HtmlFileWorkspace(props: Props): React.JSX.Element {
   }
   return <div className="html-file-workspace" data-html-file-workspace={props.path}>
     <div className="html-file-toolbar">
-      <div role="tablist" aria-label={tr('HTML 文件视图', 'HTML file view')} className="html-file-tabs">
-        <button type="button" role="tab" aria-selected={view === 'source'} className={view === 'source' ? 'is-active' : ''} onClick={() => setView('source')}><Code2 size={14} />{tr('源码', 'Source')}</button>
-        <button type="button" role="tab" aria-selected={view === 'static'} className={view === 'static' ? 'is-active' : ''} onClick={() => setView('static')}><Eye size={14} />{tr('静态预览', 'Static preview')}</button>
+      <div role="tablist" aria-label={tr('HTML 文件视图', 'HTML file view')} className="html-file-tabs eg-view-tabs" onKeyDown={moveViewTabFocus}>
+        <EGButton bare type="button" role="tab" aria-selected={view === 'source'} tabIndex={view === 'source' ? 0 : -1} className={view === 'source' ? 'is-active' : ''} onClick={() => setView('source')}><Code2 size={14} strokeWidth={1.8} aria-hidden="true" />{tr('源码', 'Source')}</EGButton>
+        <EGButton bare type="button" role="tab" aria-selected={view === 'static'} tabIndex={view === 'static' ? 0 : -1} className={view === 'static' ? 'is-active' : ''} onClick={() => setView('static')}><Eye size={14} strokeWidth={1.8} aria-hidden="true" />{tr('静态预览', 'Static preview')}</EGButton>
       </div>
-      <button type="button" className="btn btn-ghost btn-sm" disabled={busy || props.saving} onClick={() => dirty ? setChooseVersion(true) : void openBrowser(false)}><Globe2 size={14} />{busy ? tr('正在准备…', 'Preparing…') : tr('浏览器预览', 'Browser preview')}</button>
+      <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" icon={<Globe2 size={14} strokeWidth={1.8} aria-hidden="true" />} disabled={busy || props.saving} onClick={() => dirty ? setChooseVersion(true) : void openBrowser(false)}>{busy ? tr('正在准备…', 'Preparing…') : tr('浏览器预览', 'Browser preview')}</EGButton>
     </div>
     {chooseVersion && <div className="html-preview-version" role="group" aria-label={tr('选择预览版本', 'Choose preview version')}>
       <p>{tr('文件有未保存的修改。浏览器预览使用磁盘上的文件。', 'This file has unsaved changes. Browser preview uses the file on disk.')}</p>
-      <div><button type="button" className="btn btn-primary btn-sm" disabled={busy || props.saving} onClick={() => void openBrowser(true)}>{tr('保存并打开', 'Save and open')}</button>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy || props.saving} onClick={() => void openBrowser(false)}>{tr('打开磁盘版本', 'Open disk version')}</button>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setChooseVersion(false)}>{tr('取消', 'Cancel')}</button></div>
+      <div><EGButton variant="primary" size="sm" type="button" className="btn btn-primary btn-sm" disabled={busy || props.saving} onClick={() => void openBrowser(true)}>{tr('保存并打开', 'Save and open')}</EGButton>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy || props.saving} onClick={() => void openBrowser(false)}>{tr('打开磁盘版本', 'Open disk version')}</EGButton>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setChooseVersion(false)}>{tr('取消', 'Cancel')}</EGButton></div>
     </div>}
     {error && <p role="alert" className="notice notice-error">{error}</p>}
     <div className="html-file-source" hidden={view !== 'source'}>{props.children}</div>
     {view === 'static' && <div className="html-file-static" role="tabpanel">
       <div className="html-preview-description"><span>{draftPreview && dirty ? tr('当前草稿 · 未保存', 'Current draft · unsaved') : tr('已加载的保存版本', 'Loaded saved version')}</span>
-        {dirty && <select aria-label={tr('静态预览版本', 'Static preview version')} value={draftPreview ? 'draft' : 'saved'} onChange={event => setDraftPreview(event.target.value === 'draft')}><option value="draft">{tr('当前草稿', 'Current draft')}</option><option value="saved">{tr('已加载的保存版本', 'Loaded saved version')}</option></select>}
+        {dirty && <EGSelect native aria-label={tr('静态预览版本', 'Static preview version')} value={draftPreview ? 'draft' : 'saved'} onChange={event => setDraftPreview(event.target.value === 'draft')}><option value="draft">{tr('当前草稿', 'Current draft')}</option><option value="saved">{tr('已加载的保存版本', 'Loaded saved version')}</option></EGSelect>}
         <span>{tr('不运行脚本；完整交互请打开浏览器预览。', 'Scripts are disabled. Open browser preview for interactive behavior.')}</span></div>
       <PreviewRenderer preview={{ ok: true, type: 'html', path: props.path, content: draftPreview ? props.content : props.savedContent }} maxTextChars={2 * 1024 * 1024} />
     </div>}

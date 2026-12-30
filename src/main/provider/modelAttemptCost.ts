@@ -1,4 +1,5 @@
 import type { ModelAttemptUsage } from '../../shared/model-attempt-types'
+import { usageForPricing } from '../model/provider-token-usage'
 import { getProvider } from '../providers'
 import {
   builtinOpenAiPricingForModel,
@@ -20,13 +21,8 @@ export function estimateModelAttemptCostUsd(
   input: ModelAttemptCostIdentity,
   usage: ModelAttemptUsage | undefined
 ): number | undefined {
-  if (!usage) return undefined
-  return estimateProviderCostUsd(pricingForAttempt(input), {
-    input: usage.inputTokens,
-    output: usage.outputTokens,
-    cacheRead: usage.cacheReadTokens ?? 0,
-    cacheCreation: usage.cacheWriteTokens ?? 0
-  })
+  const measured = usageForPricing(usage, input.protocol)
+  return measured ? estimateProviderCostUsd(pricingForAttempt(input), measured) : undefined
 }
 
 function pricingForAttempt(input: ModelAttemptCostIdentity) {

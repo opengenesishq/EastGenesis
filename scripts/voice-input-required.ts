@@ -29,7 +29,10 @@ async function main(): Promise<void> {
   const service = createVoiceInputService({
     target: () => ({ ...target }), saveUsage: (value) => usage.push(value),
     reserve: () => ({ sent: () => { budget.push('sent') }, finish: () => { budget.push('finish') } }),
-    execute: async (saved, form, signal) => readVoiceTranscription(await fetch(voiceTranscriptionEndpoint(saved.baseUrl), { method: 'POST', body: form, signal, redirect: 'error' }))
+    execute: async (saved, form, signal, beforeSend) => {
+      beforeSend()
+      return readVoiceTranscription(await fetch(voiceTranscriptionEndpoint(saved.baseUrl), { method: 'POST', body: form, signal, redirect: 'error' }))
+    }
   })
   const audio = new Uint8Array(64).buffer
   const input = (preparationId: string): VoiceInputTranscriptionInput => ({ preparationId, requestId: randomUUID(), audio, mimeType: 'audio/wav', durationMs: 1000 })

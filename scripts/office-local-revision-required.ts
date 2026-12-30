@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { buildSync } from 'esbuild'
 import PptxGenJS from 'pptxgenjs'
 import { Document, Packer, Paragraph, TextRun } from 'docx'
 import ExcelJS from 'exceljs'
@@ -12,7 +14,20 @@ import { inspectPresentationPackage } from '../src/main/office-revision/presenta
 import { officeBytesDigest } from '../src/main/office-revision/digest'
 import { normalizeOfficeDraft } from '../src/main/office-revision/input'
 import { slideTextRevision } from '../src/renderer/src/components/workbench/office-revision/office-revision-model'
-import OfficeRevisionEditor from '../src/renderer/src/components/workbench/office-revision/OfficeRevisionEditor'
+
+// Bundle the actual renderer for the Node markup check. CSS is handled by the
+// renderer build, and React must use the same instance as react-dom/server.
+function loadOfficeRevisionEditor(): typeof import('../src/renderer/src/components/workbench/office-revision/OfficeRevisionEditor').default {
+  const require = createRequire(import.meta.url)
+  const entry = require.resolve('../src/renderer/src/components/workbench/office-revision/OfficeRevisionEditor.tsx')
+  const { outputFiles } = buildSync({
+    entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', packages: 'external',
+    jsx: 'automatic', loader: { '.css': 'empty' }, write: false
+  })
+  const compiled = { exports: {} as typeof import('../src/renderer/src/components/workbench/office-revision/OfficeRevisionEditor') }
+  new Function('require', 'module', 'exports', outputFiles[0].text)(require, compiled, compiled.exports)
+  return compiled.exports.default
+}
 
 function snapshot(kind: OfficeRevisionKind, bytes: Buffer) {
   return officeArtifactSnapshot({ record: { artifactId: 'fixture-artifact', kind, digest: officeBytesDigest(bytes), lineageId: 'fixture-lineage', version: 1 },
@@ -28,8 +43,8 @@ async function main() {
   const second = deck.addSlide()
   second.addText([{ text: 'Revenue ', options: { bold: true } }, { text: '2026 🧪 & source', options: { color: 'DD2200', italic: true } }], { x: 1, y: 1, w: 7, h: 1, fontSize: 20 })
   second.addText('Line one\nLine two', { x: 1, y: 3, w: 7, h: 2, fontSize: 15 })
-  second.addTable([['Protected table content', '42']], { x: 1, y: 5, w: 6, h: 1 })
-  let bytes = Buffer.from(await deck.write({ outputType: 'nodebuffer' }) as Buffer)
+  second.addTable([[{ text: 'Protected table content' }, { text: '42' }]], { x: 1, y: 5, w: 6, h: 1 })
+  let bytes: Buffer = Buffer.from(await deck.write({ outputType: 'nodebuffer' }) as Buffer)
   const originalParts = readOfficePackage(bytes)
   // Display order intentionally differs from the filenames.
   const presentation = originalParts.get('ppt/presentation.xml')!.toString()
@@ -53,6 +68,7 @@ async function main() {
     assert.equal(snapshot('presentation', generated.bytes).slideTexts!.find((text) => text.shapeId === target.shapeId && text.slideId === target.slideId)!.text, generated.changes[0].after)
   })
   await check('renderer exposes the actual page/text box selection and frozen text replacement', () => {
+    const OfficeRevisionEditor = loadOfficeRevisionEditor()
     const html = renderToStaticMarkup(createElement(OfficeRevisionEditor, { snapshot: source, busy: false, onChange() {}, async onPreview() {} }))
     assert.ok(html.includes('data-office-slide-text-select'))
     assert.ok(html.includes('第 1 页'))

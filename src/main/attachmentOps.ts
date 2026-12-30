@@ -334,6 +334,21 @@ export function imageAttachmentRefToContentBlock(
   attachmentsRoot: string,
   options: CopyImageAttachmentOptions = {}
 ): Record<string, unknown> {
+  const { mime, data } = readVerifiedImageAttachment(reference, attachmentsRoot, options)
+  return { type: 'image', source: { type: 'base64', media_type: mime, data: data.toString('base64') } }
+}
+
+/** Resolve the same canonical file for IPC checks and both native transports. */
+export function expectedImageAttachmentPath(reference: DurableImageAttachmentReference, attachmentsRoot: string): string {
+  const hash = durableAttachmentHash(reference.hash)
+  return path.resolve(attachmentsRoot, `${hash}${canonicalExtension(extensionFromMime(reference.mime))}`)
+}
+
+export function readVerifiedImageAttachment(
+  reference: DurableImageAttachmentReference,
+  attachmentsRoot: string,
+  options: CopyImageAttachmentOptions = {}
+): { mime: string; data: Buffer } {
   const hash = durableAttachmentHash(reference.hash)
   const extension = extensionFromMime(reference.mime)
   const maxBytes = positiveLimit(options.maxBytes, DEFAULT_MAX_IMAGE_BYTES)
@@ -346,7 +361,7 @@ export function imageAttachmentRefToContentBlock(
   if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error('附件目录必须是普通目录')
   const root = realpathSync(requestedRoot)
   if (!statSync(root).isDirectory()) throw new Error('附件目录不存在或不是目录')
-  const targetPath = path.join(root, `${hash}${canonicalExtension(extension)}`)
+  const targetPath = expectedImageAttachmentPath(reference, root)
   ensureInsideRoot(root, targetPath)
   const targetInfo = lstatSync(targetPath)
   if (targetInfo.isSymbolicLink() || !targetInfo.isFile()) throw new Error('附件引用目标必须是普通文件')
@@ -361,14 +376,7 @@ export function imageAttachmentRefToContentBlock(
     throw new Error('附件引用 MIME 或内容签名不匹配')
   }
   if (sha256(buffer) !== hash) throw new Error('附件引用摘要与对象不匹配')
-  return {
-    type: 'image',
-    source: {
-      type: 'base64',
-      media_type: IMAGE_MIME_BY_EXTENSION[extension],
-      data: buffer.toString('base64')
-    }
-  }
+  return { mime: IMAGE_MIME_BY_EXTENSION[extension], data: buffer }
 }
 
 export function sessionImageAttachmentsRoot(userDataRoot: string, sessionId: string): string {

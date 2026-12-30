@@ -1,0 +1,36 @@
+/* Low specificity preserves existing grid, flex and heading styles. */
+:where(summary.disclosure-summary) {
+  display: block;
+  min-block-size: 24px;
+  line-height: max(24px, 1.4em);
+  list-style: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+summary.disclosure-summary::marker { content: ''; }
+summary.disclosure-summary::-webkit-details-marker { display: none; }
+
+summary.disclosure-summary.disclosure-muted,
+.disclosure-chevron.disclosure-muted { color: var(--eg-text-dim); }
+
+summary.disclosure-summary > .disclosure-chevron {
+  display: inline-block;
+  vertical-align: -0.16em;
+  margin-inline-end: var(--eg-s1, 4px);
+  pointer-events: none;
+}
+
+details[open] > summary.disclosure-summary > .disclosure-chevron {
+  transform: rotate(90deg);
+}
+
+:where(summary.disclosure-summary):focus-visible {
+  outline: 2px solid var(--eg-focus-ring-color);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  summary.disclosure-summary > .disclosure-chevron,
+  button[aria-expanded] .disclosure-chevron { transition: none; }
+}

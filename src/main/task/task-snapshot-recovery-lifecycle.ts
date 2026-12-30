@@ -27,6 +27,7 @@ import {
   listPersistedModelAttemptRetryAuthorizations
 } from './model-attempt-api'
 import { recoverTaskExecutionState } from './task-execution'
+import { manualOverflowOnly } from './context-overflow-recovery'
 import { reconcileSnapshotWithReceipts } from './task-recovery'
 import { createTaskRun, isTaskRunTerminal, mergeTaskRunRecords, transitionTaskRun } from './task-run'
 import { taskSnapshotTaskIdMatchesRun } from './task-snapshot-identity'
@@ -156,7 +157,8 @@ export function resolveTaskSnapshotModelAttemptReconciliation(
   attemptId: string,
   expectedRevision: number,
   resolution: ModelAttemptReconciliationResolution,
-  rootDir?: string
+  rootDir?: string,
+  currentRun?: TaskRunRecord
 ): Promise<ResolvedModelAttemptRecoveryState> {
   const readMode = getWorkflowLedgerReadMode(rootDir)
   // Attempt, legacy Run, canonical Run, and snapshot share one exported DB image.
@@ -174,7 +176,8 @@ export function resolveTaskSnapshotModelAttemptReconciliation(
       db,
       readMode,
       view,
-      keepWaiting ? 'waiting_reconciliation' : 'cancelled'
+      keepWaiting ? 'waiting_reconciliation' : 'cancelled',
+      currentRun
     )
     return { view, run, ...state }
   })
@@ -211,6 +214,9 @@ function assertWorkspaceSnapshotOwnership(snapshot: TaskSnapshotRecord): void {
 function recoveredTaskRun(snapshot: TaskSnapshotRecord, finalizerRecovery: boolean): TaskRunRecord {
   const run = snapshot.run
   if (run && isTaskRunTerminal(run.status) && finalizerRecovery) return run
+  // Retain the failed identity, frozen route and accounting. Creating a legacy
+  // run here strands the Supervisor's retry control on the previous identity.
+  if (run?.status === 'failed' && manualOverflowOnly(snapshot)) return run
   const base = run && !isTaskRunTerminal(run.status)
     ? transitionTaskRun(run, 'recovering', { lastEventKind: snapshot.execution.lastEventKind })
     : transitionTaskRun(
@@ -241,16 +247,23 @@ function persistModelAttemptRunState(
   db: WorkflowLedgerDatabase,
   readMode: WorkflowLedgerReadMode,
   view: ModelAttemptReconciliationView,
-  status: 'waiting_reconciliation' | 'cancelled'
+  status: 'waiting_reconciliation' | 'cancelled',
+  currentRun?: TaskRunRecord
 ): TaskRunRecord {
   const current = findModelAttemptTaskRun(db, readMode, view.runId)
   if (!current || current.sessionId !== view.sessionId) {
     throw new Error(`ModelAttempt ${view.attempt.id} 对应的 TaskRun 不存在或会话不匹配`)
   }
-  const candidate = modelAttemptRunState(current, status)
   const snapshots = matchingRecoverySnapshots(db, readMode, view, current)
+  // Opening history advances the event cursor. Merge the matching run first,
+  // then apply the decision, or a newer idle event can undo cancellation.
+  let latest = current
+  for (const seen of [currentRun, ...snapshots.map(snapshot => snapshot.run)]) {
+    if (seen?.id === current.id && seen.sessionId === current.sessionId) latest = mergeTaskRunRecords(latest, seen)
+  }
+  const candidate = modelAttemptRunState(latest, status)
   const projectionSnapshot = snapshots[0]
-  const run = mergeTaskRunRecords(current, candidate)
+  const run = mergeTaskRunRecords(latest, candidate)
   const workflowContext = resolveRunWorkflowProjectionContext(
     db,
     run,

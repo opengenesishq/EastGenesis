@@ -23,6 +23,7 @@ export type SettingsTab =
   | 'browser'
 
 export type SettingsContext = 'welcome-provider-recovery' | 'welcome-provider-import' | 'provider-recovery-exhausted' | 'first-launch-provider-onboarding'
+  | `offline-history:${string}`
 
 export interface SettingsNavigationSlice {
   showSettings: boolean

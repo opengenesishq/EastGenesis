@@ -1,0 +1,160 @@
+/* File tools also run in a narrow side pane on wide desktop windows. */
+:is(.file-panel, .workspace-diff, .preview-panel, .refactor-panel, .worktree-panel) .eg-btn__label:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.file-panel, .workspace-diff, .refactor-panel { min-width: 0; container-type: inline-size; }
+.file-panel { container-name: file-tools; }
+.file-panel .file-editor-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  background: transparent;
+}
+.file-editor-identity { flex: 1 1 160px; min-width: 0; }
+.file-editor-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.file-panel .file-editor-title { font-weight: var(--eg-fw-medium); }
+.file-panel .file-editor-meta { font-size: 11px; color: var(--eg-text-dim); }
+.file-panel .file-editor-actions .btn-icon-sm,
+.file-panel .file-content-search .btn-icon-sm,
+.workspace-diff .workspace-diff-hunk-actions .btn {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  width: var(--eg-h-sm);
+  height: var(--eg-h-sm);
+}
+.file-panel .file-browser-modes button { color: var(--eg-text-dim); }
+.file-panel .file-browser-modes button.active { color: var(--eg-text); }
+.file-panel .file-row-preview { width: 26px; padding: 0; }
+.file-panel .file-editor-tab-close { align-self: center; }
+.file-panel .file-editor-tab-close:focus-visible {
+  outline: 2px solid var(--eg-focus-ring-color);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.file-panel .file-row-wrap:has(.file-row-directory) { grid-template-columns: minmax(0, 1fr); }
+.file-panel .file-tree-row { padding-left: min(24%, calc(5px + var(--file-tree-depth, 0) * 15px)); }
+.file-panel .file-content-search { min-width: 0; align-items: center; }
+.file-panel .file-list-scroll { min-height: 48px; }
+.file-panel .file-list { container: file-browser / inline-size; overflow: auto; }
+.file-panel .file-editor { overflow: auto; }
+.file-panel .file-editor-monaco { min-height: 80px; }
+@container file-browser (max-width: 250px) {
+  .file-panel .file-row-size { display: none; }
+  .file-panel .file-tree-row { grid-template-columns: 12px 16px minmax(0, 1fr); gap: 4px; }
+}
+@container file-tools (max-width: 720px) {
+  .file-panel .file-panel-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(132px, 35%) minmax(0, 1fr);
+  }
+  .file-panel .file-list { border-right: 0; border-bottom: 1px solid var(--border); }
+  .file-panel .file-browser-toolbar { flex-direction: row; align-items: center; gap: 6px; padding: 8px 10px; }
+  .file-panel .file-browser-toolbar .file-browser-modes { flex: 0 0 min(42%, 160px); margin: 0; }
+  .file-panel .file-browser-toolbar :is(.file-search, .file-content-search) { flex: 1 1 0%; width: auto; min-width: 0; margin: 0; }
+  .file-panel .file-editor-identity { display: flex; align-items: baseline; gap: 8px; }
+  .file-panel .file-editor-title { flex: 1; }
+  .file-panel .file-editor-meta { max-width: 46%; }
+}
+@container file-tools (width > 720px) {
+  .file-panel .file-panel-body { grid-template-columns: minmax(220px, 30%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .file-panel .file-list { border-right: 1px solid var(--border); border-bottom: 0; }
+  .file-panel .file-browser-toolbar { flex-direction: column; align-items: stretch; }
+  .file-panel .file-browser-toolbar .file-browser-modes { flex: 0 0 32px; margin: 10px 10px 0; }
+  .file-panel .file-browser-toolbar :is(.file-search, .file-content-search) { flex: none; width: auto; min-width: 0; margin: 10px; }
+}
+@container preview-panel (max-width: 640px) {
+  .preview-panel .preview-panel-body { grid-template-rows: minmax(160px, 1fr) minmax(114px, 30%); }
+  .preview-panel .preview-annotations .browser-annotation-editor { flex-direction: row; align-items: center; padding: 8px 10px; }
+  .preview-panel .browser-note { min-height: 48px; min-width: 0; flex: 1; }
+  .preview-panel .preview-annotations .browser-annotation-list { min-height: 42px; padding: 4px 10px; }
+  .preview-panel .browser-annotation-list .workspace-diff-empty { padding: 4px 0; }
+}
+.preview-panel .preview-panel-renderer > .workspace-diff-top,
+.html-file-static .preview-renderer > .workspace-diff-top { padding: var(--eg-s1) var(--eg-panel-inset); align-items: center; background: transparent; }
+.preview-renderer .workspace-diff-title { font-size: var(--eg-fs-sm); font-weight: var(--eg-fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview-panel .preview-panel-renderer .workspace-diff-sub,
+.html-file-static .preview-renderer .workspace-diff-sub { display: none; }
+
+/* Keep the diff reachable when review controls need several rows. */
+.workspace-diff { overflow: auto; }
+.workspace-diff .git-commit-box {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 10px 12px;
+  background: transparent;
+}
+.workspace-diff .git-review-toggle {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 0 6px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: var(--eg-text);
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+}
+.workspace-diff .git-review-toggle:hover .git-commit-title { text-decoration: underline; }
+.workspace-diff .git-commit-sub { grid-column: 2; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; }
+.workspace-diff .git-commit-sub > span { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.workspace-diff .project-review-flow {
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace-diff :is(.project-review-status, .project-review-actions) { flex-wrap: wrap; max-width: 100%; }
+.workspace-diff :is(.project-review-actions, .git-commit-actions) { gap: 4px; }
+.workspace-diff :is(.git-commit-actions, .git-file-list, .git-commit-form) { margin-top: var(--eg-s2); }
+.workspace-diff .git-file-row { min-height: 32px; font-size: 12px; cursor: pointer; }
+.workspace-diff .git-file-state { font-size: 11px; }
+.workspace-diff .git-commit-input { height: auto; min-height: 48px; padding: 6px 8px; resize: vertical; }
+.workspace-diff .workspace-diff-scroll { flex: 1 0 auto; overflow: visible; }
+.workspace-diff .workspace-diff-hunk-actions .eg-btn__label { flex: none; }
+.workspace-diff .workspace-diff-hunk-head > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.workspace-diff .workspace-diff-hunk-head { flex-wrap: wrap; }
+.workspace-diff .workspace-diff-hunk-head > span:first-child { flex: 1 1 85px; }
+.workspace-hunk-confirm {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--eg-text);
+  font: 12px/1.5 var(--eg-font-sans, system-ui);
+  min-width: 0;
+}
+.workspace-hunk-confirm > span { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
+.workspace-hunk-confirm bdi { font-weight: 600; }
+.workspace-diff .workspace-diff-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.workspace-diff .workspace-diff-num { color: var(--eg-text-dim); }
+@container (max-width: 480px) {
+  .workspace-diff .workspace-diff-line { grid-template-columns: 36px 36px minmax(0, 1fr); }
+  .workspace-diff .workspace-diff-num { padding-inline: 3px; }
+  .workspace-diff .workspace-diff-code { padding-inline: 6px; }
+  .workspace-diff .git-commit-actions .eg-btn { padding-inline: 6px; }
+}
+
+.worktree-panel .worktree-merge-header { flex-wrap: wrap; }
+.worktree-panel .worktree-merge-actions { justify-content: flex-start; max-width: 100%; }
+.worktree-panel :is(.worktree-stat,.worktree-actions,.worktree-merge-section) { min-width: 0; overflow-wrap: anywhere; }
+.refactor-panel { overflow: auto; }
+@container (max-width: 760px) {
+  .refactor-panel .refactor-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .refactor-panel :is(.refactor-path-field, .refactor-name-field, .refactor-preview-button) { grid-column: 1 / -1; }
+}

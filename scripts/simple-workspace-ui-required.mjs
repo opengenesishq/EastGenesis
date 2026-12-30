@@ -147,9 +147,12 @@ async function main() {
     const surface = await page.$eval('[data-simple-workspace]', node => ({
       product: node.closest('[data-product-surface]')?.getAttribute('data-product-surface'),
       input: Boolean(node.querySelector('.welcome-composer-input')),
-      modelPicker: Boolean(node.querySelector('[data-welcome-model-picker]'))
+      connect: Boolean(node.querySelector('[data-composer-action="connect"]')),
+      choosePlan: Boolean(node.querySelector('[data-welcome-choose-plan]')),
+      send: Boolean(node.querySelector('[data-composer-action="send"]'))
     }))
-    check(surface.product === 'conversation' && surface.input && surface.modelPicker, `simple conversation surface is incomplete: ${JSON.stringify(surface)}`)
+    check(surface.product === 'conversation' && surface.input && surface.connect && surface.choosePlan && !surface.send,
+      `first launch must offer a connection and the local alternative: ${JSON.stringify(surface)}`)
     pass('single conversation workspace is mounted')
 
     const visibleForbidden = await page.evaluate(() => {
@@ -176,6 +179,17 @@ async function main() {
     mkdirSync(reportDir, { recursive: true })
     await page.screenshot({ path: path.join(reportDir, 'simple-workspace-typed.png'), fullPage: false })
     pass('one-sentence composer accepts direct input')
+
+    await page.click('[data-welcome-choose-plan]')
+    await page.waitForSelector('[data-welcome-local-plan]:enabled', { visible: true })
+    check(await page.$eval('[data-welcome-local-note]', node => node.textContent.includes('不发送给模型，也不执行任务')),
+      'missing local plan disclosure')
+    check(Boolean(await page.$('[data-welcome-connect]')) && !await page.$('[data-composer-action="send"]'),
+      'offline planning must offer connection without a send action')
+    await page.click('[data-welcome-leave-plan]')
+    await page.waitForSelector('[data-composer-action="connect"]:enabled', { visible: true })
+    check(await page.$eval(input, node => node.value) === '请把今天的工作整理成三条要点', 'leaving local mode discarded the sentence')
+    pass('local planning clearly separates planning and sending, and Back preserves the sentence')
 
     await page.click('.welcome-send')
     await page.waitForSelector('.settings-page', { visible: true, timeout: 15_000 })

@@ -1,0 +1,25 @@
+.context-overflow-notice {
+  min-inline-size: 0;
+  padding: var(--eg-s3);
+  border: 1px solid var(--eg-border);
+  border-inline-start: 3px solid var(--eg-warning-text);
+  border-radius: 10px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-size: var(--eg-fs-sm);
+  color: var(--eg-text);
+  line-height: 1.6;
+}
+.context-overflow-notice > div {
+  display: flex;
+  gap: var(--eg-s1) var(--eg-s2);
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.context-overflow-notice > div strong { font-size: var(--eg-fs-md); }
+.context-overflow-notice > div span { color: var(--eg-warning-text); }
+.context-overflow-notice p { margin: var(--eg-s1) 0; }
+.context-overflow-notice details { color: var(--eg-text-dim); font-variant-numeric: tabular-nums; }
+.context-overflow-notice > button { margin-block: var(--eg-s2); }
+.context-overflow-notice { scroll-margin-block: var(--eg-s3); }

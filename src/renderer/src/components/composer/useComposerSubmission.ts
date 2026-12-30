@@ -5,6 +5,7 @@ import type {
   SendMessagePayload
 } from '../../../../shared/types'
 import type { CommandDescriptor } from '../../commands'
+import { ComposerOverflowError } from '../../store/composer-send-recovery'
 
 type SubmissionAttachment = ImageAttachmentView & { name: string; previewUrl?: string }
 
@@ -59,7 +60,8 @@ export function useComposerSubmission(options: ComposerSubmissionOptions) {
       })
       options.onAccepted()
     } catch (error) {
-      options.onError(error instanceof Error ? error.message : String(error))
+      // Early context rejections already have a session-scoped recovery notice.
+      if (!(error instanceof ComposerOverflowError)) options.onError(error instanceof Error ? error.message : String(error))
     } finally {
       inFlight.current = false
       setSending(false)

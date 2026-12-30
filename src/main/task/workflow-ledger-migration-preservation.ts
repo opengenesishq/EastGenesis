@@ -7,6 +7,7 @@ import type { WorkflowLedgerDatabase } from './workflow-ledger-db'
 import {
   WorkflowLedgerMigrationError,
   type WorkflowLedgerMigrationAcceptanceChangeImpact,
+  type WorkflowGoalDueInheritance,
   type WorkflowLedgerMigrationSource
 } from './workflow-ledger-migration-types'
 import {
@@ -41,7 +42,8 @@ interface SchemaObject {
 export async function assertWorkflowLedgerMigrationPreservesSource(
   source: WorkflowLedgerMigrationSource,
   candidateBytes: Uint8Array,
-  acceptanceChangeImpact?: WorkflowLedgerMigrationAcceptanceChangeImpact
+  acceptanceChangeImpact?: WorkflowLedgerMigrationAcceptanceChangeImpact,
+  firstGoalDue?: WorkflowGoalDueInheritance
 ): Promise<void> {
   const candidate = await openDatabase(candidateBytes, 'CANDIDATE')
   try {
@@ -55,7 +57,7 @@ export async function assertWorkflowLedgerMigrationPreservesSource(
     }
     const sourceDb = await openDatabase(source.sourceBytes, 'SOURCE')
     try {
-      assertSqliteStatePreserved(sourceDb, candidate, acceptanceChangeImpact)
+      assertSqliteStatePreserved(sourceDb, candidate, acceptanceChangeImpact, firstGoalDue)
     } finally {
       sourceDb.close()
     }
@@ -67,7 +69,8 @@ export async function assertWorkflowLedgerMigrationPreservesSource(
 function assertSqliteStatePreserved(
   source: WorkflowLedgerDatabase,
   candidate: WorkflowLedgerDatabase,
-  acceptanceChangeImpact?: WorkflowLedgerMigrationAcceptanceChangeImpact
+  acceptanceChangeImpact?: WorkflowLedgerMigrationAcceptanceChangeImpact,
+  firstGoalDue?: WorkflowGoalDueInheritance
 ): void {
   assertSchemaObjectsPreserved(source, candidate)
   const sourceTables = readUserTableNames(source)
@@ -82,7 +85,7 @@ function assertSqliteStatePreserved(
       throw preservationError('SOURCE_TABLE_SCHEMA_CHANGED', `Candidate changed source table schema ${table}`)
     }
     if (ADDITIVE_PROJECTION_TABLES.has(table)) {
-      assertAdditiveProjectionTable(table, source, candidate)
+      assertAdditiveProjectionTable(table, source, candidate, firstGoalDue)
       continue
     }
     if (table === 'workflow_acceptances' && acceptanceChangeImpact) {
@@ -297,7 +300,8 @@ function assertAppendOnlyPrefix(
 function assertAdditiveProjectionTable(
   table: string,
   source: WorkflowLedgerDatabase,
-  candidate: WorkflowLedgerDatabase
+  candidate: WorkflowLedgerDatabase,
+  firstGoalDue?: WorkflowGoalDueInheritance
 ): void {
   if (table === 'workflow_runs') {
     assertWorkflowRunsAdditive(readRuns(source), readRuns(candidate))
@@ -307,7 +311,16 @@ function assertAdditiveProjectionTable(
     assertWorkflowGoalsAdditive(readGoals(source), readGoals(candidate))
     return
   }
-  assertWorkflowWorkItemsAdditive(readWorkItems(source), readWorkItems(candidate))
+  let inherited: WorkflowGoalRecord | undefined
+  if (firstGoalDue) {
+    const matches = (goal: WorkflowGoalRecord) => goal.id === firstGoalDue.goalId &&
+      goal.projectId === firstGoalDue.projectId && goal.source === 'explicit'
+    const prior = readGoals(source).find(matches)
+    const next = readGoals(candidate).find(matches)
+    if (prior && next && prior.dueAt === undefined && next.dueAt === firstGoalDue.dueAt &&
+        next.revision === firstGoalDue.revision && next.revision === prior.revision + 1) inherited = next
+  }
+  assertWorkflowWorkItemsAdditive(readWorkItems(source), readWorkItems(candidate), inherited)
 }
 
 function assertWorkflowGoalsAdditive(
@@ -381,7 +394,8 @@ function workflowRunOwnership(run: WorkflowRunRecord): Record<string, unknown> {
 
 function assertWorkflowWorkItemsAdditive(
   sourceItems: readonly WorkflowWorkItemRecord[],
-  candidateItems: readonly WorkflowWorkItemRecord[]
+  candidateItems: readonly WorkflowWorkItemRecord[],
+  inherited?: WorkflowGoalRecord
 ): void {
   const candidates = new Map(candidateItems.map((item) => [item.id, item]))
   for (const source of sourceItems) {
@@ -389,7 +403,13 @@ function assertWorkflowWorkItemsAdditive(
     if (!candidate) {
       throw preservationError('WORKFLOW_WORK_ITEM_MISSING', `Candidate dropped Workflow WorkItem ${source.id}`)
     }
-    if (digest(workflowWorkItemOwnership(source)) !== digest(workflowWorkItemOwnership(candidate))) {
+    // Rebuild the exact row. A direct migration, an existing local deadline,
+    // a different owner or any extra field change cannot use this exception.
+    const inheritedOnly = inherited && source.source === 'explicit' && source.dueAt === undefined &&
+      source.projectId === inherited.projectId && source.goalId === inherited.id &&
+      digest(candidate) === digest({ ...source, dueAt: inherited.dueAt, revision: source.revision + 1,
+        updatedAt: inherited.updatedAt })
+    if (!inheritedOnly && digest(workflowWorkItemOwnership(source)) !== digest(workflowWorkItemOwnership(candidate))) {
       throw preservationError(
         'WORKFLOW_WORK_ITEM_OWNERSHIP_CHANGED',
         `Candidate changed Workflow WorkItem ${source.id} ownership`

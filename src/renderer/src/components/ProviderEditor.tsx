@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { PROVIDER_PRESETS, useStore } from '../store'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { PROVIDER_PRESETS, useStore, type ProviderPreset } from '../store'
+import { ArrowLeft } from 'lucide-react'
 import { useT } from '../i18n'
+import { providerPresetText } from '../i18n/providerPresetText'
+import { EGButton, EGInput, EGSelect, EGTextarea } from '../design-system'
 import ProviderQuickSetup from './ProviderQuickSetup'
 import type {
   EngineKind,
@@ -29,12 +32,15 @@ import ProviderAdvancedConfigEditor from './ProviderAdvancedConfigEditor'
 import ProviderConnectionDiagnostic from './ProviderConnectionDiagnostic'
 import ProviderPresetCatalog from './ProviderPresetCatalog'
 import ProviderGenerationProbe from './ProviderGenerationProbe'
+import { useProviderExit, type ProviderExitGuard } from './use-provider-exit'
 
 interface Props {
   /** null = 新建;否则编辑该 Provider */
   provider: ProviderView | null
   initialDiagnostic?: ProviderModelFetchError
   initialDraft?: ProviderInput
+  initialNamePreset?: ProviderPreset
+  exitGuard?: Ref<ProviderExitGuard>
   onClose: (result: ProviderEditorCloseResult) => void
 }
 
@@ -68,18 +74,20 @@ interface ProviderEditorSaveState {
 export default function ProviderEditorEntry(props: Props): React.JSX.Element {
   return props.provider
     ? <ProviderEditor {...props} />
-    : <NewProviderEditor onClose={props.onClose} />
+    : <NewProviderEditor onClose={props.onClose} exitGuard={props.exitGuard} />
 }
 
-function NewProviderEditor({ onClose }: Pick<Props, 'onClose'>): React.JSX.Element {
+function NewProviderEditor({ onClose, exitGuard }: Pick<Props, 'onClose' | 'exitGuard'>): React.JSX.Element {
   const [advanced, setAdvanced] = useState(false)
   const [savedProvider, setSavedProvider] = useState<ProviderView | null>(null)
   const [draft, setDraft] = useState<ProviderInput>()
+  const [namePreset, setNamePreset] = useState<ProviderPreset>()
   return advanced
-    ? <ProviderEditor provider={savedProvider} initialDraft={draft} onClose={onClose} />
+    ? <ProviderEditor provider={savedProvider} initialDraft={draft} initialNamePreset={namePreset} onClose={onClose} exitGuard={exitGuard} />
     : (
         <ProviderQuickSetup
-          onAdvanced={(value) => { setDraft(value); setAdvanced(true) }}
+          exitGuard={exitGuard}
+          onAdvanced={(value, preset) => { setDraft(value); setNamePreset(preset); setAdvanced(true) }}
           onCancel={() => onClose({ reason: 'cancelled' })}
           onSaved={(provider) => onClose({ reason: 'saved', provider })}
           onEditSaved={(provider) => { setSavedProvider(provider); setAdvanced(true) }}
@@ -98,34 +106,39 @@ function ProviderEditorIntro({ provider, isEdit, presetHint, onClose, onApplyPre
   const t = useT()
   return <>
     <header className="provider-editor-header">
-      <button type="button" className="provider-editor-back" data-provider-editor-action="back" aria-label={t('backToProviders')} title={t('backToProviders')} onClick={() => onClose({ reason: 'cancelled' })}>←</button>
+      <EGButton variant="text" type="button" icon={<ArrowLeft size={16} />} className="provider-editor-back" data-provider-editor-action="back" aria-label={t('backToProviders')} title={t('backToProviders')} onClick={() => onClose({ reason: 'cancelled' })} />
       <h2 className="provider-editor-title">{isEdit ? t('providerEditTitle') : t('providerAddTitle')}</h2>
     </header>
     {!isEdit && <>
-      <label className="field-label">{t('quickTemplate')}</label>
+      <div className="field-label">{t('quickTemplate')}</div>
       <ProviderPresetCatalog onSelect={(preset) => onApplyPreset(preset.key)} />
       <p className="provider-gateway-note">{t('gatewayNote1')}<b>{t('gatewayNoteBold')}</b>{t('gatewayNote2')}</p>
     </>}
     {presetHint && <div className="notice notice-info">{presetHint}</div>}
     <ProviderCredentialMigrationNotice provider={provider} />
     <nav className="provider-editor-section-nav" aria-label={t('providerEditorSectionNavigation')}>
-      {provider && <button type="button" onClick={() => onNavigate('.provider-authorization')}>{t('providerEditorSectionAuthorization')}</button>}
-      <button type="button" onClick={() => onNavigate('[data-provider-field="base-url"]')}>{t('providerEditorSectionConnection')}</button>
-      <button type="button" onClick={() => onNavigate('[data-provider-field="models"]')}>{t('providerEditorSectionModels')}</button>
-      <button type="button" onClick={() => onNavigate('[data-provider-model-catalog]')}>{t('providerEditorSectionPricing')}</button>
-      <button type="button" onClick={() => onNavigate('[data-provider-reliability-config]')}>{t('providerEditorSectionReliability')}</button>
+      {provider && <EGButton variant="text" type="button" onClick={() => onNavigate('.provider-authorization')}>{t('providerEditorSectionAuthorization')}</EGButton>}
+      <EGButton variant="text" type="button" onClick={() => onNavigate('[data-provider-field="base-url"]')}>{t('providerEditorSectionConnection')}</EGButton>
+      <EGButton variant="text" type="button" onClick={() => onNavigate('[data-provider-field="models"]')}>{t('providerEditorSectionModels')}</EGButton>
+      <EGButton variant="text" type="button" onClick={() => onNavigate('[data-provider-model-catalog]')}>{t('providerEditorSectionPricing')}</EGButton>
+      <EGButton variant="text" type="button" onClick={() => onNavigate('[data-provider-reliability-config]')}>{t('providerEditorSectionReliability')}</EGButton>
     </nav>
     {provider && <ProviderAuthorizationPanel provider={provider} />}
     {provider && <ProviderBalancePanel provider={provider} />}
   </>
 }
 
-function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: Props): React.JSX.Element {
+function ProviderEditor({ provider, initialDiagnostic, initialDraft, initialNamePreset, onClose, exitGuard }: Props): React.JSX.Element {
   const t = useT()
+  const fieldId = useId()
   const editorRef = useRef<HTMLElement>(null)
   const createProvider = useStore((s) => s.createProvider)
   const updateProvider = useStore((s) => s.updateProvider)
-  const [name, setName] = useState(provider?.name ?? initialDraft?.name ?? '')
+  const language = useStore(state => state.settings.language)
+  const [selectedPreset, setSelectedPreset] = useState(initialNamePreset)
+  const presetText = selectedPreset ? providerPresetText(selectedPreset, language) : undefined
+  const [nameOverride, setName] = useState(provider?.name ?? (initialNamePreset ? undefined : initialDraft?.name))
+  const name = nameOverride ?? presetText?.label ?? ''
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? initialDraft?.baseUrl ?? '')
   const [modelsText, setModelsText] = useState((provider?.models ?? initialDraft?.models ?? []).join('\n'))
   const [engine, setEngine] = useState<EngineKind>(provider?.engine ?? initialDraft?.engine ?? 'openai')
@@ -144,14 +157,35 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
   const [tokenLabel, setTokenLabel] = useState(provider?.activeKeyLabel ?? '')
   const [tokenTouched, setTokenTouched] = useState(false)
   const [additionalKeysText, setAdditionalKeysText] = useState('')
-  const [activeKeyId, setActiveKeyId] = useState(provider?.activeKeyId ?? '')
+  const [activeKeyId, setActiveKeyId] = useState(provider?.configuredKeyId ?? provider?.activeKeyId ?? '')
   const [credentialRoutingMode, setCredentialRoutingMode] = useState<ProviderCredentialRoutingMode>(initialCredentialRoutingMode(provider))
   const [keyDrafts, setKeyDrafts] = useState<Record<string, ProviderKeyDraft>>(() => createProviderKeyDrafts(provider?.apiKeys ?? []))
-  const [presetHint, setPresetHint] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [invalidField, setInvalidField] = useState('')
+  const [edited, setEdited] = useState(() => !!initialDraft && (
+    !initialNamePreset || !!initialDraft.token || initialDraft.baseUrl !== initialNamePreset.baseUrl ||
+    initialDraft.models.join('\n') !== initialNamePreset.models.join('\n')
+  ))
+  const canLeave = useProviderExit(exitGuard, edited, busy)
+  const cancel = (): void => {
+    if (canLeave()) onClose({ reason: 'cancelled' })
+  }
+  const recovery = useStore(state => state.settingsContext === 'welcome-provider-recovery')
+  const errorId = fieldId + '-error'
+  const version = useRef(0)
+  useLayoutEffect(() => {
+    version.current += 1
+  }, [provider?.id, baseUrl, token, customHeaders, credentialHeaderNamesText, engine, openaiProtocol, authMode, modelsText])
+  const rejectField = (field: string, message: string): void => {
+    setInvalidField(field)
+    setError(message)
+    const input = editorRef.current?.querySelector<HTMLElement>(`[data-provider-field="${field}"]`)
+    input?.focus()
+  }
   const [fetching, setFetching] = useState(false)
   const [fetchNote, setFetchNote] = useState('')
+  const [fetchWarning, setFetchWarning] = useState(false)
   const [fetchError, setFetchError] = useState<ProviderModelFetchError | null>(initialDiagnostic ?? null)
   const [generationProbe, setGenerationProbe] = useState<ProviderGenerationProbeResult | null>(null)
   const [probingGeneration, setProbingGeneration] = useState(false)
@@ -203,9 +237,11 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
   }
 
   const fetchModels = async (): Promise<void> => {
+    const requested = version.current
     setFetching(true)
     setError('')
     setFetchNote('')
+    setFetchWarning(false)
     setFetchError(null)
     try {
       const result = await window.agentDesk.fetchProviderModels({
@@ -218,13 +254,20 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
         openaiProtocol,
         authMode
       })
+      if (version.current !== requested) {
+        setFetchWarning(true)
+        setFetchNote(t('providerModelsDraftChanged'))
+        return
+      }
       if (!result.ok) {
+        setFetchWarning(true)
         setModelSourceKey('')
         setFetchNote(t('modelListStaleAfterFailure', { baseUrl: result.baseUrl || baseUrl.trim() }))
         if (result.error) setFetchError(result.error)
         else setError(t('fetchModelsFailed'))
         return
       }
+      if (result.models.join('\n') !== modelsText) setEdited(true)
       setModelsText(result.models.join('\n'))
       setModelSourceKey(result.cacheKey)
       setFetchNote(t('fetchedModelsFrom', {
@@ -233,7 +276,7 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
         latencyMs: result.latencyMs ?? 0
       }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (version.current === requested) setError(err instanceof Error ? err.message : String(err))
     } finally {
       setFetching(false)
     }
@@ -249,17 +292,17 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
   }
 
   const probeGeneration = async (): Promise<void> => {
+    const requested = version.current
     const model = modelsText.split(/\r?\n/).map((item) => item.trim()).find(Boolean)
     if (!model) {
-      setError(t('providerGenerationProbeModelRequired'))
-      editorRef.current?.querySelector<HTMLElement>('[data-provider-field="models"]')?.focus()
+      rejectField('models', t('providerGenerationProbeModelRequired'))
       return
     }
     setProbingGeneration(true)
     setGenerationProbe(null)
     setError('')
     try {
-      setGenerationProbe(await window.agentDesk.probeProviderGeneration({
+      const result = await window.agentDesk.probeProviderGeneration({
         baseUrl: baseUrl.trim(),
         token: token.trim() || undefined,
         providerId: provider?.id,
@@ -269,9 +312,10 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
         openaiProtocol,
         authMode,
         model
-      }))
+      })
+      if (requested === version.current) setGenerationProbe(result)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      if (requested === version.current) setError(cause instanceof Error ? cause.message : String(cause))
     } finally {
       setProbingGeneration(false)
     }
@@ -280,10 +324,16 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
   const applyPreset = (key: string): void => {
     const preset = PROVIDER_PRESETS.find((p) => p.key === key)
     if (!preset) return
-    setPresetHint(preset.hint)
+    setSelectedPreset(preset)
     setGenerationProbe(null)
     if (preset.key === 'custom') return
-    if (!name.trim() || PROVIDER_PRESETS.some(item => item.label === name)) setName(preset.label)
+    if (preset.baseUrl !== baseUrl || preset.engine !== engine) {
+      setToken('')
+      setTokenTouched(false)
+      setTokenLabel('')
+      setAdditionalKeysText('')
+    }
+    if (!name.trim()) setName(undefined)
     setBaseUrl(preset.baseUrl)
     setModelsText(preset.models.join('\n'))
     handleEngineChange(preset.engine)
@@ -294,6 +344,19 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
   }
 
   const save = async (): Promise<void> => {
+    if (busy) return
+    const invalid = editorRef.current?.querySelector<HTMLElement>(
+      '[data-provider-advanced-editor] [aria-invalid="true"], [data-provider-advanced-editor] input:invalid'
+    )
+    if (invalid) {
+      invalid.focus()
+      if (invalid instanceof HTMLInputElement && !invalid.validity.valid) invalid.reportValidity()
+      return
+    }
+    if (editorRef.current?.querySelector('[data-provider-field="budget"]:invalid')) {
+      rejectField('budget', t('providerInvalidNumber'))
+      return
+    }
     const additionalTokens = parseAdditionalKeys(additionalKeysText)
     const validationKey = providerEditorValidationKey(
       name,
@@ -304,20 +367,18 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
       modelsText.split('\n').map((model) => model.trim()).filter(Boolean)
     )
     if (validationKey) {
-      setError(t(validationKey))
-      return
-    }
-    if (requiresCredentialDeletionConfirmation(provider, authMode, existingCredentialCount)
-      && !window.confirm(t('providerAuthModeNoneDeleteKeysConfirm', { n: existingCredentialCount }))) {
+      rejectField(validationKey === 'errNameRequired' ? 'name' : validationKey === 'errProviderKeyRequired' ? 'api-key' : 'models', t(validationKey))
       return
     }
     let advancedConfig: ProviderAdvancedConfig | undefined
     try {
       advancedConfig = parseAdvancedConfigText(advancedConfigText)
     } catch {
-      setError(t('providerAdvancedConfigInvalid'))
+      rejectField('advanced-config', t('providerAdvancedConfigInvalid'))
       return
     }
+    if (requiresCredentialDeletionConfirmation(provider, authMode, existingCredentialCount)
+      && !window.confirm(t('providerAuthModeNoneDeleteKeysConfirm', { name: provider?.name ?? name, n: existingCredentialCount }))) return
     const input = buildProviderSaveInput({
       provider, name, baseUrl, modelsText, engine, authMode, customHeaders,
       credentialHeaderNamesText, budgetUsd, openaiProtocol, note, token, tokenLabel,
@@ -325,6 +386,7 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
     })
     setBusy(true)
     setError('')
+    setInvalidField('')
     try {
       const savedProvider = provider
         ? await updateProvider(provider.id, input)
@@ -339,27 +401,34 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
     editorRef.current?.querySelector<HTMLElement>(selector)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   return (
-    <section ref={editorRef} className="provider-editor" aria-label={isEdit ? t('providerEditTitle') : t('providerAddTitle')} data-provider-editor="form">
-        <ProviderEditorIntro provider={provider} isEdit={isEdit} presetHint={presetHint} onClose={onClose} onApplyPreset={applyPreset} onNavigate={scrollToEditorSection} />
+    <section ref={editorRef} className="provider-editor" aria-label={isEdit ? t('providerEditTitle') : t('providerAddTitle')} data-provider-editor="form"
+      aria-busy={busy} onChangeCapture={event => {
+        if (event.target instanceof Element && !event.target.closest('.provider-preset-catalog, .provider-authorization')) {
+          setEdited(true)
+          if (invalidField) { setInvalidField(''); setError('') }
+        }
+      }}>
+        <ProviderEditorIntro provider={provider} isEdit={isEdit} presetHint={presetText?.hint ?? ''} onClose={cancel} onApplyPreset={applyPreset} onNavigate={scrollToEditorSection} />
 
-        <label className="field-label">{t('nameLabel')}</label>
-        <input
+        <label className="field-label" htmlFor={fieldId + '-name'}>{t('nameLabel')}</label>
+        <EGInput bare id={fieldId + '-name'}
           className="input input-block" data-provider-field="name"
+          required error={invalidField === 'name'} aria-describedby={invalidField === 'name' ? errorId : undefined}
           value={name}
           placeholder={t('namePlaceholder')}
           onChange={(e) => setName(e.target.value)}
         />
 
-        <label className="field-label">{t('baseUrlLabel')}</label>
-        <input
+        <label className="field-label" htmlFor={fieldId + '-base-url'}>{t('baseUrlLabel')}</label>
+        <EGInput bare id={fieldId + '-base-url'}
           className="input input-block" data-provider-field="base-url"
           value={baseUrl}
           placeholder="https://your-gateway.example.com"
           onChange={(e) => { setBaseUrl(e.target.value); setGenerationProbe(null) }}
         />
 
-        <label className="field-label">{t('providerEngineLabel')}</label>
-        <select
+        <label className="field-label" htmlFor={fieldId + '-engine'}>{t('providerEngineLabel')}</label>
+        <EGSelect native id={fieldId + '-engine'}
           className="select select-block" data-provider-field="engine"
           value={engine}
           onChange={(e) => handleEngineChange(e.target.value as EngineKind)}
@@ -367,9 +436,12 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
           <option value="openai">{t('providerEngineOpenAI')}</option>
           <option value="anthropic">{t('providerEngineAnthropic')}</option>
           <option value="gemini">{t('providerEngineGemini')}</option>
-        </select>
+        </EGSelect>
 
         <ProviderCredentialFields
+          required={recovery && authMode !== 'none' && !provider?.hasToken && !provider?.apiKeys?.length &&
+            provider?.authorization?.status !== 'authorized' && !parseAdditionalKeys(additionalKeysText).length}
+          errorId={invalidField === 'api-key' ? errorId : undefined}
           authMode={authMode}
           onAuthModeChange={handleAuthModeChange}
           existingCredentialCount={existingCredentialCount}
@@ -392,27 +464,28 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
         />
 
         <div className="field-label-row">
-          <label className="field-label">{t('modelListLabel')}</label>
+          <label className="field-label" htmlFor={fieldId + '-models'}>{t('modelListLabel')}</label>
           <div className="provider-model-probe-actions">
-            <button
+            <EGButton type="button" variant="ghost" size="sm"
               className="btn btn-ghost btn-sm"
               disabled={fetching || probingGeneration}
               onClick={() => void fetchModels()}
               title={t('fetchModelsTitle')}
             >
               {fetching ? t('fetching') : t(authMode === 'none' ? 'fetchModelsNoKey' : 'fetchWithKey')}
-            </button>
-            <button
+            </EGButton>
+            <EGButton type="button" variant="ghost" size="sm"
               className="btn btn-ghost btn-sm"
               disabled={fetching || probingGeneration || !baseUrl.trim()}
               onClick={() => void probeGeneration()}
             >
               {probingGeneration ? t('providerGenerationProbeRunning') : t('providerGenerationProbeButton')}
-            </button>
+            </EGButton>
           </div>
         </div>
-        <textarea
+        <EGTextarea code id={fieldId + '-models'}
           className="input input-block textarea" data-provider-field="models"
+          required={recovery} error={invalidField === 'models'} aria-describedby={invalidField === 'models' ? errorId : undefined}
           value={modelsText}
           rows={4}
           placeholder={'gpt-4o\nclaude-3-5-sonnet\ngemini-1.5-pro'}
@@ -422,7 +495,7 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
             setModelSourceKey(currentModelSourceKey)
           }}
         />
-        {fetchNote && <div className="field-hint field-hint-ok">{fetchNote}</div>}
+        {fetchNote && <div role="status" className={`field-hint ${fetchWarning ? 'field-hint-warning' : 'field-hint-ok'}`}>{fetchNote}</div>}
         {modelsStale && <div className="field-hint field-hint-warning">{t('modelListStale')}</div>}
         {fetchError && (
           <ProviderConnectionDiagnostic
@@ -432,10 +505,10 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
         )}
         {generationProbe && <ProviderGenerationProbe result={generationProbe} />}
 
-        <label className="field-label">
+        <label className="field-label" htmlFor={fieldId + '-custom-headers'}>
           {t('customHeadersLabel')} <span className="field-hint">{t('customHeadersHint')}</span>
         </label>
-        <textarea
+        <EGTextarea code id={fieldId + '-custom-headers'}
           className="input input-block textarea"
           value={customHeaders}
           rows={2}
@@ -443,10 +516,10 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
           onChange={(e) => { setCustomHeaders(e.target.value); setGenerationProbe(null) }}
         />
 
-        <label className="field-label">
+        <label className="field-label" htmlFor={fieldId + '-credential-headers'}>
           {t('credentialHeaderNamesLabel')} <span className="field-hint">{t('credentialHeaderNamesHint')}</span>
         </label>
-        <textarea
+        <EGTextarea code id={fieldId + '-credential-headers'}
           className="input input-block textarea"
           value={credentialHeaderNamesText}
           rows={2}
@@ -456,57 +529,58 @@ function ProviderEditor({ provider, initialDiagnostic, initialDraft, onClose }: 
 
         {engine === 'openai' && (
           <>
-            <label className="field-label">
+            <label className="field-label" htmlFor={fieldId + '-protocol'}>
               {t('openaiProtocolLabel')} <span className="field-hint">{t('openaiProtocolHint')}</span>
             </label>
-            <select
+            <EGSelect native id={fieldId + '-protocol'}
               className="select select-block" data-provider-field="openai-protocol"
               value={openaiProtocol}
               onChange={(e) => { setOpenaiProtocol(e.target.value as OpenAIProtocol); setGenerationProbe(null) }}
             >
               <option value="responses">{t('openaiProtocolResponses')}</option>
               <option value="chat">{t('openaiProtocolChat')}</option>
-            </select>
+            </EGSelect>
           </>
         )}
 
-        <label className="field-label">{t('noteOptional')}</label>
-        <input
+        <label className="field-label" htmlFor={fieldId + '-note'}>{t('noteOptional')}</label>
+        <EGInput bare id={fieldId + '-note'}
           className="input input-block"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
 
-        <label className="field-label">
+        <div className="field-label">
           {t('providerAdvancedConfigLabel')} <span className="field-hint">{t('providerAdvancedConfigHint')}</span>
-        </label>
+        </div>
         <ProviderAdvancedConfigEditor
           value={advancedConfigText}
           availableModels={modelsText.split(/\r?\n/).map((model) => model.trim()).filter(Boolean)}
           engine={engine}
-          onChange={setAdvancedConfigText}
+          onChange={value => { setEdited(true); setAdvancedConfigText(value) }}
         />
 
-        <label className="field-label">Provider 预算上限 ($)</label>
-        <input
+        <label className="field-label" htmlFor={fieldId + '-budget'}>{t('providerBudgetLabel')}</label>
+        <EGInput bare id={fieldId + '-budget'}
+          data-provider-field="budget" error={invalidField === 'budget'} aria-describedby={invalidField === 'budget' ? errorId : undefined}
           className="input input-block"
           type="number"
           min="0"
           step="0.01"
           value={budgetUsd}
-          placeholder="0 = 继承全局设置"
+          placeholder={t('providerBudgetHint')}
           onChange={(e) => setBudgetUsd(e.target.value)}
         />
 
-        {error && <div className="notice notice-error" data-provider-editor-error>{error}</div>}
+        {error && <div id={errorId} className="notice notice-error" role="alert" data-provider-editor-error>{error}</div>}
 
         <div className="provider-editor-actions">
-          <button className="btn btn-ghost" data-provider-editor-action="cancel" onClick={() => onClose({ reason: 'cancelled' })}>
+          <EGButton type="button" variant="ghost" className="btn btn-ghost" data-provider-editor-action="cancel" disabled={busy} onClick={cancel}>
             {t('cancel')}
-          </button>
-          <button className="btn btn-primary" data-provider-editor-action="save" disabled={busy} onClick={() => void save()}>
+          </EGButton>
+          <EGButton type="button" variant="primary" className="btn btn-primary" data-provider-editor-action="save" loading={busy} disabled={busy} onClick={() => void save()}>
             {busy ? t('saving') : t('save')}
-          </button>
+          </EGButton>
         </div>
     </section>
   )
@@ -533,7 +607,8 @@ function providerEditorValidationKey(
 ): string | null {
   if (!name.trim()) return 'errNameRequired'
   if (useStore.getState().settingsContext !== 'welcome-provider-recovery') return null
-  if (authMode !== 'none' && !provider?.hasToken && !token.trim() && additionalTokens.length === 0) {
+  if (authMode !== 'none' && !provider?.hasToken && !provider?.apiKeys?.length &&
+      provider?.authorization?.status !== 'authorized' && !token.trim() && additionalTokens.length === 0) {
     return 'errProviderKeyRequired'
   }
   return models.length === 0 ? 'errProviderModelRequired' : null

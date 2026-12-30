@@ -1,5 +1,5 @@
 import { AUTO_MODEL, type EngineKind, type SessionMeta, type TranscriptEntry } from '../../shared/types'
-import { verifyConversationLedgerEntries } from '../transcript'
+import { safeRevisionText, verifyConversationLedgerEntries } from '../transcript'
 import { isUnroutedLocalPlan } from '../session-local-plan'
 import { stableValueDigest } from './tool-idempotency'
 import type { WorkflowLedgerDatabase } from './workflow-ledger-db'
@@ -258,6 +258,24 @@ export function archiveConversationLedgerEntries(
   }
 }
 
+/** Offline reads require both local and model-side conversation identity. A
+ * current archive from an alias or a different task is never a substitute. */
+export function selectOwnedConversationEntries(
+  db: WorkflowLedgerDatabase,
+  identityInput: ConversationLedgerArchiveIdentity,
+  current: TranscriptEntry[]
+): TranscriptEntry[] | null {
+  const identity = normalizeIdentity(identityInput)
+  const stream = findStream(db, identity.sdkSessionId)
+  if (!stream || stream.currentSessionId !== identity.currentSessionId ||
+      stream.providerId !== identity.providerId || stream.model !== identity.model ||
+      stream.engine !== identity.engine || !current.length) return null
+  assertImmutableOwnership(stream, identity)
+  const archived = verifiedGenerationEntries(db, requireGeneration(db, identity.sdkSessionId, stream.currentGeneration))
+  if (current.length !== archived.length || stableValueDigest(current) !== stableValueDigest(archived)) return null
+  return archived
+}
+
 export function selectCurrentConversationLedgerEntries(
   db: WorkflowLedgerDatabase,
   sdkSessionIdInput: string
@@ -266,17 +284,127 @@ export function selectCurrentConversationLedgerEntries(
   const sdkSessionId = requiredText(sdkSessionIdInput, 'sdkSessionId')
   const stream = findStream(db, sdkSessionId)
   if (!stream) return []
-  const generation = requireGeneration(db, sdkSessionId, stream.currentGeneration)
-  const rows = readEventRows(db, sdkSessionId, stream.currentGeneration)
+  return verifiedGenerationEntries(db, requireGeneration(db, sdkSessionId, stream.currentGeneration))
+}
+
+function verifiedGenerationEntries(db: WorkflowLedgerDatabase, generation: GenerationRow): TranscriptEntry[] {
+  const rows = readEventRows(db, generation.sdkSessionId, generation.generation)
   const entries = rows.map(parseEventPayload)
   const verification = verifyConversationLedgerEntries(entries)
   if (!verification.valid || entries.length !== generation.entryCount ||
       verification.mode !== generation.ledgerMode ||
-      (verification.headDigest ?? undefined) !== generation.ledgerHeadDigest) {
-    throw new Error(`Conversation Ledger archive current generation ${sdkSessionId}/${stream.currentGeneration} is invalid`)
+      (verification.headDigest ?? undefined) !== generation.ledgerHeadDigest ||
+      rows.at(-1)?.archiveDigest !== generation.archiveHeadDigest) {
+    throw new Error(`Conversation Ledger archive generation ${generation.sdkSessionId}/${generation.generation} is invalid`)
   }
   verifyArchiveEventChain(rows)
   return entries
+}
+
+/** Only a fully archived and verified edit may be taken out of the active transcript. */
+export function interruptedRevisionBase(
+  db: WorkflowLedgerDatabase, input: ConversationLedgerArchiveIdentity, expectedHead: string
+): TranscriptEntry[] | null {
+  const identity = normalizeIdentity(input)
+  const stream = findStream(db, identity.sdkSessionId)
+  if (!stream || stream.currentSessionId !== identity.currentSessionId || stream.currentGeneration < 2) return null
+  assertImmutableOwnership(stream, identity)
+  const branch = requireGeneration(db, stream.sdkSessionId, stream.currentGeneration)
+  if (branch.rewriteReason !== 'checkpoint_restore' || branch.ledgerHeadDigest !== expectedHead ||
+      branch.supersedesGeneration !== stream.currentGeneration - 1) return null
+  verifiedGenerationEntries(db, branch)
+  return verifiedGenerationEntries(db, requireGeneration(db, stream.sdkSessionId, stream.currentGeneration - 1))
+}
+
+/** A rollback marker first appears in the generation immediately after the failed edit.
+ * Later edits can copy that marker. Never search arbitrary historical user messages. */
+export function selectRevertedRevisionText(
+  db: WorkflowLedgerDatabase, identityInput: ConversationLedgerArchiveIdentity,
+  current: TranscriptEntry[], checkpointId: string
+): string | null {
+  return selectRevertedRevisionTexts(db, identityInput, current, [checkpointId]).get(checkpointId) ?? null
+}
+
+/** Visit each rollback once, newest first. Revalidating all generations for
+ * every visible question can otherwise block the desktop's main thread. */
+export function selectRevertedRevisionTexts(
+  db: WorkflowLedgerDatabase, identityInput: ConversationLedgerArchiveIdentity,
+  current: TranscriptEntry[], checkpointIds: readonly string[]
+): Map<string, string> {
+  const drafts = new Map<string, string>()
+  const remaining = new Set(checkpointIds)
+  if (!remaining.size) return drafts
+  const identity = normalizeIdentity(identityInput)
+  const { sdkSessionId } = identity
+  const stream = findStream(db, sdkSessionId)
+  if (!stream || stream.currentSessionId !== identity.currentSessionId || stream.currentGeneration < 3) return drafts
+  assertImmutableOwnership(stream, identity)
+  if (!verifyConversationLedgerEntries(current).valid) return drafts
+  const active = requireGeneration(db, sdkSessionId, stream.currentGeneration)
+  if (!active.ledgerHeadDigest || current[active.entryCount - 1]?.digest !== active.ledgerHeadDigest) return drafts
+  const originals = new Map<string, number>()
+  const checkpoints = new Map<string, number>()
+  for (const [index, { event }] of current.entries()) {
+    if (event.kind === 'user-message' && event.messageId) {
+      const id = 'chat:' + event.messageId
+      if (!remaining.has(id)) continue
+      // Duplicated ids cannot uniquely identify an edit target.
+      if (originals.has(id) || event.attachments?.length) remaining.delete(id)
+      else originals.set(id, index)
+    } else if (event.kind === 'checkpoint' && event.scope === 'chat' &&
+        event.messageId === 'chat:' + event.userMessageId && originals.has(event.messageId) &&
+        !checkpoints.has(event.messageId)) {
+      checkpoints.set(event.messageId, index)
+    }
+  }
+  if (!checkpoints.size) return drafts
+  const stmt = db.prepare(
+    `SELECT generation FROM conversation_ledger_events
+     WHERE sdk_session_id = ? AND event_id = ? AND ledger_digest = ? AND kind = 'checkpoint-restore'
+     ORDER BY generation LIMIT 1`
+  )
+  try {
+    for (let i = current.length - 1; i > 0 && remaining.size; i--) {
+      const marker = current[i], rollback = marker.event
+      if (rollback.kind !== 'checkpoint-restore' || !rollback.revertedRevision) continue
+      if (rollback.mode !== 'chat' || rollback.filesChanged?.length !== 0 || !marker.eventId || !marker.digest) return drafts
+      stmt.bind([sdkSessionId, marker.eventId, marker.digest])
+      if (!stmt.step()) return drafts
+      const version = Number(stmt.get()[0])
+      stmt.reset()
+      if (version < 3 || version > stream.currentGeneration) return drafts
+      const parent = requireGeneration(db, sdkSessionId, version)
+      if (parent.rewriteReason !== 'checkpoint_restore' || parent.supersedesGeneration !== version - 1) return drafts
+      const failed = requireGeneration(db, sdkSessionId, version - 1)
+      if (failed.rewriteReason !== 'checkpoint_restore' || failed.supersedesGeneration !== version - 2) return drafts
+      const branch = verifiedGenerationEntries(db, failed)
+      const originalIndex = branch.findIndex((row, j) =>
+        row.digest !== current[j]?.digest || row.eventId !== current[j]?.eventId)
+      const restore = branch[originalIndex]?.event
+      if (restore?.kind !== 'checkpoint-restore') return drafts
+      const checkpointId = restore.messageId
+      if (!remaining.has(checkpointId)) continue
+      remaining.delete(checkpointId)
+      const checkpoint = checkpoints.get(checkpointId)
+      const original = current[originalIndex]?.event
+      if (checkpoint === undefined || checkpoint >= i || originals.get(checkpointId) !== originalIndex ||
+          original?.kind !== 'user-message') continue
+      // The restored version must have exactly the old head before the rollback.
+      // A stale renderer or a copied event in an unrelated rewrite is not evidence.
+      const prior = requireGeneration(db, sdkSessionId, version - 2)
+      const restored = verifiedGenerationEntries(db, parent)
+      if (prior.entryCount !== i || prior.ledgerHeadDigest !== current[i - 1].digest ||
+          restored[i]?.digest !== marker.digest || restored[i]?.eventId !== marker.eventId ||
+          restore.mode !== 'chat' || restore.revertedRevision || restore.filesChanged?.length !== 0 ||
+          branch[originalIndex].seq <= current[i - 1].seq || branch[originalIndex].seq >= marker.seq ||
+          branch[originalIndex].streamId !== marker.streamId) return drafts
+      const text = safeRevisionText(branch.slice(originalIndex + 1), rollback.messageId, marker.seq)
+      if (text && text !== original.text) drafts.set(checkpointId, text)
+    }
+    return drafts
+  } finally {
+    stmt.free()
+  }
 }
 
 export function verifyConversationLedgerArchive(
@@ -639,6 +767,13 @@ function updateStream(
 }
 
 function assertImmutableOwnership(stream: StreamRow, identity: ReturnType<typeof normalizeIdentity>): void {
+  // Backfill may bind a plan for the first time. A stale history entry must
+  // never undo that binding or claim a different conversation as a local plan.
+  if (identity.providerBinding === 'unrouted-local-plan' &&
+      (stream.providerBinding !== identity.providerBinding || stream.createdAt !== identity.createdAt ||
+       stream.originSessionId !== identity.currentSessionId || stream.currentSessionId !== identity.currentSessionId)) {
+    throw new Error('Conversation Ledger local plan identity changed')
+  }
   const expected = {
     sourceSdkSessionId: stream.sourceSdkSessionId,
     projectId: stream.projectId,

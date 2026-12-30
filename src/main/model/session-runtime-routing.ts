@@ -3,7 +3,6 @@ import { getBusinessLines, resolveBusinessLineId } from '../../shared/business-l
 import { getRoutingSettingsBoundary, getSettings } from '../settings'
 import { listProviders, getProviderConnectionIdentity } from '../providers'
 import { listHistory } from '../history'
-import { calculateMonthlyBudgetSnapshot } from './monthly-budget'
 import { settingsForCaoGenDrive } from './drive'
 import { resolveSessionModelRoute, type SessionRouteResult } from './session-routing'
 import { ModelRouteError } from './model-route-error'
@@ -60,9 +59,8 @@ export function resolveRuntimeSessionRoute(input: {
     return { ...provider, models }
   }).filter((provider) => provider.models.length > 0)
   const history = input.history ?? listHistory()
-  const monthly = calculateMonthlyBudgetSnapshot({ settings, history, currentSession: meta })
   const budget = nativeBudgetSnapshot(meta, { settings, history }, input.rootDir)
-  const sharedRemaining = [budget.monthlyRemainingUsd ?? monthly.remainingUsd, ...(budget.aggregateRemainingUsd ?? [])]
+  const sharedRemaining = [budget.monthlyRemainingUsd, ...(budget.aggregateRemainingUsd ?? [])]
     .filter((value): value is number => value !== undefined)
   if (budget.sessionUnknown && budget.sessionRemainingUsd !== undefined) throw new ModelRouteError('ROUTING_BUDGET_EXHAUSTED', '会话存在费用待对账的请求，有限预算暂不可继续发送。')
   const result = resolveSessionModelRoute({
@@ -198,6 +196,9 @@ function validateFixedBusinessLineModel(meta: RoutingSession, payload: SendMessa
   providers: ReturnType<typeof listProviders>, line?: ReturnType<typeof requireBusinessLine>, expectedEngine?: SessionMeta['engine']): undefined {
   const provider = providers.find((candidate) => candidate.id === meta.providerId)
   if (!provider) throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', '指定模型的连接不存在或已被业务线排除。')
+  if (provider.credentialSelectable === false) {
+    throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', provider.credentialRouteReason ?? '指定连接的凭据暂不可用。')
+  }
   let model: string
   try { model = resolveProviderRuntimeTarget(provider, { appId: provider.engine, model: meta.model }).model }
   catch { throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', '指定模型的有效连接不可用。') }

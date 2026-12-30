@@ -201,6 +201,7 @@ export class TaskDagScheduler {
   private readonly states = new Map<string, TaskState>()
   private readonly sessionToTask = new Map<string, string>()
   private readonly layers: string[][]
+  private readonly downstreamDepth = new Map<string, number>()
   private completed = false
   private restoredCompletedAt: number | undefined
   private readonly maxRetries: number
@@ -210,13 +211,24 @@ export class TaskDagScheduler {
   private scheduleRequested = false
 
   constructor(
-    private readonly parentSessionId: string,
+    readonly parentSessionId: string,
     private readonly input: TaskDagDispatchInput,
     private readonly callbacks: TaskDagSchedulerCallbacks
   ) {
     const validation = validateTaskDag(input.dag)
     if (!validation.ok || !validation.layers) throw new Error(validation.error ?? 'DAG 校验失败')
     this.layers = validation.layers
+    // The longest remaining chain is an estimate in dependency steps, not time.
+    // Compute once, without changing the plan, dependency edges or presentation.
+    const byId = new Map(input.dag.tasks.map((task) => [task.id, task]))
+    for (const layer of [...this.layers].reverse()) {
+      for (const id of layer) {
+        const depth = this.downstreamDepth.get(id) ?? 0
+        for (const parent of normalizeDependencies(byId.get(id)!)) {
+          this.downstreamDepth.set(parent, Math.max(this.downstreamDepth.get(parent) ?? 0, depth + 1))
+        }
+      }
+    }
     this.maxRetries = normalizeMaxRetries(input.maxRetries)
     this.taskTimeoutMs = normalizeTaskTimeoutMs(input.taskTimeoutMs)
     for (const task of input.dag.tasks) {
@@ -274,6 +286,27 @@ export class TaskDagScheduler {
     await this.scheduleReadyTasks()
     await this.notifyCompletionOnce()
     return this.newDispatchItemsSince(before)
+  }
+
+  /** Only a live, ready node can hold a place in the parent admission queue.
+   * Do not turn a recovery barrier or an unmet dependency into a reservation. */
+  canClaimCapacity(): boolean {
+    return !this.deferCompletionNotification && !this.recoveryBlockedError && !this.completed &&
+      [...this.states.values()].some((state) => state.status === 'waiting' &&
+        !state.runningSessionId && this.dependenciesComplete(state.task))
+  }
+
+  /** A slot becoming free does not authorize a restored graph to resume.
+   * Only explicit recovery can release the reconciliation barrier. */
+  async wakeForCapacity(): Promise<void> {
+    if (this.deferCompletionNotification || this.recoveryBlockedError) return
+    if (this.completed) {
+      await this.notifyCompletionOnce()
+      return
+    }
+    if ([...this.states.values()].some((state) => state.status === 'waiting')) {
+      await this.scheduleReadyTasks()
+    }
   }
 
   hasSession(sessionId: string): boolean {
@@ -406,7 +439,7 @@ export class TaskDagScheduler {
       return
     }
 
-    // 失败任务到达重试上限后进入终态;下游任务仍可拿到失败摘要继续执行。
+    // 重试耗尽后进入终态。项目计划会阻断必需依赖，通用 DAG 仍可继续汇总失败。
     state.status = 'failed'
     state.error = completion.error || completion.resultText || '子任务失败'
     state.resultText = completion.resultText
@@ -530,8 +563,16 @@ export class TaskDagScheduler {
     if (this.completed || this.recoveryBlockedError) return Promise.resolve()
     this.scheduleRequested = true
     if (!this.scheduling) {
-      this.scheduling = this.drainReadyTasks().finally(() => {
-        this.scheduling = null
+      // Publish the lock before running callbacks. A completion can arrive
+      // while the previous scan settles, including in its final microtask.
+      this.scheduling = Promise.resolve().then(async () => {
+        try {
+          do {
+            await this.drainReadyTasks()
+          } while (this.scheduleRequested && !this.completed && !this.recoveryBlockedError)
+        } finally {
+          this.scheduling = null
+        }
       })
     }
     return this.scheduling
@@ -540,6 +581,7 @@ export class TaskDagScheduler {
   private async drainReadyTasks(): Promise<void> {
     while (this.scheduleRequested && !this.completed && !this.recoveryBlockedError) {
       this.scheduleRequested = false
+      this.blockFailedProjectDependencies()
       const ready = [...this.states.values()].filter(
         (state) => state.status === 'waiting' &&
           !state.runningSessionId &&
@@ -554,6 +596,11 @@ export class TaskDagScheduler {
       ).length
       const availableSlots = Math.max(0, MAX_ACTIVE_CHILD_AGENTS_PER_PRIMARY - runningCount)
       if (availableSlots === 0) return
+      // Shared workspaces retain declaration order. Equal depths keep it too.
+      if (this.input.isolated !== false && ready.length > 1) {
+        ready.sort((a,b) =>
+          (this.downstreamDepth.get(b.task.id) ?? 0) - (this.downstreamDepth.get(a.task.id) ?? 0))
+      }
       const deferredStarts: DeferredTaskStart[] = []
       let capacityBlocked = false
       for (const state of ready.slice(0, availableSlots)) {
@@ -562,12 +609,8 @@ export class TaskDagScheduler {
           capacityBlocked = true
           break
         }
-        try {
-          const deferred = await this.provisionTask(state)
-          if (deferred) deferredStarts.push(deferred)
-        } finally {
-          releaseCapacity?.()
-        }
+        const deferred = await this.provisionTask(state, releaseCapacity)
+        if (deferred) deferredStarts.push(deferred)
         if (this.completed || this.recoveryBlockedError) {
           await this.abortDeferredStarts(deferredStarts)
           return
@@ -581,13 +624,21 @@ export class TaskDagScheduler {
     }
   }
 
-  private async provisionTask(state: TaskState): Promise<DeferredTaskStart | undefined> {
+  private async provisionTask(state: TaskState, releaseCapacity?: () => void): Promise<DeferredTaskStart | undefined> {
+    if (this.completed || this.recoveryBlockedError || state.status !== 'waiting' || state.runningSessionId) {
+      releaseCapacity?.()
+      return undefined
+    }
     while (!this.completed && !this.recoveryBlockedError && state.status === 'waiting' && !state.runningSessionId) {
       const context: DagTaskRunContext = {
         attempt: state.attempts + 1,
         dependencyResults: this.dependencyResults(state.task)
       }
       state.status = 'running'
+      // The global capacity view counts running slots, including those without
+      // a child ID. Transfer the reservation before invoking asynchronous I/O.
+      releaseCapacity?.()
+      releaseCapacity = undefined
       state.attempts += 1
       state.startedAt = Date.now()
       let provisionedSessionId: string | undefined
@@ -609,6 +660,11 @@ export class TaskDagScheduler {
         const recoveryBlocked = Boolean(provisionedSessionId) || isNonRetryableTaskError(err)
         if (!recoveryBlocked && state.attempts <= this.maxRetries) {
           this.emitUpdate()
+          // Observers can claim the free slot synchronously while publishing
+          // the retry. Recheck admission without charging a waiting attempt.
+          if (this.completed || this.recoveryBlockedError || state.status !== 'waiting' || state.runningSessionId) return
+          releaseCapacity = this.callbacks.reserveTaskCapacity?.(state.task)
+          if (this.callbacks.reserveTaskCapacity && !releaseCapacity) return
           continue
         }
         state.status = 'failed'
@@ -720,9 +776,31 @@ export class TaskDagScheduler {
     this.clearAllTimers()
   }
 
+  /** Project WorkItem dependencies require success, including after recovery.
+   * Traverse in topological order so blocked descendants also settle without
+   * allocating sessions or consuming retries. Independent branches stay live.
+   */
+  private blockFailedProjectDependencies(): void {
+    let changed = false
+    for (const layer of this.layers) {
+      for (const id of layer) {
+        const state = this.states.get(id)
+        if (!state?.task.workItemId || state.status !== 'waiting' || state.runningSessionId) continue
+        const failed = state.task.dependencies.filter((dep) => this.states.get(dep)?.status === 'failed')
+        if (!failed.length) continue
+        state.status = 'failed'
+        state.completedAt = Date.now()
+        state.error = `必需的上游步骤失败，已阻止派发：${failed.join('、')}`
+        changed = true
+      }
+    }
+    if (changed) this.emitUpdate()
+  }
+
   private dependenciesComplete(task: TaskDagTask): boolean {
     return task.dependencies.every((dep) => {
       const state = this.states.get(dep)
+      if (task.workItemId) return state?.status === 'success'
       return state ? terminal(state.status) : false
     })
   }

@@ -3,12 +3,10 @@
 .browser-tabs-list { display: flex; gap: 3px; flex: 1; min-width: 0; overflow-x: auto; }
 .browser-tab { display: flex; align-items: center; min-width: 115px; max-width: 220px; flex: 1 0 115px; border-radius: 7px 7px 0 0; border: 1px solid transparent; border-bottom: 0; color: var(--text-secondary); }
 .browser-tab.is-active { background: var(--bg-secondary); border-color: var(--border); color: var(--text); }
-.browser-tab > button { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 7px 6px; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 11px; flex: 1; }
-.browser-tab > button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.browser-tab > button svg { flex-shrink: 0; }
-.browser-tab > .browser-tab-close { flex: 0 0 23px; padding: 5px; border-radius: 4px; margin-right: 3px; }
-.browser-tab-close:hover { background: var(--bg-hover); }
-.browser-tab-add { flex: 0 0 26px; }
+.browser-tab > [role='tab'] { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 7px 6px; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 11px; flex: 1; }
+.browser-tab > [role='tab'] span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.browser-tab > [role='tab'] svg { flex-shrink: 0; }
+.browser-tab > .browser-tab-close { flex: none; margin-inline-end: 3px; }
 .browser-tabs-error { margin: 4px 8px; }
 .browser-tab-loading { animation: browser-tab-spin 1s linear infinite; }
 @keyframes browser-tab-spin { to { transform: rotate(360deg); } }
@@ -17,3 +15,51 @@
 .browser-body.browser-page-full-width { grid-template-columns: minmax(0, 1fr); }
 .browser-body .browser-annotations[hidden] { display: none; }
 .browser-assistant-toggle { display: flex; justify-content: flex-end; padding: 0 8px; flex: 0 0 auto; }
+
+.browser-panel-with-connections, .workspace-browser-panel {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  container: browser-pane / inline-size;
+}
+/* The active tab already shows the page's title. Keep the fallback until a tab is selected. */
+.browser-panel:has(> .browser-tabs-container .browser-tab.is-active) > .wb-panel-head .wb-panel-sub { display: none; }
+.browser-panel > header.wb-panel-head > .wb-panel-heading { flex-basis: 64px; }
+.browser-panel .browser-site-controls-bar,
+.workspace-browser-panel .browser-site-controls-bar {
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: var(--eg-s1);
+}
+.browser-panel .browser-site-controls-bar .eg-btn,
+.workspace-browser-panel .browser-site-controls-bar .eg-btn {
+  gap: var(--eg-s1);
+  padding-inline: var(--eg-s2);
+}
+/* Keep descenders and antialiased glyph edges inside the label's ellipsis clip. */
+.browser-panel :is(.browser-toolbar, .browser-site-controls-bar) .eg-btn__label,
+.workspace-browser-panel :is(.workspace-browser-toolbar, .browser-site-controls-bar) .eg-btn__label {
+  line-height: 1.4;
+  padding-inline: 1px;
+  margin-inline: -1px;
+}
+.browser-panel .browser-toolbar { align-items: center; }
+.browser-panel .eg-btn--ghost:not(.wb-panel-head *), .workspace-browser-panel .eg-btn--ghost { border-color: transparent; }
+.browser-panel .browser-annotations { overflow-y: auto; }
+.browser-panel .browser-annotation-list { flex-shrink: 0; min-height: 76px; }
+@container browser-pane (max-width: 620px) {
+  .browser-panel .browser-body.has-assistant-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 45%);
+  }
+  .browser-panel .browser-body .browser-annotations {
+    max-height: none;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+@container browser-pane (max-width: 420px) {
+  .browser-panel .browser-site-controls-bar,
+  .workspace-browser-panel .browser-site-controls-bar { justify-content: flex-start; }
+}

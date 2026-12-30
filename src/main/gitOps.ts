@@ -1,6 +1,7 @@
 import { execFileSyncInExecutionEnvironment as execFileSync } from './wsl/process'
 import type { GitCommitResult, GitFileStatus, GitOperationResult, GitStatus } from '../shared/types'
 import { isolatedLocalGitEnv, withSafeLocalGitConfig } from './git/safe-git'
+import { isRuntimePath, runtimeExclusions } from './git/runtime-paths'
 
 const GIT_TIMEOUT_MS = 30_000
 const MAX_BUFFER = 2 * 1024 * 1024
@@ -100,7 +101,7 @@ function parseStatus(output: string): GitFileStatus[] {
 export function gitStatus(cwd: string): GitStatus {
   try {
     const output = runGit(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
-    const files = parseStatus(output)
+    const files = parseStatus(output).filter(file => file.staged || !isRuntimePath(file.path))
     return {
       ok: true,
       cwd,
@@ -119,7 +120,7 @@ export function stageFiles(cwd: string, paths: unknown): GitOperationResult {
   const safe = safePaths(paths)
   if (safe.length === 0) return { ok: false, error: '没有可暂存的文件' }
   try {
-    runGit(cwd, ['add', '--', ...safe])
+    runGit(cwd, ['add', '--', ...safe.map(file => ':(literal)' + file), ...runtimeExclusions])
     return { ok: true }
   } catch (error) {
     return { ok: false, error: errorMessage(error) }
@@ -128,7 +129,7 @@ export function stageFiles(cwd: string, paths: unknown): GitOperationResult {
 
 export function stageAll(cwd: string): GitOperationResult {
   try {
-    runGit(cwd, ['add', '-A', '--', '.'])
+    runGit(cwd, ['add', '-A', '--', '.', ...runtimeExclusions])
     return { ok: true }
   } catch (error) {
     return { ok: false, error: errorMessage(error) }
@@ -162,6 +163,9 @@ export function commit(cwd: string, message: unknown): GitCommitResult {
   if (!text) return { ok: false, error: '提交信息不能为空' }
 
   try {
+    if (runGit(cwd, ['diff', '--cached', '--name-only', '--no-renames', '-z']).split('\0').some(isRuntimePath)) {
+      return { ok: false, error: '已暂存运行记录，请先取消暂存。' }
+    }
     if (!hasStagedChanges(cwd)) return { ok: false, error: '没有已暂存的改动' }
     runGit(cwd, ['commit', '-m', text])
     const sha = runGit(cwd, ['rev-parse', 'HEAD']).trim()

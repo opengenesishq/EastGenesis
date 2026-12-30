@@ -6,12 +6,13 @@ import {
   withTaskSnapshotDatabaseMutationBarrier
 } from '../task/task-snapshot'
 import {
+  abandonUnpublishedBridge,
   assessWorkflowLedgerCanonicalReadiness,
   persistPreparedWorkflowLedgerMigration,
   prepareWorkflowLedgerCanonicalMigration,
   readWorkflowLedgerCanonicalMigrationJournal,
-  rollbackWorkflowLedgerCanonicalMigration,
   type PreparedWorkflowLedgerMigration,
+  type WorkflowGoalDueInheritance,
   type WorkflowLedgerMigrationCheckpoint,
   type WorkflowLedgerMigrationSource
 } from '../task/workflow-ledger-migration'
@@ -91,6 +92,7 @@ export interface ProjectWorkspaceLedgerMigrationOptions {
 
 export interface ProjectWorkspaceCanonicalWriteMigrationOptions extends ProjectWorkspaceLedgerMigrationOptions {
   assertCurrentJsonUnchanged: () => Promise<void>
+  firstGoalDue?: WorkflowGoalDueInheritance
   fileChangeImpact?: ProjectWorkspaceFileChangeImpact
 }
 
@@ -185,7 +187,7 @@ export async function commitProjectWorkspaceStateToWorkflowLedger(
     const source = buildProjectWorkspaceMigrationSourceFromState(state, root, id, 'global')
     const targetBytes = await readRequiredTarget(databasePath)
     await resumeRenamedBridgeCandidate(databasePath, id, targetBytes, options)
-    return migrateUnderBarrier(source, databasePath, options)
+    return migrateUnderBarrier(source, databasePath, options, options.firstGoalDue)
   })
 }
 
@@ -219,11 +221,13 @@ export const ensureProjectWorkspaceLedgerProjection = migrateProjectWorkspaceToW
 async function migrateUnderBarrier(
   source: SourceFile,
   databasePath: string,
-  options: ProjectWorkspaceLedgerMigrationOptions
+  options: ProjectWorkspaceLedgerMigrationOptions,
+  firstGoalDue?: WorkflowGoalDueInheritance
 ): Promise<ProjectWorkspaceLedgerMigrationResult> {
   const targetBytes = await readRequiredTarget(databasePath)
   const db = await openWorkflowLedgerDatabase(targetBytes)
   let prepared: PreparedWorkflowLedgerMigration | undefined
+  let publishing = false
   try {
     const version = readWorkflowLedgerStoreVersionStrict(db)
     assertSupportedVersion(version)
@@ -249,6 +253,14 @@ async function migrateUnderBarrier(
       return migrationResult('already_current', source, projection)
     }
 
+    // Ordinary writes must never start a bridge with stale source evidence.
+    // File-change plans already validated the original Ledger above, deferring
+    // only observed file reads. All paths revalidate the complete candidate.
+    if (!fileChangeImpact) {
+      try { verifyWorkflowLedger(db) } catch (error) {
+        throw migrationError('UNPUBLISHED_LEDGER_INVALID', safeError(error))
+      }
+    }
     prepared = await prepareBridgeMigration(databasePath, targetBytes, version, options)
     await ensureBridgeSidecars(prepared, source, projection)
     applyProjection(db, projection, goalWrites, workItemWrites)
@@ -265,8 +277,10 @@ async function migrateUnderBarrier(
     })
     assertCandidateReady(report)
     await assertMigrationSourceUnchanged(source, options)
+    publishing = true
     const committed = await persistPreparedWorkflowLedgerMigration(prepared, candidateBytes, report, {
       faultAt: options.faultAt,
+      firstGoalDue,
       now: options.now,
       ...(fileChangeImpact ? { acceptanceChangeImpact: { plan: fileChangeImpact.plan, now: fileChangeImpact.now } } : {}),
       readMode: 'legacy'
@@ -282,11 +296,11 @@ async function migrateUnderBarrier(
       journalPath: committed.journalPath
     }
   } catch (error) {
-    if (prepared && isBridgeSidecarWriteFailure(error)) {
-      await rollbackWorkflowLedgerCanonicalMigration(prepared.journalPath, {
-        expectedTargetPath: databasePath,
-        now: options.now
-      }).catch(() => undefined)
+    if (prepared?.createdHere && !publishing) {
+      try { await abandonUnpublishedBridge(prepared, databasePath, options.now) }
+      catch (reason) {
+        throw migrationError('BRIDGE_ABORT_UNPROVEN', `${safeError(error)}; could not verify abort: ${safeError(reason)}`)
+      }
     }
     throw error
   } finally {
@@ -435,14 +449,8 @@ async function ensureDurableBytes(path: string, bytes: Uint8Array, label: string
   try {
     await writeDurableFile(path, bytes, { replace: false })
   } catch (error) {
-    const wrapped = migrationError('SIDECAR_WRITE_FAILED', `${label} could not be persisted: ${safeError(error)}`)
-    Object.defineProperty(wrapped, 'bridgeSidecarWriteFailure', { value: true })
-    throw wrapped
+    throw migrationError('SIDECAR_WRITE_FAILED', `${label} could not be persisted: ${safeError(error)}`)
   }
-}
-
-function isBridgeSidecarWriteFailure(error: unknown): boolean {
-  return Boolean(isRecord(error) && error.bridgeSidecarWriteFailure === true)
 }
 
 async function readRequiredTarget(databasePath: string): Promise<Buffer> {
@@ -527,7 +535,14 @@ async function resumeRenamedBridgeCandidate(
 ): Promise<boolean> {
   const { inProgress } = await readBridgeJournalState(databasePath, workspaceId)
   const bridge = singleInProgressBridge(inProgress, workspaceId)
-  if (!bridge || bridge.prepared.journal.state !== 'migrated_verified') return false
+  if (!bridge) return false
+  const { journal } = bridge.prepared
+  const current = sha256(targetBytes)
+  if (journal.state === 'rollback_pending' || (journal.source.sha256 !== current &&
+      !(journal.state === 'migrated_verified' && journal.migrated?.sha256 === current))) {
+    throw migrationError('MIGRATION_JOURNAL_CONFLICT', 'Cannot create a second bridge while a prior migration requires reconciliation')
+  }
+  if (journal.state !== 'migrated_verified') return false
   return resumeVerifiedBridgeCandidate(databasePath, bridge, targetBytes, options, false)
 }
 

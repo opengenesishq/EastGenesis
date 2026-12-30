@@ -3,6 +3,18 @@
 .local-dev-server label { display: flex; flex-direction: column; gap: 6px; }
 .local-dev-server input { min-width: 0; width: 100%; box-sizing: border-box; }
 .local-dev-server input[readonly] { color: var(--text-secondary); }
+.site-deployment-panel .site-deployment-preview .eg-input-native {
+  padding: 0 var(--eg-s3);
+  background: var(--eg-bg-input);
+  border: 1px solid var(--eg-border-strong);
+  border-radius: var(--eg-r-md);
+  color: var(--eg-text);
+}
+.site-deployment-panel .site-deployment-preview .eg-input-native:focus { border-color: var(--eg-focus-ring-color); }
+.site-deployment-panel .site-deployment-preview .eg-input-native:is(:disabled, :read-only) {
+  background: var(--eg-bg-subtle);
+  color: var(--eg-text-dim);
+}
 .local-dev-server-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .local-dev-server-status { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
 .local-dev-server-status code { overflow-wrap: anywhere; }

@@ -1,0 +1,255 @@
+/* The navigation uses the same density, radius and focus rules in the dock and drawer. */
+.caogen-desktop-shell .sidebar.sidebar-navigation {
+  --sidebar-surface: var(--desktop-theme-bg-raised, var(--desktop-sidebar));
+  --sidebar-muted: color-mix(in srgb, var(--text) 70%, var(--sidebar-surface));
+  --text-dim: var(--sidebar-muted);
+  --text-faint: var(--sidebar-muted);
+  --sidebar-hover: var(--eg-row-hover);
+  --sidebar-selected: var(--eg-row-selected);
+  --sidebar-action-height: var(--eg-row-h);
+  min-height: 0;
+  background: var(--sidebar-surface);
+  border-right: 1px solid var(--border);
+}
+.sidebar.sidebar-navigation .sidebar-brand {
+  min-height: var(--desktop-header-height, 48px);
+  padding: var(--eg-s2) var(--eg-s3) var(--eg-s2) var(--eg-s4);
+  gap: var(--eg-s2);
+}
+.sidebar.sidebar-navigation .brand-name { font-size: var(--eg-fs-lg); font-weight: var(--eg-fw-semibold); }
+.sidebar.sidebar-navigation .sidebar-collapse-toggle { margin-left: auto; }
+.sidebar.sidebar-navigation.sidebar-collapsed .sidebar-brand { padding: var(--eg-s2); }
+.sidebar.sidebar-navigation.sidebar-collapsed .sidebar-collapse-toggle { margin-left: 0; }
+.sidebar-navigation .sidebar-resize-handle,
+.sidebar-navigation .sidebar-resize-handle::after { right: 0; }
+.sidebar.sidebar-navigation .sidebar-primary-nav {
+  gap: var(--eg-s1);
+  padding: 0 var(--eg-s3) var(--eg-s4);
+}
+.sidebar.sidebar-navigation .sidebar-nav-item {
+  grid-template-columns: var(--eg-icon) minmax(0, 1fr) auto;
+  padding-inline: var(--eg-s2);
+  min-height: var(--sidebar-action-height);
+  font-size: var(--eg-fs-md);
+  gap: var(--eg-s2);
+  border-radius: var(--eg-r-md);
+  color: var(--text);
+}
+.sidebar.sidebar-navigation .sidebar-nav-item > svg,
+.sidebar.sidebar-navigation .sidebar-nav-item .header-icon-glyph,
+.sidebar.sidebar-navigation .sidebar-header-action { color: var(--sidebar-muted); }
+.sidebar.sidebar-navigation .sidebar-header-action {
+  flex: none;
+  width: var(--sidebar-action-height);
+  height: var(--sidebar-action-height);
+}
+.sidebar-navigation .eg-btn__icon { display: inline-flex; }
+.sidebar.sidebar-navigation :is(.session-card, .sidebar-nav-item, .sidebar-personal-trigger, .sidebar-header-action):hover {
+  background: var(--sidebar-hover);
+  color: var(--text);
+}
+.sidebar.sidebar-navigation .sidebar-nav-item.is-active,
+.sidebar.sidebar-navigation .session-card.active,
+.sidebar.sidebar-navigation .sidebar-header-action[aria-expanded='true'] {
+  color: var(--text);
+  background: var(--sidebar-selected);
+}
+.sidebar.sidebar-navigation .sidebar-nav-item.is-active { font-weight: var(--eg-fw-medium); }
+.sidebar.sidebar-navigation :is(button, summary):not(.eg-btn):focus-visible {
+  outline: var(--eg-row-focus);
+  outline-offset: -2px;
+}
+
+.sidebar-navigation .sidebar-conversations-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--eg-s1);
+  padding: 0 var(--eg-s3) 0 var(--eg-s5);
+  font-size: var(--eg-fs-sm);
+  color: var(--sidebar-muted);
+}
+.sidebar-navigation.sidebar-collapsed .sidebar-conversations-heading { display: none; }
+.sidebar-navigation .sidebar-search-wrap.is-open {
+  height: calc(var(--eg-h-md) + var(--eg-s3));
+  flex: none;
+  padding: var(--eg-s1) var(--eg-s3) var(--eg-s2);
+}
+.sidebar.sidebar-navigation .sidebar-scroll {
+  min-height: 0;
+  padding: var(--eg-s1) var(--eg-s3) var(--eg-s3);
+  scrollbar-width: thin;
+}
+.sidebar.sidebar-navigation .sidebar-section { margin: 0 0 var(--eg-s2); }
+.sidebar.sidebar-navigation :is(.sidebar-section-title, .sidebar-section-toggle, .sidebar-empty) {
+  font-size: var(--eg-fs-sm);
+  color: var(--sidebar-muted);
+  letter-spacing: normal;
+  text-transform: none;
+  opacity: 1;
+  overflow-wrap: anywhere;
+}
+.sidebar.sidebar-navigation :is(.sidebar-section-title, .sidebar-section-toggle) {
+  display: flex;
+  align-items: center;
+  gap: var(--eg-s2);
+  min-height: var(--sidebar-action-height);
+  padding: 0 var(--eg-s2);
+  font-weight: var(--eg-fw-medium);
+}
+.sidebar.sidebar-navigation .sidebar-section-toggle {
+  margin-top: 0;
+  border-radius: var(--eg-r-md);
+}
+.sidebar.sidebar-navigation .sidebar-section-toggle:hover {
+  background: var(--sidebar-hover);
+  color: var(--text);
+}
+.sidebar.sidebar-navigation .sidebar-empty { padding: var(--eg-s1) var(--eg-s2); }
+.sidebar.sidebar-navigation .session-card {
+  position: relative;
+  min-height: var(--sidebar-action-height);
+  padding: 0 var(--eg-s1);
+  margin-bottom: 2px;
+  gap: var(--eg-s1);
+  border: 0;
+  border-radius: var(--eg-r-md);
+  color: var(--text);
+  opacity: 1;
+}
+.sidebar-navigation .session-card-open {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--sidebar-action-height);
+  gap: var(--eg-s2);
+  padding: 0 var(--eg-s1);
+  border: 0;
+  border-radius: var(--eg-r-md);
+  text-align: start;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.sidebar-navigation .session-card-open .session-card-body {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--eg-s1);
+}
+.sidebar.sidebar-navigation .session-card-title { flex: 1; min-width: 0; font-size: var(--eg-fs-md); font-weight: var(--eg-fw-regular); }
+.sidebar-navigation .session-card-sub { flex: none; max-width: 45%; color: var(--sidebar-muted); font-size: var(--eg-fs-sm); }
+.sidebar-navigation .session-card-badge {
+  display: inline-flex;
+  align-items: center;
+  background: var(--eg-warning-soft);
+  color: var(--eg-warning-text);
+  font-weight: var(--eg-fw-medium);
+  white-space: nowrap;
+}
+.sidebar-navigation .session-card-open .status-dot { margin-inline: calc((var(--eg-icon) - 8px) / 2); }
+.sidebar-navigation .history-icon { flex: none; color: var(--sidebar-muted); }
+/* Keep the menu button beside the session button, with disjoint hit targets. */
+.sidebar-navigation .session-card-more { flex: none; }
+.sidebar-navigation .session-card-more[aria-expanded='true'] { opacity: 1; }
+.sidebar-navigation :is(.sidebar-unread-dot, .session-pin-mark) { color: var(--eg-brand-red-text); }
+.sidebar.sidebar-navigation .search-hit-card { gap: var(--eg-s2); padding: var(--eg-s1) var(--eg-s2); }
+
+.sidebar.sidebar-navigation .sidebar-personal-footer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--eg-s2);
+  padding: var(--eg-s3);
+  border-top: 0;
+}
+.sidebar-navigation .sidebar-settings { flex: 1; }
+.sidebar-navigation .sidebar-settings kbd {
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: var(--eg-fs-sm);
+  color: var(--sidebar-muted);
+}
+.sidebar.sidebar-navigation .sidebar-personal-trigger {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--sidebar-action-height);
+  min-height: var(--sidebar-action-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--eg-r-md);
+  background: transparent;
+  cursor: pointer;
+}
+.sidebar-navigation .sidebar-personal-brand-mark {
+  width: var(--eg-icon-xl);
+  height: var(--eg-icon-xl);
+  border-radius: var(--eg-r-sm);
+  object-fit: cover;
+}
+.sidebar-navigation.sidebar-collapsed .sidebar-personal-footer { flex-direction: column; padding: var(--eg-s2); }
+.sidebar-navigation.sidebar-collapsed .sidebar-settings {
+  display: flex;
+  justify-content: center;
+  width: var(--sidebar-action-height);
+  padding: 0;
+}
+.sidebar-navigation.sidebar-collapsed .sidebar-settings :is(span, kbd) { display: none; }
+.sidebar-navigation :is(.sidebar-personal-menu, .ctx-menu) {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--eg-r-card);
+  background: var(--eg-bg-raised);
+  box-shadow: var(--eg-shadow-md);
+}
+.sidebar-navigation .sidebar-personal-menu {
+  position: absolute;
+  z-index: 120;
+  inset: auto var(--eg-s2) 100%;
+  max-height: calc(100dvh - 120px);
+  padding: var(--eg-menu-padding);
+}
+.sidebar-navigation.sidebar-collapsed .sidebar-personal-menu { width: 246px; right: auto; }
+.sidebar-navigation .sidebar-personal-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--eg-s2);
+  margin: 0 var(--eg-s2) var(--eg-s2);
+  padding: var(--eg-s1) 0 var(--eg-s2);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--eg-fs-sm);
+}
+.sidebar-navigation .sidebar-personal-identity > span { min-width: 0; }
+.sidebar-navigation .sidebar-personal-identity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-navigation .sidebar-personal-identity strong,
+.sidebar-navigation .sidebar-personal-identity small { display: block; font: inherit; }
+.sidebar-navigation .sidebar-personal-identity small { color: var(--sidebar-muted); }
+@media (pointer: coarse) {
+  .caogen-desktop-shell .sidebar.sidebar-navigation { --sidebar-action-height: var(--eg-touch-target); }
+  /* Fit the larger button in the existing title row. */
+  .caogen-desktop-shell .sidebar.sidebar-navigation .sidebar-brand {
+    padding-block: max(0px, (var(--desktop-header-height, 48px) - var(--eg-touch-target)) / 2);
+  }
+  .sidebar.sidebar-navigation .session-card-more { opacity: 1; }
+}
+/* macOS uses an inset title bar. Keep its window controls clear of the brand row. */
+.sidebar.sidebar-navigation[data-platform='darwin'] .sidebar-brand { padding-top: var(--eg-s7); }
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-navigation .sidebar-nav-item:active { transform: none; }
+  .sidebar-navigation .status-dot { animation: none; }
+}
+@media (forced-colors: active) {
+  .sidebar.sidebar-navigation :is(.session-card.active, .sidebar-nav-item.is-active) {
+    box-shadow: none;
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+  .sidebar.sidebar-navigation :is(button, summary):focus-visible { outline: 2px solid ButtonText; outline-offset: -2px; }
+}

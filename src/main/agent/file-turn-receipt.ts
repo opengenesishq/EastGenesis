@@ -1,0 +1,122 @@
+import { basename, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import type { EffectStatus, EffectTarget } from '../../shared/effect-types'
+import type { FileTurnReceipt, DecisionProof } from '../../shared/file-turn-receipt'
+import { redactSensitiveText } from '../security/secret-redaction'
+
+type Row = FileTurnReceipt['outputs'][number]
+type Write = { row: Row; sha256: string }
+type Settlement = { ok: boolean; effectStatus?: EffectStatus }
+const writers = new Set(['write_file','edit_file','search_replace',
+  'create_document','create_spreadsheet','create_presentation','create_pdf'])
+
+/** Constructed once per live user turn. A model message cannot populate this
+ * projection. A confirmation describes a past write, never current file state. */
+export class FileTurnEvidence {
+  private readonly reviews = new Map<string, string>()
+  constructor(review?:{cwd:string;path:string;others?:string[]}) {
+    if (review) {
+      for (const file of [review.path, ...review.others ?? []]) {
+        this.reviews.set(resolve(review.cwd,file),file)
+      }
+    }
+  }
+
+  nextUnwritten(): string | undefined {
+    for (const [key,file] of this.reviews) if (!this.latest.has(key)) return file
+  }
+
+  pendingReview():string|undefined {
+    if(this.pending)return
+    for (const [key,file] of this.reviews) {
+      const written=this.latest.get(key)
+      if(written && !written.row.readback)return file
+    }
+  }
+
+  private reads = 0
+  private confirmed = 0
+  private failed = 0
+  private pending = 0
+  private lastWriteFailed = false
+  private readonly outputs: Row[] = []
+  private readonly latest = new Map<string, Write>()
+
+  // The output may have been edited manually after the confirmed write.
+  // Never pass replacement bytes to the model as though they were its output.
+  acceptsReview(file:string,digest:string):boolean {
+    if(!this.reviews.has(resolve(file)))return true
+    const written=this.latest.get(resolve(file))
+    if(!written || written.sha256===digest)return true
+    this.read(file,digest,true)
+    return false
+  }
+
+  read(file:string, digest:string, complete:boolean):void {
+    this.reads++
+    const write = this.latest.get(resolve(file))
+    if (write && complete && /^[0-9a-f]{64}$/.test(digest)) {
+      write.row.readback = write.sha256===digest ? 'same' : 'different'
+    }
+  }
+
+  settle(tool:string, preview:boolean, target:EffectTarget|undefined, result:Settlement,
+    decision?:{proof:DecisionProof;text:string}):void {
+    if (!writers.has(tool) || (tool==='search_replace' && preview)) return
+    this.lastWriteFailed = !result.ok
+    if (result.effectStatus==='waiting_reconciliation') {
+      this.pending++
+      return
+    }
+    if (result.effectStatus!=='confirmed' || !target ||
+        (target.kind!=='file_content' && target.kind!=='office_artifact') ||
+        (target.kind==='file_content' && target.expectedState==='absent')) {
+      if (result.ok) this.pending++
+      else this.failed++
+      return
+    }
+    const sha256=target.expectedSha256?.replace(/^sha256:/,'')
+    const bytes=target.expectedBytes
+    if (!sha256 || !/^[0-9a-f]{64}$/.test(sha256) || bytes===undefined ||
+        !Number.isSafeInteger(bytes) || bytes<0) {
+      this.pending++
+      return
+    }
+    this.confirmed++
+    const key=resolve(target.rootPath,target.relativePath)
+    this.latest.delete(key)
+    if (this.outputs.length>=32) return
+    const clean=basename(target.relativePath.replaceAll('\\','/')).replace(/[\p{Cc}\p{Cf}]/gu,'')
+    const row: Row = {
+      name: Array.from(redactSensitiveText(clean)).slice(0,128).join('') || '…',
+      fingerprint: sha256.slice(0,12), bytes,
+      ...(this.reviews.has(key) ? {readbackRequired:true as const}:{}),
+      ...(!result.ok?{laterError:true as const}:{})
+    }
+    if (decision && result.ok && tool==='write_file' && target.kind==='file_content' &&
+        createHash('sha256').update(decision.text,'utf8').digest('hex')===sha256) {
+      row.decision=structuredClone(decision.proof)
+    }
+    this.outputs.push(row)
+    this.latest.set(key,{row,sha256})
+  }
+
+  /** Do not present a model's completion text in place of a failed operation.
+   * A later confirmed write clears the last failure; uncertain effects never do. */
+  problem(): 'uncertain' | 'different' | 'failed' | 'partial' | 'unread' | 'missing' | undefined {
+    if (this.pending) return 'uncertain'
+    for (const {row} of this.latest.values()) if (row.readback==='different') return 'different'
+    if (this.lastWriteFailed) return this.confirmed ? 'partial' : 'failed'
+    if (this.pendingReview())return 'unread'
+    if (this.nextUnwritten())return 'missing'
+  }
+
+  receipt(sources?:{complete:number;total:number}):FileTurnReceipt|undefined {
+    if (!this.reads && !this.confirmed && !this.pending && !this.failed && !sources) return
+    return {
+      version:1, reads:this.reads, confirmed:this.confirmed, failed:this.failed,
+      pending:this.pending, outputs:structuredClone(this.outputs),
+      ...(sources?{citedSources:{...sources}}:{})
+    }
+  }
+}

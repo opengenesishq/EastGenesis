@@ -1,5 +1,5 @@
 import { app, dialog, shell, type Session, type DownloadItem, type WebContents, type Event } from 'electron'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import type { BrowserPreferences, BrowserPreferencesSnapshot, BrowserSiteState } from '../../shared/browser-preferences-types'
 import type { BrowserTabTarget } from '../../shared/browser-tab-types'
 import { BrowserDownloads, type BrowserDownloadHost, type ManagedBrowserTab } from './downloads'
@@ -74,9 +74,17 @@ export class BrowserManagementService {
   }
   updateTitle(tab: ManagedBrowserTab): void { const target = tab.target(); this.store.updateTitle(tab.tabId, target.contextEpoch, target.navigationRevision, tab.contents.getTitle()) }
 }
+// Windows profiles can lack the Downloads known folder. The browser service
+// is created at IPC registration, before the user can choose a directory.
+function defaultDownloadDirectory(): string {
+  try {
+    const directory = app.getPath('downloads')
+    return isAbsolute(directory) ? directory : ''
+  } catch { return '' }
+}
 let singleton: BrowserManagementService | undefined
 export function browserManagement(): BrowserManagementService {
-  if (!singleton) singleton = new BrowserManagementService(new BrowserManagementStore(join(app.getPath('userData'), 'browser-management'), app.getPath('downloads')), {
+  if (!singleton) singleton = new BrowserManagementService(new BrowserManagementStore(join(app.getPath('userData'), 'browser-management'), defaultDownloadDirectory()), {
     chooseFile: async (owner, defaultPath) => { const result = await dialog.showSaveDialog(owner, { title: '保存浏览器下载', defaultPath, buttonLabel: '保存', properties: ['showOverwriteConfirmation', 'createDirectory'] }); return result.canceled ? undefined : result.filePath },
     reveal: file => shell.showItemInFolder(file)
   })

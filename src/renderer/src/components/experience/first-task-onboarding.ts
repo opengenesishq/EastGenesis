@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../store'
+import { useActivityStore } from '../../store/activity-store'
 import type { StudioResultSnapshot } from '../../../../shared/studio-result-types'
 import type { SessionMeta, TaskStrategy } from '../../../../shared/types'
 import type { WelcomeSessionDraft } from './welcome-session-projection'
+import { hasCurrentResult } from './first-task-result'
 
 export const FIRST_TASK_ONBOARDING_STORAGE_KEY = 'caogen.first-task-onboarding.v1'
 export const FIRST_TASK_ONBOARDING_SCHEMA_VERSION = 1 as const
 const FIRST_TASK_ONBOARDING_UPDATED_EVENT = 'caogen:first-task-onboarding-updated'
 const PRESET_KEYS = new Set(['understand', 'review', 'report', 'plan', 'custom'])
-const autoOpenInFlight = new Set<string>()
 
 export type FirstTaskOnboardingStatus =
   | 'needs_compute'
@@ -292,25 +293,28 @@ export function useFirstTaskOnboardingLifecycle(): void {
   }, [hydrated, order, sessions])
   useEffect(() => {
     if (!candidateSessionId || !candidateStatus || !['idle', 'closed'].includes(candidateStatus)) return
-    if (record.autoOpenedResultSessionId === candidateSessionId || autoOpenInFlight.has(candidateSessionId)) return
-    autoOpenInFlight.add(candidateSessionId)
+    if (record.completedAt || record.autoOpenedResultSessionId === candidateSessionId) return
     let cancelled = false
     void window.agentDesk.getStudioResultSnapshot(candidateSessionId).then((snapshot) => {
-      if (cancelled || snapshot.state !== 'ready') return
+      if (cancelled || snapshot.scope.sessionId !== candidateSessionId || !hasCurrentResult(snapshot)) return
       const latest = readFirstTaskOnboardingRecord()
       if (!isActiveFirstTaskCandidate(latest, candidateSessionId)) return
+      if (isFirstTaskComplete(snapshot, latest)) {
+        patchFirstTaskOnboardingRecord({ completedAt: Date.now() })
+        return
+      }
+      // A late first-turn projection must never switch conversations or replace a tool.
+      const { activeId, showNewSession, showSettings, workbench } = useStore.getState()
+      if (activeId !== candidateSessionId || showNewSession || showSettings || useActivityStore.getState().visible ||
+        workbench.activePanelId || workbench.terminalDockOpen) return
       if (latest.autoOpenedResultSessionId !== candidateSessionId) {
         patchFirstTaskOnboardingRecord({
           autoOpenedResultSessionId: candidateSessionId,
           resultOpenedAt: Date.now()
         })
-        if (useStore.getState().activeId !== candidateSessionId) useStore.getState().selectSession(candidateSessionId)
         openPanel('result')
       }
-      if (isFirstTaskComplete(snapshot, readFirstTaskOnboardingRecord())) {
-        patchFirstTaskOnboardingRecord({ completedAt: Date.now() })
-      }
-    }).catch(() => undefined).finally(() => autoOpenInFlight.delete(candidateSessionId))
+    }).catch(() => undefined)
     return () => { cancelled = true }
-  }, [candidateSessionId, candidateStatus, openPanel, record])
+  }, [candidateSessionId, candidateStatus, openPanel, record.autoOpenedResultSessionId, record.completedAt])
 }

@@ -1,4 +1,6 @@
+import { DisclosureSummary } from './DisclosureSummary'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { EGButton } from '../design-system'
 import type { LearningProjectSnapshot, LearningRecord } from '../../../shared/learning-types'
 
 type LearningDecisionAction = 'approve' | 'reject' | 'rollback' | 'revoke' | 'delete'
@@ -70,7 +72,7 @@ function ProjectLearningApprovalPanel({ sessionId, refreshToken, onChanged, cont
   return (
     <div className="memory-group" data-learning-approval-panel="true">
       <h4 className="settings-h3">学习审批 · {records.length}</h4>
-      {error && <div className="notice notice-error">{error}</div>}
+      {error && <div role="alert" className="notice notice-error">{error}</div>}
       {records.length === 0 ? (
         <div className="provider-empty">暂无学习记录</div>
       ) : (
@@ -159,7 +161,7 @@ export function LearningChangePreview({
     const prior = previous?.payload.type === 'memory' ? previous.payload : undefined
     return (
       <details className="learning-skill-preview">
-        <summary>查看记忆修订与来源</summary>
+        <DisclosureSummary>查看记忆修订与来源</DisclosureSummary>
         <div className="field-hint">来源: {record.source} · v{record.version} · {record.createdAt}</div>
         {record.supersedes && <section className="learning-skill-version">
           <div className="field-hint">上一版本 · {record.diff.previousDigest ?? '-'}</div>
@@ -184,7 +186,7 @@ export function LearningChangePreview({
   const diffLines = canBuildDiff ? buildSkillMarkdownDiff(previousMarkdown, skill.markdown) : []
   return (
     <details className="learning-skill-preview">
-      <summary>查看 Skill 完整内容与差异</summary>
+      <DisclosureSummary>查看 Skill 完整内容与差异</DisclosureSummary>
       <div className="learning-skill-versions">
         <section className="learning-skill-version">
           <div className="field-hint">上一版本完整 Markdown · {record.diff.previousDigest ?? '-'}</div>
@@ -283,9 +285,9 @@ function DecisionButton({ label, action, record, disabled, onDecision }: {
   onDecision(action: LearningDecisionAction, recordId: string): Promise<void>
 }): React.JSX.Element {
   return (
-    <button className="btn btn-ghost btn-sm" disabled={disabled} onClick={() => void onDecision(action, record.id)}>
+    <EGButton type="button" variant={action === 'delete' ? 'danger' : action === 'approve' || action === 'rollback' ? 'approve' : 'ghost'} size="sm" disabled={disabled} onClick={() => void onDecision(action, record.id)}>
       {label}
-    </button>
+    </EGButton>
   )
 }
 

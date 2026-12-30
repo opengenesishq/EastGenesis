@@ -7,7 +7,7 @@ import type {
   ProjectKnowledgeSearchCitation,
   ProjectWorkspace
 } from '../../shared/project-workspace-types'
-import { connectorAuthorizationDigest, connectorResourceAvailability, connectorSupportsRead } from './connector-resource'
+import { connectorAuthorizationDigest, connectorEvidenceDigest, connectorResourceAvailability, connectorSupportsRead } from './connector-resource'
 import {
   discoverProjectKnowledgeSources,
   projectResourceEgressPolicy,
@@ -78,7 +78,7 @@ export async function searchProjectKnowledge(
       kind: 'research_source',
       title: `Project knowledge source: ${source.resourceId}`,
       summary: 'A Project-owned local knowledge source matched a bounded query.',
-      contentDigest: `sha256:${source.digest}`,
+      contentDigest: source.digest,
       mediaType: 'text/plain',
       metadata: {
         resourceId: source.resourceId,
@@ -171,7 +171,7 @@ export async function searchProjectKnowledge(
         kind: 'research_source',
         title: 'Project connector search source',
         summary: 'An authorized Project connector source matched a bounded query.',
-        contentDigest: read.citation.contentDigest,
+        contentDigest: connectorEvidenceDigest(read.citation.contentDigest),
         mediaType: 'text/plain',
         metadata: {
           resourceId: resource.id,

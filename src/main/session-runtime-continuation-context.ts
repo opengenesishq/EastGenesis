@@ -1,5 +1,5 @@
 import type { OutboundContextItemView, SendMessagePayload, SessionMeta, TranscriptEntry } from '../shared/types'
-import { buildPortableConversationReplay, type PortableConversationReplay } from './conversation-ledger-replay'
+import { buildPortableConversationReplay, forModelHistory, type PortableConversationReplay } from './conversation-ledger-replay'
 import { buildProviderNeutralContextDigest } from './task/provider-neutral-context'
 import { completedToolReplay } from './completed-tool-replay'
 import { digest } from './task/workflow-ledger-canonical'
@@ -20,6 +20,7 @@ export function prepareRuntimeContinuationContext(entries: TranscriptEntry[], pa
 export function assertPortableTextBoundary(entries: TranscriptEntry[], payload?: SendMessagePayload): PortableConversationReplay {
   if (payload?.images?.length || payload?.documents?.length) blocked('本轮含附件')
   if (!entries.length || entries.length > 900) blocked('会话账本为空或超出完整重放范围')
+  entries = forModelHistory(entries)
   const messages = entries.filter(({ event }) => validateTextEvent(event))
   const lastTurn = entries.filter((entry) => entry.event.kind === 'user-message' || entry.event.kind === 'turn-result').at(-1)
   if (lastTurn?.event.kind !== 'turn-result' || lastTurn.event.isError) blocked('上一文本回合尚未成功结束')
@@ -74,7 +75,8 @@ function validContinuationRecord(record: NonNullable<SessionMeta['runtimeContinu
     typeof record.providerId === 'string' && typeof record.model === 'string' && /^sha256:[a-f0-9]{64}$/.test(record.contextDigest)
 }
 
-export function runtimeConversationReplay(meta: SessionMeta, entries: TranscriptEntry[], currentMessageId?: string) {
+export function runtimeConversationReplay(meta: SessionMeta, entries: TranscriptEntry[], currentMessageId?: string,
+  onExactUser?: (digest: string) => void) {
   validateRuntimeContinuationContext(meta, entries)
   if (meta.runtimeContinuation?.contextMode === 'completed_tools_v1') {
     const boundary = completedReplayBoundary(meta, entries)
@@ -84,7 +86,7 @@ export function runtimeConversationReplay(meta: SessionMeta, entries: Transcript
     const text = `${source.text}\n\n${later.text}`
     return { text, characters: text.length, attachmentCount: later.attachmentCount, eventCount: source.eventCount + later.eventCount, toolResultsIncluded: true }
   }
-  return buildPortableConversationReplay(entries, currentMessageId, { providerNeutral: Boolean(meta.runtimeContinuation) })
+  return buildPortableConversationReplay(entries, currentMessageId, { providerNeutral: Boolean(meta.runtimeContinuation), onExactUser })
 }
 
 /** Register the additional historical tool data in the same outbound gate used

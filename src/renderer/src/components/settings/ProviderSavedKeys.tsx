@@ -1,3 +1,4 @@
+import { EGCheck, EGInput, EGRadio, EGSelect } from '../../design-system'
 import { useT } from '../../i18n'
 import type {
   ProviderApiKeyView,
@@ -41,8 +42,8 @@ export default function ProviderSavedKeys({
   const t = useT()
   if (!provider || savedKeys.length === 0) return null
 
-  const usableKeyCount = provider.keyCount ?? savedKeys.filter((key) => !key.disabled).length
-  const selectedKeyId = activeKeyId || provider.activeKeyId || ''
+  const usableKeyCount = provider.selectableKeyCount ?? provider.keyCount ?? savedKeys.filter((key) => !key.disabled).length
+  const selectedKeyId = activeKeyId || provider.configuredKeyId || provider.activeKeyId || ''
   return (
     <div className="provider-key-panel">
       <div className="field-label-row">
@@ -52,7 +53,7 @@ export default function ProviderSavedKeys({
       <div className="provider-key-routing-head">
         <label>
           <span>{t('credentialRoutingModeLabel')}</span>
-          <select
+          <EGSelect native
             className="select"
             value={routingMode}
             data-provider-credential-routing-mode
@@ -61,7 +62,7 @@ export default function ProviderSavedKeys({
             <option value="manual">{t('credentialRoutingModeManual')}</option>
             <option value="preferred">{t('credentialRoutingModePreferred')}</option>
             <option value="automatic">{t('credentialRoutingModeAutomatic')}</option>
-          </select>
+          </EGSelect>
         </label>
         {provider.credentialRouteReason && <span className="provider-key-route-reason">{provider.credentialRouteReason}</span>}
       </div>
@@ -114,8 +115,8 @@ function SavedKeyRow({
     <div className={`provider-key-row ${removed ? 'provider-key-row-removed' : ''}`}>
       <div className="provider-key-summary">
         <label className="provider-key-active">
-          <input
-            type="radio"
+          <EGRadio bare
+           
             name="provider-active-key"
             checked={activeKeyId === apiKey.id}
             disabled={disabled}
@@ -123,8 +124,9 @@ function SavedKeyRow({
           />
           <span>{t('apiKeyActive')}</span>
         </label>
-        <input
+        <EGInput bare
           className="input input-block provider-key-name"
+          aria-label={t('apiKeyNameLabel')}
           value={draft.label}
           disabled={removed}
           onChange={(event) => onChange({ label: event.target.value })}
@@ -141,11 +143,11 @@ function SavedKeyRow({
       </div>
       <div className="provider-key-actions">
         <label className="provider-key-check">
-          <input type="checkbox" checked={draft.disabled} disabled={removed} onChange={(event) => onChange({ disabled: event.target.checked })} />
+          <EGCheck bare checked={draft.disabled} disabled={removed} onChange={(event) => onChange({ disabled: event.target.checked })} />
           <span>{t('apiKeyDisabled')}</span>
         </label>
         <label className="provider-key-check">
-          <input type="checkbox" checked={removed} onChange={(event) => onChange({ remove: event.target.checked })} />
+          <EGCheck bare checked={removed} onChange={(event) => onChange({ remove: event.target.checked })} />
           <span>{t('apiKeyRemove')}</span>
         </label>
       </div>
@@ -162,7 +164,7 @@ function PolicyNumber({ label, value, min, max, step, disabled, onChange }: {
   disabled: boolean
   onChange: (value: string) => void
 }): React.JSX.Element {
-  return <label><span>{label}</span><input className="input" type="number" value={value} min={min} max={max} step={step} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></label>
+  return <label><span>{label}</span><EGInput bare className="input" type="number" value={value} min={min} max={max} step={step} disabled={disabled} onChange={(event) => onChange(event.target.value)} /></label>
 }
 
 function initialKeyDraft(apiKey: ProviderApiKeyView): ProviderKeyDraft {

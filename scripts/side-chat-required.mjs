@@ -49,7 +49,7 @@ globalThis.__sideChatFixture = fixture
 try {
   const stubs = {
     electron: 'module.exports = { app: { getPath: () => globalThis.__sideChatFixture.root, isPackaged: false }, BrowserWindow: {} }',
-    providers: 'module.exports = { listProviders: () => globalThis.__sideChatFixture.providers, getProvider: id => globalThis.__sideChatFixture.providers.find(p => p.id === id), providerIsReady: () => true, resolveProviderEngine: p => p.engine }',
+    providers: 'module.exports = { getProviderConnectionIdentity: id => ({ generationId: "local-side-" + id, revision: 1 }), listProviders: () => globalThis.__sideChatFixture.providers, getProvider: id => globalThis.__sideChatFixture.providers.find(p => p.id === id), providerIsReady: () => true, resolveProviderEngine: p => p.engine }',
     settings: 'module.exports = { getSettings: () => ({ defaultProviderId: "fixture", defaultModel: "fixture-model", driveMode: "balanced", defaultTaskStrategy: "execute", failoverEnabled: true }) }',
     sessionManager: 'module.exports = { sessionManager: globalThis.__sideChatFixture.manager }',
     history: 'module.exports = { listHistory: () => globalThis.__sideChatFixture.history }',
@@ -100,6 +100,7 @@ try {
       assert.equal(api.managedTaskRunSendGateError(meta, false, null), undefined)
       await api.assertPersistedSessionExecutionAllowed(meta, root)
       const outbound = await api.prepareOutboundContext({ meta, rootDir: root, payload })
+      assert.match(outbound.manifest.connectionDigest, /^sha256:[a-f0-9]{64}$/)
       await api.assertOutboundContextAllowed({ manifest: outbound.manifest, rootDir: root, providerId: meta.providerId, model: meta.model, engine: meta.engine })
       const run = api.createSessionTaskRun(meta)
       assert.equal((await api.ensureSupervisorRunBinding(meta, run, { rootDir: root })).disposition, 'unscoped')

@@ -1,5 +1,6 @@
 import type { PersonalTaskSubmitInput } from '../../shared/personal-task-types'
 import { getBusinessLines, parseBusinessLine, type BusinessLineDefinition } from '../../shared/business-line-types'
+import { initialPersonalTaskStrategy } from '../../shared/business-line-policy-types'
 import { businessLineTaskPlan, businessLineTaskPrompt } from '../../shared/business-line-task-context'
 import type { TaskPlanVersion, TaskStrategy } from '../../shared/task-plan-types'
 import { getSettings } from '../settings'
@@ -19,8 +20,10 @@ export function resolvePersonalTaskExecution(input: PersonalTaskSubmitInput): Pe
   const settings = getSettings()
   const line = getBusinessLines(settings).find((candidate) => candidate.id === input.businessLineId && candidate.enabled)
   if (!line) throw new PersonalTaskSubmissionError('PERSONAL_TASK_BUSINESS_LINE_UNAVAILABLE', '业务线不存在或已停用')
-  const requestedStrategy = input.taskStrategy ?? line.toolScope ?? settings.defaultTaskStrategy
-  applyBusinessLineCreationPolicy({ cwd: '', taskStrategy: requestedStrategy, budgetUsd: input.budgetUsd }, line)
+  // Reject an explicit out-of-scope request. For defaults and stale windows,
+  // only a narrower starting strategy may survive into the durable receipt.
+  const requestedStrategy = initialPersonalTaskStrategy(settings.defaultTaskStrategy, line, input.taskStrategy)
+  applyBusinessLineCreationPolicy({ cwd: '', taskStrategy: input.taskStrategy ?? requestedStrategy, budgetUsd: input.budgetUsd }, line)
   return { line, requestedStrategy }
 }
 
@@ -64,7 +67,7 @@ function requiresPlan(context: PersonalTaskExecutionContext): boolean {
   return Boolean(context.line.acceptanceCriteria?.length) && context.requestedStrategy !== 'view'
 }
 
-function assertSameFirstPlan(record: PersonalTaskSubmissionRecord, version: TaskPlanVersion): void {
+export function assertSameFirstPlan(record: PersonalTaskSubmissionRecord, version: TaskPlanVersion): void {
   const draft = businessLineTaskPlan(record.execution.line, record.input.text)
   const binding = version.binding
   const claims = [

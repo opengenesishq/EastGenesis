@@ -1,4 +1,4 @@
-import { listRoutines, updateRoutine } from '../routineStore'
+import { listRoutines, updateRoutineFromCurrent } from '../routineStore'
 import { dirname } from 'node:path'
 import { pauseSessionFollowUps } from '../task/session-follow-up-gate'
 
@@ -7,8 +7,12 @@ export async function pauseSessionContinuations(routineRoot: string, sessionId: 
   pauseSessionFollowUps(dirname(routineRoot), sessionId)
   for (const routine of await listRoutines(routineRoot)) {
     if (routine.enabled && routine.executionTarget?.sessionId === sessionId) {
-      await updateRoutine(routineRoot, routine.id, { enabled: false,
-        ...(routine.goalContinuation ? { goalContinuationState: { ...(routine.goalContinuationState ?? { turns: 0, repeatedResults: 0 }), status: 'paused', reason: '用户已暂停当前任务。' } } : {}) })
+      await updateRoutineFromCurrent(routineRoot, routine.id, current => {
+        if (!current.enabled || current.executionTarget?.sessionId !== sessionId) return
+        return { enabled:false, ...(current.goalContinuation ? { goalContinuationState: {
+          ...(current.goalContinuationState ?? { turns:0, repeatedResults:0 }), status:'paused', reason:'用户已暂停当前任务。'
+        } } : {}) }
+      })
     }
   }
 }

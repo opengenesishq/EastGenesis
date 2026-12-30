@@ -1,3 +1,4 @@
+import { EGButton } from '../../design-system'
 import type { SessionInputRecord } from '../../../../shared/session-input-types'
 import { useState } from 'react'
 import GoalObjectiveRevision from '../workbench/GoalObjectiveRevision'
@@ -30,11 +31,11 @@ export default function SessionInputQueue({ records, running, busy, error, onApp
           ? zh ? '正在等待安全暂停，随后在原任务应用。' : 'Waiting for a safe pause before applying in this task.'
           : zh ? '已排队，本轮结束后在原任务自动继续。' : 'Queued to continue automatically after the current turn.'}</div>}
       {record.phase === 'queued' ? <div className="composer-pending-actions">
-        {record.payload.goalRevisionIntent ? <button className="btn" disabled={Boolean(busy)} onClick={() => setReview(record)}>{zh ? '复核目标修订' : 'Review goal revision'}</button>
-          : record.payload.requirementRevisionIntent ? <button className="btn" disabled={Boolean(busy)} onClick={() => setReview(record)}>{zh ? '复核交付要求修订' : 'Review requirement revision'}</button>
-          : <button className="btn" disabled={running || Boolean(busy) || record.followUp?.state === 'armed'} onClick={() => void onApply(record)}>{zh ? '继续并应用' : 'Continue and apply'}</button>}
-        <button className="btn" disabled={Boolean(busy)} onClick={() => void onCancel(record)}>{zh ? '撤回补充' : 'Withdraw addition'}</button>
-      </div> : <button className="btn" disabled={Boolean(busy)} onClick={() => void onRefresh().catch(() => undefined)}>{zh ? '核对接收结果' : 'Check receipt'}</button>}
+        {record.payload.goalRevisionIntent ? <EGButton variant="secondary" className="btn" disabled={Boolean(busy)} onClick={() => setReview(record)}>{zh ? '复核目标修订' : 'Review goal revision'}</EGButton>
+          : record.payload.requirementRevisionIntent ? <EGButton variant="secondary" className="btn" disabled={Boolean(busy)} onClick={() => setReview(record)}>{zh ? '复核交付要求修订' : 'Review requirement revision'}</EGButton>
+          : <EGButton variant="secondary" className="btn" disabled={running || Boolean(busy) || record.followUp?.state === 'armed'} onClick={() => void onApply(record)}>{zh ? '继续并应用' : 'Continue and apply'}</EGButton>}
+        <EGButton variant="secondary" className="btn" disabled={Boolean(busy)} onClick={() => void onCancel(record)}>{zh ? '撤回补充' : 'Withdraw addition'}</EGButton>
+      </div> : <EGButton variant="secondary" className="btn" disabled={Boolean(busy)} onClick={() => void onRefresh().catch(() => undefined)}>{zh ? '核对接收结果' : 'Check receipt'}</EGButton>}
     </div>)}
     {review?.payload.goalRevisionIntent && sessions[review.sessionId]?.meta && <GoalObjectiveRevision meta={sessions[review.sessionId].meta} initialRecord={review} onClose={() => { setReview(undefined); void onRefresh().catch(() => undefined) }} />}
     {review && !review.payload.goalRevisionIntent && <TaskRequirementRevision sessionId={review.sessionId} initialText={review.payload.text} initialRecord={review} onClose={() => { setReview(undefined); void onRefresh().catch(() => undefined) }} />}

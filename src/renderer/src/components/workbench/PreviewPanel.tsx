@@ -1,3 +1,6 @@
+import { PanelClose, PanelHeader, PanelRefresh } from './PanelHeader'
+import { EGButton, EGTextarea } from '../../design-system'
+import './file-workspace-controls.css'
 import { useEffect, useState } from 'react'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
@@ -33,17 +36,23 @@ export default function PreviewPanel(): React.JSX.Element {
   const sessionBusy = isSessionBusy(sessionStatus)
   const canSendPreview = canSendToSession(activeId, sessionStatus, Boolean(promptSource))
   const canSendCurrentUnit = Boolean(canSendPreview && preview?.type === 'office' && officeUnit)
-  useEffect(() => {
-    if (activeId && previewPath) void refresh()
-  }, [activeId, previewPath, refresh])
+  // Opening the panel already requests this file. Mounting must not replay
+  // the last path in another workspace (or read it twice in StrictMode).
+  const current = (): boolean => {
+    const state = useStore.getState()
+    return Boolean(activeId && state.activeId === activeId && !state.showNewSession &&
+      state.workbench.previewPath === previewPath && state.workbench.preview === preview)
+  }
   useEffect(() => {
     setSendState('idle')
     setSendError('')
   }, [previewPath, preview, previewError])
   useEffect(() => {
+    setNote('')
     setOfficeUnit(null)
-  }, [previewPath])
+  }, [activeId, previewPath])
   const saveNote = async (): Promise<void> => {
+    if (!current()) return
     const locator =
       preview?.type === 'office' && officeUnit
         ? {
@@ -53,14 +62,14 @@ export default function PreviewPanel(): React.JSX.Element {
           }
         : undefined
     await saveAnnotation(note, locator)
-    setNote('')
+    if (current() && !useStore.getState().workbench.previewError) setNote(value => value === note ? '' : value)
   }
 
   const sendPreviewToAgent = async (
     annotations = previewAnnotations,
     currentUnit?: OfficePreviewUnit
   ): Promise<void> => {
-    if (!promptSource || !activeId) return
+    if (!promptSource || !activeId || !current()) return
     setSendState('idle')
     setSendError('')
     setSendScope(currentUnit ? 'unit' : 'document')
@@ -68,10 +77,11 @@ export default function PreviewPanel(): React.JSX.Element {
       await sendMessage(
         buildPreviewAgentPrompt(previewPath, promptSource, annotations, {
           currentUnit
-        })
+        }), activeId
       )
-      setSendState('sent')
+      if (current()) setSendState('sent')
     } catch (err) {
+      if (!current()) return
       setSendState('error')
       setSendError(err instanceof Error ? err.message : String(err))
     }
@@ -92,44 +102,35 @@ export default function PreviewPanel(): React.JSX.Element {
       data-preview-send-scope={sendScope}
       data-preview-send-state={sendState}
     >
-      <header className="workspace-diff-top">
-        <div>
-          <div className="workspace-diff-title">{t('previewPanelTitle')}</div>
-          <div className="workspace-diff-sub">{previewPath ?? ''}</div>
-        </div>
-        <div className="workspace-diff-actions">
-          <button className="btn btn-ghost btn-sm" disabled={previewLoading || !previewPath} onClick={() => void refresh()}>
-            {previewLoading ? t('loadingDiff') : t('refresh')}
-          </button>
-          <button
+      <PanelHeader title={t('previewPanelTitle')} subtitle={previewPath ?? ''}>
+        <PanelRefresh label={t('refresh')} loading={previewLoading} loadingLabel={t('loadingDiff')}
+          disabled={!previewPath} onClick={() => void refresh()} />
+        <EGButton variant="ghost" size="sm"
+          className="btn btn-ghost btn-sm"
+          data-preview-send-document="1"
+          disabled={!canSendPreview}
+          onClick={() => void sendPreviewToAgent()}
+        >
+          {t('sendToAgent')}
+        </EGButton>
+        {preview?.type === 'office' && (
+          <EGButton variant="ghost" size="sm"
             className="btn btn-ghost btn-sm"
-            data-preview-send-document="1"
-            disabled={!canSendPreview}
-            onClick={() => void sendPreviewToAgent()}
+            data-preview-send-current-unit="1"
+            disabled={!canSendCurrentUnit}
+            onClick={() => {
+              if (!officeUnit) return
+              const annotations = previewAnnotations.filter(
+                (item) => !item.locator?.page || item.locator.page === officeUnit.position
+              )
+              void sendPreviewToAgent(annotations, officeUnit)
+            }}
           >
-            {t('sendToAgent')}
-          </button>
-          {preview?.type === 'office' && (
-            <button
-              className="btn btn-ghost btn-sm"
-              data-preview-send-current-unit="1"
-              disabled={!canSendCurrentUnit}
-              onClick={() => {
-                if (!officeUnit) return
-                const annotations = previewAnnotations.filter(
-                  (item) => !item.locator?.page || item.locator.page === officeUnit.position
-                )
-                void sendPreviewToAgent(annotations, officeUnit)
-              }}
-            >
-              {t('sendCurrentPreviewUnit')}
-            </button>
-          )}
-          <button className="btn btn-ghost btn-sm" onClick={close}>
-            {t('close')}
-          </button>
-        </div>
-      </header>
+            {t('sendCurrentPreviewUnit')}
+          </EGButton>
+        )}
+        <PanelClose label={t('close')} onClick={close} />
+      </PanelHeader>
 
       {previewError && <div className="notice notice-error workspace-diff-notice">{previewError}</div>}
       {sendState === 'sent' && <div className="notice notice-info workspace-diff-notice">{t('previewSentToAgent')}</div>}
@@ -145,6 +146,7 @@ export default function PreviewPanel(): React.JSX.Element {
         <div className="preview-panel-body">
           <PreviewRenderer
             className="preview-panel-renderer"
+            displayedPath={previewPath ?? undefined}
             officeLabels={{
               fidelity: t('previewVisualFidelity'),
               loading: t('previewVisualLoading'),
@@ -165,16 +167,17 @@ export default function PreviewPanel(): React.JSX.Element {
           />
           <aside className="browser-annotations preview-annotations">
             <div className="browser-annotation-editor">
-              <textarea
+              <EGTextarea
                 className="input browser-note"
+                aria-label={t('previewAnnotationPlaceholder')}
                 value={note}
                 placeholder={t('previewAnnotationPlaceholder')}
                 onChange={(e) => setNote(e.target.value)}
               />
               <div className="browser-annotation-actions">
-                <button className="btn btn-primary btn-sm" disabled={!note.trim()} onClick={() => void saveNote()}>
+                <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" disabled={!note.trim()} onClick={() => void saveNote()}>
                   {t('browserCapture')}
-                </button>
+                </EGButton>
               </div>
             </div>
             <div className="browser-annotation-list">
@@ -185,13 +188,13 @@ export default function PreviewPanel(): React.JSX.Element {
                   <div key={item.id} className="browser-annotation-item" title={item.path}>
                     <div className="browser-annotation-note">{previewAnnotationLabel(item.note)}</div>
                     <div className="browser-annotation-url">{item.path}</div>
-                    <button
+                    <EGButton variant="ghost" size="sm"
                       className="btn btn-ghost btn-sm browser-annotation-send"
                       disabled={!canSendPreview}
                       onClick={() => void sendPreviewToAgent([item])}
                     >
                       {t('sendToAgent')}
-                    </button>
+                    </EGButton>
                   </div>
                 ))
               )}

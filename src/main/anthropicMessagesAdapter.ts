@@ -1,4 +1,6 @@
 import { buildAnthropicMessagesWireBody } from './anthropicMessagesRequest'
+import type { ModelAttemptUsage } from '../shared/model-attempt-types'
+import { usageTotals } from './model/provider-token-usage'
 import { NativeProviderHttpError } from './model/native-http-refusal'
 import {
   ProviderRequestDeadline,
@@ -117,6 +119,8 @@ export interface AnthropicMessagesResult {
   toolUses: AnthropicMessagesToolUseBlock[]
   stopReason?: string
   usage: AnthropicMessagesUsage
+  /** Explicit null when no counters were returned. Older adapters supply only usage. */
+  reportedUsage?: ModelAttemptUsage | null
 }
 
 export interface AnthropicMessagesStreamInput {
@@ -524,7 +528,7 @@ interface StreamState {
   contentBlocks: AnthropicMessagesResultContentBlock[]
   toolUses: AnthropicMessagesToolUseBlock[]
   seenToolUseIds: Set<string>
-  usage: AnthropicMessagesUsage
+  usage: ModelAttemptUsage
 }
 
 type ActiveContentBlock =
@@ -542,7 +546,7 @@ function emptyState(): StreamState {
     contentBlocks: [],
     toolUses: [],
     seenToolUseIds: new Set(),
-    usage: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }
+    usage: {}
   }
 }
 
@@ -557,20 +561,18 @@ function emitThinking(thinking: string, input: AnthropicMessagesStreamInput): vo
 }
 
 function mergeUsage(
-  target: AnthropicMessagesUsage,
+  target: ModelAttemptUsage,
   raw: Record<string, unknown>,
   options: { label: string; requireInput?: boolean; requireOutput?: boolean }
 ): void {
-  target.input = Math.max(target.input, usageCount(raw, 'input_tokens', options.label, options.requireInput))
-  target.output = Math.max(target.output, usageCount(raw, 'output_tokens', options.label, options.requireOutput))
-  target.cacheRead = Math.max(
-    target.cacheRead,
-    usageCount(raw, 'cache_read_input_tokens', options.label, false)
-  )
-  target.cacheCreation = Math.max(
-    target.cacheCreation,
-    usageCount(raw, 'cache_creation_input_tokens', options.label, false)
-  )
+  const observe = (field: keyof ModelAttemptUsage, key: string, required = false) => {
+    if (!required && raw[key] === undefined) return
+    target[field] = Math.max(target[field] ?? 0, usageCount(raw, key, options.label))
+  }
+  observe('inputTokens', 'input_tokens', options.requireInput)
+  observe('outputTokens', 'output_tokens', options.requireOutput)
+  observe('cacheReadTokens', 'cache_read_input_tokens')
+  observe('cacheWriteTokens', 'cache_creation_input_tokens')
 }
 
 function resultFromState(state: StreamState): AnthropicMessagesResult {
@@ -592,7 +594,8 @@ function resultFromState(state: StreamState): AnthropicMessagesResult {
       (block): block is AnthropicMessagesToolUseBlock => block.type === 'tool_use'
     ),
     stopReason: state.stopReason,
-    usage: { ...state.usage }
+    usage: usageTotals(state.usage),
+    reportedUsage: { ...state.usage }
   }
 }
 
@@ -661,11 +664,9 @@ async function responseError(response: Response): Promise<string> {
 function usageCount(
   raw: Record<string, unknown>,
   key: string,
-  label: string,
-  required = false
+  label: string
 ): number {
   const value = raw[key]
-  if (value === undefined && !required) return 0
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     throw new AnthropicMessagesProtocolError(`${label} ${key} is invalid`)
   }

@@ -6,6 +6,9 @@ import { desktopWindowRole } from '../desktop-window-registry'
 import { taskSessionForWindow } from '../task-window'
 import type { CheckpointRestoreMode } from '../../shared/types'
 import { sessionManager } from '../sessionManager'
+import { readTaskSnapshotDatabase } from '../task/task-snapshot'
+import { conversationLedgerArchiveIdentity, selectRevertedRevisionText } from '../task/conversation-ledger-store'
+import { readTranscriptEntriesStrict } from '../transcript'
 import { assertTaskExecutionEnvironment } from '../wsl/binding'
 import { executeInteractiveOperationEffect } from '../task/operation-effect-gateway'
 import { registerExportedWorktreePatch } from '../task/worktree-patch-artifact'
@@ -30,16 +33,43 @@ export function registerInteractiveMutationIpc(): void {
 }
 
 function registerCheckpointMutationIpc(): void {
-  ipcMain.handle('sessions:rewindFiles', async (_event, id: string, messageId: string, dryRun: boolean) => {
+  ipcMain.handle('sessions:revisionDraft', async (event, id: string, checkpointId: string) => {
+    if (typeof id !== 'string' || typeof checkpointId !== 'string' || !checkpointId.startsWith('chat:')) return null
+    const session = sessionManager.get(id)
+    if (!session?.restoreCheckpoint) return null
+    const identity = conversationLedgerArchiveIdentity(session.meta)
+    if (!identity) return null
+    const allowed = (): boolean => {
+      assertTrustedWorkflowLedgerSender(event)
+      const win = BrowserWindow.fromWebContents(event.sender), role = win && desktopWindowRole(win)
+      return !!win && !win.isDestroyed() && (role === 'main' || (role === 'task' && taskSessionForWindow(win) === id)) &&
+        sessionManager.get(id) === session && session.meta.sdkSessionId === identity.sdkSessionId &&
+        session.meta.status !== 'running' && session.meta.status !== 'starting' && session.meta.status !== 'closed'
+    }
+    if (!allowed() || !session.getTranscript().some(({ event }) =>
+      event.kind === 'checkpoint-restore' && event.revertedRevision)) return null
+    try {
+      return await readTaskSnapshotDatabase(app.getPath('userData'), db => {
+        // Recheck after waiting for the writer, including moves to another session.
+        if (!allowed()) return null
+        const active = readTranscriptEntriesStrict(identity.sdkSessionId)
+        return selectRevertedRevisionText(db, identity, active, checkpointId)
+      })
+    } catch {
+      // A missing or unverified local archive must never replace the original text.
+      return null
+    }
+  })
+  ipcMain.handle('sessions:rewindFiles', async (_event, id: string, messageId: string, dryRun: boolean, previewToken?: string) => {
     const session = sessionManager.get(id)
     if (!session?.rewindFiles) return { canRewind: false, error: '会话不存在或引擎不支持' }
     assertTaskExecutionEnvironment(session.meta)
     if (dryRun !== true) await authorize(id, '回溯文件')
-    return sessionManager.rewindFiles(id, messageId, dryRun === true)
+    return sessionManager.rewindFiles(id, messageId, dryRun === true, previewToken)
   })
   ipcMain.handle(
     'sessions:restoreCheckpoint',
-    async (_event, id: string, messageId: string, mode: CheckpointRestoreMode, dryRun: boolean) => {
+    async (_event, id: string, messageId: string, mode: CheckpointRestoreMode, dryRun: boolean, previewToken?: string) => {
       const session = sessionManager.get(id)
       const safeMode = checkpointMode(mode)
       if (!session?.restoreCheckpoint) return unavailableCheckpoint(messageId, safeMode)
@@ -48,7 +78,7 @@ function registerCheckpointMutationIpc(): void {
         return runningCheckpoint(messageId, safeMode)
       }
       if (dryRun !== true && safeMode !== 'chat') await authorize(id, '恢复代码检查点')
-      return sessionManager.restoreCheckpoint(id, messageId, safeMode, dryRun === true)
+      return sessionManager.restoreCheckpoint(id, messageId, safeMode, dryRun === true, previewToken)
     }
   )
 }
@@ -66,12 +96,12 @@ function registerGitMutationIpc(): void {
       id, message, executeInteractiveOperationEffect, app.getPath('userData')
     )
   })
-  ipcMain.handle('workspace:applyHunk', (_event, id: string, filePath: string, hunkPatch: string) =>
-    runGitIndex(id, 'workspace:applyHunk', { filePath, hunkPatch }, '暂存工作区 hunk'))
-  ipcMain.handle('workspace:discardHunk', async (_event, id: string, filePath: string, hunkPatch: string) => {
+  ipcMain.handle('workspace:applyHunk', (_event, id: string, filePath: string, hunkPatch: string, reviewDigest?: string) =>
+    runGitIndex(id, 'workspace:applyHunk', { filePath, hunkPatch, reviewDigest }, '暂存工作区 hunk'))
+  ipcMain.handle('workspace:discardHunk', async (_event, id: string, filePath: string, hunkPatch: string, reviewDigest?: string) => {
     await authorize(id, '丢弃工作区 hunk')
     return executeInteractiveOperationEffectDiscardHunk(
-      id, filePath, hunkPatch, executeInteractiveOperationEffect, app.getPath('userData')
+      id, filePath, hunkPatch, executeInteractiveOperationEffect, app.getPath('userData'), reviewDigest
     )
   })
 }

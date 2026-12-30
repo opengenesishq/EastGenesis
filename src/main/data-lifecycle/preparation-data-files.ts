@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export function preparationSessionKey(sessionId: string): string {
   if (typeof sessionId !== 'string' || !sessionId.trim() || sessionId.length > 200 || /[\0-\x1f]/.test(sessionId)) throw new Error('Invalid preparation Session identity')
@@ -17,10 +17,9 @@ export function preparationPaths(root: string, sessionId: string) {
 
 /** Checks every ancestor, including broken symlinks; a missing target is the only permitted absence. */
 export function assertPreparationPath(root: string, path: string, directory: boolean): boolean {
-  const base = realpathSync(resolve(root))
-  const resolvedPath = resolve(path).startsWith(`${resolve(root)}/`) ? join(base, relative(resolve(root), resolve(path))) : resolve(path)
-  const rel = relative(base, resolvedPath)
-  if (!rel || rel === '..' || rel.startsWith('../') || rel.startsWith('..\\')) throw new Error('Preparation data escapes application root')
+  const source = resolve(root), base = realpathSync(source), target = resolve(path)
+  const rel = relative(target.startsWith(`${source}${sep}`) ? source : base, target)
+  if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith('../') || rel.startsWith('..\\')) throw new Error('Preparation data escapes application root')
   let current = base
   const parts = rel.split(/[\\/]/)
   for (const [index, part] of parts.entries()) {
@@ -83,7 +82,7 @@ export function purgePreparationData(root: string, sessionIds: Iterable<string>)
 }
 
 export function permissionTemporaryFiles(root: string, path: string): string[] {
-  const slash = path.lastIndexOf('/'), directory = path.slice(0, slash), name = path.slice(slash + 1)
+  const directory = dirname(path), name = basename(path)
   if (!assertPreparationPath(root, directory, true)) return []
   return readdirSync(directory).filter(file => file.startsWith(`.${name}.`) && file.endsWith('.tmp')).map(file => {
     const result = join(directory, file); assertPreparationPath(root, result, false); return result

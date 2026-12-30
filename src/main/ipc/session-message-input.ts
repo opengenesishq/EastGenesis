@@ -1,7 +1,8 @@
 import { app } from 'electron'
 import { isAbsolute, relative, resolve } from 'node:path'
 import type { DocumentAttachmentView, ImageAttachmentView, SendMessagePayload } from '../../shared/types'
-import { sessionImageAttachmentsRoot } from '../attachmentOps'
+import { expectedImageAttachmentPath, sessionImageAttachmentsRoot } from '../attachmentOps'
+import { imageAttachmentReferenceHash } from '../../shared/attachment-types'
 import { normalizeOfficeIntent } from '../office-revision/input'
 import { normalizeGoalRevisionIntent } from '../../shared/session-goal-revision'
 import { normalizeRequirementRevisionIntent } from '../../shared/session-requirement-revision'
@@ -18,20 +19,28 @@ export function normalizeSendPayload(sessionId: string, raw: unknown): SendMessa
   if (!raw || typeof raw !== 'object') return null
   const record = raw as Record<string, unknown>
   const text = typeof record.text === 'string' ? record.text.trim() : ''
-  const images = Array.isArray(record.images)
-    ? record.images.filter((image): image is ImageAttachmentView => {
-        return isImageAttachmentView(image) && isInsideAttachmentRoot(sessionId, image.path)
-      })
-    : []
-  const documents = Array.isArray(record.documents)
-    ? record.documents.filter((document): document is DocumentAttachmentView => {
-        return isDocumentAttachmentView(document) &&
-          isExpectedDocumentAttachmentPath(sessionId, document)
-      })
-    : []
+  // Never degrade a request with an invalid attachment into a text-only send.
+  // The preview, immediate send and queued follow-ups use this same boundary.
+  const images = record.images === undefined ? [] : record.images
+  const documents = record.documents === undefined ? [] : record.documents
+  if (!Array.isArray(images) || !Array.isArray(documents) ||
+      !images.every((image): image is ImageAttachmentView => isImageAttachmentView(image) &&
+        !!imageAttachmentReferenceHash(image) && resolve(image.path) === expectedImageAttachmentPath(image, attachmentRoot(sessionId))) ||
+      !documents.every((document): document is DocumentAttachmentView => isDocumentAttachmentView(document) &&
+        isExpectedDocumentAttachmentPath(sessionId, document)) ||
+      new Set(images.map(item => item.id)).size !== images.length ||
+      new Set(documents.map(item => item.id)).size !== documents.length) {
+    throw new Error('附件引用无效或不属于当前会话，请移除后重新添加。')
+  }
+  const outboundPreviewDigest = record.outboundPreviewDigest
+  if (outboundPreviewDigest !== undefined &&
+      (typeof outboundPreviewDigest !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(outboundPreviewDigest))) {
+    throw new Error('外发预览无效，请重新核对。')
+  }
   if (!text && images.length === 0 && documents.length === 0) return null
   return {
     text,
+    ...(outboundPreviewDigest === undefined ? {} : { outboundPreviewDigest }),
     ...(record.officeRevisionIntent === undefined ? {} : { officeRevisionIntent: normalizeOfficeIntent(record.officeRevisionIntent) }),
     ...(record.goalRevisionIntent === undefined ? {} : { goalRevisionIntent: normalizeGoalRevisionIntent(record.goalRevisionIntent) }),
     ...(record.requirementRevisionIntent === undefined ? {} : { requirementRevisionIntent: normalizeRequirementRevisionIntent(record.requirementRevisionIntent) }),

@@ -10,6 +10,7 @@ import {
   executePersistedModelAttempt,
   modelAttemptUsage,
   ModelAttemptPersistenceError,
+  type BeforeModelTransport,
   type PersistedModelAttemptHandle,
   type RuntimeModelAttemptDependencies
 } from './model-attempt-runtime'
@@ -54,7 +55,7 @@ export interface AnthropicModelAttemptInput {
   routeReason?: string
   estimateCost?: (usage: ModelAttemptUsage | undefined) => number | undefined
   preflight?: () => void | Promise<void>
-  operation: (operationId: string) => Promise<AnthropicMessagesResult>
+  operation: (operationId: string, beforeTransport: BeforeModelTransport) => Promise<AnthropicMessagesResult>
 }
 
 export class AnthropicModelAttemptTracker {
@@ -75,15 +76,15 @@ export class AnthropicModelAttemptTracker {
     // Policy denial must happen before the durable Attempt is opened.
     await input.preflight?.()
     const attempt = this.attemptInput(input)
-    return executePersistedModelAttempt(attempt, () => input.operation(attempt.requestId), {
+    return executePersistedModelAttempt(attempt, beforeTransport => input.operation(attempt.requestId, beforeTransport), {
       dependencies: this.dependencies,
       success: (result) => {
-        const usage = modelAttemptUsage({
+        const usage = result.reportedUsage === undefined ? modelAttemptUsage({
           input: result.usage.input,
           output: result.usage.output,
           cacheRead: result.usage.cacheRead,
           cacheWrite: result.usage.cacheCreation
-        })
+        }) : result.reportedUsage ?? undefined
         return { usage, costUsd: input.estimateCost?.(usage) }
       },
       failure: (error) => classifyRuntimeModelFailure(error, { aborted: input.signal.aborted })

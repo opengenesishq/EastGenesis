@@ -1,12 +1,15 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Download, RefreshCw } from 'lucide-react'
+import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import type {
+  ProviderTokenSamples,
   ProviderUsageAggregate,
   ProviderUsageBucket,
   ProviderUsageCostSourceSummary,
   ProviderUsageRequest,
   ProviderUsageSummary
 } from '../../../../shared/provider-usage-types'
+import { TOKEN_FIELDS, addTokenUsage, emptyTokenSamples, isTokenCount } from '../../../../shared/provider-token-totals'
 import type { ProviderView } from '../../../../shared/types'
 import { formatDuration, formatTokens } from '../../format'
 import { useT } from '../../i18n'
@@ -42,10 +45,17 @@ export default function ProviderUsageDashboard({
   const [keyLabel, setKeyLabel] = useState('')
   const [refreshInterval, setRefreshInterval] = useState<RefreshInterval>(DEFAULT_REFRESH_INTERVAL)
   const [view, setView] = useState<UsageView>('requests')
+  const viewsId = useId()
+  const views: Array<[UsageView, string]> = [
+    ['requests', t('providerUsageViewRequests')],
+    ['providers', t('providerUsageViewProviders')],
+    ['models', t('providerUsageViewModels')],
+    ['credentials', t('providerUsageViewCredentials')]
+  ]
   const [requestPage, setRequestPage] = useState(0)
   const [usageSnapshot, setUsage] = useState<ProviderUsageSummary | null>(null)
   const [loadedQueryKey, setLoadedQueryKey] = useState('')
-  const [scopeUsage, setScopeUsage] = useState<ProviderUsageSummary | null>(null)
+  const [scopeUsage, setScopeUsage] = useState<{ range: UsageRange; providerId: string; data: ProviderUsageSummary } | null>(null)
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState(false)
@@ -80,7 +90,7 @@ export default function ProviderUsageDashboard({
       ])
       if (requestId.current !== currentRequest) return
       setUsage(nextUsage)
-      setScopeUsage(nextScope)
+      setScopeUsage({ range, providerId, data: nextScope })
       setLoadedQueryKey(queryKey)
     } catch {
       if (requestId.current === currentRequest) setFailed(true)
@@ -106,9 +116,10 @@ export default function ProviderUsageDashboard({
     () => new Map(providers.map((provider) => [provider.id, provider.name])),
     [providers]
   )
-  const modelOptions = scopeUsage?.requestsByModel ?? []
-  const sourceOptions = scopeUsage?.sources ?? []
-  const credentialOptions = (scopeUsage?.requestsByCredential ?? []).filter((item) => item.keyLabel)
+  const scope = scopeUsage?.range === range && scopeUsage.providerId === providerId ? scopeUsage.data : null
+  const modelOptions = scope?.requestsByModel ?? []
+  const sourceOptions = scope?.sources ?? []
+  const credentialOptions = (scope?.requestsByCredential ?? []).filter((item) => item.keyLabel)
   const terminalRequests = (usage?.succeeded ?? 0) + (usage?.failed ?? 0)
   const priceEligibleRequests = (usage?.pricedRequests ?? 0) + (usage?.unpricedRequests ?? 0)
   const trend = useMemo(() => usage?.buckets?.map(toTrendPoint) ?? buildUsageTrend(usage?.recentRequests ?? [], usage?.from ?? 0, usage?.to ?? Date.now()), [usage])
@@ -196,7 +207,7 @@ export default function ProviderUsageDashboard({
           <div className="provider-usage-hero">
             <div className="provider-usage-total">
               <span>{t('providerUsageTotalTokens')}</span>
-              <strong>{formatTokens(totalTokens(usage))}</strong>
+              <strong>{tokenTotal(usage, t)}</strong>
             </div>
             <div className="provider-usage-hero-summary">
               <UsageMetric value={String(usage.requests)} label={t('providerUsageRequests')} />
@@ -205,16 +216,19 @@ export default function ProviderUsageDashboard({
           </div>
           <p className="settings-hint" data-provider-usage-cost-summary>{[
             usageCostDetail(usage, language),
-            language === 'zh' ? '统计仅覆盖 EastGenesis 记录到的调用，实际账单以厂商为准。' : 'Covers calls recorded by EastGenesis; the provider invoice is authoritative.'
-          ].filter(Boolean).join(language === 'zh' ? '；' : '; ')}</p>
+            language === 'zh' ? '仅统计已记录的调用。输入中已包含的缓存读取只计一次。' : 'Only recorded calls are shown. Cached reads already included in the input count once.'
+          ].filter(Boolean).join(' · ')}</p>
 
           <div className="provider-usage-token-strip" aria-label={t('providerUsageTokenBreakdown')}>
-            <TokenMetric label={t('providerUsageInputTokens')} value={usage.inputTokens} />
-            <TokenMetric label={t('providerUsageOutputTokens')} value={usage.outputTokens} />
-            <TokenMetric label={t('providerUsageCacheWriteTokens')} value={usage.cacheWriteTokens} />
-            <TokenMetric label={t('providerUsageCacheReadTokens')} value={usage.cacheReadTokens} />
-            <UsageMetric value={formatPercent(usage.cacheReadTokens, usage.inputTokens + usage.cacheReadTokens)} label={t('providerUsageCacheHitRate')} />
+            <TokenMetric label={t('providerUsageInputTokens')} value={tokenValue(usage, 'inputTokens', t)} />
+            <TokenMetric label={t('providerUsageOutputTokens')} value={tokenValue(usage, 'outputTokens', t)} />
+            <TokenMetric label={t('providerUsageCacheWriteTokens')} value={tokenValue(usage, 'cacheWriteTokens', t)} />
+            <TokenMetric label={t('providerUsageCacheReadTokens')} value={tokenValue(usage, 'cacheReadTokens', t)} />
+            <TokenMetric value={cacheRate(usage, t)} label={t('providerUsageCacheHitRate')} />
           </div>
+          {usage.requests > 0 && TOKEN_FIELDS.some(field => usage.tokenSamples?.[field] !== usage.requests) && (
+            <p className="settings-hint" data-provider-usage-partial>{t('providerUsagePartialHint')}</p>
+          )}
 
           <div className="provider-usage-kpis">
             <UsageMetric value={formatPercent(usage.succeeded, terminalRequests)} label={t('providerUsageSuccessRate')} />
@@ -241,44 +255,54 @@ export default function ProviderUsageDashboard({
           )}
 
           {usage.requests === 0 ? (
-            <div className="provider-usage-empty">{t('providerUsageEmpty')}</div>
+            <div className="provider-usage-empty" role="status">{t('providerUsageEmpty')}</div>
           ) : (
             <>
               <div className="provider-usage-views" role="tablist" aria-label={t('providerUsageViews')}>
-                {([
-                  ['requests', t('providerUsageViewRequests')],
-                  ['providers', t('providerUsageViewProviders')],
-                  ['models', t('providerUsageViewModels')],
-                  ['credentials', t('providerUsageViewCredentials')]
-                ] as Array<[UsageView, string]>).map(([value, label]) => (
-                  <button
+                {views.map(([value, label], index) => (
+                  <EGButton bare
                     type="button"
                     key={value}
                     role="tab"
+                    id={`${viewsId}-${value}`}
+                    aria-controls={viewsId}
                     aria-selected={view === value}
+                    tabIndex={view === value ? 0 : -1}
                     data-provider-usage-view={value}
                     className={view === value ? 'active' : ''}
                     onClick={() => setView(value)}
+                    onKeyDown={(event) => {
+                      if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
+                      const next = event.key === 'Home' ? 0 : event.key === 'End' ? views.length - 1
+                        : event.key === 'ArrowLeft' ? (index + views.length - 1) % views.length
+                          : event.key === 'ArrowRight' ? (index + 1) % views.length : -1
+                      if (next < 0) return
+                      event.preventDefault()
+                      setView(views[next][0])
+                      event.currentTarget.ownerDocument.getElementById(`${viewsId}-${views[next][0]}`)?.focus()
+                    }}
                   >
                     {label}
-                  </button>
+                  </EGButton>
                 ))}
               </div>
-              {view === 'requests' && (
-                <RequestTable
-                  requests={usage.recentRequests}
-                  providerNames={providerNames}
-                  language={language}
-                  offset={usage.recentOffset}
-                  total={usage.recentTotal}
-                  hasMore={usage.recentHasMore}
-                  onPrevious={() => setRequestPage((page) => Math.max(0, page - 1))}
-                  onNext={() => setRequestPage((page) => page + 1)}
-                />
-              )}
-              {view === 'providers' && <UsageAggregateTable title={t('providerUsageByProvider')} rows={usage.requestsByProvider} />}
-              {view === 'models' && <UsageAggregateTable title={language === 'zh' ? '厂商 × 模型统计' : 'Provider × model statistics'} rows={usage.requestsByProviderModel ?? []} />}
-              {view === 'credentials' && <UsageAggregateTable title={t('providerUsageByCredential')} rows={usage.requestsByCredential} />}
+              <div role="tabpanel" id={viewsId} aria-labelledby={`${viewsId}-${view}`} tabIndex={0}>
+                {view === 'requests' && (
+                  <RequestTable
+                    requests={usage.recentRequests}
+                    providerNames={providerNames}
+                    language={language}
+                    offset={usage.recentOffset}
+                    total={usage.recentTotal}
+                    hasMore={usage.recentHasMore}
+                    onPrevious={() => setRequestPage((page) => Math.max(0, page - 1))}
+                    onNext={() => setRequestPage((page) => page + 1)}
+                  />
+                )}
+                {view === 'providers' && <UsageAggregateTable title={t('providerUsageByProvider')} rows={usage.requestsByProvider} />}
+                {view === 'models' && <UsageAggregateTable title={language === 'zh' ? '厂商 × 模型统计' : 'Provider × model statistics'} rows={usage.requestsByProviderModel ?? []} />}
+                {view === 'credentials' && <UsageAggregateTable title={t('providerUsageByCredential')} rows={usage.requestsByCredential} />}
+              </div>
             </>
           )}
         </>
@@ -302,20 +326,20 @@ function UsageDashboardToolbar({ range, refreshInterval, loading, exporting, onR
     <div><h3 className="settings-h3">{t('providerUsageTitle')}</h3><p className="settings-hint">{t('providerUsageHint')}</p></div>
     <div className="provider-usage-toolbar-actions">
       <div className="provider-usage-range" role="group" aria-label={t('providerUsageRange')}>
-        {(['today', '24h', '7d', '30d'] as UsageRange[]).map((option) => <button type="button" key={option} className={range === option ? 'active' : ''} aria-pressed={range === option} onClick={() => onRangeChange(option)}>{t(`providerUsageRange_${option}`)}</button>)}
+        {(['today', '24h', '7d', '30d'] as UsageRange[]).map((option) => <EGButton bare type="button" key={option} className={range === option ? 'active' : ''} aria-pressed={range === option} onClick={() => onRangeChange(option)}>{t(`providerUsageRange_${option}`)}</EGButton>)}
       </div>
       <label className="provider-usage-refresh-interval">
         <span>{t('providerUsageAutoRefresh')}</span>
-        <select className="select" aria-label={t('providerUsageAutoRefresh')} value={refreshInterval} onChange={(event) => onRefreshIntervalChange(Number(event.target.value) as RefreshInterval)}>
+        <EGSelect native className="select" aria-label={t('providerUsageAutoRefresh')} value={refreshInterval} onChange={(event) => onRefreshIntervalChange(Number(event.target.value) as RefreshInterval)}>
           <option value={0}>{t('providerUsageAutoRefreshOff')}</option>
           <option value={5_000}>{t('providerUsageAutoRefreshSeconds', { n: 5 })}</option>
           <option value={10_000}>{t('providerUsageAutoRefreshSeconds', { n: 10 })}</option>
           <option value={30_000}>{t('providerUsageAutoRefreshSeconds', { n: 30 })}</option>
           <option value={60_000}>{t('providerUsageAutoRefreshSeconds', { n: 60 })}</option>
-        </select>
+        </EGSelect>
       </label>
-      <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageRefresh')} title={t('providerUsageRefresh')} disabled={loading} onClick={() => void onRefresh()}><RefreshCw size={14} aria-hidden="true" className={loading ? 'provider-usage-spin' : ''} /></button>
-      <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageExport')} title={t('providerUsageExport')} disabled={exporting || loading} onClick={() => void onExport()}><Download size={14} aria-hidden="true" /></button>
+      <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />} type="button" aria-label={t('providerUsageRefresh')} title={t('providerUsageRefresh')} disabled={loading} onClick={() => void onRefresh()} />
+      <EGButton variant="ghost" size="sm" icon={<Download size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageExport')} title={t('providerUsageExport')} disabled={exporting || loading} onClick={() => void onExport()} />
     </div>
   </div>
 }
@@ -402,16 +426,18 @@ function UsageFilter({ label, value, allLabel, options, onChange }: {
 }): React.JSX.Element {
   return <label>
     <span>{label}</span>
-    <select className="select" value={value} onChange={(event) => onChange(event.target.value)}>
+    <EGSelect native className="select" value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">{allLabel}</option>
       {options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-    </select>
+    </EGSelect>
   </label>
 }
 
 interface UsageTrendPoint {
   at: number
   requests: number
+  tokenSamples?: ProviderTokenSamples
+  pricedRequests?: number
   costUsd: number
   inputTokens: number
   outputTokens: number
@@ -441,11 +467,11 @@ function UsageTrend({ points, language }: { points: UsageTrendPoint[]; language:
         <div className="provider-usage-trend-chart" role="img" aria-label={t('providerUsageTrendAria')}>
           <svg viewBox="0 0 1000 160" preserveAspectRatio="none" aria-hidden="true">
             {[20, 55, 90, 125, 160].map((y) => <line className="provider-usage-trend-gridline" x1="0" x2="1000" y1={y} y2={y} key={y} />)}
-            <polyline className="provider-usage-series is-cost" points={trendPolyline(points, (point) => point.costUsd, maxCost)} />
-            <polyline className="provider-usage-series is-cache-write" points={trendPolyline(points, (point) => point.cacheWriteTokens, maxTokens)} />
-            <polyline className="provider-usage-series is-cache-read" points={trendPolyline(points, (point) => point.cacheReadTokens, maxTokens)} />
-            <polyline className="provider-usage-series is-input" points={trendPolyline(points, (point) => point.inputTokens, maxTokens)} />
-            <polyline className="provider-usage-series is-output" points={trendPolyline(points, (point) => point.outputTokens, maxTokens)} />
+            <path className="provider-usage-series is-cost" d={trendPath(points, 'costUsd', maxCost)} />
+            <path className="provider-usage-series is-cache-write" d={trendPath(points, 'cacheWriteTokens', maxTokens)} />
+            <path className="provider-usage-series is-cache-read" d={trendPath(points, 'cacheReadTokens', maxTokens)} />
+            <path className="provider-usage-series is-input" d={trendPath(points, 'inputTokens', maxTokens)} />
+            <path className="provider-usage-series is-output" d={trendPath(points, 'outputTokens', maxTokens)} />
           </svg>
           <div className="provider-usage-trend-hit-grid" aria-hidden="true">
             {points.map((point) => <span key={point.at} title={trendPointTitle(point, language, t)} />)}
@@ -477,8 +503,8 @@ function UsageMetric({ value, label }: { value: string; label: string }): React.
   return <div><strong>{value}</strong><span>{label}</span></div>
 }
 
-function TokenMetric({ value, label }: { value: number; label: string }): React.JSX.Element {
-  return <div><span>{label}</span><strong>{formatTokens(value)}</strong></div>
+function TokenMetric({ value, label }: { value: string; label: string }): React.JSX.Element {
+  return <div><span>{label}</span><strong>{value}</strong></div>
 }
 
 function UsageAggregateTable({ title, rows }: { title: string; rows: ProviderUsageAggregate[] }): React.JSX.Element {
@@ -502,9 +528,9 @@ function UsageAggregateTable({ title, rows }: { title: string; rows: ProviderUsa
                 <td title={`${item.label} · ${item.id}`}>{item.label}</td>
                 <td>{item.requests}</td>
                 <td>{formatPercent(item.succeeded, item.succeeded + item.failed)}</td>
-                <td>{formatTokens(item.inputTokens)}</td>
-                <td>{formatTokens(item.outputTokens)}</td>
-                <td>{formatTokens(item.cacheReadTokens)}</td>
+                <td>{tokenValue(item, 'inputTokens', t)}</td>
+                <td>{tokenValue(item, 'outputTokens', t)}</td>
+                <td>{tokenValue(item, 'cacheReadTokens', t)}</td>
                 <td><span>{usageCostAmount(item, language)}</span><small className="provider-usage-cost-detail">{usageCostDetail(item, language)}</small></td>
               </tr>
             ))}
@@ -512,9 +538,9 @@ function UsageAggregateTable({ title, rows }: { title: string; rows: ProviderUsa
         </table>
       </div>
       <div className="provider-usage-pagination" aria-label={t('providerUsagePagination')}>
-        <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsagePreviousPage')} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={14} aria-hidden="true" /></button>
+        <EGButton variant="ghost" size="sm" icon={<ChevronLeft size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsagePreviousPage')} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} />
         <span>{t('providerUsageRecentRange', { from: rows.length ? offset + 1 : 0, to: offset + shown.length, total: rows.length })}</span>
-        <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageNextPage')} disabled={offset + shown.length >= rows.length} onClick={() => setPage(currentPage + 1)}><ChevronRight size={14} aria-hidden="true" /></button>
+        <EGButton variant="ghost" size="sm" icon={<ChevronRight size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageNextPage')} disabled={offset + shown.length >= rows.length} onClick={() => setPage(currentPage + 1)} />
       </div>
     </div>
   )
@@ -569,13 +595,9 @@ function RequestTable({
         </table>
       </div>
       <div className="provider-usage-pagination" aria-label={t('providerUsagePagination')}>
-        <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsagePreviousPage')} title={t('providerUsagePreviousPage')} disabled={offset === 0} onClick={onPrevious}>
-          <ChevronLeft size={14} aria-hidden="true" />
-        </button>
+        <EGButton variant="ghost" size="sm" icon={<ChevronLeft size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsagePreviousPage')} title={t('providerUsagePreviousPage')} disabled={offset === 0} onClick={onPrevious} />
         <span>{t('providerUsageRecentRange', { from: total === 0 ? 0 : offset + 1, to: offset + requests.length, total })}</span>
-        <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageNextPage')} title={t('providerUsageNextPage')} disabled={!hasMore} onClick={onNext}>
-          <ChevronRight size={14} aria-hidden="true" />
-        </button>
+        <EGButton variant="ghost" size="sm" icon={<ChevronRight size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerUsageNextPage')} title={t('providerUsageNextPage')} disabled={!hasMore} onClick={onNext} />
       </div>
     </div>
   )
@@ -603,12 +625,12 @@ function RequestSummaryRow({ request, providerName, language, expanded, onToggle
 }): React.JSX.Element {
   const t = useT()
   return <tr className={expanded ? 'is-expanded' : ''}>
-    <td><button type="button" className="provider-usage-row-toggle" aria-expanded={expanded} aria-label={expanded ? t('providerUsageCollapseRequest') : t('providerUsageExpandRequest')} onClick={onToggle}><DisclosureChevron expanded={expanded} size={13} />{formatUsageTime(request.startedAt, language)}</button></td>
+    <td><EGButton bare type="button" className="provider-usage-row-toggle" aria-expanded={expanded} aria-label={expanded ? t('providerUsageCollapseRequest') : t('providerUsageExpandRequest')} onClick={onToggle}><DisclosureChevron expanded={expanded} />{formatUsageTime(request.startedAt, language)}</EGButton></td>
     <td title={providerName}>{providerName}</td>
     <td title={request.model}>{request.model}</td>
-    <td>{request.usage ? formatTokens(request.usage.inputTokens) : '-'}</td>
-    <td>{request.usage ? formatTokens(request.usage.outputTokens) : '-'}</td>
-    <td>{request.usage ? formatTokens(request.usage.cacheReadTokens ?? 0) : '-'}</td>
+    <td>{reading(request.usage?.inputTokens, t)}</td>
+    <td>{reading(request.usage?.outputTokens, t)}</td>
+    <td>{reading(request.usage?.cacheReadTokens, t)}</td>
     <td>{request.costUsd === undefined ? (language === 'zh' ? '未知' : 'Unknown') : formatUsageCost(request.costUsd)}</td>
     <td>{formatLatency(request.latencyMs)}</td>
     <td><span className={`provider-usage-status provider-usage-status-${request.status}`}>{t(`providerUsageStatus_${request.status}`)}</span></td>
@@ -621,10 +643,10 @@ function RequestSummaryRow({ request, providerName, language, expanded, onToggle
 function RequestDetailRow({ request }: { request: ProviderUsageRequest }): React.JSX.Element {
   const t = useT()
   return <tr className="provider-usage-detail-row"><td colSpan={12}><div className="provider-usage-request-detail">
-    <DetailMetric label={t('providerUsageInputTokens')} value={formatTokens(request.usage?.inputTokens ?? 0)} />
-    <DetailMetric label={t('providerUsageOutputTokens')} value={formatTokens(request.usage?.outputTokens ?? 0)} />
-    <DetailMetric label={t('providerUsageCacheReadTokens')} value={formatTokens(request.usage?.cacheReadTokens ?? 0)} />
-    <DetailMetric label={t('providerUsageCacheWriteTokens')} value={formatTokens(request.usage?.cacheWriteTokens ?? 0)} />
+    <DetailMetric label={t('providerUsageInputTokens')} value={reading(request.usage?.inputTokens, t)} />
+    <DetailMetric label={t('providerUsageOutputTokens')} value={reading(request.usage?.outputTokens, t)} />
+    <DetailMetric label={t('providerUsageCacheReadTokens')} value={reading(request.usage?.cacheReadTokens, t)} />
+    <DetailMetric label={t('providerUsageCacheWriteTokens')} value={reading(request.usage?.cacheWriteTokens, t)} />
     <DetailMetric label={t('providerUsageOutcome')} value={request.outcome ? t(`providerUsageOutcome_${request.outcome}`) : '-'} />
     <DetailMetric label={t('providerUsagePriceSource')} value={t(`providerUsageCostSource_${request.costSource}`)} />
     <DetailMetric label={t('providerUsageSource')} value={request.source ?? '-'} />
@@ -679,6 +701,8 @@ function toTrendPoint(bucket: ProviderUsageBucket): UsageTrendPoint {
   return {
     at: Math.round((bucket.from + bucket.to) / 2),
     requests: bucket.requests,
+    tokenSamples: bucket.tokenSamples,
+    pricedRequests: bucket.pricedRequests,
     costUsd: bucket.costUsd,
     inputTokens: bucket.inputTokens,
     outputTokens: bucket.outputTokens,
@@ -693,6 +717,8 @@ function buildUsageTrend(requests: ProviderUsageRequest[], from: number, to: num
   const bucketSize = span / bucketCount
   const points = Array.from({ length: bucketCount }, (_, index) => ({
     at: Math.round(from + index * bucketSize),
+    tokenSamples: emptyTokenSamples(),
+    pricedRequests: 0,
     requests: 0,
     costUsd: 0,
     inputTokens: 0,
@@ -704,17 +730,54 @@ function buildUsageTrend(requests: ProviderUsageRequest[], from: number, to: num
     const index = Math.max(0, Math.min(bucketCount - 1, Math.floor((request.startedAt - from) / bucketSize)))
     const point = points[index]
     point.requests += 1
+    if (request.costUsd !== undefined) point.pricedRequests++
     point.costUsd += request.costUsd ?? 0
-    point.inputTokens += request.usage?.inputTokens ?? 0
-    point.outputTokens += request.usage?.outputTokens ?? 0
-    point.cacheReadTokens += request.usage?.cacheReadTokens ?? 0
-    point.cacheWriteTokens += request.usage?.cacheWriteTokens ?? 0
+    addTokenUsage(point, request.usage)
   }
   return points
 }
 
-function totalTokens(usage: Pick<ProviderUsageSummary, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'>): number {
-  return usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
+type Translate = ReturnType<typeof useT>
+type TokenTotals = ProviderTokenSamples & { requests: number; tokenSamples?: ProviderTokenSamples }
+type TokenField = keyof ProviderTokenSamples
+
+function reading(value: number | undefined, t: Translate): string {
+  return isTokenCount(value) ? formatTokens(value) : t('providerUsageOutcome_unknown')
+}
+
+function measurement(value: number, count: number | undefined, total: number, format: (n: number) => string, t: Translate): string {
+  if (!total) return '—'
+  // Old snapshots lack coverage. A positive subtotal is evidence, a zero alone isn't.
+  if (!count && !value) return t('providerUsageOutcome_unknown')
+  return count === total ? format(value) : t('providerUsagePartial', { value: format(value) })
+}
+
+function tokenValue(usage: TokenTotals, field: TokenField, t: Translate): string {
+  return measurement(usage[field], usage.tokenSamples?.[field], usage.requests, formatTokens, t)
+}
+
+function tokenTotal(usage: ProviderUsageSummary, t: Translate): string {
+  if (usage.tokenAccounting) {
+    if (!usage.requests) return '—'
+    const { totalTokens, measuredRequests, completeRequests } = usage.tokenAccounting
+    if (!measuredRequests) return t('providerUsageOutcome_unknown')
+    const value = formatTokens(totalTokens)
+    return completeRequests === usage.requests ? value : t('providerUsagePartial', { value })
+  }
+  const sum = TOKEN_FIELDS.reduce((n, key) => n + usage[key], 0)
+  const count = TOKEN_FIELDS.reduce((n, key) => n + (usage.tokenSamples?.[key] ?? 0), 0)
+  return measurement(sum, count, TOKEN_FIELDS.length * usage.requests, formatTokens, t)
+}
+
+function cacheRate(usage: ProviderUsageSummary, t: Translate): string {
+  if (usage.tokenAccounting) {
+    const denominator = usage.tokenAccounting.cacheInputTokens
+    return denominator === undefined ? t('providerUsageOutcome_unknown') : formatPercent(usage.cacheReadTokens, denominator)
+  }
+  if (usage.requests && (usage.tokenSamples?.inputTokens !== usage.requests || usage.tokenSamples.cacheReadTokens !== usage.requests)) {
+    return t('providerUsageOutcome_unknown')
+  }
+  return formatPercent(usage.cacheReadTokens, usage.inputTokens + usage.cacheReadTokens)
 }
 
 function usageRangeStart(range: UsageRange, to: number): number {
@@ -724,23 +787,32 @@ function usageRangeStart(range: UsageRange, to: number): number {
   return start.getTime()
 }
 
-function trendPolyline(points: UsageTrendPoint[], select: (point: UsageTrendPoint) => number, maximum: number): string {
-  if (points.length === 0) return ''
+function trendPath(points: UsageTrendPoint[], field: TokenField | 'costUsd', maximum: number): string {
+  const observed = (point: UsageTrendPoint): boolean =>
+    !!(field === 'costUsd' ? point.pricedRequests : point.tokenSamples?.[field]) || point[field] > 0
+  if (!points.some(observed)) return ''
+  let move = true
   return points.map((point, index) => {
+    if (point.requests && !observed(point)) {
+      move = true
+      return ''
+    }
     const x = points.length === 1 ? 500 : (index / (points.length - 1)) * 1000
-    const value = select(point)
+    const value = point[field]
     const y = maximum > 0 ? 156 - (value / maximum) * 146 : 156
-    return `${x.toFixed(2)},${Math.max(6, Math.min(156, y)).toFixed(2)}`
+    const command = move ? 'M' : 'L'
+    move = false
+    return `${command}${x.toFixed(2)},${Math.max(6, Math.min(156, y)).toFixed(2)}`
   }).join(' ')
 }
 
 function trendPointTitle(point: UsageTrendPoint, language: 'zh' | 'en', t: (key: string, values?: Record<string, string | number>) => string): string {
   return [
     formatUsageTime(point.at, language),
-    `${t('providerUsageInputTokens')}: ${formatTokens(point.inputTokens)}`,
-    `${t('providerUsageOutputTokens')}: ${formatTokens(point.outputTokens)}`,
-    `${t('providerUsageCacheReadTokens')}: ${formatTokens(point.cacheReadTokens)}`,
-    `${t('providerUsageCacheWriteTokens')}: ${formatTokens(point.cacheWriteTokens)}`,
-    `${t('providerUsageCost')}: ${formatUsageCost(point.costUsd)}`
+    `${t('providerUsageInputTokens')}: ${tokenValue(point, 'inputTokens', t)}`,
+    `${t('providerUsageOutputTokens')}: ${tokenValue(point, 'outputTokens', t)}`,
+    `${t('providerUsageCacheReadTokens')}: ${tokenValue(point, 'cacheReadTokens', t)}`,
+    `${t('providerUsageCacheWriteTokens')}: ${tokenValue(point, 'cacheWriteTokens', t)}`,
+    `${t('providerUsageCost')}: ${measurement(point.costUsd, point.pricedRequests, point.requests, formatUsageCost, t)}`
   ].join('\n')
 }

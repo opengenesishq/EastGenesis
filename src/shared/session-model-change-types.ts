@@ -13,6 +13,8 @@ export interface SessionModelChange {
   workItemId?: string
   sourceRunId?: string
   sourcePolicyDigest?: string
+  /** Current connection of an originally unrouted local plan, refreshed on every explicit lock. */
+  firstConnectionDigest?: string
   from: { providerId: string; model: string; routingScope?: SessionRoutingScope; routingControl?: SessionRoutingControl }
   to: { providerId: string; model: string; routingScope: SessionRoutingScope; routingControl?: SessionRoutingControl }
   handoff: SessionModelHandoff

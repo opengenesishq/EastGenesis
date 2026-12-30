@@ -105,6 +105,7 @@ try {
       operation: async () => { await assertDurableBeforeTransport('google_genai_runtime'); return { usage } } })
     const decomposer = api.createModelDagDecomposer({ title: 'Report', prompt: 'Build report', providerId: 'fixture', model: 'model-dag' },
       { runId: 'run', requestId: 'dag-request' }, { attempt: dependencies,
+        budget: () => ({ rootDir: root, scope: { sessionId: run.sessionId, sessionTextCostUsd: 0, monthlyTextSpentUsd: 0, observedSessions: [] } }),
         fetch: async () => { await assertDurableBeforeTransport('model_dag_decomposer'); return Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'Report', tasks: [{ id: 'report', title: 'Report', description: 'Write report', dependencies: [], role: 'general' }] }) } }] }) } })
     assert.equal((await decomposer.decompose()).tasks[0].id, 'report')
     assert.equal(state.transportCalls, 5)

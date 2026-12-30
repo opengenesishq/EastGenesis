@@ -1,9 +1,12 @@
+import { PanelClose, PanelRefresh } from './PanelHeader'
+import { EGButton, EGInput, EGSelect } from '../../design-system'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import McpOAuthCard from './McpOAuthCard'
 import PluginCatalogPanel from './PluginCatalogPanel'
+import './plugin-registry.css'
 
 export type PluginRegistryKind = 'plugin' | 'skill' | 'agent' | 'mcp'
 export type PluginRegistrySourceKind = 'project' | 'user' | 'other'
@@ -269,15 +272,6 @@ function shortPath(path: string): string {
   return `.../${parts.slice(-3).join('/')}`
 }
 
-function StatCard({ label, value, tone }: { label: string; value: ReactNode; tone?: string }): React.JSX.Element {
-  return (
-    <div className={cx('plugin-registry-stat', tone && `plugin-registry-stat-${tone}`)}>
-      <span className="plugin-registry-stat-label">{label}</span>
-      <b className="plugin-registry-stat-value">{value}</b>
-    </div>
-  )
-}
-
 function MetaRow({
   label,
   children,
@@ -335,18 +329,22 @@ export default function PluginRegistryPanel({
   const stats = useMemo(() => {
     const byKind: Record<PluginRegistryKind, number> = { plugin: 0, skill: 0, agent: 0, mcp: 0 }
     const bySource: Record<PluginRegistrySourceKind, number> = { project: 0, user: 0, other: 0 }
-    let enabled = 0
+    let enabled = 0, pending = 0, invalid = 0
 
     for (const item of items) {
       byKind[item.kind] += 1
       bySource[item.sourceKind ?? 'other'] += 1
       if (item.enabled) enabled += 1
+      if (item.trust.status === 'approval_required' || item.trust.status === 'changed') pending += 1
+      if (item.trust.status === 'invalid') invalid += 1
     }
 
     return {
       byKind,
       bySource,
       enabled,
+      pending,
+      invalid,
       disabled: items.length - enabled,
       total: items.length
     }
@@ -365,8 +363,9 @@ export default function PluginRegistryPanel({
 
   const selectedItem = useMemo(() => {
     const id = selectedItemId ?? localSelectedId
-    return items.find((item) => item.id === id) ?? visibleItems[0]
-  }, [items, localSelectedId, selectedItemId, visibleItems])
+    // Keep actions bound to a visible result. Clearing filters restores the original selection.
+    return visibleItems.find((item) => item.id === id) ?? visibleItems[0]
+  }, [localSelectedId, selectedItemId, visibleItems])
 
   const selectItem = (item: PluginRegistryPanelItem): void => {
     setLocalSelectedId(item.id)
@@ -375,121 +374,75 @@ export default function PluginRegistryPanel({
 
   return (
     <div className={cx('plugin-registry-panel', className)}>
-      <header className="plugin-registry-header">
-        <div className="plugin-registry-heading">
-          <div className="plugin-registry-title">{labels.title}</div>
-          <div className="plugin-registry-subtitle">{labels.subtitle}</div>
+      <header className="plugin-registry-header wb-panel-head">
+        <div className="plugin-registry-heading wb-panel-heading">
+          <h2 className="plugin-registry-title wb-panel-title" title={labels.title}><span>{labels.title}</span></h2>
+          <div className="plugin-registry-subtitle wb-panel-sub"><span title={labels.subtitle}>{labels.subtitle}</span></div>
         </div>
-        <div className="plugin-registry-actions">
+        <div className="plugin-registry-actions wb-panel-actions">
           {onInstall && (
-            <button
-              className="btn btn-ghost btn-sm"
+            <EGButton variant="approve" size="sm"
               title={t('pluginRegistryInstallHint')}
               onClick={() => void onInstall()}
             >
               {t('pluginRegistryInstall')}
-            </button>
+            </EGButton>
           )}
           {onProbeMcp && stats.byKind.mcp > 0 && (
-            <button
-              className="btn btn-ghost btn-sm"
+            <EGButton variant="ghost" size="sm"
               disabled={mcpProbing}
               title={t('pluginRegistryProbeMcpHint')}
               onClick={() => void onProbeMcp(items.filter((item) => item.kind === 'mcp'))}
             >
               {mcpProbing ? t('pluginRegistryProbingMcp') : t('pluginRegistryProbeMcp')}
-            </button>
+            </EGButton>
           )}
-          {onRefresh && (
-            <button className="btn btn-ghost btn-sm" disabled={loading} onClick={() => void onRefresh()}>
-              {loading ? labels.loading : labels.refresh}
-            </button>
-          )}
-          {onClose && (
-            <button className="btn btn-ghost btn-sm" onClick={onClose}>
-              {labels.close}
-            </button>
-          )}
+          {onRefresh && <PanelRefresh label={labels.refresh} loading={loading} loadingLabel={labels.loading}
+            onClick={() => void onRefresh()} />}
+          {onClose && <PanelClose label={labels.close} onClick={onClose} />}
         </div>
       </header>
 
       <nav className="plugin-registry-surfaces" aria-label={zh ? '插件目录视图' : 'Plugin catalog views'}>
-        <button className="btn btn-ghost btn-sm" data-plugin-surface="installed" aria-pressed={surface === 'installed'} onClick={() => setSurface('installed')}>{zh ? '已安装' : 'Installed'}</button>
-        <button className="btn btn-ghost btn-sm" data-plugin-surface="catalog" aria-pressed={surface === 'catalog'} onClick={() => setSurface('catalog')}>{zh ? '发现' : 'Discover'}</button>
+        <EGButton variant="ghost" size="sm" data-plugin-surface="installed" aria-pressed={surface === 'installed'} onClick={() => setSurface('installed')}>{zh ? '已安装' : 'Installed'}</EGButton>
+        <EGButton variant="ghost" size="sm" data-plugin-surface="catalog" aria-pressed={surface === 'catalog'} onClick={() => setSurface('catalog')}>{zh ? '发现' : 'Discover'}</EGButton>
       </nav>
       {surface === 'catalog' ? <PluginCatalogPanel onInstalled={onRefresh} /> : <>
 
       {error && <div className="notice notice-error plugin-registry-notice">{error}</div>}
       {message && <div className="notice notice-info plugin-registry-notice">{message}</div>}
 
-      <section className="plugin-registry-summary" aria-label={labels.status}>
-        <StatCard label={labels.total} value={stats.total} />
-        <StatCard label={labels.plugins} value={stats.byKind.plugin} />
-        <StatCard label={labels.skills} value={stats.byKind.skill} />
-        <StatCard label={labels.agents} value={stats.byKind.agent} />
-        <StatCard label={labels.mcp} value={stats.byKind.mcp} />
-        <StatCard label={labels.active} value={stats.enabled} tone="enabled" />
-        <StatCard label={labels.inactive} value={stats.disabled} tone="disabled" />
-        <StatCard label={t('pluginRegistryPendingApproval')} value={items.filter((item) => item.trust.status !== 'approved').length} tone="disabled" />
-      </section>
-
       <section className="plugin-registry-toolbar">
-        <input
+        <EGInput bare
           className="input plugin-registry-search"
           value={query}
           placeholder={labels.searchPlaceholder}
           aria-label={labels.searchPlaceholder}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <div className="plugin-registry-filter-group" role="group" aria-label={t('pluginRegistryKindFilter')}>
-          {(['all', ...KIND_ORDER] as KindFilter[]).map((kind) => (
-            <button
-              type="button"
-              key={kind}
-              className={cx('plugin-registry-filter', kindFilter === kind && 'plugin-registry-filter-active')}
-              aria-pressed={kindFilter === kind}
-              onClick={() => setKindFilter(kind)}
-            >
-              {kindLabel(kind, labels)}
-              <span className="plugin-registry-filter-count">
-                {kind === 'all' ? stats.total : stats.byKind[kind]}
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="plugin-registry-filter-group" role="group" aria-label={t('pluginRegistryStatusFilter')}>
-          {(['all', 'enabled', 'disabled'] as StatusFilter[]).map((status) => (
-            <button
-              type="button"
-              key={status}
-              className={cx('plugin-registry-filter', statusFilter === status && 'plugin-registry-filter-active')}
-              aria-pressed={statusFilter === status}
-              onClick={() => setStatusFilter(status)}
-            >
-              {status === 'enabled'
-                ? labels.enabled
-                : status === 'disabled'
-                  ? labels.disabled
-                  : labels.allStatuses}
-            </button>
-          ))}
-        </div>
-        <div className="plugin-registry-filter-group" role="group" aria-label={t('pluginRegistrySourceFilter')}>
-          {(['all', ...SOURCE_ORDER] as SourceFilter[]).map((source) => (
-            <button
-              type="button"
-              key={source}
-              className={cx('plugin-registry-filter', sourceFilter === source && 'plugin-registry-filter-active')}
-              aria-pressed={sourceFilter === source}
-              onClick={() => setSourceFilter(source)}
-            >
-              {sourceLabel(source, labels)}
-              <span className="plugin-registry-filter-count">
-                {source === 'all' ? stats.total : stats.bySource[source]}
-              </span>
-            </button>
-          ))}
-        </div>
+        <EGSelect<KindFilter> aria-label={t('pluginRegistryKindFilter')} value={kindFilter} onChange={setKindFilter}
+          options={[
+            { value: 'all', label: labelOverrides?.allKinds ?? (zh ? '全部类型' : 'All kinds') },
+            ...KIND_ORDER.map(value => ({ value, label: `${kindLabel(value, labels)} (${stats.byKind[value]})` }))
+          ]} />
+        <EGSelect<StatusFilter> aria-label={t('pluginRegistryStatusFilter')} value={statusFilter} onChange={setStatusFilter}
+          options={[
+            { value: 'all', label: labels.allStatuses },
+            { value: 'enabled', label: `${labels.enabled} (${stats.enabled})` },
+            { value: 'disabled', label: `${labels.disabled} (${stats.disabled})` }
+          ]} />
+        <EGSelect<SourceFilter> aria-label={t('pluginRegistrySourceFilter')} value={sourceFilter} onChange={setSourceFilter}
+          options={[
+            { value: 'all', label: labels.allSources },
+            ...SOURCE_ORDER.map(value => ({ value, label: `${sourceLabel(value, labels)} (${stats.bySource[value]})` }))
+          ]} />
+      </section>
+
+      <section className="plugin-registry-summary" aria-label={labels.status} aria-live="polite">
+        <span>{labels.total} <b>{visibleItems.length === stats.total ? stats.total : `${visibleItems.length} / ${stats.total}`}</b></span>
+        <span>{labels.enabled} <b>{stats.enabled}</b></span>
+        <span>{t('pluginRegistryPendingApproval')} <b>{stats.pending}</b></span>
+        {stats.invalid > 0 && <span>{t('pluginRegistryTrustInvalid')} <b>{stats.invalid}</b></span>}
       </section>
 
       <div className="plugin-registry-body">
@@ -570,19 +523,26 @@ function PluginRegistryRow({ item, selected, labels, probe, onSelect, actions }:
   onSelect: (item: PluginRegistryPanelItem) => void
   actions: PluginRowActions
 }): React.JSX.Element {
+  const t = useT()
   return <article className={cx('plugin-registry-row', selected && 'plugin-registry-row-active')}>
-    <button type="button" className="plugin-registry-row-main" title={item.path} onClick={() => onSelect(item)}>
+    <EGButton bare aria-pressed={selected} type="button" className="plugin-registry-row-main" title={item.path} onClick={() => onSelect(item)}>
       <span className={cx('plugin-registry-kind', `plugin-registry-kind-${item.kind}`)}>{itemKindLabel(item.kind, labels)}</span>
       <span className="plugin-registry-row-content">
         <span className="plugin-registry-row-name">{item.name}<McpProbeBadge status={probe} /></span>
         <span className="plugin-registry-row-summary">
           <span className={cx('plugin-registry-source', `plugin-registry-source-${item.sourceKind ?? 'other'}`)}>{sourceLabel(item.sourceKind ?? 'other', labels)}</span>
-          {item.summary || shortPath(item.path)}
+          <span className="plugin-registry-row-description">{item.summary || shortPath(item.path)}</span>
         </span>
+        {item.trust.status !== 'approved' && (
+          <span className={cx('plugin-registry-row-trust', item.trust.status === 'invalid' && 'is-invalid')}>
+            {trustStatusLabel(item.trust.status, t)}
+          </span>
+        )}
       </span>
-      <span className={cx('plugin-registry-status-dot', item.enabled ? 'plugin-registry-status-enabled' : 'plugin-registry-status-disabled')} aria-label={item.enabled ? labels.enabled : labels.disabled} />
-    </button>
-    <PluginRegistryRowActions item={item} labels={labels} actions={actions} />
+      <span role="img" className={cx('plugin-registry-status-dot', item.enabled ? 'plugin-registry-status-enabled' : 'plugin-registry-status-disabled')}
+        aria-label={item.enabled ? labels.enabled : labels.disabled} title={item.enabled ? labels.enabled : labels.disabled} />
+    </EGButton>
+    {selected && <PluginRegistryRowActions item={item} labels={labels} actions={actions} />}
   </article>
 }
 
@@ -609,10 +569,10 @@ function PluginRegistryPrimaryActions({ item, labels, actions }: { item: PluginR
   const { onOpenItem, onRevealItem, onUseItem, onDispatchAgent } = actions
   const executable = item.enabled && item.trust.status === 'approved'
   return <>
-    {onOpenItem && <button className="btn btn-ghost btn-sm" onClick={() => onOpenItem(item)}>{labels.open}</button>}
-    {onRevealItem && <button className="btn btn-ghost btn-sm" onClick={() => onRevealItem(item)}>{labels.reveal}</button>}
-    {onUseItem && <button className="btn btn-primary btn-sm" disabled={!executable} onClick={() => void onUseItem(item)}>{labels.useWithAgent}</button>}
-    {onDispatchAgent && item.kind === 'agent' && <button className="btn btn-primary btn-sm" disabled={!executable} onClick={() => void onDispatchAgent(item)}>{labels.dispatchAgent}</button>}
+    {onOpenItem && <EGButton variant="ghost" size="sm" onClick={() => onOpenItem(item)}>{labels.open}</EGButton>}
+    {onRevealItem && <EGButton variant="ghost" size="sm" onClick={() => onRevealItem(item)}>{labels.reveal}</EGButton>}
+    {onUseItem && <EGButton variant="secondary" size="sm" disabled={!executable} onClick={() => void onUseItem(item)}>{labels.useWithAgent}</EGButton>}
+    {onDispatchAgent && item.kind === 'agent' && <EGButton variant="secondary" size="sm" disabled={!executable} onClick={() => void onDispatchAgent(item)}>{labels.dispatchAgent}</EGButton>}
   </>
 }
 
@@ -620,8 +580,8 @@ function PluginRegistryStateActions({ item, labels, actions }: { item: PluginReg
   const t = useT()
   const { onToggleItem, onApproveItem } = actions
   return <>
-    {onToggleItem && <button className="btn btn-ghost btn-sm" onClick={() => void onToggleItem(item, !item.enabled)}>{item.enabled ? labels.disable : labels.enable}</button>}
-    {onApproveItem && item.trust.status !== 'approved' && item.trust.status !== 'invalid' && <button className="btn btn-primary btn-sm" onClick={() => void onApproveItem(item)}>{item.trust.status === 'changed' ? t('pluginRegistryReapprove') : t('pluginRegistryApprove')}</button>}
+    {onToggleItem && <EGButton variant="ghost" size="sm" onClick={() => void onToggleItem(item, !item.enabled)}>{item.enabled ? labels.disable : labels.enable}</EGButton>}
+    {onApproveItem && item.trust.status !== 'approved' && item.trust.status !== 'invalid' && <EGButton variant="approve" size="sm" onClick={() => void onApproveItem(item)}>{item.trust.status === 'changed' ? t('pluginRegistryReapprove') : t('pluginRegistryApprove')}</EGButton>}
   </>
 }
 
@@ -693,10 +653,10 @@ function SelectedPluginActionButtons({ item, labels, actions }: { item: PluginRe
     if (onUninstall && window.confirm(t('pluginRegistryUninstallConfirm', { name: item.name }))) void onUninstall(item)
   }
   return <>
-    {onUseItem && <button className="btn btn-primary btn-sm plugin-registry-use-selected" disabled={!executable} onClick={() => void onUseItem(item)}>{labels.useWithAgent}</button>}
-    {onDispatchAgent && item.kind === 'agent' && <button className="btn btn-primary btn-sm plugin-registry-use-selected" disabled={!executable} onClick={() => void onDispatchAgent(item)}>{labels.dispatchAgent}</button>}
-    {onApproveItem && item.trust.status !== 'approved' && item.trust.status !== 'invalid' && <button className="btn btn-primary btn-sm plugin-registry-use-selected" onClick={() => void onApproveItem(item)}>{item.trust.status === 'changed' ? t('pluginRegistryReapproveCurrent') : t('pluginRegistryApproveCurrent')}</button>}
-    {onUninstall && item.managed && <button className="btn btn-danger btn-sm plugin-registry-use-selected" title={t('pluginRegistryUninstallHint')} onClick={uninstall}>{t('pluginRegistryUninstall')}</button>}
+    {onUseItem && <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm plugin-registry-use-selected" disabled={!executable} onClick={() => void onUseItem(item)}>{labels.useWithAgent}</EGButton>}
+    {onDispatchAgent && item.kind === 'agent' && <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm plugin-registry-use-selected" disabled={!executable} onClick={() => void onDispatchAgent(item)}>{labels.dispatchAgent}</EGButton>}
+    {onApproveItem && item.trust.status !== 'approved' && item.trust.status !== 'invalid' && <EGButton variant="approve" size="sm" className="plugin-registry-use-selected" onClick={() => void onApproveItem(item)}>{item.trust.status === 'changed' ? t('pluginRegistryReapproveCurrent') : t('pluginRegistryApproveCurrent')}</EGButton>}
+    {onUninstall && item.managed && <EGButton variant="danger" size="sm" className="plugin-registry-use-selected" title={t('pluginRegistryUninstallHint')} onClick={uninstall}>{t('pluginRegistryUninstall')}</EGButton>}
   </>
 }
 

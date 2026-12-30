@@ -112,7 +112,7 @@ function taskFromPlanStep(
   }
 }
 
-function approvedPlanDagId(sessionId: string, version: number, digest: string): string {
+export function approvedPlanDagId(sessionId: string, version: number, digest: string): string {
   const hash = createHash('sha256')
     .update(`caogen.approved-task-plan-dag.v1\0${sessionId}\0${version}\0${digest}`)
     .digest('hex')

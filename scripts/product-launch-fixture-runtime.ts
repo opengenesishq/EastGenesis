@@ -264,8 +264,8 @@ try {
   }, rootDir)
   assert(boundRun.routingPolicy?.policyDigest === routePolicy.policyDigest, 'Run must persist an immutable routing receipt')
   const readbackScript = join(process.cwd(), 'scripts', 'product-launch-fixture-route-readback.ts')
-  const readbackOutput = execFileSync(join(process.cwd(), 'node_modules', '.bin', 'tsx'), [
-    readbackScript, rootDir, routedSessionId, routedRun.id, routePolicy.policyDigest
+  const readbackOutput = execFileSync(process.execPath, [
+    '--import', 'tsx', readbackScript, rootDir, routedSessionId, routedRun.id, routePolicy.policyDigest
   ], { cwd: process.cwd(), encoding: 'utf8' }).trim()
   const readback = JSON.parse(readbackOutput) as { status?: string; policyDigest?: string; runId?: string }
   assert(readback.status === 'passed' && readback.policyDigest === routePolicy.policyDigest && readback.runId === routedRun.id,

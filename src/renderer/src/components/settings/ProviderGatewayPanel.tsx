@@ -1,5 +1,6 @@
+import { EGActionIcon, EGButton, EGCheck, EGInput } from '../../design-system'
 import { useEffect, useState } from 'react'
-import { Check, Copy, KeyRound, Power, RefreshCw, Save } from 'lucide-react'
+import { Check, KeyRound, Power, Save } from 'lucide-react'
 import type {
   ProviderGatewayModelView,
   ProviderGatewayStatusView
@@ -23,26 +24,22 @@ export default function ProviderGatewayPanel(): React.JSX.Element {
             <span>{t('providerGatewayActiveRequests')}: {status?.activeRequests ?? 0}</span>
           </div>
         </div>
-        <button type="button" className="btn btn-ghost btn-icon-sm" disabled={Boolean(busy)} aria-label={t('providerGatewayRefresh')} title={t('providerGatewayRefresh')} onClick={() => void gateway.refresh()}>
-          <RefreshCw size={15} className={busy === 'refresh' ? 'provider-gateway-spin' : ''} aria-hidden="true" />
-        </button>
+        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name={busy === 'refresh' ? 'loading' : 'refresh'} />} type="button" disabled={Boolean(busy)} aria-label={t('providerGatewayRefresh')} title={t('providerGatewayRefresh')} onClick={() => void gateway.refresh()} />
       </div>
       {status?.lastError && <div className="notice notice-error" role="alert">{status.lastError}</div>}
       {error && <div className="notice notice-error" role="alert">{error}</div>}
       {message && <div className="notice notice-success" role="status"><Check size={14} aria-hidden="true" />{message}</div>}
       <div className="provider-gateway-controls">
         <label className="provider-gateway-toggle">
-          <input type="checkbox" checked={status?.enabled ?? false} disabled={!status || Boolean(busy)} onChange={(event) => void gateway.update({ enabled: event.target.checked }, 'toggle')} />
+          <EGCheck bare checked={status?.enabled ?? false} disabled={!status || Boolean(busy)} onChange={(event) => void gateway.update({ enabled: event.target.checked }, 'toggle')} />
           <Power size={15} aria-hidden="true" />
           <span>{t('providerGatewayEnabled')}</span>
         </label>
         <label className="provider-gateway-port">
           <span>{t('providerGatewayPort')}</span>
           <div>
-            <input className="input" inputMode="numeric" value={port} disabled={!status || Boolean(busy)} onChange={(event) => gateway.setPort(event.target.value.replace(/\D/g, '').slice(0, 5))} />
-            <button type="button" className="btn btn-secondary btn-icon-sm" disabled={!validPort || Boolean(busy) || portNumber === status?.port} aria-label={t('providerGatewayApplyPort')} title={t('providerGatewayApplyPort')} onClick={() => void gateway.update({ port: portNumber }, 'port')}>
-              <Save size={14} aria-hidden="true" />
-            </button>
+            <EGInput bare className="input" inputMode="numeric" value={port} disabled={!status || Boolean(busy)} onChange={(event) => gateway.setPort(event.target.value.replace(/\D/g, '').slice(0, 5))} />
+            <EGButton variant="ghost" size="sm" icon={<Save size={14} aria-hidden="true" />} type="button" className="btn btn-secondary btn-icon-sm" disabled={!validPort || Boolean(busy) || portNumber === status?.port} aria-label={t('providerGatewayApplyPort')} title={t('providerGatewayApplyPort')} onClick={() => void gateway.update({ port: portNumber }, 'port')} />
           </div>
         </label>
       </div>
@@ -148,8 +145,8 @@ function GatewayAccess({ gateway }: { gateway: GatewayController }): React.JSX.E
       <div className="provider-gateway-token-row">
         <div><span>{t('providerGatewayToken')}</span><strong>{tokenLabel}</strong></div>
         <div>
-          <button type="button" className="btn btn-secondary" disabled={!status?.tokenConfigured || Boolean(busy)} onClick={() => void gateway.copyToken()}><Copy size={14} aria-hidden="true" />{t('providerGatewayCopyToken')}</button>
-          <button type="button" className="btn btn-ghost" disabled={!status || Boolean(busy)} onClick={() => void gateway.update({ regenerateToken: true }, 'token')}><KeyRound size={14} aria-hidden="true" />{t('providerGatewayRegenerateToken')}</button>
+          <EGButton variant="secondary" type="button" className="btn btn-secondary" disabled={!status?.tokenConfigured || Boolean(busy)} onClick={() => void gateway.copyToken()}><EGActionIcon name="copy" />{t('providerGatewayCopyToken')}</EGButton>
+          <EGButton variant="ghost" type="button" className="btn btn-ghost" disabled={!status || Boolean(busy)} onClick={() => void gateway.update({ regenerateToken: true }, 'token')}><KeyRound size={14} aria-hidden="true" />{t('providerGatewayRegenerateToken')}</EGButton>
         </div>
       </div>
     </div>
@@ -163,7 +160,7 @@ function GatewayEndpoint({ label, value, onCopy }: { label: string; value?: stri
       <span>{label}</span>
       <div>
         <code>{value ?? '-'}</code>
-        <button type="button" className="btn btn-ghost btn-icon-sm" disabled={!value} aria-label={t('providerGatewayCopyBaseUrl')} title={t('providerGatewayCopyBaseUrl')} onClick={() => void onCopy(value)}><Copy size={14} aria-hidden="true" /></button>
+        <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="copy" />} type="button" className="btn btn-ghost btn-icon-sm" disabled={!value} aria-label={t('providerGatewayCopyBaseUrl')} title={t('providerGatewayCopyBaseUrl')} onClick={() => void onCopy(value)} />
       </div>
     </label>
   )

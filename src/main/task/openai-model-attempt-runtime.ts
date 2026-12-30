@@ -1,4 +1,5 @@
 import type { ModelAttemptUsage } from '../../shared/model-attempt-types'
+import { usageTotals } from '../model/provider-token-usage'
 import type { NativeRequestBudgetInput } from '../model/native-request-budget'
 import { createNativeModelExecutorReceipt } from './model-attempt-executor'
 import { isModelRouteError } from '../model/model-route-error'
@@ -11,6 +12,7 @@ import {
   isModelAttemptPersistenceError,
   modelAttemptUsage,
   ModelAttemptPersistenceError,
+  type BeforeModelTransport,
   type RuntimeModelAttemptDependencies,
   unwrapModelAttemptOperationError
 } from './model-attempt-runtime'
@@ -21,6 +23,8 @@ export interface OpenAIModelAttemptAuth {
   keyId?: string
   keyLabel?: string
 }
+
+export type OpenAIUsageObserver = (totals: UsageTotals, reported: ModelAttemptUsage) => void
 
 export interface OpenAIModelAttemptFetch<T> {
   budgetScope?: NativeRequestBudgetInput
@@ -33,12 +37,14 @@ export interface OpenAIModelAttemptFetch<T> {
   signal: AbortSignal
   auth: OpenAIModelAttemptAuth
   canonicalContextDigest?: string
-  readUsage: () => UsageTotals | undefined
+  /** Compatibility for callers exposing only a cumulative turn counter. */
+  readUsage?: () => UsageTotals | undefined
+  recordUsage?: OpenAIUsageObserver
   estimateCost?: (usage: ModelAttemptUsage | undefined) => number | undefined
-  consume: (response: Response) => Promise<T>
+  consume: (response: Response, observe: OpenAIUsageObserver) => Promise<T>
   preflight?: () => void | Promise<void>
   fetch?: typeof fetch
-  executeFetch?: (operationId: string) => Promise<Response>
+  executeFetch?: (operationId: string, beforeTransport: BeforeModelTransport) => Promise<Response>
 }
 
 interface LogicalRequest {
@@ -112,7 +118,14 @@ export class OpenAIModelAttemptTracker {
       // Keep policy denial outside the Attempt transaction: no ledger start and no network.
       await input.preflight?.()
       let fetchResolved = false
-      const usageBefore = input.readUsage()
+      const usageBefore = input.readUsage?.()
+      // A stream may repeat a cumulative snapshot or send its counters on separate frames.
+      // Scope it to this physical request, including failures and retries.
+      let reported: ModelAttemptUsage | undefined
+      const observe: OpenAIUsageObserver = (_totals, snapshot) => {
+        reported = { ...reported, ...snapshot }
+      }
+      const observedUsage = () => reported ?? modelAttemptUsageDelta(usageBefore, input.readUsage?.())
       try {
         return await executePersistedModelAttempt({
           budgetScope: input.budgetScope,
@@ -132,21 +145,25 @@ export class OpenAIModelAttemptTracker {
           routeReason: this.attemptRouteReason(failoverFromAttemptId),
           keyIdentity: { providerId: input.providerId, ...input.auth },
           failoverFromAttemptId
-        }, async () => {
+        }, async beforeTransport => {
           const response = input.executeFetch
-            ? await input.executeFetch(logical.requestId)
+            ? await input.executeFetch(logical.requestId, beforeTransport)
             : await (input.fetch ?? fetch)(input.url, input.init)
           fetchResolved = true
-          return consumeWithNativeHttpRefusal(response, input.consume, input.signal)
+          try {
+            return await consumeWithNativeHttpRefusal(response, res => input.consume(res, observe), input.signal)
+          } finally {
+            if (reported) input.recordUsage?.(usageTotals(reported), reported)
+          }
         }, {
           dependencies: this.dependencies,
           success: () => {
-            const usage = modelAttemptUsageDelta(usageBefore, input.readUsage())
+            const usage = observedUsage()
             return { usage, costUsd: input.estimateCost?.(usage) }
           },
           failure: (error) => {
             const failure = classifyRuntimeModelFailure(error, { aborted: input.signal.aborted })
-            const usage = modelAttemptUsageDelta(usageBefore, input.readUsage())
+            const usage = observedUsage()
             return { ...failure, usage, costUsd: input.estimateCost?.(usage) }
           }
         })
@@ -179,12 +196,14 @@ export function modelAttemptUsageDelta(
   before: UsageTotals | undefined,
   after: UsageTotals | undefined
 ) {
-  if (!after) return undefined
+  if (!after || before === after) return undefined
+  if (before && before.input === after.input && before.output === after.output &&
+      before.cacheRead === after.cacheRead && before.cacheCreation === after.cacheCreation) return undefined
   return modelAttemptUsage({
-    input: Math.max(0, after.input - (before?.input ?? 0)),
-    output: Math.max(0, after.output - (before?.output ?? 0)),
-    cacheRead: Math.max(0, after.cacheRead - (before?.cacheRead ?? 0)),
-    cacheWrite: Math.max(0, after.cacheCreation - (before?.cacheCreation ?? 0))
+    input: after.input - (before?.input ?? 0),
+    output: after.output - (before?.output ?? 0),
+    cacheRead: after.cacheRead - (before?.cacheRead ?? 0),
+    cacheWrite: after.cacheCreation - (before?.cacheCreation ?? 0)
   })
 }
 

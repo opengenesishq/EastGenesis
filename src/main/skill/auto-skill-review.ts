@@ -4,6 +4,7 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import type { AgentEvent, SessionMeta, TranscriptEntry } from '../../shared/types'
 import { createLearningDraft } from '../learning/learning-lifecycle'
 import { resolveDefaultLearningRoot } from '../learning/learning-store'
+import { forModelHistory } from '../conversation-ledger-replay'
 import { SkillLearner } from './skill-learner'
 import { testSkillMarkdown, type SkillTestDiagnostic } from './skill-tester'
 
@@ -44,6 +45,7 @@ export async function runAutoSkillReview(
   options: AutoSkillReviewOptions
 ): Promise<AutoSkillReviewResult> {
   if (!options.enabled) return { status: 'disabled', reason: 'auto skill review is disabled' }
+  if (input.event.localOnly) return { status: 'skipped', reason: 'local clarifications are never stored as skills' }
   if (input.event.isError) return { status: 'skipped', reason: 'failed turns are not stored as skills' }
 
   const projectRoot = resolve(input.meta.sourceCwd ?? input.meta.repoRoot ?? input.meta.cwd)
@@ -118,8 +120,10 @@ export function scheduleAutoSkillReview(input: AutoSkillReviewInput, options: Au
 }
 
 export function buildReviewSummary(input: AutoSkillReviewInput): string {
-  const latestUser = latestEvent(input.transcript, 'user-message')
-  const assistantTexts = input.transcript
+  if (input.event.localOnly) return ''
+  const visible = forModelHistory(input.transcript)
+  const latestUser = latestEvent(visible, 'user-message')
+  const assistantTexts = visible
     .filter((entry): entry is TranscriptEntry & { event: AssistantMessageEvent } => entry.event.kind === 'assistant-message')
     .flatMap((entry) =>
       entry.event.blocks
@@ -127,7 +131,7 @@ export function buildReviewSummary(input: AutoSkillReviewInput): string {
         .map((block) => redactSensitiveText(block.text))
     )
     .slice(-3)
-  const toolEvidence = input.transcript
+  const toolEvidence = visible
     .filter((entry): entry is TranscriptEntry & { event: ToolResultEvent } => entry.event.kind === 'tool-result')
     .map((entry) => `${entry.event.isError ? '失败' : '成功'}: ${redactSensitiveText(entry.event.content)}`)
     .slice(-6)

@@ -1,3 +1,4 @@
+import { win32 } from 'node:path'
 import type {
   AgentEvent,
   SessionMeta,
@@ -68,7 +69,13 @@ export class SubagentOrchestrationCoordinator {
   async finishProvisioning(orchestrationId: string, children: SubagentDispatchItem[]): Promise<void> {
     const state = this.requirePlan(orchestrationId)
     state.acceptingChildren = false
-    for (const child of children) await this.dispatchChild(orchestrationId, state, child)
+    // Every child has already been reserved and registered. Only overlap the
+    // handoff when separate workspaces are known, preserving shared file order.
+    if (independentWorkspaces(children)) {
+      await Promise.all(children.map((child) => this.dispatchChild(orchestrationId, state, child)))
+    } else {
+      for (const child of children) await this.dispatchChild(orchestrationId, state, child)
+    }
     await this.tryDeliver(orchestrationId, state)
   }
 
@@ -128,6 +135,8 @@ export class SubagentOrchestrationCoordinator {
     state: SubagentOrchestrationState,
     child: SubagentDispatchItem
   ): Promise<void> {
+    const pending = () => this.plans.get(orchestrationId) === state && state.pending.has(child.meta.id)
+    if (!pending()) return
     let accepted = false
     let thrown: unknown
     try {
@@ -135,7 +144,8 @@ export class SubagentOrchestrationCoordinator {
     } catch (error) {
       thrown = error
     }
-    if (accepted) return
+    // A turn result, cancellation or replacement can precede the send receipt.
+    if (accepted || !pending()) return
 
     const reason = thrown
       ? errorText(thrown)
@@ -200,6 +210,7 @@ export class SubagentOrchestrationCoordinator {
     } finally {
       state.delivering = false
     }
+    if (this.plans.get(orchestrationId) !== state) return
     if (accepted && !state.synchronousFailure) {
       this.plans.delete(orchestrationId)
       return
@@ -235,6 +246,20 @@ export class SubagentOrchestrationCoordinator {
   private now(): number {
     return this.dependencies.now?.() ?? Date.now()
   }
+}
+
+function independentWorkspaces(children: SubagentDispatchItem[]): boolean {
+  const roots: string[] = []
+  for (const { meta } of children) {
+    const cwd = meta.cwd
+    if (!meta.isolated || !cwd || !win32.isAbsolute(cwd)) return false
+    // Use a trailing separator so /proj and /project are independent, while
+    // /proj/src and /proj are serialized. Windows aliases are case-insensitive.
+    const root = win32.normalize(cwd).toLowerCase().replace(/\\+$/, '') + '\\'
+    if (roots.some((other) => root.startsWith(other) || other.startsWith(root))) return false
+    roots.push(root)
+  }
+  return true
 }
 
 function buildSummary(state: SubagentOrchestrationState, completedAt: number): string {

@@ -173,7 +173,30 @@ export async function prepareWorkflowLedgerCanonicalMigration(input: {
   journal = transitionJournal(journal, 'backup_verified', input.now)
   await writeMigrationJournal(journalPath, journal)
   hitFault(input.faultAt, 'after_backup_verified')
-  return { migrationId, journalPath, backupPath, journal, alreadyCommitted: false }
+  return { migrationId, journalPath, backupPath, journal, alreadyCommitted: false, createdHere: true }
+}
+
+/** Abort a new shadow preparation under the writer barrier, before publication
+ * is attempted. Nothing was installed, so only the journal can be written. */
+export async function abandonUnpublishedBridge(
+  prepared: PreparedWorkflowLedgerMigration,
+  expectedTargetPath: string,
+  now?: () => number
+): Promise<void> {
+  let journal = await readWorkflowLedgerCanonicalMigrationJournal(prepared.journalPath)
+  assertJournalIdentity(journal, prepared)
+  if (!prepared.createdHere || journal.targetPath !== resolve(expectedTargetPath) ||
+      journal.sourceKind !== 'sqlite' || journal.migrationPath !== 'existing_current' || journal.mode !== 'shadow' ||
+      journal.state !== 'backup_verified' || journal.candidate || journal.migrated || journal.readiness ||
+      digest(journal) !== digest(prepared.journal)) {
+    throw new WorkflowLedgerMigrationError('MIGRATION_JOURNAL_MISMATCH', 'Cannot abandon a changed or resumed bridge')
+  }
+  await assertFileDigest(journal.backup, 'unpublished migration backup')
+  await assertFileDigest(journal.source, 'unpublished migration source')
+  // Publish both transitions atomically. There is no target restoration to resume.
+  journal = transitionJournal(journal, 'rollback_pending', now)
+  journal = transitionJournal({ ...journal, rollbackPreparedAt: journal.updatedAt }, 'rolled_back', now)
+  await writeMigrationJournal(prepared.journalPath, { ...journal, rolledBackAt: journal.updatedAt })
 }
 
 export async function persistPreparedWorkflowLedgerMigration(
@@ -183,10 +206,19 @@ export async function persistPreparedWorkflowLedgerMigration(
   options: WorkflowLedgerMigrationFaultOptions & {
     readMode?: WorkflowLedgerReadMode
     acceptanceChangeImpact?: import('./workflow-ledger-migration-types').WorkflowLedgerMigrationAcceptanceChangeImpact
+    firstGoalDue?: WorkflowLedgerCanonicalMigrationJournal['firstGoalDue']
   } = {}
 ): Promise<PreparedWorkflowLedgerMigration> {
   let journal = await readWorkflowLedgerCanonicalMigrationJournal(prepared.journalPath)
   assertJournalIdentity(journal, prepared)
+  if (options.firstGoalDue) {
+    if (journal.firstGoalDue ? digest(journal.firstGoalDue) !== digest(options.firstGoalDue) :
+        journal.state !== 'prepared' && journal.state !== 'backup_verified') {
+      throw new WorkflowLedgerMigrationError('MIGRATION_CANDIDATE_DRIFT', 'Goal date authorization differs from migration journal')
+    }
+    // Persist with the verified candidate so recovery rechecks the same transition.
+    journal = { ...journal, firstGoalDue: structuredClone(options.firstGoalDue) }
+  }
   if (options.acceptanceChangeImpact) {
     const sameImpact = journal.acceptanceChangeImpact && digest(journal.acceptanceChangeImpact) === digest(options.acceptanceChangeImpact)
     if (journal.acceptanceChangeImpact && !sameImpact) {
@@ -234,7 +266,7 @@ export async function persistPreparedWorkflowLedgerMigration(
     targetPath: journal.targetPath,
     sourceBytes: backupBytes,
     targetExisted: journal.targetExisted
-  }, candidate, journal.acceptanceChangeImpact)
+  }, candidate, journal.acceptanceChangeImpact, journal.firstGoalDue)
   await assertOriginalSourceUnchangedOrCandidatePresent(journal, migrated)
 
   if (journal.state === 'prepared') {

@@ -1,0 +1,21 @@
+.markdown-table-scroll {
+  max-width: 100%;
+  margin: 10px 0;
+  overflow-x: auto;
+}
+
+.markdown-table-scroll:focus-visible {
+  outline: var(--eg-row-focus);
+  outline-offset: 2px;
+}
+
+.markdown .markdown-table-scroll > table {
+  width: max-content;
+  margin: 0;
+}
+
+.markdown-table-scroll :is(th, td) {
+  max-width: min(36ch, 70vw);
+  word-break: normal;
+  overflow-wrap: anywhere;
+}

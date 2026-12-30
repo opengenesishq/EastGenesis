@@ -1,6 +1,7 @@
 import { once } from 'node:events'
 import type { ServerResponse } from 'node:http'
 import type { ProviderGatewayUsageRecord } from '../../shared/provider-gateway-types'
+import { GoogleUsage, messageUsage } from '../model/provider-token-usage'
 
 const MAX_USAGE_SCAN_BYTES = 1024 * 1024
 
@@ -106,34 +107,46 @@ export class ProviderGatewayUsageScanner {
   usage(): ProviderGatewayUsageRecord['usage'] {
     if (this.truncated || this.chunks.length === 0) return undefined
     const text = Buffer.concat(this.chunks.map((chunk) => Buffer.from(chunk))).toString('utf8')
-    if (!this.contentType.toLowerCase().includes('text/event-stream')) return jsonUsage(text)
+    const google = new GoogleUsage()
     let usage: ProviderGatewayUsageRecord['usage']
-    for (const line of text.split(/\r?\n/)) {
-      if (!line.startsWith('data:')) continue
-      const raw = line.slice(5).trim()
-      if (!raw || raw === '[DONE]') continue
-      try { usage = normalizeGatewayUsage(JSON.parse(raw) as unknown) ?? usage } catch { /* ignore non-JSON SSE data */ }
+    const collect = (raw: string): boolean => {
+      try {
+        const snapshot = normalizeGatewayUsage(JSON.parse(raw) as unknown, google)
+        if (snapshot) usage = { ...usage, ...snapshot }
+        return true
+      } catch { return false }
+    }
+    if (!this.contentType.toLowerCase().includes('text/event-stream')) {
+      collect(text)
+      return usage
+    }
+    for (const frame of text.split(/\r?\n\r?\n/)) {
+      const data = frame.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trim())
+      if (!data.length) continue
+      if (data[0] === '[DONE]') break
+      if (!collect(data.join('\n')) && data.length > 1) {
+        // Some compatible endpoints omit blank lines between complete data records.
+        for (const line of data) {
+          if (line === '[DONE]') return usage
+          collect(line)
+        }
+      }
     }
     return usage
   }
 }
 
-function normalizeGatewayUsage(value: unknown): ProviderGatewayUsageRecord['usage'] {
+function normalizeGatewayUsage(value: unknown, google: GoogleUsage): ProviderGatewayUsageRecord['usage'] {
   if (!isRecord(value)) return undefined
-  const response = isRecord(value.response) ? value.response : value
-  const usage = isRecord(response.usage) ? response.usage
-    : isRecord(response.usageMetadata) ? response.usageMetadata : undefined
-  if (!usage) return undefined
-  const promptDetails = isRecord(usage.prompt_tokens_details) ? usage.prompt_tokens_details : undefined
-  const inputDetails = isRecord(usage.input_tokens_details) ? usage.input_tokens_details : undefined
-  const inputTokens = tokenCount(usage.input_tokens ?? usage.prompt_tokens ?? usage.promptTokenCount)
-  const outputTokens = tokenCount(usage.output_tokens ?? usage.completion_tokens)
-    + tokenCount(usage.candidatesTokenCount) + tokenCount(usage.thoughtsTokenCount)
-  const cacheReadTokens = tokenCount(
-    inputDetails?.cached_tokens ?? promptDetails?.cached_tokens ?? usage.cachedContentTokenCount
-  )
-  if (inputTokens + outputTokens + cacheReadTokens === 0) return undefined
-  return { inputTokens, outputTokens, ...(cacheReadTokens ? { cacheReadTokens } : {}) }
+  const response = isRecord(value.response) ? value.response
+    : value.type === 'message_start' && isRecord(value.message) ? value.message : value
+  const raw = isRecord(response.usage) ? response.usage : response.usageMetadata
+  if (!isRecord(raw)) return undefined
+  if (['promptTokenCount', 'candidatesTokenCount', 'thoughtsTokenCount', 'cachedContentTokenCount'].some(key => key in raw)) {
+    google.observe(raw)
+    return google.reported()
+  }
+  return messageUsage(raw)
 }
 
 function cloneResponseWithoutBody(response: Response): Response {
@@ -144,14 +157,6 @@ function responseInit(response: Response): ResponseInit {
   return { status: response.status, statusText: response.statusText, headers: response.headers }
 }
 
-function jsonUsage(text: string): ProviderGatewayUsageRecord['usage'] {
-  try { return normalizeGatewayUsage(JSON.parse(text) as unknown) } catch { return undefined }
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
-}
-
-function tokenCount(value: unknown): number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0
 }

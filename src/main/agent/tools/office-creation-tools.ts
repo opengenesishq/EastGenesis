@@ -31,5 +31,6 @@ export async function executeOfficeCreationTool(name: string, args: Record<strin
       : undefined
   }))
   return { ok: true, output: clipToolOutput(JSON.stringify({ path: artifact.path, sha256: artifact.sha256, bytes: artifact.bytes,
-    mediaType: artifact.mediaType, artifactKind: artifact.artifactKind, title: artifact.title, sourceRefs: artifact.sourceRefs })) }
+    mediaType: artifact.mediaType, artifactKind: artifact.artifactKind, title: artifact.title, sourceRefs: artifact.sourceRefs,
+    csvVerification: artifact.csvVerification })) }
 }

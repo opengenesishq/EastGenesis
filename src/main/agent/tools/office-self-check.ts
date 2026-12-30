@@ -2,6 +2,8 @@ import { access, lstat, readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import JSZip from 'jszip'
 import type { OfficeSourceSnapshot } from '../../../shared/types'
+import type { CsvReportBinding } from '../../../shared/effect-types'
+import { verifyCsvReportBlock } from './csv-report'
 
 export type OfficeArtifactKind = 'document' | 'spreadsheet' | 'presentation' | 'pdf'
 
@@ -15,6 +17,7 @@ export interface OfficeSelfCheckInput {
   sourceRefs: string[]
   /** Effect 审批时冻结的来源文件身份与内容。缺省仅兼容旧持久化 Effect。 */
   sourceSnapshots?: OfficeSourceSnapshot[]
+  csvReport?: CsvReportBinding
   /** 无外部来源文件时，由调用方确认当前 Run/Effect 已提供耐久来源链。 */
   runtimeTraceable?: boolean
 }
@@ -25,6 +28,7 @@ export interface OfficeSelfCheckResult {
   mediaType: string
   digestMatch: boolean
   sourceTraceable: boolean
+  csvReport?: CsvReportBinding
   reason?: string
 }
 
@@ -100,6 +104,14 @@ export async function runOfficeSelfCheck(input: OfficeSelfCheckInput): Promise<O
     }
   }
 
+  if (input.csvReport) {
+    try {
+      verifyCsvReportBlock(input.artifactKind, bytes, input.csvReport)
+    } catch {
+      return { ...base, digestMatch, sourceTraceable, ok: false, reason: '指定位置的可编辑 CSV 汇总与冻结版本不一致。' }
+    }
+    return { ...base, digestMatch, sourceTraceable, ok: true, csvReport: input.csvReport }
+  }
   return { ...base, digestMatch, sourceTraceable, ok: true }
 }
 

@@ -1,6 +1,11 @@
-.task-execution-panel { flex: 1; min-width: 0; overflow: auto; padding: 12px; font-size: 13px; }
-.task-execution-panel > header, .task-execution-panel > nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
-.task-execution-panel > header { justify-content: space-between; }
+.task-execution-panel { flex: 1; min-width: 0; overflow: auto; padding: 0 var(--eg-panel-inset) var(--eg-panel-inset); font-size: var(--eg-fs-md); }
+.task-execution-panel .eg-btn:active:enabled { transform: none; background: var(--eg-bg-pressed); }
+.task-execution-panel > .task-budget-summary:has(~ * :is(button, summary):active) {
+  block-size: var(--pressed-budget-height, auto);
+  overflow: auto;
+}
+.task-execution-panel > nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.task-execution-panel > header { margin: 0 calc(-1 * var(--eg-panel-inset)) var(--eg-s2); }
 .task-execution-panel [aria-pressed="true"] { background: var(--bg-card); font-weight: 600; }
 .task-execution-panel .run-detail-panel { padding: 12px; background: var(--bg-raised); }
 .task-execution-panel .run-detail-status, .task-execution-panel .run-detail-card-heading > span { background: var(--bg-card); }

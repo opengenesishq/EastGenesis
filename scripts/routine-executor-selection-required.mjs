@@ -121,6 +121,32 @@ try {
     assert.notEqual(fork.baseMeta.id, 'saved-session')
     history = []
   })
+  await check('ordinary legacy history reuses its task and context identity while fork is independent', () => {
+    const { prepareIdentifiedSessionDraft } = load('src/main/session-creation-identity.ts')
+    const original = { id: 'legacy-task', createdAt: 7, sdkSessionId: 'legacy-sdk', cwd: root, engine: 'openai',
+      model: 'fixture-model', providerId: 'openai', taskStrategy: 'view', unassigned: true }
+    const options = { cwd: root, resumeSdkSessionId: 'legacy-sdk' }
+    const resume = () => prepareIdentifiedSessionDraft({ options, hasSession: () => false })
+    history = [original]
+    const draft = resume()
+    assert.equal(draft.baseMeta.id, original.id)
+    assert.equal(draft.baseMeta.taskMemorySessionId, original.id)
+    assert.equal(draft.baseMeta.createdAt, original.createdAt)
+    assert.equal(draft.baseMeta.sdkSessionId, original.sdkSessionId)
+    assert.throws(() => prepareIdentifiedSessionDraft({ options, hasSession: id => id === original.id }), /会话已在运行/)
+    const fork = prepareSessionCreationDraft({ cwd: root, forkFromSdkSessionId: original.sdkSessionId,
+      model: original.model, providerId: original.providerId })
+    assert.notEqual(fork.baseMeta.id, original.id)
+    assert.equal(fork.baseMeta.taskMemorySessionId, undefined)
+    assert.equal(fork.baseMeta.conversationForkSourceSessionId, original.id)
+    history = [original, { ...original, id: 'second' }]
+    assert.throws(resume, /身份有冲突/)
+    history = [original, { ...original, sdkSessionId: 'second-sdk' }]
+    assert.throws(resume, /身份有冲突/)
+    history = [{ ...original, id: '../invalid' }]
+    assert.throws(resume, /身份或创建时间无效/)
+    history = []
+  })
   await check('frozen Run preserves explicit executor bounds and refuses cross-protocol qualified/retry targets', () => {
     const frozen = frozenPolicyForSessionRun(meta, run, payload)
     assert.equal(frozen.hardBounds.executorEngine, 'openai')
@@ -168,7 +194,7 @@ try {
   } })
   const { executeRoutine } = load('src/main/routines/routine-executor.ts')
   await check('Routine dispatch binds saved executor and real prompt before sending', async () => {
-    const routine = { id: 'routine', name: 'Daily report', engine: 'gemini', prompt: 'Summarize the attached chart', model: 'auto' }
+    const routine = { id: 'routine', name: 'Daily report', schedule: 'every 1d', engine: 'gemini', prompt: 'Summarize the attached chart', model: 'auto' }
     await executeRoutine(root, routine, { sendDelayMs: 0, nextRunAt: null })
     assert.equal(createdOptions.executorEngine, 'gemini')
     assert.equal(createdOptions.initialPrompt, routine.prompt)

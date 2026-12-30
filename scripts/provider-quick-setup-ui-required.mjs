@@ -33,7 +33,7 @@ app.whenReady().then(async () => {
   for (const stage of ['catalog', 'key-only']) {
     await win.webContents.executeJavaScript('window.showQuickSetup(' + JSON.stringify(stage) + ')');
     await new Promise(resolve => setTimeout(resolve, 80));
-    writeFileSync(path.join('/Users/apple/Desktop/CaoGen/CaoGen-source/test-results/provider-simple-ui', stage + '.png'), (await win.webContents.capturePage()).toPNG());
+    writeFileSync(path.join(${JSON.stringify(path.dirname(reportPath))}, stage + '.png'), (await win.webContents.capturePage()).toPNG());
   }
   clearTimeout(timeout); app.exit(0)
 }).catch(error => { console.error(error); clearTimeout(timeout); app.exit(1) })`)
@@ -41,7 +41,7 @@ app.whenReady().then(async () => {
   delete env.ELECTRON_RUN_AS_NODE
   execFileSync(require('electron'), [runner], { cwd: root, env, encoding: 'utf8', timeout: 35000, stdio: ['ignore', 'pipe', 'pipe'] })
   report.checks = JSON.parse(readFileSync(path.join(temp, 'checks.json'), 'utf8'))
-  if (report.checks.length !== 8) throw new Error('incomplete checks')
+  if (report.checks.length !== 9) throw new Error('incomplete checks')
   report.status = 'passed'
 } catch (error) {
   report.error = String(error.stderr?.toString() || error.message || error)
@@ -51,4 +51,4 @@ app.whenReady().then(async () => {
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`)
   rmSync(temp, { recursive: true, force: true })
 }
-console.log(`Provider simple setup: ${report.status} (${report.checks.length}/8). ${reportPath}`)
+console.log(`Provider simple setup: ${report.status} (${report.checks.length}/9). ${reportPath}`)

@@ -1,16 +1,16 @@
 import type { DeliveryVerdictDetail } from '../../store/delivery-verdict'
 
 const COUNT_TONE: Record<string, string> = {
-  pending: '#b45309',
-  verifying: '#b45309',
-  passed: '#0f7a3d',
-  failed: '#b42318',
-  waived: '#6b7280'
+  pending: 'var(--eg-warning-text)',
+  verifying: 'var(--eg-warning-text)',
+  passed: 'var(--eg-success-text)',
+  failed: 'var(--eg-error-text)',
+  waived: 'var(--eg-text-dim)'
 }
 
 const I18N = {
   zh: {
-    title: '本 Goal 验收',
+    title: '当前验收',
     pending: '待验收',
     verifying: '验收中',
     passed: '已通过',
@@ -46,13 +46,14 @@ export function AcceptanceSummary({
   return (
     <div
       className="studio-result-acceptance-summary"
+      role="group" aria-label={t.title}
       data-studio-result-acceptance-summary
       style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', margin: '0 0 8px', fontSize: 13 }}
     >
-      <span style={{ fontWeight: 600 }}>{t.title}</span>
+
       {counts.map(([key, value]) => (
         <span
-          key={key}
+          key={key} hidden={!value}
           data-acceptance-count={key}
           style={{ color: COUNT_TONE[key], fontWeight: value > 0 ? 600 : 400 }}
         >

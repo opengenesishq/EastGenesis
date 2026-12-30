@@ -1,3 +1,5 @@
+import { moveViewTabFocus } from './view-tab-keys'
+import { EGButton } from '../../design-system'
 import { useMemo, useState, type ReactNode } from 'react'
 
 const PATCH_PREVIEW_LIMIT = 12_000
@@ -101,6 +103,7 @@ export interface WorktreeMergeInspectorLabels {
 }
 
 export interface WorktreeMergeInspectorProps {
+  zh?: boolean
   summary?: WorktreeMergeSummaryResult
   patch?: WorktreeMergePatchResult
   applyCheck?: WorktreeMergeApplyCheckResult
@@ -136,31 +139,36 @@ function formatBytes(bytes: number | undefined): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-function riskLabel(risk: WorktreeMergeConflictRisk): string {
-  if (risk === 'low') return 'Low risk'
-  if (risk === 'medium') return 'Conflict risk'
-  return 'Unknown risk'
+function riskLabel(risk: WorktreeMergeConflictRisk, zh: boolean): string {
+  if (risk === 'low') return zh ? '低风险' : 'Low risk'
+  if (risk === 'medium') return zh ? '有冲突风险' : 'Conflict risk'
+  return zh ? '风险未知' : 'Unknown risk'
 }
 
 function riskWarning(
   summary: WorktreeMergeSummaryResult | undefined,
-  applyCheck: WorktreeMergeApplyCheckResult | undefined
+  patch: WorktreeMergePatchResult | undefined,
+  applyCheck: WorktreeMergeApplyCheckResult | undefined,
+  zh: boolean
 ): { tone: 'safe' | 'medium' | 'unknown'; message: string } | undefined {
-  // 优先看 apply --check 的硬结论:无法干净应用 = 明确冲突。
-  if (applyCheck?.ok && applyCheck.canApply === false) {
-    return { tone: 'medium', message: `Conflicts likely — git apply --check failed: ${applyCheck.error}` }
+  if (applyCheck?.ok && !applyCheck.canApply) {
+    return { tone: 'medium', message: zh ? `可能存在冲突。git apply --check 未通过。\n${applyCheck.error}`
+      : `Conflicts likely. git apply --check failed.\n${applyCheck.error}` }
   }
   if (applyCheck && !applyCheck.ok) {
-    return { tone: 'unknown', message: `Cannot auto-apply — ${applyCheck.error}` }
+    return { tone: 'unknown', message: zh ? `无法检查补丁。\n${applyCheck.error}` : `Patch check failed.\n${applyCheck.error}` }
   }
-  if (!summary || !summary.ok) return undefined
+  if (!summary?.ok) return undefined
   if (summary.conflictRisk === 'medium') {
-    return { tone: 'medium', message: 'Conflicts likely — review the patch before applying to the main workspace.' }
+    return { tone: 'medium', message: zh ? '可能存在冲突。应用到主工作区前请核对补丁。'
+      : 'Conflicts likely. Review the patch before applying it to the main workspace.' }
   }
   if (summary.conflictRisk === 'unknown') {
-    return { tone: 'unknown', message: 'Cannot auto-apply — conflict risk could not be determined.' }
+    return { tone: 'unknown', message: zh ? '无法确定冲突风险，请先核对补丁。' : 'Conflict risk is unknown. Review the patch first.' }
   }
-  return { tone: 'safe', message: 'Safe — the patch applies cleanly to the main workspace.' }
+  if (!applyCheck?.canApply || !patch?.ok) return undefined
+  return { tone: 'safe', message: zh ? '补丁检查通过。应用前请核对改动和目标工作区。'
+    : 'Patch check passed. Review the changes and destination workspace before applying.' }
 }
 
 function patchPreview(patchText: string | undefined): { text: string; truncated: boolean } | undefined {
@@ -220,15 +228,17 @@ function EmptyBlock({ children }: { children: ReactNode }): React.JSX.Element {
 function SummarySection({
   result,
   title,
+  zh,
   emptyLabel
 }: {
   result?: WorktreeMergeSummaryResult
   title: string
+  zh: boolean
   emptyLabel: string
 }): React.JSX.Element {
   if (!result) {
     return (
-      <Section title={title} tone="idle" status="Pending">
+      <Section title={title} tone="idle" status={zh ? '待检查' : 'Pending'}>
         <EmptyBlock>{emptyLabel}</EmptyBlock>
       </Section>
     )
@@ -236,29 +246,29 @@ function SummarySection({
 
   if (!result.ok) {
     return (
-      <Section title={title} tone="error" status="Failed">
+      <Section title={title} tone="error" status={zh ? '失败' : 'Failed'}>
         <ErrorBlock error={result.error} />
       </Section>
     )
   }
 
   return (
-    <Section title={title} tone={result.conflictRisk} status={riskLabel(result.conflictRisk)}>
+    <Section title={title} tone={result.conflictRisk} status={riskLabel(result.conflictRisk, zh)}>
       <div className="worktree-merge-grid">
-        <KeyValue label="Files" value={result.changedFiles} />
-        <KeyValue label="Insertions" value={`+${result.insertions}`} />
-        <KeyValue label="Deletions" value={`-${result.deletions}`} />
-        <KeyValue label="Head" value={shortSha(result.headSha)} mono />
-        <KeyValue label="Base" value={shortSha(result.baseSha)} mono />
-        <KeyValue label="Risk" value={riskLabel(result.conflictRisk)} />
+        <KeyValue label={zh ? '文件' : 'Files'} value={result.changedFiles} />
+        <KeyValue label={zh ? '新增行' : 'Insertions'} value={`+${result.insertions}`} />
+        <KeyValue label={zh ? '删除行' : 'Deletions'} value={`-${result.deletions}`} />
+        <KeyValue label={zh ? '当前提交' : 'Head'} value={shortSha(result.headSha)} mono />
+        <KeyValue label={zh ? '基线' : 'Base'} value={shortSha(result.baseSha)} mono />
+        <KeyValue label={zh ? '风险' : 'Risk'} value={riskLabel(result.conflictRisk, zh)} />
       </div>
       <div className="worktree-merge-paths">
         <div className="worktree-merge-path-row">
-          <span className="worktree-merge-label">Repo</span>
+          <span className="worktree-merge-label">{zh ? '仓库' : 'Repo'}</span>
           <code className="worktree-merge-code">{result.repoRoot}</code>
         </div>
         <div className="worktree-merge-path-row">
-          <span className="worktree-merge-label">Worktree</span>
+          <span className="worktree-merge-label">{zh ? '工作树' : 'Worktree'}</span>
           <code className="worktree-merge-code">{result.worktreePath}</code>
         </div>
       </div>
@@ -269,15 +279,17 @@ function SummarySection({
 function PatchSection({
   result,
   title,
+  zh,
   emptyLabel
 }: {
   result?: WorktreeMergePatchResult
   title: string
+  zh: boolean
   emptyLabel: string
 }): React.JSX.Element {
   if (!result) {
     return (
-      <Section title={title} tone="idle" status="Pending">
+      <Section title={title} tone="idle" status={zh ? '待检查' : 'Pending'}>
         <EmptyBlock>{emptyLabel}</EmptyBlock>
       </Section>
     )
@@ -285,7 +297,7 @@ function PatchSection({
 
   if (!result.ok) {
     return (
-      <Section title={title} tone="error" status="Failed">
+      <Section title={title} tone="error" status={zh ? '失败' : 'Failed'}>
         <ErrorBlock error={result.error} />
       </Section>
     )
@@ -295,16 +307,16 @@ function PatchSection({
   const previewText = preview?.text.trim() ? preview.text : ''
 
   return (
-    <Section title={title} tone="ready" status={formatBytes(result.bytes) || 'Ready'}>
+    <Section title={title} tone="ready" status={formatBytes(result.bytes) || (zh ? '已生成' : 'Ready')}>
       <div className="worktree-merge-grid">
-        <KeyValue label="Bytes" value={formatBytes(result.bytes)} />
-        <KeyValue label="Head" value={shortSha(result.headSha)} mono />
-        <KeyValue label="Base" value={shortSha(result.baseSha)} mono />
+        <KeyValue label={zh ? '大小' : 'Bytes'} value={formatBytes(result.bytes)} />
+        <KeyValue label={zh ? '当前提交' : 'Head'} value={shortSha(result.headSha)} mono />
+        <KeyValue label={zh ? '基线' : 'Base'} value={shortSha(result.baseSha)} mono />
       </div>
       {result.path && (
         <div className="worktree-merge-paths">
           <div className="worktree-merge-path-row">
-            <span className="worktree-merge-label">Patch</span>
+            <span className="worktree-merge-label">{zh ? '补丁' : 'Patch'}</span>
             <code className="worktree-merge-code">{result.path}</code>
           </div>
         </div>
@@ -313,10 +325,10 @@ function PatchSection({
         previewText ? (
           <pre className="worktree-merge-pre">
             {preview.text}
-            {preview.truncated ? '\n... truncated' : ''}
+            {preview.truncated ? (zh ? '\n… 内容已截断' : '\n... truncated') : ''}
           </pre>
         ) : (
-          <EmptyBlock>Empty patch</EmptyBlock>
+          <EmptyBlock>{zh ? '空补丁' : 'Empty patch'}</EmptyBlock>
         )
       ) : null}
     </Section>
@@ -326,17 +338,19 @@ function PatchSection({
 function ApplyCheckSection({
   result,
   title,
+  zh,
   emptyLabel,
   conflictAction
 }: {
   result?: WorktreeMergeApplyCheckResult
   title: string
+  zh: boolean
   emptyLabel: string
   conflictAction?: ReactNode
 }): React.JSX.Element {
   if (!result) {
     return (
-      <Section title={title} tone="idle" status="Pending">
+      <Section title={title} tone="idle" status={zh ? '待检查' : 'Pending'}>
         <EmptyBlock>{emptyLabel}</EmptyBlock>
       </Section>
     )
@@ -344,7 +358,7 @@ function ApplyCheckSection({
 
   if (!result.ok) {
     return (
-      <Section title={title} tone="error" status="Failed">
+      <Section title={title} tone="error" status={zh ? '失败' : 'Failed'}>
         <ErrorBlock error={result.error} />
       </Section>
     )
@@ -352,7 +366,7 @@ function ApplyCheckSection({
 
   if (!result.canApply) {
     return (
-      <Section title={title} tone="blocked" status="Blocked">
+      <Section title={title} tone="blocked" status={zh ? '已阻止' : 'Blocked'}>
         <ErrorBlock error={result.error} />
         {conflictAction}
       </Section>
@@ -360,8 +374,8 @@ function ApplyCheckSection({
   }
 
   return (
-    <Section title={title} tone="clean" status="Clean">
-      <div className="worktree-merge-check-message">git apply --check passed.</div>
+    <Section title={title} tone="clean" status={zh ? '通过' : 'Clean'}>
+      <div className="worktree-merge-check-message">{zh ? 'git apply --check 已通过。' : 'git apply --check passed.'}</div>
     </Section>
   )
 }
@@ -415,10 +429,13 @@ function ConflictThreePane({
   return (
     <div className="worktree-conflict">
       {files.length > 1 && (
-        <div className="worktree-conflict-files" role="tablist">
+        <div className="worktree-conflict-files eg-view-tabs" role="tablist" onKeyDown={moveViewTabFocus} aria-label={labels?.conflictTitle ?? 'Conflicted files'}>
           {files.map((file) => (
-            <button
+            <EGButton bare
               key={file.path}
+              type="button"
+              title={file.path}
+              tabIndex={file.path === selected?.path ? 0 : -1}
               role="tab"
               aria-selected={file.path === selected?.path}
               className={cx(
@@ -428,7 +445,7 @@ function ConflictThreePane({
               onClick={() => setSelectedPath(file.path)}
             >
               {file.path}
-            </button>
+            </EGButton>
           ))}
         </div>
       )}
@@ -480,6 +497,7 @@ function PrResultBlock({ result }: { result: WorktreeMergePullRequestResult }): 
 }
 
 export default function WorktreeMergeInspector({
+  zh = false,
   summary,
   patch,
   applyCheck,
@@ -499,7 +517,7 @@ export default function WorktreeMergeInspector({
   onCreatePr,
   onLoadConflicts
 }: WorktreeMergeInspectorProps): React.JSX.Element {
-  const applyBlockedByCheck = applyCheck !== undefined && (!applyCheck.ok || !applyCheck.canApply)
+  const applyBlockedByCheck = !summary?.ok || !patch?.ok || !applyCheck?.ok || !applyCheck.canApply
   // 仅在 apply-check 明确 Blocked(有冲突)时提供"查看冲突文件"入口。
   const conflictBlocked = applyCheck?.ok === true && applyCheck.canApply === false
   const inspectLabel = isInspecting ? (labels?.inspecting ?? 'Inspecting...') : (labels?.inspect ?? 'Inspect')
@@ -510,17 +528,17 @@ export default function WorktreeMergeInspector({
   const viewConflictsLabel = isLoadingConflicts
     ? (labels?.loadingConflicts ?? 'Loading conflicts...')
     : (labels?.viewConflicts ?? 'View conflicted files')
-  const warning = riskWarning(summary, applyCheck)
+  const warning = riskWarning(summary, patch, applyCheck, zh)
 
   const conflictAction = conflictBlocked ? (
     <div className="worktree-conflict-launch">
-      <button
+      <EGButton variant="ghost" size="sm"
         className="btn btn-ghost btn-sm"
         disabled={!onLoadConflicts || isLoadingConflicts}
         onClick={() => void onLoadConflicts?.()}
       >
         {viewConflictsLabel}
-      </button>
+      </EGButton>
     </div>
   ) : undefined
 
@@ -532,27 +550,27 @@ export default function WorktreeMergeInspector({
           {labels?.subtitle && <div className="worktree-merge-subtitle">{labels.subtitle}</div>}
         </div>
         <div className="worktree-merge-actions">
-          <button
+          <EGButton variant="ghost" size="sm"
             className="btn btn-ghost btn-sm worktree-merge-action"
             disabled={!onInspect || inspectDisabled || isInspecting}
             onClick={() => void onInspect?.()}
           >
             {inspectLabel}
-          </button>
-          <button
+          </EGButton>
+          <EGButton variant="primary" size="sm"
             className="btn btn-primary btn-sm worktree-merge-action"
             disabled={!onApply || applyDisabled || isApplying || applyBlockedByCheck}
             onClick={() => void onApply?.()}
           >
             {applyLabel}
-          </button>
-          <button
+          </EGButton>
+          <EGButton variant="ghost" size="sm"
             className="btn btn-ghost btn-sm worktree-merge-action"
             disabled={!onCreatePr || createPrDisabled || isCreatingPr}
             onClick={() => void onCreatePr?.()}
           >
             {createPrLabel}
-          </button>
+          </EGButton>
         </div>
       </header>
 
@@ -574,16 +592,19 @@ export default function WorktreeMergeInspector({
 
       <div className="worktree-merge-content">
         <SummarySection
+          zh={zh}
           result={summary}
           title={labels?.summary ?? 'Summary'}
           emptyLabel={labels?.emptySummary ?? 'No summary result.'}
         />
         <PatchSection
+          zh={zh}
           result={patch}
           title={labels?.patch ?? 'Patch'}
           emptyLabel={labels?.emptyPatch ?? 'No patch result.'}
         />
         <ApplyCheckSection
+          zh={zh}
           result={applyCheck}
           title={labels?.applyCheck ?? 'Apply check'}
           emptyLabel={labels?.emptyApplyCheck ?? 'No apply check result.'}
@@ -593,7 +614,7 @@ export default function WorktreeMergeInspector({
           <Section
             title={labels?.conflictTitle ?? 'Conflicted files'}
             tone={conflictFiles.ok ? 'blocked' : 'error'}
-            status={conflictFiles.ok ? String(conflictFiles.files?.length ?? 0) : 'Failed'}
+            status={conflictFiles.ok ? String(conflictFiles.files?.length ?? 0) : (zh ? '失败' : 'Failed')}
           >
             <ConflictThreePane result={conflictFiles} labels={labels} />
           </Section>

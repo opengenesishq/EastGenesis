@@ -1,3 +1,5 @@
+import { DisclosureSummary } from '../DisclosureSummary'
+import { EGButton, EGCheck, EGTextarea } from '../../design-system'
 import { useEffect, useRef, useState } from 'react'
 import { TASK_EXECUTION_AUTHORITY_WRITE_TOOLS, type TaskExecutionAuthorityView } from '../../../../shared/task-execution-authority-types'
 import { useStore } from '../../store'
@@ -66,29 +68,29 @@ export default function TaskExecutionAuthority({ sessionId, running }: {
     : view?.status === 'revoked' ? (zh ? '已撤权' : 'Revoked')
       : view?.status === 'legacy' ? (zh ? '沿用现有规则' : 'Existing rules') : (zh ? '读取中' : 'Loading')
   return <details className="preparation-permission task-execution-authority" data-task-authority-session={sessionId} data-task-authority-status={view?.status ?? 'loading'}>
-    <summary>{zh ? 'Agent 文件与命令授权' : 'Agent file and command access'} · {status}</summary>
+    <DisclosureSummary>{zh ? 'Agent 文件与命令授权' : 'Agent file and command access'} · {status}</DisclosureSummary>
     <p>{zh ? '限定后，Agent 可读取资料并使用下方工具修改文件。命令需另行逐条授权；桌面和外部服务不在此范围。全局规则仍生效。恢复到其他设备后需要重新授权。'
       : 'Once scoped, the Agent can read and use the selected tools to modify files. Commands require separate per-command authorization; desktop actions and external services are outside this scope. Global rules also apply. Restoring on another device requires a new grant.'}</p>
     {view?.directory && <code className="preparation-directory">{view.directory}</code>}
     {view?.unavailableReason && <p>{view.unavailableReason}</p>}
     <label>{zh ? '允许修改的相对路径（每行一个）' : 'Allowed relative paths (one per line)'}
-      <textarea rows={2} value={paths} disabled={busy || running} onChange={event => setPaths(event.target.value)} placeholder={'docs/**\nreports/*.xlsx'} />
+      <EGTextarea code rows={2} value={paths} disabled={busy || running} onChange={event => setPaths(event.target.value)} placeholder={'docs/**\nreports/*.xlsx'} />
     </label>
     <p className="studio-result-muted">{zh ? '**/* 表示上方目录内全部文件；docs/** 表示其中的 docs 文件夹。' : '**/* covers files inside the directory above; docs/** covers its docs folder.'}</p>
     <label>{zh ? '允许执行的完整命令（每行一条，逐字匹配）' : 'Allowed complete commands (one per line; exact match)'}
-      <textarea rows={2} value={commands} disabled={busy || running} onChange={event => setCommands(event.target.value)} placeholder={'npm test -- --runInBand\ngit diff --stat'} />
+      <EGTextarea code rows={2} value={commands} disabled={busy || running} onChange={event => setCommands(event.target.value)} placeholder={'npm test -- --runInBand\ngit diff --stat'} />
     </label>
     <p className="studio-result-muted">{zh ? '命令授权独立于文件路径授权，按完整命令逐字匹配；未列出的命令会被拒绝，并继续遵守全局权限规则。清空文件工具和路径即可只授权命令。' : 'Commands are matched verbatim and authorized independently from file paths. Unlisted commands are denied and global permission rules still apply. Clear file tools and paths to grant commands only.'}</p>
     <div className="task-execution-authority-tools">{TASK_EXECUTION_AUTHORITY_WRITE_TOOLS.map(tool => <label key={tool}>
-      <input type="checkbox" checked={tools.includes(tool)} disabled={busy || running}
+      <EGCheck bare checked={tools.includes(tool)} disabled={busy || running}
         onChange={event => setTools(current => event.target.checked ? [...current, tool] : current.filter(value => value !== tool))} />
       {toolLabel(tool, zh)}
     </label>)}</div>
     <div className="task-execution-authority-actions">
-      <button type="button" className="btn btn-ghost btn-sm" disabled={!view?.bindingDigest || busy || running || strategy !== 'execute' || (!paths.trim() && !commands.trim()) || Boolean(paths.trim()) !== Boolean(tools.length)}
-        onClick={() => void mutate('grant')}>{view?.status === 'granted' ? (zh ? '更新授权范围' : 'Update scope') : (zh ? '限定并授权' : 'Grant scoped access')}</button>
-      <button type="button" className="btn btn-ghost btn-sm" disabled={!view || busy || view.status === 'revoked'}
-        onClick={() => void mutate('revoke')}>{zh ? '撤销 Agent 执行授权' : 'Revoke Agent execution access'}</button>
+      <EGButton variant="approve" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={!view?.bindingDigest || busy || running || strategy !== 'execute' || (!paths.trim() && !commands.trim()) || Boolean(paths.trim()) !== Boolean(tools.length)}
+        onClick={() => void mutate('grant')}>{view?.status === 'granted' ? (zh ? '更新授权范围' : 'Update scope') : (zh ? '限定并授权' : 'Grant scoped access')}</EGButton>
+      <EGButton variant="secondary" size="sm" type="button" className="btn btn-ghost btn-sm" disabled={!view || busy || view.status === 'revoked'}
+        onClick={() => void mutate('revoke')}>{zh ? '撤销 Agent 执行授权' : 'Revoke Agent execution access'}</EGButton>
     </div>
     {strategy !== 'execute' && <p>{zh ? '批准计划并进入执行后，可授权正式目录修改；起草可使用文件准备区。' : 'Approve the plan and enter execution to grant project file access. Drafts can use the preparation area.'}</p>}
     {error && <p role="alert">{error}</p>}

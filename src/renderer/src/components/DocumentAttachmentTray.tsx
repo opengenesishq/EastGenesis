@@ -1,4 +1,5 @@
-import { FileText, X } from 'lucide-react'
+import { EGActionIcon, EGButton } from '../design-system'
+import { FileText } from 'lucide-react'
 import type { DocumentAttachmentView } from '../../../shared/types'
 import { useT } from '../i18n'
 
@@ -37,16 +38,14 @@ export default function DocumentAttachmentTray({
               )}
             </span>
           </span>
-          <button
+          <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />}
             type="button"
             className="document-attachment-remove"
             onClick={() => onRemove(attachment.id)}
             disabled={disabled}
             aria-label={t('removeAttachment', { name: attachment.name })}
             title={t('removeAttachment', { name: attachment.name })}
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
+          />
         </div>
       ))}
     </div>

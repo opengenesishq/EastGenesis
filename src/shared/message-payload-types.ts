@@ -4,6 +4,8 @@ import type { SessionGoalRevisionIntent } from './session-goal-revision'
 import type { SessionRequirementRevisionIntent } from './session-requirement-revision'
 
 export interface SendMessagePayload {
+  /** Composer preview identity. Checked before dispatch, never part of the model request. */
+  outboundPreviewDigest?: string
   officeRevisionIntent?: OfficeRevisionIntent
   requirementRevisionIntent?: SessionRequirementRevisionIntent
   goalRevisionIntent?: SessionGoalRevisionIntent

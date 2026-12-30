@@ -33,6 +33,7 @@ export function routineHeartbeatService(routineRoot: string, workspaceRoot: stri
       if (index < 0) return undefined
       for (const entry of transcript.slice(index + 1)) {
         if (entry.event.kind === 'user-message') return undefined
+        if (entry.event.kind === 'turn-result' && entry.event.localOnly) return { text:'', isError:true, observedAt:entry.occurredAt }
         if (entry.event.kind === 'turn-result') return { text: entry.event.resultText ?? '', isError: entry.event.isError, observedAt: entry.occurredAt }
       }
       return undefined

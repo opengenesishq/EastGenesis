@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import ProviderEditor from '../src/renderer/src/components/ProviderEditor'
 import { useStore } from '../src/renderer/src/store'
 import type { ProviderInput, ProviderView, ProviderModelFetchInput } from '../src/shared/types'
+import '../src/renderer/src/design-system/design-tokens.css'
 import '../src/renderer/src/styles.css'
 
 const host = window as typeof window & { IS_REACT_ACT_ENVIRONMENT: boolean; runQuickSetupChecks(): Promise<string[]>; showQuickSetup(stage: string): Promise<void> }
@@ -55,6 +56,34 @@ const mount = async (): Promise<void> => {
 
 host.runQuickSetupChecks = async () => {
   const checks: string[] = []
+  // Simulate a fast tab or paste before the next paint. Use inert markers only.
+  for (const mode of ['address', 'key', 'moved'] as const) {
+    await mount()
+    const originalFrame = window.requestAnimationFrame
+    const frames: FrameRequestCallback[] = []
+    window.requestAnimationFrame = fn => frames.push(fn)
+    try {
+      await click(mode === 'key' ? '[data-provider-preset="openai"]' : '[data-provider-preset="custom"]')
+      const key = find<HTMLInputElement>('[data-provider-quick-field="api-key"]')
+      const address = document.querySelector<HTMLInputElement>('[data-provider-quick-field="base-url"]')
+      if (mode === 'moved') {
+        address!.focus()
+        await type('[data-provider-quick-field="base-url"]', 'http://127.0.0.1:1')
+        key.focus()
+        await type('[data-provider-quick-field="api-key"]', 'inert-marker')
+      }
+      assert(frames.length > 0, 'Preset selection did not queue its initial focus')
+      for (const frame of frames.slice()) frame(performance.now())
+      assert(document.activeElement === (mode === 'address' ? address : key), 'Delayed preset focus displaced the current input')
+      if (mode === 'moved') {
+        assert(address?.value === 'http://127.0.0.1:1' && key.value === 'inert-marker', 'Input fields changed during focus handoff')
+      }
+    } finally {
+      window.requestAnimationFrame = originalFrame
+    }
+  }
+  assert(!discoveries.length && !savedInputs.length, 'Moving focus must not discover or save a connection')
+  checks.push('Preset focus respects an early move to the key field and keeps default address and key focus')
   await mount()
   assert(find<HTMLButtonElement>('[data-provider-quick-action="save"]').disabled, 'Must explicitly choose provider')
   await click('[data-provider-preset="openai"]')

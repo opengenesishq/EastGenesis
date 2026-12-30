@@ -1,5 +1,7 @@
+import { DisclosureSummary } from '../DisclosureSummary'
+import { EGActionIcon, EGButton, EGSelect } from '../../design-system'
 import { useEffect, useState } from 'react'
-import { RefreshCw, Settings2 } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import ProviderProfileManager from './ProviderProfileManager'
@@ -65,10 +67,10 @@ export default function ProviderList({
           />
         ))}
       </div>
-      {providers.length > 0 && <details className="settings-section"><summary>{zh ? '账户、模型能力与余额概览' : 'Accounts, capabilities & balances'}</summary>
+      {providers.length > 0 && <details className="settings-section"><DisclosureSummary>{zh ? '账户、模型能力与余额概览' : 'Accounts, capabilities & balances'}</DisclosureSummary>
         <ProviderAccountOverview providers={providers} onEdit={onEdit} />
       </details>}
-      <details className="settings-section"><summary>{zh ? '配置同步与远程备份' : 'Configuration sync & remote backup'}</summary>
+      <details className="settings-section"><DisclosureSummary>{zh ? '配置同步与远程备份' : 'Configuration sync & remote backup'}</DisclosureSummary>
         <ProviderProfileSyncPanel />
         <ProviderProfileWebDavPanel />
         <ProviderProfileS3Panel />
@@ -174,13 +176,13 @@ function ProviderAuthorizationOverview({ providers, onEdit }: { providers: Provi
           return (
             <div className="provider-authorization-overview-item" key={provider.id}>
               <div className="provider-authorization-overview-identity">
-                <span>{provider.name}</span>
-                <strong>{authorization?.accountLabel || t('providerAuthorizationNoAccount')}</strong>
+                <span title={provider.name}>{provider.name}</span>
+                <strong title={authorization?.accountLabel}>{authorization?.accountLabel || t('providerAuthorizationNoAccount')}</strong>
                 <small className={`is-${authorization?.status ?? 'unconfigured'}`}>{authorizationStatusLabel(authorization?.status, t)}</small>
               </div>
               <div className="provider-authorization-overview-actions">
                 {providerAccounts.length > 0 && (
-                  <select
+                  <EGSelect native
                     className="select"
                     aria-label={t('providerAuthorizationAccount')}
                     value={authorization?.accountId ?? ''}
@@ -193,11 +195,9 @@ function ProviderAuthorizationOverview({ providers, onEdit }: { providers: Provi
                         {account.label}{account.requiresReauth ? ` · ${t('providerAuthorizationExpired')}` : ''}
                       </option>
                     ))}
-                  </select>
+                  </EGSelect>
                 )}
-                <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerConfigure')} title={t('providerConfigure')} onClick={() => onEdit(provider)}>
-                  <Settings2 size={14} aria-hidden="true" />
-                </button>
+                <EGButton variant="ghost" size="sm" icon={<Settings2 size={14} aria-hidden="true" />} type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('providerConfigure')} title={t('providerConfigure')} onClick={() => onEdit(provider)} />
               </div>
               {errorProviderId === provider.id && <span className="provider-authorization-overview-error">{t('providerAuthorizationSwitchFailed')}</span>}
             </div>
@@ -279,16 +279,16 @@ function ProviderBalanceOverview({ providers }: { providers: ProviderView[] }): 
                 : t('providerBalanceOverviewSummary', { ready: readyCount, supported: supportedCount })}
           </span>
         </div>
-        <button
+        <EGButton
+          variant="ghost"
+          size="sm"
+          icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />}
           type="button"
-          className="btn btn-ghost btn-icon-sm"
           aria-label={t('providerBalanceRefresh')}
           title={t('providerBalanceRefresh')}
           disabled={loading || providers.length === 0}
           onClick={() => setRefreshRevision((revision) => revision + 1)}
-        >
-          <RefreshCw size={14} aria-hidden="true" className={loading ? 'provider-usage-spin' : ''} />
-        </button>
+        />
       </div>
       {!loading && supportedCount > 0 && (
         <div className="provider-balance-overview-items">
@@ -313,7 +313,7 @@ function ProviderBalanceOverviewItem({ provider, balance }: { provider: Provider
     : []
   return (
     <div className={`provider-balance-overview-item ${balance?.status === 'expired' ? 'is-warning' : balance?.status !== 'ready' ? 'is-muted' : ''}`}>
-      <span>{provider.name}</span>
+      <span title={provider.name}>{provider.name}</span>
       <strong>{values.length > 0 ? values.join(' · ') : balance?.status === 'expired' ? t('providerBalanceExpired') : t('providerBalanceUnavailable')}</strong>
     </div>
   )
@@ -355,17 +355,23 @@ function ProviderListRow({
   const t = useT()
   const pricedModels = provider.advancedConfig?.modelProfiles?.filter((profile) => Boolean(profile.pricing)).length ?? 0
   return (
-    <div className="provider-row">
+    <div className="provider-row" role="group" aria-label={provider.name}>
       <div className="provider-row-body">
         <div className="provider-row-name">
-          {provider.name}
+          <span className="provider-name" title={provider.name}>{provider.name}</span>
           <ProviderCredentialTag provider={provider} />
           <ProviderHealthDot health={health} />
         </div>
         <div className="provider-row-sub">
-          {provider.baseUrl || t('officialEndpoint')} · {t('modelsCount', { n: provider.models.length })} ·{' '}
+          <span className="provider-endpoint" title={provider.baseUrl || undefined}>{provider.baseUrl || t('officialEndpoint')}</span>
+          {' · '}{t('modelsCount', { n: provider.models.length })} ·{' '}
           {providerCredentialSummary(provider, t)} · {t('providerPricingConfiguredCount', { priced: pricedModels, total: provider.models.length })}
         </div>
+        {provider.credentialSelectable === false && !provider.credentialMigrationRequired && provider.credentialRouteReason && (
+          <div className="provider-probe-message provider-probe-bad" data-credential-block={provider.credentialBlockedCode}>
+            {provider.credentialRouteReason}
+          </div>
+        )}
         {provider.credentialMigrationRequired && (
           <div className="provider-probe-message provider-probe-bad">
             {t('providerCredentialMigrationNotice')}
@@ -375,23 +381,23 @@ function ProviderListRow({
           <div className={`provider-probe-message ${providerProbe.ok ? 'provider-probe-ok' : 'provider-probe-bad'}`}>
             <span>{providerProbe.message}</span>
             {!providerProbe.ok && providerProbe.error && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(provider)}>
+              <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(provider)}>
                 {t('providerProbeFixConfiguration')}
-              </button>
+              </EGButton>
             )}
           </div>
         )}
       </div>
       <div className="provider-row-actions">
-        <button className="btn btn-ghost btn-sm" disabled={checking} onClick={() => onProbe(provider)}>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={checking} onClick={() => onProbe(provider)}>
           {checking ? t('providerProbing') : t('providerProbe')}
-        </button>
-        <button className="btn btn-ghost btn-sm" onClick={() => onEdit(provider)}>
+        </EGButton>
+        <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" onClick={() => onEdit(provider)}>
           {t('providerConfigure')}
-        </button>
-        <button className="btn btn-ghost btn-sm" onClick={() => onRemove(provider)}>
+        </EGButton>
+        <EGButton variant="danger" size="sm" className="btn btn-ghost btn-sm" onClick={() => onRemove(provider)}>
           {t('delete')}
-        </button>
+        </EGButton>
       </div>
     </div>
   )
@@ -415,7 +421,9 @@ function ProviderCredentialTag({ provider }: { provider: ProviderView }): React.
   if (provider.authMode === 'none') return <span className="provider-tag">{t('providerLocalNoKey')}</span>
   const tagKey = providerCredentialTagKey(provider.credentialStorage)
   if (tagKey) return <span className="provider-tag-warn">{t(tagKey)}</span>
-  if (!provider.hasToken) return <span className="provider-tag-warn">{t('noKeyConfigured')}</span>
+  if (!provider.hasToken && (!provider.credentialBlockedCode || provider.credentialBlockedCode === 'missing')) {
+    return <span className="provider-tag-warn">{t('noKeyConfigured')}</span>
+  }
   return null
 }
 
@@ -460,9 +468,13 @@ function ProviderHealthDot({ health }: { health: ProviderHealthView | undefined 
 
 function providerCredentialSummary(provider: ProviderView, t: ReturnType<typeof useT>): string {
   if (provider.authMode === 'none') return t('providerLocalNoKey')
+  if (provider.authorization?.provider && provider.authorization.status === 'authorized') return t('providerAuthorizationAuthorized')
+  if (provider.credentialSelectable === false && provider.credentialBlockedCode !== 'missing') {
+    return t('apiKeyCountLabel', { n: 0 })
+  }
   if (provider.hasToken) {
     const activeLabel = provider.activeKeyLabel ? ` · ${provider.activeKeyLabel}` : ''
-    return `${t('apiKeyCountLabel', { n: provider.keyCount ?? 1 })}${activeLabel}`
+    return `${t('apiKeyCountLabel', { n: provider.selectableKeyCount ?? provider.keyCount ?? 1 })}${activeLabel}`
   }
   const tagKey = providerCredentialTagKey(provider.credentialStorage)
   return t(tagKey ?? 'noKeyConfigured')

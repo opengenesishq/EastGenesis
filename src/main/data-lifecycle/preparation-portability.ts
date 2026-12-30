@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path'
 import type { ProjectAggregatePortableRuntime } from '../../shared/project-aggregate-types'
 import type { PortablePreparationSession, ProjectPreparationSlice } from '../../shared/preparation-portability-types'
 import { parsePreparationPermissionRecord, type PreparationPermissionRecord } from '../permission/preparation-permission-store'
@@ -26,7 +26,7 @@ export function collectProjectPreparation(root: string, projectId: string, conte
     if (!metas.length) fail('preparation Session metadata is missing')
     const meta = metas[0]
     const files = filePaths.map(path => {
-      const rel = portablePath(relative(paths.files, path))
+      const rel = portablePath(relative(paths.files, path).split(sep).join('/'))
       if (path.endsWith('.caogen-write.tmp')) fail('unfinished preparation write must be recovered before export')
       const info = lstatSync(path)
       if (info.size > MAX_BYTES) fail('draft exceeds portable size limit')
@@ -116,7 +116,7 @@ export function assertProjectPreparationImportable(root: string, projectId: stri
     }
     const expected = new Map(session.files.map(file => [file.path, file]))
     for (const path of preparationDraftFiles(root, session.sessionId)) {
-      if (!expected.has(portablePath(relative(paths.files, path)))) fail('destination contains another preparation draft')
+      if (!expected.has(portablePath(relative(paths.files, path).split(sep).join('/')))) fail('destination contains another preparation draft')
     }
     for (const file of session.files) {
       const target = join(paths.files, portablePath(file.path))

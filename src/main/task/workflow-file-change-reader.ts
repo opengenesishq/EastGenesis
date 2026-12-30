@@ -27,7 +27,12 @@ export async function readWorkflowFileChangeRepairDatabase<T>(
       })
       // This diagnostic is not an exemption: it is rechecked by the caller's
       // complete original-Ledger validation with the observed file IDs only.
-      if (readiness.diagnostics.some(diagnostic => diagnostic.code !== 'workflow_verification_failed')) {
+      // A completed operation retains its Run for audit after removing the
+      // recovery Snapshot. That specific legacy notice is normal. Active,
+      // quarantined, mismatched or damaged Runs must still stop repair.
+      if (readiness.diagnostics.some(diagnostic => diagnostic.code !== 'workflow_verification_failed' &&
+          !(diagnostic.code === 'terminal_run_without_snapshot' && diagnostic.category === 'canonical_compatibility' &&
+            diagnostic.scope === 'legacy' && diagnostic.table === 'task_runs'))) {
         throw new Error('STUDIO_FILE_CHECK_STORE_INTEGRITY: unrelated store damage requires repair')
       }
       return await reader(db)

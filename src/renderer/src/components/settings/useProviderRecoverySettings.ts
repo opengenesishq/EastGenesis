@@ -12,6 +12,11 @@ export function useProviderRecoverySettings(providers: ProviderView[]) {
   const setShowSettings = useStore((state) => state.setShowSettings)
   const updateWelcomeDraft = useStore((state) => state.updateWelcomeDraft)
   const [editing, setEditing] = useState<ProviderEditorTarget>(() => {
+    if (context?.startsWith('offline-history:')) {
+      const id = context.slice('offline-history:'.length)
+      const matches = providers.filter(provider => provider.id === id)
+      return id && matches.length === 1 ? matches[0] : null
+    }
     if (!onboardingContext) return null
     if (providers.some((provider) => provider.ready && provider.models.length > 0)) return null
     return providers[0] ?? 'new'

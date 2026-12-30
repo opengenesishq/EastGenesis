@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 export interface CredentialCryptoBackend {
   isEncryptionAvailable(): boolean
+  canEncryptNewValues?(): boolean
   encryptString(value: string): Buffer
   decryptString(value: Buffer): string
   getSelectedStorageBackend?(): string
@@ -47,6 +48,8 @@ export interface ProviderCredentialLease extends ProviderCredentialLeaseScope {
 export interface ProviderCredentialLeaseOptions {
   now?: number
   ttlMs?: number
+  /** Main-owned callback. Never included in the portable lease descriptor. */
+  stillAllowed?: () => boolean
 }
 
 export type ProviderCredentialLeaseErrorCode =
@@ -125,6 +128,7 @@ interface ProviderCredentialLeaseState {
   scope: ProviderCredentialLeaseScope
   issuedAt: number
   expiresAt: number
+  stillAllowed?: () => boolean
 }
 
 const DEFAULT_LEASE_TTL_MS = 30_000
@@ -138,6 +142,14 @@ export class ProviderCredentialBroker {
   constructor(private readonly backend: CredentialCryptoBackend) {}
 
   canPersistSecurely(): boolean {
+    try {
+      return this.canReadSecurely() && this.backend.canEncryptNewValues?.() !== false
+    } catch {
+      return false
+    }
+  }
+
+  private canReadSecurely(): boolean {
     try {
       if (!this.backend.isEncryptionAvailable()) return false
       const selectedBackend = this.backend.getSelectedStorageBackend?.()
@@ -189,7 +201,7 @@ export class ProviderCredentialBroker {
     if (!encryptedToken) return missingResolution()
 
     if (encryptedToken.startsWith('enc:')) {
-      if (!this.canPersistSecurely()) return unavailableResolution()
+      if (!this.canReadSecurely()) return unavailableResolution()
       const encrypted = decodeBase64Strict(encryptedToken.slice(4))
       if (!encrypted) return unavailableResolution()
       try {
@@ -264,6 +276,9 @@ export class ProviderCredentialBroker {
     }
     if (!Number.isFinite(now) || now >= state.expiresAt) {
       throw new ProviderCredentialLeaseError('expired')
+    }
+    if (state.stillAllowed && !state.stillAllowed()) {
+      throw new ProviderCredentialLeaseError('unavailable')
     }
     const resolution = state.record
       ? this.resolve(state.ref, state.record)
@@ -373,7 +388,8 @@ export class ProviderCredentialBroker {
       ...credential,
       scope: normalizedScope,
       issuedAt,
-      expiresAt
+      expiresAt,
+      stillAllowed: options.stillAllowed
     }
     this.leases.set(id, state)
     return { id, keyId: normalizedRef.keyId, ...normalizedScope, issuedAt, expiresAt }

@@ -1,4 +1,7 @@
 import type { PersonalTaskSubmissionView, PersonalTaskSubmitInput } from '../../shared/personal-task-types'
+import { AUTO_MODEL, AUTO_PROVIDER_ID } from '../../shared/types'
+import { assertLocalPlanResumeRequest, isUnroutedLocalPlan } from '../session-local-plan'
+import { TaskPlanContractStore } from '../task/task-plan-contract-store'
 import { ensureManagedPersonalWorkspace } from '../project-workspace/managed-personal-workspace'
 import { assertActiveBusinessLine } from '../business-line-registry-reader'
 import { withSessionOperationQueue } from '../session-operation-queue'
@@ -15,7 +18,7 @@ import {
 import { assertPersonalSessionIdentity, readPersonalTaskEvidence, type PersonalTaskEvidence } from './personal-task-evidence'
 import { personalTaskSendMustReconcile, personalTaskSubmissionView, personalTaskUnverifiedView } from './personal-task-recovery'
 import type { PersonalTaskRuntime } from './personal-task-runtime-types'
-import { ensurePersonalTaskPlan, personalTaskRequestText, personalTaskStrategy, resolvePersonalTaskExecution } from './personal-task-execution'
+import { assertSameFirstPlan, ensurePersonalTaskPlan, personalTaskRequestText, personalTaskStrategy, resolvePersonalTaskExecution } from './personal-task-execution'
 
 interface ActiveSubmission {
   digest: string
@@ -50,7 +53,13 @@ export class PersonalTaskService {
     const record = this.store.read(id)
     if (!record) return null
     try {
-      return personalTaskSubmissionView(record, await this.evidence(record), { replayed: true, active: this.active.has(id) })
+      const evidence = await this.evidence(record)
+      const active = this.active.has(id)
+      if (record.input.localPlanOnly && !active) {
+        const planned = this.localPlanReceipt(record, evidence, true)
+        if (planned) return planned
+      }
+      return personalTaskSubmissionView(record, evidence, { replayed: true, active })
     } catch (error) {
       return personalTaskUnverifiedView(record, personalTaskErrorView(error), true)
     }
@@ -64,12 +73,29 @@ export class PersonalTaskService {
     const replayed = Boolean(prior)
     try {
       let evidence = await this.evidence(record)
+      if (record.input.localPlanOnly) {
+        const planned = this.localPlanReceipt(record, evidence, replayed)
+        if (planned) return planned
+        this.assertLocalPlanningAllowed(record)
+      }
       if (evidence.firstMessageAccepted) return this.accepted(record, evidence, replayed)
       if (personalTaskSendMustReconcile(record, evidence)) return this.blocked(record, evidence, replayed)
       assertActiveBusinessLine(input.businessLineId!, this.rootDir)
       record = await this.ensureTask(record)
       record = await this.ensureSession(record)
+      if (record.input.localPlanOnly) this.assertLocalPlanningAllowed(record, true)
       await ensurePersonalTaskPlan(record, this.runtime, this.rootDir)
+      if (record.input.localPlanOnly) {
+        const id = record.binding.sessionId
+        if (!this.runtime.getTaskPlan(id).currentVersion) {
+          this.assertLocalPlanningAllowed(record, true)
+          if (!this.runtime.generateTaskPlan) throw new Error('本地规划暂不可用')
+          await this.runtime.generateTaskPlan(id, { objective: record.input.text })
+        }
+        const planned = this.localPlanReceipt(record, await this.evidence(record), replayed)
+        if (!planned) throw new Error('未能核对本地计划，已保留原任务，请从历史记录查看。')
+        return planned
+      }
       evidence = await this.evidence(record)
       if (evidence.firstMessageAccepted) return this.accepted(record, evidence, replayed)
       if (personalTaskSendMustReconcile(record, evidence)) return this.blocked(record, evidence, replayed)
@@ -77,6 +103,39 @@ export class PersonalTaskService {
     } catch (error) {
       return this.failed(record, error, replayed)
     }
+  }
+
+  private assertLocalPlanningAllowed(record: PersonalTaskSubmissionRecord, sessionReady = false): void {
+    if (personalTaskStrategy(record.execution) !== 'plan' ||
+        personalTaskStrategy(resolvePersonalTaskExecution(record.input)) !== 'plan' ||
+        (sessionReady && this.runtime.get(record.binding.sessionId)?.meta.taskStrategy !== 'plan')) {
+      throw new PersonalTaskSubmissionError('PERSONAL_TASK_STRATEGY_CHANGED', '当前任务权限不允许生成计划，请核对任务设置。')
+    }
+  }
+
+  /** A local objective can be present in the transcript without being a submitted turn. */
+  private localPlanReceipt(record: PersonalTaskSubmissionRecord, evidence: PersonalTaskEvidence, replayed: boolean): PersonalTaskSubmissionView | undefined {
+    if (!record.input.localPlanOnly || !evidence.goal || !evidence.workItem ||
+        evidence.attemptCount || evidence.runCount || evidence.hasExecutionEffects || evidence.firstMessageAccepted) return
+    if (evidence.session) {
+      if (!isUnroutedLocalPlan(evidence.session)) return
+    } else {
+      // A receipt lookup after restart must not instantiate an engine or create a second task.
+      const entry = evidence.history
+      if (!entry?.sdkSessionId || !evidence.transcriptAvailable || evidence.pendingCreation ||
+          entry.sdkSessionId !== record.sdkSessionId || entry.sdkSessionId !== evidence.sdkSessionId) return
+      assertLocalPlanResumeRequest(entry, { cwd: entry.cwd, resumeSdkSessionId: entry.sdkSessionId })
+    }
+    const plan = evidence.session ? this.runtime.getTaskPlan(record.binding.sessionId)
+      : new TaskPlanContractStore(() => this.rootDir).get(record.binding.sessionId)
+    const first = plan.versions[0]
+    if (!first || first.version !== 1 || !plan.currentVersion ||
+        plan.sessionId !== record.binding.sessionId || first.binding.sessionId !== plan.sessionId ||
+        first.binding.workspaceId !== record.binding.workspaceId || first.binding.goalId !== record.binding.goalId ||
+        first.binding.workItemId !== record.binding.workItemId ||
+        first.objective.replace(/\s+/g, ' ').trim() !== record.input.text.replace(/\s+/g, ' ').trim()) return
+    if (record.execution.line.acceptanceCriteria?.length) assertSameFirstPlan(record, first)
+    return { ...personalTaskSubmissionView(record, evidence, { replayed }), status: 'planned', error: undefined }
   }
 
   private async ensureTask(record: PersonalTaskSubmissionRecord): Promise<PersonalTaskSubmissionRecord> {
@@ -90,7 +149,8 @@ export class PersonalTaskService {
     const created = await kernel.create({
       rootDir: this.rootDir,
       requestId: personalTaskCanonicalRequestId(record.clientRequestId),
-      objective: record.input.text,
+      // The task index accepts a single line. Keep the exact request in the journal and plan.
+      objective: record.input.text.replace(/[\r\n\t]+/g, ' '),
       businessLineId: record.input.businessLineId,
       workspaceId: record.binding.workspaceId,
       cwd,
@@ -112,20 +172,31 @@ export class PersonalTaskService {
         throw new PersonalTaskSubmissionError('PERSONAL_TASK_SESSION_RECOVERY_REQUIRED', '原会话已留有创建或恢复记录，请先恢复原会话')
       }
       const cwd = ensurePersonalTaskDirectory(this.rootDir, record.binding)
-      const { clientRequestId: _requestId, text: _text, ...options } = record.input
+      const { clientRequestId: _requestId, text: _text, localPlanOnly, ...options } = record.input
       session = await this.runtime.createManaged({
         ...options, cwd, initialPrompt: personalTaskRequestText(record), taskStrategy: personalTaskStrategy(record.execution),
+        ...(localPlanOnly ? { title: evidence.workItem?.title, providerId: AUTO_PROVIDER_ID,
+          model: AUTO_MODEL, routingScope: 'global' as const } : {}),
         workspaceId: record.binding.workspaceId, personalWorkspaceId: record.binding.workspaceId,
         goalId: record.binding.goalId, workItemId: record.binding.workItemId,
         unassigned: false, isolated: false, experienceModeOverride: 'assistant'
-      }, { reservedSessionId: record.binding.sessionId, awaitStart: true })
+      }, { reservedSessionId: record.binding.sessionId, awaitStart: true, ...(localPlanOnly ? { localPlanOnly } : {}) })
     }
     assertPersonalSessionIdentity(record, session, this.rootDir)
+    if (record.input.localPlanOnly && !isUnroutedLocalPlan(session)) throw new Error('本地计划不能绑定执行连接。')
     return this.store.update(record, { phase: 'session_ready', sessionCreatedAt: record.sessionCreatedAt ?? Date.now(),
       sdkSessionId: session.sdkSessionId, error: undefined })
   }
 
   private async dispatch(record: PersonalTaskSubmissionRecord, replayed: boolean): Promise<PersonalTaskSubmissionView> {
+    // A delayed creation or a retry can reach a session whose mode has changed.
+    // Never submit the frozen first message under a different or wider policy.
+    const strategy = personalTaskStrategy(record.execution)
+    const current = this.runtime.get(record.binding.sessionId)?.meta.taskStrategy
+    const allowed = personalTaskStrategy(resolvePersonalTaskExecution({ ...record.input, taskStrategy: strategy }))
+    if (current !== strategy || allowed !== strategy) {
+      throw new PersonalTaskSubmissionError('PERSONAL_TASK_STRATEGY_CHANGED', '任务权限已变化，首条消息未发送。请核对当前权限和原任务。')
+    }
     // This write is the no-duplicate-send boundary. A crash after it must consult canonical
     // acceptance evidence; no startup handler or timeout retry may infer that nothing ran.
     record = this.store.update(record, { phase: 'dispatching', dispatchClaimedAt: Date.now(), error: undefined })

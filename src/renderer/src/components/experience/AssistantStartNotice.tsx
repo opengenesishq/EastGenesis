@@ -1,3 +1,4 @@
+import { EGButton } from '../../design-system'
 import { useT } from '../../i18n'
 import type { LocalComputeUnavailableReason } from '../../../../shared/types'
 
@@ -9,6 +10,7 @@ interface AssistantStartNoticeProps {
   computeReason: LocalComputeUnavailableReason | null
   error: string
   recoveryKind: RecoveryKind | null
+  configurationInComposer?: boolean
   onChooseWorkspace: () => void
   onOpenSettings: () => void
   onRetry: () => void
@@ -54,6 +56,7 @@ function localComputeHelp(
 export default function AssistantStartNotice({
   busy,
   computeReason,
+  configurationInComposer = false,
   error,
   onChooseWorkspace,
   onOpenSettings,
@@ -68,8 +71,9 @@ export default function AssistantStartNotice({
   const localHelp = localComputeHelp(recoveryKind, computeReason, t)
   return (
     <div
-      className={`notice ${recoveryKind === 'workspace' ? 'notice-info' : 'notice-error'} welcome-error assistant-start-notice`}
-      role="alert"
+      className={configurationInComposer ? 'welcome-credential-issue welcome-error' :
+        `notice ${recoveryKind === 'workspace' ? 'notice-info' : 'notice-error'} welcome-error assistant-start-notice`}
+      role={configurationInComposer ? 'status' : 'alert'}
       data-assistant-start-state={recoveryKind ? `${recoveryKind}-unavailable` : 'error'}
       data-welcome-recovery-state={recoveryKind ?? 'error'}
       data-local-compute-reason={computeReason ?? undefined}
@@ -77,26 +81,24 @@ export default function AssistantStartNotice({
       <span>{error}</span>
       {recoverable && (
         <div className="assistant-start-actions">
-          <button
+          {!configurationInComposer && <EGButton variant="primary" size="sm"
             type="button"
-            className="btn btn-primary btn-sm"
             data-assistant-start-action={primaryAction.action}
             data-welcome-recovery-action={primaryAction.action}
             onClick={primaryAction.run}
           >
             {primaryAction.label}
-          </button>
+          </EGButton>}
           {recoveryKind !== 'workspace' && (
-            <button
+            <EGButton variant="ghost" size="sm"
               type="button"
-              className="btn btn-ghost btn-sm"
               data-assistant-start-action="retry"
               data-welcome-recovery-action="retry"
               disabled={busy}
               onClick={onRetry}
             >
               {retryLabel}
-            </button>
+            </EGButton>
           )}
           {localHelp && (
             <a

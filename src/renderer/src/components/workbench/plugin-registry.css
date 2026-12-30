@@ -1,0 +1,176 @@
+/* This panel also runs in a narrow dock on a wide desktop. Size it by its own width. */
+.plugin-registry-panel {
+  container: plugin-registry / inline-size;
+  min-width: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.plugin-registry-panel :is(.plugin-registry-actions, .plugin-registry-row-actions) {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.plugin-registry-panel .plugin-registry-surfaces {
+  gap: var(--eg-s1);
+  padding: 0 var(--eg-s3) var(--eg-s2);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.plugin-registry-panel .plugin-registry-surfaces .eg-btn {
+  color: var(--eg-text-dim);
+}
+
+.plugin-registry-panel .plugin-registry-surfaces .eg-btn[aria-pressed=true] {
+  background: var(--eg-bg-hover);
+  color: var(--eg-text);
+  font-weight: var(--eg-fw-semibold);
+}
+
+.plugin-registry-panel .plugin-registry-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 130px);
+  gap: var(--eg-s2);
+  border: 0;
+  padding: var(--eg-s3) var(--eg-s3) var(--eg-s2);
+  background: transparent;
+}
+
+.plugin-registry-panel .plugin-registry-toolbar :is(.plugin-registry-search, .eg-select) {
+  min-width: 0;
+  width: 100%;
+  height: var(--eg-h-md);
+}
+
+.plugin-registry-panel .plugin-registry-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--eg-s1) var(--eg-s4);
+  padding: 0 var(--eg-s3) var(--eg-s2);
+  font-size: var(--eg-fs-sm);
+  color: var(--eg-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.plugin-registry-panel .plugin-registry-summary b { color: var(--eg-text); }
+.plugin-registry-panel .plugin-registry-meta-label { color: var(--eg-text-dim); }
+.plugin-registry-panel > .plugin-catalog { padding-top: var(--eg-s3); }
+
+.plugin-registry-panel .plugin-registry-body {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 34%);
+  min-width: 0;
+}
+
+.plugin-registry-panel .plugin-registry-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+  border-radius: 0;
+}
+
+.plugin-registry-panel .plugin-registry-row-active {
+  background: var(--eg-bg-hover);
+  border-radius: var(--eg-r-md);
+}
+
+.plugin-registry-row-description {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plugin-registry-row-trust {
+  font-size: var(--eg-fs-sm);
+  color: var(--eg-warning-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.plugin-registry-row-trust.is-invalid { color: var(--eg-error-text); }
+
+.plugin-registry-panel .plugin-registry-row-main .plugin-registry-source {
+  color: var(--eg-text-dim);
+}
+
+.plugin-registry-panel .plugin-registry-row-actions {
+  padding: 0 var(--eg-s2) var(--eg-s2);
+}
+
+.plugin-registry-panel .plugin-registry-status-panel {
+  max-height: none;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+}
+
+.plugin-registry-panel .plugin-registry-card {
+  padding: var(--eg-s2);
+  border: 0;
+}
+
+.plugin-registry-panel .plugin-registry-meta-row {
+  grid-template-columns: minmax(64px, 32%) minmax(0, 1fr);
+}
+
+.plugin-registry-panel :is(.plugin-registry-selected-name, .plugin-registry-meta-value, .plugin-registry-badge, .plugin-registry-perm-tag) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.plugin-registry-panel .eg-btn:not(.eg-btn--icon) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--eg-h-md);
+  height: auto;
+  padding-block: var(--eg-s1);
+}
+
+.plugin-registry-panel .eg-btn--sm:not(.eg-btn--icon) { min-height: var(--eg-h-sm); }
+
+.plugin-registry-panel .eg-btn__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--eg-s1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.plugin-registry-panel .eg-btn__label svg { flex: none; }
+
+@container plugin-registry (max-width: 720px) {
+  .plugin-registry-panel .plugin-registry-toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .plugin-registry-panel .plugin-registry-search { grid-column: 1 / -1; }
+  .plugin-registry-panel .plugin-registry-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    overflow-y: auto;
+  }
+  .plugin-registry-panel :is(.plugin-registry-list, .plugin-registry-status-panel) {
+    overflow: visible;
+  }
+  .plugin-registry-panel .plugin-registry-status-panel {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@container plugin-registry (max-width: 420px) {
+  .plugin-registry-panel .plugin-registry-toolbar { gap: var(--eg-s1); }
+  .plugin-registry-panel .plugin-registry-toolbar .eg-select {
+    padding-inline: var(--eg-s1) 18px;
+    font-size: var(--eg-fs-sm);
+  }
+  .plugin-registry-panel .eg-select-arrow { right: var(--eg-s1); }
+  .plugin-registry-panel .plugin-catalog-search > .input { flex-basis: 100%; }
+  .plugin-registry-panel .plugin-catalog-search > .select { flex: 1 1 0; }
+}

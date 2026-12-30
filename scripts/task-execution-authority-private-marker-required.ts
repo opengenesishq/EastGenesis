@@ -34,7 +34,8 @@ if (child) {
     const grant = store.grant(old, { expectedRevision: 0, expectedBindingDigest: taskExecutionAuthorityBindingDigest(old),
       allowedWriteTools: ['write_file'], pathPatterns: ['reports/**'] }, 'local-user:fixture')
     store.revoke(old, { expectedRevision: grant.revision }, 'local-user:fixture')
-    const childResult = spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), [process.argv[1], '--cold-private-marker', root], { encoding: 'utf8' })
+    const childResult = spawnSync(process.execPath, ['--import', 'tsx', process.argv[1], '--cold-private-marker', root], { encoding: 'utf8' })
+    if (childResult.error) throw childResult.error
     assert.equal(childResult.status, 0, `${childResult.stdout}\n${childResult.stderr}`)
     console.log('PASS private revocation survives cold recovery when every public marker write failed')
 

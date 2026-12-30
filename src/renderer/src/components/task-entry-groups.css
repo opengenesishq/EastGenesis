@@ -1,1 +1,21 @@
-.sidebar-task-executions{margin:0 8px 8px 15px;border-left:1px solid var(--border);padding-left:6px}.sidebar-task-executions>summary{font-size:11px;color:var(--text-secondary);cursor:pointer;padding:5px 3px}.sidebar-task-attention{margin-left:8px;border-left:2px solid var(--accent);padding-left:4px}.command-palette-task-scope{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:12px;border-bottom:1px solid var(--border)}.task-workspace-navigation{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 16px}.task-workspace-current-title{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text-secondary);margin-right:auto}.studio-advanced-options{padding:8px 16px}.studio-advanced-options summary{cursor:pointer;font-size:12px;color:var(--text-secondary)}
+.sidebar-task-executions {
+  margin: 0 0 var(--eg-s1) var(--eg-s4);
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: var(--eg-s1);
+}
+.sidebar-task-executions > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--sidebar-action-height, var(--eg-row-h));
+  padding-inline: var(--eg-s1);
+  font-size: var(--eg-fs-sm);
+  color: var(--sidebar-muted, var(--text-secondary));
+  border-radius: var(--eg-r-md);
+}
+.sidebar-task-executions > summary:hover { background: var(--eg-row-hover); color: var(--text); }
+.sidebar-task-attention {
+  margin-inline-start: var(--eg-s2);
+  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: var(--eg-s1);
+}
+.command-palette-task-scope{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:12px;border-bottom:1px solid var(--border)}.task-workspace-navigation{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 16px}.task-workspace-current-title{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text-secondary);margin-right:auto}.studio-advanced-options{padding:8px 16px}.studio-advanced-options summary{cursor:pointer;font-size:12px;color:var(--text-secondary)}

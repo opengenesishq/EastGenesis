@@ -1,3 +1,7 @@
+import { EGActionIcon, EGButton } from '../design-system'
+import { useT } from '../i18n'
+import { useStore } from '../store'
+
 export interface ImageAttachment {
   id: string
   name: string
@@ -49,16 +53,18 @@ export default function ImageAttachmentTray({
   disabled = false,
   className
 }: ImageAttachmentTrayProps): React.JSX.Element | null {
+  const t = useT()
+  const zh = useStore(state => state.settings.language === 'zh')
   if (attachments.length === 0) return null
 
   const trayClassName = ['image-attachment-tray', className].filter(Boolean).join(' ')
 
   return (
-    <div className={trayClassName} aria-label="Image attachments">
+    <div className={trayClassName} aria-label={zh ? '图片附件' : 'Image attachments'}>
       {attachments.map((attachment) => {
         const previewUrl = attachmentPreviewUrl(attachment)
         const size = attachment.sizeBytes ?? attachment.bytes
-        const removeLabel = `Remove ${attachment.name}`
+        const removeLabel = t('removeAttachment', { name: attachment.name })
 
         return (
           <div key={attachment.id} className="image-attachment-item">
@@ -84,28 +90,27 @@ export default function ImageAttachmentTray({
               <div className="image-attachment-size">{formatBytes(size)}</div>
             </div>
             {onOcr && (
-              <button
+              <EGButton variant="secondary" size="sm"
                 type="button"
                 className="image-attachment-ocr"
                 onClick={() => onOcr(attachment.id, attachment)}
                 disabled={disabled || ocrBusyId === attachment.id}
+                aria-busy={ocrBusyId === attachment.id}
                 aria-label={`OCR ${attachment.name}`}
-                title="提取图中文字插入输入框"
+                title={zh ? '提取图中文字插入输入框' : 'Extract text into the draft'}
               >
                 {ocrBusyId === attachment.id ? '…' : 'OCR'}
-              </button>
+              </EGButton>
             )}
             {onRemove && (
-              <button
+              <EGButton variant="text" size="sm" icon={<EGActionIcon name="close" />}
                 type="button"
                 className="image-attachment-remove"
                 onClick={() => onRemove(attachment.id, attachment)}
                 disabled={disabled}
                 aria-label={removeLabel}
                 title={removeLabel}
-              >
-                x
-              </button>
+              />
             )}
           </div>
         )

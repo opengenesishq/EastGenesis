@@ -47,7 +47,6 @@ import type {
   ProjectFileEntry,
   ProjectDiagnostic,
   ProjectTextSearchMatch,
-  PermissionRequestInfo,
   OfficeVisualPreview,
   PreparedPreview,
   PreviewAnnotation,
@@ -95,9 +94,15 @@ import { createSettingsNavigationSlice, type SettingsNavigationSlice } from './s
 import { createWelcomeDraftSlice, type WelcomeDraftSlice } from './store/welcome-draft'
 import { createResourceCatalogSlice, type ResourceCatalogSlice } from './store/resource-catalog'
 import { sendActiveSessionMessage } from './store/session-send'
+import { discardComposerRecovery, settleComposerSend, type ComposerSendDraft } from './store/composer-send-recovery'
 import { sendStartSuggestionMessage } from './store/start-suggestion-send'
-import { mergeHydratedSessionPermissions, SessionTranscriptHydrator } from './store/session-transcript-hydrator'
+import { SessionTranscriptHydrator } from './store/session-transcript-hydrator'
+import {
+  readSessionPermissions, reconcilePermissions,
+  type PermissionProjection, type PermissionUpdates
+} from './store/session-permission-sync'
 import { createTerminalActions } from './store/terminal-actions'
+import { canApplyWorktreeReview, matchingWorktreeReview } from './store/worktree-review'
 import { historyResumeOptions, sessionExperienceMode, sessionProjectionPatch } from './store/session-experience'
 import { invalidateProjectTestResult } from './store/project-test-review'
 import { createBrowserActions } from './store/browser-actions'
@@ -122,6 +127,10 @@ let fileSearchRequestSeq = 0
 let fileDiagnosticsRequestSeq = 0
 let previewRequestSeq = 0
 let previewVisualRequestSeq = 0
+let workspaceViewSeq = 0
+let diffRequestSeq = 0
+let gitRequestSeq = 0
+let worktreeRequestSeq = 0
 const genId = (): string => `it-${Date.now().toString(36)}-${seq++}`
 function closeNativeBrowserView(sessionId: string | null | undefined): void {
   if (!sessionId) return
@@ -132,15 +141,15 @@ function closeNativeBrowserView(sessionId: string | null | undefined): void {
  * createSession IPC 返回前主进程可能已开始广播该会话的事件(status/init),
  * 此时 store 里还没有对应条目;先缓存,注册时按序重放,避免丢 sdkSessionId 等状态。
  */
-const pendingEvents = new Map<string, Array<{ seq: number; event: AgentEvent; eventId?: string }>>()
+const pendingEvents = new Map<string, Array<{ seq: number; event: AgentEvent; eventId?: string; instanceId?: string }>>()
 const appliedEventIds = new Map<string, string[]>()
 const transcriptHydrator = new SessionTranscriptHydrator()
 const PENDING_EVENTS_CAP = 200
 const APPLIED_EVENT_IDS_CAP = 256
 
-function stashPendingEvent(sessionId: string, seq: number, event: AgentEvent, eventId?: string): void {
+function stashPendingEvent(sessionId: string, seq: number, event: AgentEvent, eventId?: string, instanceId?: string): void {
   const queue = pendingEvents.get(sessionId) ?? []
-  if (queue.length < PENDING_EVENTS_CAP) queue.push({ seq, event, eventId })
+  if (queue.length < PENDING_EVENTS_CAP) queue.push({ seq, event, eventId, instanceId })
   pendingEvents.set(sessionId, queue)
 }
 
@@ -148,31 +157,155 @@ function drainPendingEvents(sessionId: string, state: SessionState): SessionStat
   const queue = pendingEvents.get(sessionId)
   if (!queue) return state
   pendingEvents.delete(sessionId)
-  return queue.reduce((s, item) => applyEvent(s, item.seq, item.event, item.eventId), state)
+  return queue.reduce((s, item) => applyLiveEvent(s, item.seq, item.event, item.eventId, item.instanceId), state)
+}
+
+function applyLiveEvent(
+  session: SessionState, seq: number, event: AgentEvent, eventId?: string, instanceId?: string
+): SessionState {
+  const permission = event.kind === 'permission-request' || event.kind === 'permission-resolved'
+  if (permission && instanceId && session.permissionInstanceId) {
+    if (instanceId !== session.permissionInstanceId) return session
+    // Already included in an atomic snapshot. A delayed request cannot
+    // resurrect a decision that has since been settled in another window.
+    if (seq <= (session.permissionSnapshotSeq ?? 0)) {
+      if (seq <= session.lastSeq) return session
+      // This event is still part of the conversation cursor. Consume its ID
+      // without touching the more recent approval projection.
+      const next = applyEvent(session, seq, event, eventId)
+      return { ...next, pendingPermissions: session.pendingPermissions }
+    }
+  }
+  if (event.kind === 'permission-request' && session.permissionSettled?.includes(event.request.requestId)) return session
+  let next = applyEvent(session, seq, event, eventId)
+  if (event.kind === 'status' && next !== session) return settleHistoricalActivity(next)
+  if (!permission) return next
+  // Other messages can be delivered before a request. Independent requests
+  // still belong in the queue without moving the transcript cursor backwards.
+  if (next === session && seq <= session.lastSeq && event.kind === 'permission-request') {
+    next = reduceSession(session, event)
+  }
+  const settled = session.permissionSettled ?? []
+  return {
+    ...next,
+    permissionInstanceId: instanceId ?? session.permissionInstanceId,
+    permissionEventSeq: Math.max(session.permissionEventSeq ?? 0, seq),
+    permissionSettled: event.kind === 'permission-resolved' && !settled.includes(event.requestId)
+      ? [...settled, event.requestId] : settled,
+    permissionSync: session.permissionSync === 'syncing' || session.permissionSync === 'error'
+      ? session.permissionSync : next.pendingPermissions.length ? 'pending' : 'empty'
+  }
 }
 
 /** 应用单条事件(eventId + seq 去重 + reduce) */
-function applyEvent(s: SessionState, seq: number, event: AgentEvent, eventId?: string): SessionState {
-  const recent = appliedEventIds.get(s.meta.id) ?? []
+function applyEvent(
+  s: SessionState, seq: number, event: AgentEvent, eventId?: string, seen = appliedEventIds
+): SessionState {
+  // A closed task can be reopened with its original ID in this same window.
+  if (s.firstSeq === undefined && s.lastSeq === 0) seen.delete(s.meta.id)
+  const recent = seen.get(s.meta.id) ?? []
   if (eventId && recent.includes(eventId)) return s
-  if (seq <= s.lastSeq) return s
+  if (seq <= s.lastSeq) {
+    // 别的请求或流式消息可先到。迟到的结算只撤下同一请求，不回退序号或回放其它事件。
+    if (event.kind === 'permission-resolved' && s.pendingPermissions.some(p => p.requestId === event.requestId)) {
+      return reduceSession(s, event)
+    }
+    return s
+  }
   if (eventId) {
     recent.push(eventId)
-    appliedEventIds.set(s.meta.id, recent.slice(-APPLIED_EVENT_IDS_CAP))
+    seen.set(s.meta.id, recent.slice(-APPLIED_EVENT_IDS_CAP))
   }
-  return { ...reduceSession(s, event), lastSeq: seq }
+  const routeChanged = event.kind === 'routing' || event.kind === 'failover' ||
+    event.kind === 'provider-key-failover' || event.kind === 'provider-model-failover' ||
+    event.kind === 'provider-protocol-failover'
+  return {
+    ...reduceSession(s, event), firstSeq: s.firstSeq ?? seq, lastSeq: seq,
+    ...(routeChanged ? { lastRouteSeq: seq } : {})
+  }
 }
 
-/** 批量回放转录(已按 seq 排序) */
+// A transcript can contain a previous process's closing status, old strategy
+// and routing metadata, or even the parent of a fork. Only a live event or
+// the current session list may replace the active engine's metadata.
+function applyTranscriptEntry(
+  state: SessionState, entry: TranscriptEntry, seen = appliedEventIds
+): SessionState {
+  const next = applyEvent(state, entry.seq, entry.event, entry.eventId, seen)
+  return next.meta === state.meta ? next : { ...next, meta: state.meta }
+}
+
+function settleHistoricalActivity(state: SessionState): SessionState {
+  if (state.meta.status === 'running' || state.meta.status === 'starting') return state
+  return clearRetiredActivity(state)
+}
+
+function clearRetiredActivity(state: SessionState): SessionState {
+  if (!state.streamText && !state.streamThinking && !Object.keys(state.runningTools).length) return state
+  return { ...state, streamText: '', streamThinking: '', runningTools: {} }
+}
+
+// init、状态或流式消息可能先于历史抵达。只回填缺少的历史前缀，保留实时状态和输入流。
 function replayTranscript(s: SessionState, entries: TranscriptEntry[]): SessionState {
-  return entries.reduce((state, e) => applyEvent(state, e.seq, e.event, e.eventId), s)
+  if (!entries.length) return s
+  const sorted = [...entries].sort((a, b) => a.seq - b.seq)
+  const start = s.firstSeq
+  let current = s
+  if (start !== undefined && sorted[0].seq < start) {
+    const seen = new Map<string, string[]>()
+    let prefix = newSessionState(s.meta)
+    for (const item of sorted) {
+      if (item.seq >= start) break
+      prefix = applyTranscriptEntry(prefix, item, seen)
+    }
+    current = {
+      ...s,
+      firstSeq: prefix.firstSeq ?? start,
+      hasContextCompression: s.hasContextCompression || prefix.hasContextCompression,
+      lastRouteSeq: s.lastRouteSeq ?? prefix.lastRouteSeq,
+      items: [...prefix.items, ...s.items],
+      toolResults: { ...prefix.toolResults, ...s.toolResults },
+      childResults: { ...prefix.childResults, ...s.childResults }
+    }
+  }
+  const next = sorted.reduce((state, entry) => applyTranscriptEntry(state, entry), current)
+  // A prefix-only or duplicate read has no authority over newer IPC activity.
+  // The cached list can still say idle while the first live frame is painting.
+  return next.lastSeq === s.lastSeq && s.meta.status === 'idle' ? next : settleHistoricalActivity(next)
 }
 
-function replaceTranscript(s: SessionState, entries: TranscriptEntry[]): SessionState {
-  return replayTranscript(newSessionState(s.meta), [...entries].sort((a, b) => a.seq - b.seq))
+// A read triggered by a restore can already contain the following turn result
+// and status. Historical replay deliberately ignores their live metadata, but
+// advancing lastSeq past them would discard the real IPC events as duplicates.
+// Anchor the replacement at the observed audit, then use the live tail only.
+type CheckpointView = { entries: TranscriptEntry[]; liveFrom?: number }
+
+function checkpointEntries(entries: TranscriptEntry[], tail: TranscriptEntry[]): CheckpointView {
+  const first = tail[0]
+  if (!first) return { entries }
+  const prefix = entries.filter(entry => entry.seq < first.seq && (!first.eventId || entry.eventId !== first.eventId))
+  return { entries: [...prefix, ...tail], liveFrom: first.seq }
+}
+
+function replaceTranscript(s: SessionState, entries: TranscriptEntry[], liveFrom?: number): SessionState {
+  // 检查点是一次完整替换，旧视图里的事件 ID 不能用于过滤新视图。
+  const seen = new Map<string, string[]>()
+  let next = newSessionState(s.meta)
+  for (const entry of [...entries].sort((a, b) => a.seq - b.seq)) {
+    // Clear retired activity before applying the observed IPC tail, never after it.
+    if (entry.seq === liveFrom && next.lastSeq < liveFrom) next = clearRetiredActivity(next)
+    next = applyTranscriptEntry(next, entry, seen)
+    if (liveFrom !== undefined && entry.seq >= liveFrom && entry.event.kind === 'status' &&
+        entry.event.status !== 'running' && entry.event.status !== 'starting') {
+      next = clearRetiredActivity(next)
+    }
+  }
+  appliedEventIds.set(s.meta.id, seen.get(s.meta.id) ?? [])
+  return liveFrom === undefined ? settleHistoricalActivity(next) : next
 }
 
 interface StreamDeltaBuffer {
+  firstSeq: number
   text: string
   thinking: string
   maxSeq: number
@@ -202,14 +335,17 @@ function cancelStreamFrame(frame: number): void {
 
 export interface ToolResultInfo {
   content: string
+  decisionText?: string
   isError: boolean
   effectStatus?: EffectStatus
+  permissionOutcome?: Extract<AgentEvent, { kind: 'tool-result' }>['permissionOutcome']
 }
 
 export type ChatItem =
   | {
       id: string
       kind: 'user'
+      localOnly?: true
       text: string
       /** 主进程回传的权威消息 id;乐观追加时为空,user-message 事件到达后补上 */
       messageId?: string
@@ -217,10 +353,15 @@ export type ChatItem =
       checkpointScope?: 'chat' | 'both'
       attachments?: UserMessageAttachmentView[]
     }
-  | { id: string; kind: 'assistant'; blocks: AssistantBlock[] }
+  | { id: string; kind: 'assistant'; blocks: AssistantBlock[]; localOnly?: true }
   | {
       id: string
       kind: 'turn-result'
+      localOnly?: true
+      overflow?: import('../../shared/types').ContextOverflow
+      compressionFailure?: string
+      fileReceipt?: import('../../shared/file-turn-receipt').FileTurnReceipt
+      desktopReceipt?: import('../../shared/desktop-assist-types').DesktopReceipt
       subtype: string
       isError: boolean
       costUsd?: number
@@ -259,20 +400,25 @@ export type ChatItem =
       deletions?: number
       note?: string
     }
-  | { id: string; kind: 'notice'; level: 'info' | 'error'; text: string }
+  | { id: string; kind: 'notice'; level: 'info' | 'error'; text: string; english?: string; contextKind?: 'warning' | 'failure' }
 
-export interface SessionState {
+export interface SessionState extends PermissionProjection {
   meta: SessionMeta
   items: ChatItem[]
   streamText: string
   streamThinking: string
   toolResults: Record<string, ToolResultInfo>
   runningTools: Record<string, true>
-  pendingPermissions: PermissionRequestInfo[]
   childResults: Record<string, SubagentResult>
   taskDagExecution?: TaskDagExecutionView
   effectiveModel?: string
+  /** Recorded by the engine. Never infer a compression from free-form notice text. */
+  hasContextCompression?: boolean
+  /** Also changes when fallback switches providers without changing the model name. */
+  lastRouteSeq?: number
   tools?: string[]
+  /** 首次接收的序号，用于回填更早的历史。 */
+  firstSeq?: number
   /** 已处理的最大 seq,供去重(转录回放 + 实时事件) */
   lastSeq: number
 }
@@ -311,6 +457,7 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
         const items = s.items.slice()
         items[items.length - 1] = {
           ...last,
+          ...(ev.localOnly ? { localOnly: true as const } : {}),
           messageId: ev.messageId,
           attachments: last.attachments ?? ev.attachments
         }
@@ -323,6 +470,7 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
           {
             id: ev.messageId ?? genId(),
             kind: 'user',
+            ...(ev.localOnly ? { localOnly: true as const } : {}),
             messageId: ev.messageId,
             text: ev.text,
             attachments: ev.attachments
@@ -353,10 +501,15 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
       return { ...s, items }
     }
     case 'checkpoint-restore': {
-      // Editing or regenerating a chat turn uses the same durable checkpoint
-      // mechanism as code rewind. Chat-only restores are already visible in the
-      // replaced transcript, so surfacing an empty file-rewind notice is noise.
-      if (ev.mode === 'chat') return s
+      // Other windows see the audit event before the replacement transcript.
+      // Remove the retired turn immediately so it can no longer be forked.
+      if (ev.mode === 'chat') {
+        if (ev.revertedRevision && ev.interruptedRevision && ev.note) {
+          return { ...s, items: [...s.items, { id: genId(), kind: 'notice', level: 'info', text: ev.note }] }
+        }
+        const index = s.items.findIndex(item => item.kind === 'user' && item.checkpointId === ev.messageId)
+        return index < 0 ? s : { ...s, items: s.items.slice(0, index) }
+      }
       const count = ev.filesChanged.length
       return {
         ...s,
@@ -424,7 +577,9 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
     case 'status': {
       const meta = { ...s.meta, status: ev.status, lastError: ev.error ?? s.meta.lastError }
       let items = s.items
-      if (ev.error && ev.status !== 'closed') {
+      const last = items.at(-1)
+      const duplicate = last?.kind === 'turn-result' && last.overflow && last.resultText === ev.error
+      if (ev.error && ev.status !== 'closed' && !duplicate) {
         items = [...items, { id: genId(), kind: 'notice', level: 'error', text: ev.error }]
       }
       return { ...s, meta, items }
@@ -451,7 +606,7 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
       }
       return {
         ...s,
-        items: [...s.items, { id: genId(), kind: 'assistant', blocks: ev.blocks }],
+        items: [...s.items, { id: genId(), kind: 'assistant', blocks: ev.blocks, ...(ev.localOnly ? { localOnly: true as const } : {}) }],
         streamText: '',
         streamThinking: '',
         runningTools
@@ -466,14 +621,17 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
           ...s.toolResults,
           [ev.toolUseId]: {
             content: ev.content,
+            ...(ev.decisionText ? {decisionText:ev.decisionText} : {}),
             isError: ev.isError,
-            effectStatus: ev.effectStatus
+            effectStatus: ev.effectStatus,
+            permissionOutcome: ev.permissionOutcome
           }
         },
         runningTools
       }
     }
     case 'permission-request':
+      if (s.pendingPermissions.some((p) => p.requestId === ev.request.requestId)) return s
       return { ...s, pendingPermissions: [...s.pendingPermissions, ev.request] }
     case 'permission-resolved':
       return {
@@ -485,7 +643,23 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
       if (ev.costUsd !== undefined) meta.costUsd = ev.costUsd
       if (ev.usage) {
         meta.usage = ev.usage
-        meta.contextTokens = ev.usage.input + ev.usage.cacheRead + ev.usage.cacheCreation
+        // An engine capacity event already includes a matching usage, window
+        // and pressure. Per-turn billing can cover several model calls.
+        if (!meta.contextWindowTokens) meta.contextTokens = ev.usage.input + ev.usage.cacheRead + ev.usage.cacheCreation
+      }
+      const overflow = ev.isError && ev.contextOverflow && ev.messageId && ev.messageId === ev.contextOverflow.messageId
+        ? ev.contextOverflow : undefined
+      let items = s.items
+      let compressionFailure: string | undefined
+      if (overflow) {
+        let end = items.length
+        while (end > 0) {
+          const prior = items[end - 1]
+          if (prior.kind !== 'notice' || !prior.contextKind) break
+          if (prior.contextKind === 'failure') compressionFailure ??= prior.text
+          end--
+        }
+        if (end < items.length) items = items.slice(0, end)
       }
       return {
         ...s,
@@ -494,10 +668,14 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
         streamThinking: '',
         runningTools: {},
         items: [
-          ...s.items,
+          ...items,
           {
             id: genId(),
             kind: 'turn-result',
+            ...(ev.localOnly ? { localOnly: true as const } : {}),
+            ...(overflow ? { overflow, compressionFailure } : {}),
+            ...(ev.fileReceipt ? {fileReceipt:ev.fileReceipt} : {}),
+            ...(ev.desktopReceipt ? {desktopReceipt:ev.desktopReceipt} : {}),
             subtype: ev.subtype,
             isError: ev.isError,
             costUsd: ev.costUsd,
@@ -533,16 +711,42 @@ function reduceSession(s: SessionState, ev: AgentEvent): SessionState {
       // 只把"有信息量"的钩子进时间线:配置了 shell 的(有命令输出/结果),
       // 或失败的;纯 post-edit 标记事件不刷屏。
       if (!ev.shellCommand) {
-        if (ev.event !== 'context-warning' && ev.event !== 'context-compressed') return s
+        if (ev.event === 'quoted-id-status' && ev.detail) {
+          return { ...s, items: [...s.items, { id: genId(), kind: 'notice', level: 'info',
+            text: '已按你原文中的已办、待办状态交换两个编号。来源序号、摘录句序与模型原值 ' + ev.detail,
+            english: 'Swapped two IDs to match the completed and pending records in your message. Source, quote positions and original model values ' + ev.detail
+          }] }
+        }
+        const ready = ev.event === 'draft-resend-ready'
+        const failed = ev.event === 'context-compression-skipped' && ev.detail?.startsWith('未能生成摘要')
+        const compressed = ev.event === 'context-compressed'
+        const warning = ev.event === 'context-warning'
+        if (!ready && !failed && !warning && !compressed) return s
+        // A pressure notice is provisional. Replace only the adjacent warning
+        // when this same turn successfully compacts, keeping older turns intact.
+        let end = s.items.length
+        if (compressed || warning) while (end > 0) {
+          const previous = s.items[end - 1]
+          if (previous.kind !== 'notice' || previous.contextKind !== 'warning') break
+          end--
+        }
+        const sizes = compressed ? /(\d+)\s*→\s*(\d+)\s*tokens/.exec(ev.detail ?? '') : null
+        const english = compressed ? (sizes ? `History compressed. Estimated size ${sizes[1]} → ${sizes[2]} tokens.` : 'Conversation history compressed.') :
+          warning ? 'The context window is nearly full. Older turns may need to be summarized.' :
+          ready ? 'Input restored. Review your draft and send manually. The app did not resend it.' :
+          'Could not summarize the history. The original conversation is preserved. Check any unresolved charges before retrying.'
         return {
           ...s,
+          hasContextCompression: s.hasContextCompression || compressed,
           items: [
-            ...s.items,
+            ...s.items.slice(0, end),
             {
               id: genId(),
               kind: 'notice',
-              level: ev.event === 'context-warning' ? 'error' : 'info',
-              text: ev.detail ?? ev.event
+              level: ev.event === 'context-warning' || failed ? 'error' : 'info',
+              text: ev.detail ?? ev.event,
+              ...(ev.event === 'context-warning' ? { contextKind: 'warning' as const } : failed ? { contextKind: 'failure' as const } : {}),
+              english
             }
           ]
         }
@@ -729,12 +933,12 @@ export interface AppStore extends BusinessLineSlice, ExperienceModeSlice, Settin
   transcriptSearchResults: TranscriptSearchResult[]
   transcriptSearchLoading: boolean
   init(): Promise<void>
-  handleEvent(sessionId: string, event: AgentEvent, seq: number, eventId?: string): void
+  handleEvent(sessionId: string, event: AgentEvent, seq: number, eventId?: string, instanceId?: string): void
   handleMemorySuggestion(event: MemorySuggestionEvent): void
   handleTerminalEvent(event: TerminalEvent): void
   handleBrowserEvent(event: BrowserEvent): void
-  createSession(opts: CreateSessionOptions): Promise<string>
-  syncSession(sessionId: string): Promise<boolean>
+  createSession(opts: CreateSessionOptions, options?: { activate?: boolean }): Promise<string>
+  syncSession(sessionId: string, options?: { reopen?: boolean }): Promise<boolean>
   /** 建会话并立即发送首条消息(首屏"打开即输入"用) */
   startSessionWithPrompt(opts: CreateSessionOptions, prompt: string): Promise<string>
   recoverTaskSnapshot(snapshotId: string, options?: { activate?: boolean }): Promise<void>
@@ -743,18 +947,21 @@ export interface AppStore extends BusinessLineSlice, ExperienceModeSlice, Settin
     request: string,
     options?: { autoMerge?: boolean; verificationCommand?: string }
   ): Promise<TaskDagDispatchResult | undefined>
-  resumeFromHistory(entry: HistoryEntry): Promise<void>
+  resumeFromHistory(entry: HistoryEntry, isCurrent?: () => boolean): Promise<void>
   forkFromHistory(entry: HistoryEntry): void
   forkFromCheckpoint(checkpointId: string, sourceText: string): void
   selectSession(id: string): void
-  sendMessage(input: string | SendMessagePayload, sessionId?: string): Promise<void>
+  sendMessage(input: string | SendMessagePayload, sessionId?: string, draft?: ComposerSendDraft,
+    revision?: import('../../shared/types').ChatRevisionRequest): Promise<void>
   interrupt(sessionId?: string): Promise<void>
   closeSession(id: string): Promise<void>
   respondPermission(sessionId: string, requestId: string, allow: boolean, message?: string): Promise<void>
+  refreshPermissions(sessionId: string): Promise<boolean>
   restoreCheckpoint(
     messageId: string,
     mode: CheckpointRestoreMode,
-    dryRun: boolean
+    dryRun: boolean,
+    previewToken?: string
   ): Promise<CheckpointRestoreResult | undefined>
   setPermissionMode(mode: PermissionModeId): Promise<void>
   setModel(model: string): Promise<void>
@@ -765,7 +972,7 @@ export interface AppStore extends BusinessLineSlice, ExperienceModeSlice, Settin
   deleteHistoryEntry(id: string): Promise<void>
   setSidebarQuery(q: string): void
   /** 打开全文搜索命中的会话:已打开则切换,否则按 sdkSessionId 从历史恢复 */
-  openTranscriptSearchHit(result: TranscriptSearchResult): Promise<void>
+  openTranscriptSearchHit(result: TranscriptSearchResult, isCurrent?: () => boolean): Promise<void>
   updateSettings(patch: Partial<AppSettings>): Promise<void>
   setView(view: AppView): void
   openPanel(id: PanelId, context?: PanelOpenContext): void
@@ -778,8 +985,8 @@ export interface AppStore extends BusinessLineSlice, ExperienceModeSlice, Settin
   closeDiffPanel(): void
   refreshDiffPanel(): Promise<void>
   refreshGitStatus(): Promise<void>
-  applyWorkspaceHunk(filePath: string, hunkPatch: string, hunkKey: string): Promise<WorkspaceHunkResult | undefined>
-  discardWorkspaceHunk(filePath: string, hunkPatch: string, hunkKey: string): Promise<WorkspaceHunkResult | undefined>
+  applyWorkspaceHunk(filePath: string, hunkPatch: string, hunkKey: string, reviewDigest?: string): Promise<WorkspaceHunkResult | undefined>
+  discardWorkspaceHunk(filePath: string, hunkPatch: string, hunkKey: string, reviewDigest?: string): Promise<WorkspaceHunkResult | undefined>
   stageGitFiles(paths: string[]): Promise<GitOperationResult | undefined>
   stageAllGitFiles(): Promise<GitOperationResult | undefined>
   unstageGitFiles(paths: string[]): Promise<GitOperationResult | undefined>
@@ -934,6 +1141,178 @@ function reduceBrowserEvent(state: AppStore, event: BrowserEvent): AppStore {
   }
 }
 export const useStore = create<AppStore>((set, get) => {
+  async function changeReviewedHunk(
+    action: 'stage' | 'discard', filePath: string, patch: string, key: string, reviewDigest?: string
+  ): Promise<WorkspaceHunkResult | undefined> {
+    const { activeId: id, workbench, showNewSession, settings } = get()
+    if (!id || showNewSession || workbench.hunkBusyKey || workbench.gitBusy || workbench.diffLoading ||
+      !reviewDigest || !workbench.diff?.files.some(f => f.reviewDigest === reviewDigest && f.hunks.some(h => h.patch === patch))) return
+    const view = workspaceViewSeq
+    const zh = settings.language === 'zh'
+    set(s => ({ workbench: { ...s.workbench, hunkBusyKey:key, diffError:undefined, diffMessage:undefined,
+      gitError:undefined, gitMessage:undefined } }))
+    let result: WorkspaceHunkResult
+    try {
+      result = action === 'stage'
+        ? await window.agentDesk.applyWorkspaceHunk(id, filePath, patch, reviewDigest)
+        : await window.agentDesk.discardWorkspaceHunk(id, filePath, patch, reviewDigest)
+    } catch {
+      result = { ok:false, error: zh ? '没有收到操作回执，请核对当前差异，避免重复操作。'
+        : 'Action receipt unavailable. Check the current diff before retrying.' }
+    }
+    invalidateProjectTestResult(id)
+    const active = () => get().activeId === id && workspaceViewSeq === view
+    const pending = result.effectStatus === 'waiting_reconciliation' || Boolean(result.snapshotId)
+    if (pending) void get().refreshTaskSnapshots().catch(() => undefined)
+    if (!active()) return result
+    await Promise.all([get().refreshDiffPanel(), get().refreshGitStatus()])
+    if (!active()) return result
+    const success = action === 'stage' ? (zh ? '已暂存这段改动' : 'Hunk staged') :
+      (zh ? '已撤回这段改动，请重新测试。' : 'Change reverted. Run tests again.')
+    const failure = result.ok ? undefined : result.effectStatus === 'confirmed'
+      ? (zh ? '改动已生效，但验收记录待核对。请查看当前差异，不要重复操作。'
+        : 'Change applied. Review the current diff and the pending record before any further action.')
+      : result.error.startsWith('差异已变化') && !zh ? 'The diff changed. Nothing was applied. Review the refreshed version.' : result.error
+    set(s => ({ workbench: { ...s.workbench, hunkBusyKey:undefined, diffMessage: result.ok ? success : undefined,
+      diffError: failure ?? s.workbench.diffError } }))
+    return result
+  }
+
+  // Invalidate both reads and mutation receipts before exposing another
+  // workspace. A -> B -> A must also reject the first visit's late replies.
+  function sessionView(state: AppStore, patch: Partial<AppStore>, reopen = false): Partial<AppStore> {
+    const id = patch.activeId
+    if (id === undefined || (id === state.activeId && !reopen)) return patch
+    workspaceViewSeq++
+    filesRequestSeq++
+    fileRequestSeq++
+    fileSearchRequestSeq++
+    fileDiagnosticsRequestSeq++
+    previewRequestSeq++
+    previewVisualRequestSeq++
+    diffRequestSeq++
+    gitRequestSeq++
+    const workbench = patch.workbench ?? state.workbench
+    return {
+      ...patch,
+      workbench: {
+        ...projectActiveFileTab(workbench, workbench, id ?? ''),
+        fileSessionId: id ?? undefined,
+        fileEntries: [], filesRoot: undefined, filesTruncated: undefined,
+        filesLoading: false, filesError: undefined, fileMessage: undefined,
+        fileLoading: false, fileSaving: false, fileError: undefined,
+        fileSearchLoading: false, fileSearchQuery: '', fileSearchMatches: [], fileSearchError: undefined,
+        fileSearchFilesScanned: undefined, fileSearchFilesMatched: undefined, fileSearchTruncated: undefined,
+        fileDiagnosticsLoading: false, fileDiagnostics: [], fileDiagnosticsError: undefined,
+        fileDiagnosticsAnalyzedFiles: undefined, fileDiagnosticsSupportedFiles: undefined, fileDiagnosticsTruncated: undefined,
+        activePanelId: workbench.activePanelId === 'preview' ? null : workbench.activePanelId,
+        previewPath: undefined, preview: undefined, previewAnnotations: [],
+        previewLoading: false, previewError: undefined, previewVisual: undefined,
+        previewVisualLoading: false, previewVisualError: undefined,
+        diff: undefined, diffError: undefined, diffMessage: undefined, diffLoading: false,
+        hunkBusyKey: undefined, gitStatus: undefined, gitError: undefined,
+        gitMessage: undefined, gitLoading: false, gitBusy: false
+      }
+    }
+  }
+  // 审批核对可以单独重试，不能取消同一轮还未返回的聊天记录。
+  const permissionReads = new Map<string, PermissionUpdates>()
+  const transcriptReads = new Map<string, symbol>()
+  const checkpointReads = new Map<string, { localId?: string; tail: TranscriptEntry[] }>()
+  const historyOpens = new Map<string, Promise<string>>()
+  function invalidateSessionView(id: string): void {
+    permissionReads.delete(id)
+    transcriptReads.delete(id)
+    checkpointReads.delete(id)
+    transcriptHydrator.invalidate(id)
+  }
+  function activateSession(id: string): boolean {
+    const session = get().sessions[id]
+    if (!session || session.meta.status === 'closed') return false
+    useLocalSitesNavigation.getState().setVisible(false)
+    useActivityStore.getState().setVisible(false)
+    const previousId = get().activeId
+    if (previousId && previousId !== id) closeNativeBrowserView(previousId)
+    set((s) => sessionView(s, {
+      activeId: id, settings: businessLineSessionSettings(s.settings, session.meta),
+      ...sessionProjectionPatch(s.studioSessionNavigationNonce, session.meta),
+      showNewSession: false,
+      newSessionProjectId: null,
+      workbench: previousId && previousId !== id
+        ? {
+            ...s.workbench,
+            browserState: undefined,
+            browserAnnotations: [],
+            browserLoading: false,
+            browserError: undefined,
+            browserMessage: undefined
+          } : s.workbench
+    }))
+    return true
+  }
+  async function refreshPermissions(id: string, seed?: PermissionUpdates): Promise<boolean> {
+    const initial = get().sessions[id]
+    if (!initial || initial.meta.status === 'closed') return false
+    const changes: PermissionUpdates = new Map(seed)
+    changes.baseInstance = initial.permissionInstanceId
+    changes.baseSeq = initial.permissionEventSeq
+    permissionReads.set(id, changes)
+    set(s => {
+      const session = s.sessions[id]
+      if (!session || session.permissionSync === 'syncing') return s
+      return { sessions: { ...s.sessions, [id]: { ...session, permissionSync: 'syncing' } } }
+    })
+    try {
+      const observation = await readSessionPermissions(id).catch(() => undefined)
+      if (permissionReads.get(id) !== changes) return false
+      set(s => {
+        const session = s.sessions[id]
+        if (!session || session.meta.status === 'closed') return s
+        const permissions = reconcilePermissions(session, changes, observation)
+        return { sessions: { ...s.sessions, [id]: { ...session, ...permissions } } }
+      })
+      const status = get().sessions[id]?.permissionSync
+      return status === 'empty' || status === 'pending'
+    } finally {
+      if (permissionReads.get(id) === changes) permissionReads.delete(id)
+    }
+  }
+
+  async function restoreSessionView(id: string, checkpoint?: CheckpointView, seed?: PermissionUpdates): Promise<void> {
+    if (!get().sessions[id]) return
+    const read = Symbol()
+    transcriptReads.set(id, read)
+    const permissions = refreshPermissions(id, seed)
+    try {
+      const transcript = checkpoint?.entries ?? await transcriptHydrator.load(id)
+      if (transcriptReads.get(id) !== read || (!transcript.length && !checkpoint)) return
+      set(s => {
+        const session = s.sessions[id]
+        if (!session) return s
+        const next = checkpoint ? replaceTranscript(session, transcript, checkpoint.liveFrom) : replayTranscript(session, transcript)
+        // History may prove settlement on older builds with no cursor. A
+        // replayed request alone can never become an actionable approval.
+        let settled = session.permissionSettled
+        let pending = session.pendingPermissions
+        if (!window.agentDesk.getPermissionSnapshot) {
+          const closed = new Set(settled)
+          for (const { event } of transcript) if (event.kind === 'permission-resolved') closed.add(event.requestId)
+          settled = [...closed]
+          pending = pending.filter(item => !closed.has(item.requestId))
+        }
+        return { sessions: { ...s.sessions, [id]: {
+          ...next, pendingPermissions: pending, permissionSettled: settled,
+          permissionSync: session.permissionSync === 'pending' && !pending.length ? 'empty' : session.permissionSync,
+          permissionInstanceId: session.permissionInstanceId,
+          permissionEventSeq: session.permissionEventSeq,
+          permissionSnapshotSeq: session.permissionSnapshotSeq
+        } } }
+      })
+    } finally {
+      if (transcriptReads.get(id) === read) transcriptReads.delete(id)
+      await permissions
+    }
+  }
   const clearStreamBuffer = (sessionId: string): void => {
     const buffer = streamDeltaBuffers.get(sessionId)
     if (!buffer) return
@@ -956,6 +1335,7 @@ export const useStore = create<AppStore>((set, get) => {
             ...session,
             streamText: session.streamText + buffer.text,
             streamThinking: session.streamThinking + buffer.thinking,
+            firstSeq: session.firstSeq ?? buffer.firstSeq,
             lastSeq: Math.max(session.lastSeq, buffer.maxSeq)
           }
         }
@@ -974,7 +1354,7 @@ export const useStore = create<AppStore>((set, get) => {
     }
     const current = streamDeltaBuffers.get(sessionId)
     if (seq <= Math.max(session.lastSeq, current?.maxSeq ?? 0)) return
-    const buffer = current ?? { text: '', thinking: '', maxSeq: 0, frame: null }
+    const buffer = current ?? { firstSeq: seq, text: '', thinking: '', maxSeq: 0, frame: null }
     if (event.kind === 'text-delta') buffer.text += event.text
     else buffer.thinking += event.text
     buffer.maxSeq = Math.max(buffer.maxSeq, seq)
@@ -991,6 +1371,9 @@ export const useStore = create<AppStore>((set, get) => {
   const panelActivators: Record<PanelId, PanelActivator> = {
     execution: () => {},
     sources: () => {},
+    // Knowledge panel mounts by id; this hook is only an activation-side-effect
+    // slot (e.g. pre-seeding the memory scope). No-op by default, like sources.
+    knowledge: () => {},
     diff: () => {
       void get().refreshDiffPanel()
       void get().refreshGitStatus()
@@ -1043,7 +1426,9 @@ export const useStore = create<AppStore>((set, get) => {
       void get().refreshFilesPanel()
     },
     preview: (ctx) => {
-      const nextPath = ctx?.path ?? get().workbench.previewPath ?? get().workbench.currentFilePath
+      const { activeId, workbench } = get()
+      const nextPath = ctx?.path ?? workbench.previewPath ??
+        (workbench.fileSessionId === activeId ? workbench.currentFilePath : undefined)
       const pathChanged = Boolean(nextPath && nextPath !== get().workbench.previewPath)
       if (pathChanged) {
         previewRequestSeq += 1
@@ -1284,9 +1669,19 @@ export const useStore = create<AppStore>((set, get) => {
   async init() {
     if (get().ready) return
     set({ ready: true })
-    window.agentDesk.onSessionEvent((sessionId, event, seq, eventId) =>
-      get().handleEvent(sessionId, event, seq, eventId)
-    )
+    // 加载期间(注册→转录回放结束)单独收集审批的实时处理/拒绝变化,避免旧快照或后到事件让已审批请求重现。
+    let collecting = true
+    const livePermissionChanges = new Map<string, PermissionUpdates>()
+    window.agentDesk.onSessionEvent((sessionId, event, seq, eventId, _occurredAt, instanceId) => {
+      if (collecting && (event.kind === 'permission-request' || event.kind === 'permission-resolved')) {
+        const updates = livePermissionChanges.get(sessionId) ?? new Map()
+        const request = event.kind === 'permission-request' ? event.request : undefined
+        const key = event.kind === 'permission-resolved' ? event.requestId : event.request.requestId
+        if (!updates.has(key) || seq > updates.get(key).seq) updates.set(key, { seq, request, instanceId })
+        livePermissionChanges.set(sessionId, updates)
+      }
+      get().handleEvent(sessionId, event, seq, eventId, instanceId)
+    })
     window.agentDesk.onMemorySuggestion((event) => get().handleMemorySuggestion(event))
     window.agentDesk.onTerminalEvent((event) => get().handleTerminalEvent(event))
     window.agentDesk.onBrowserEvent((event) => get().handleBrowserEvent(event))
@@ -1328,12 +1723,13 @@ export const useStore = create<AppStore>((set, get) => {
       }
     })
     const openNotification = createDesktopNotificationNavigation({
-      hasSession: (id) => Boolean(get().sessions[id]),
+      hasSession: (id) => Boolean(get().sessions[id] && get().sessions[id].meta.status !== 'closed'),
       listSessions: () => window.agentDesk.listSessions(),
       adoptSessions: (metas) => set((s) => {
         const sessions = { ...s.sessions }, order = [...s.order]
         for (const meta of metas) {
-          sessions[meta.id] = sessions[meta.id]
+          if (meta.status === 'closed') continue
+          sessions[meta.id] = sessions[meta.id] && sessions[meta.id].meta.status !== 'closed'
             ? { ...sessions[meta.id], meta }
             : drainPendingEvents(meta.id, newSessionState(meta))
           if (!order.includes(meta.id)) order.push(meta.id)
@@ -1356,18 +1752,8 @@ export const useStore = create<AppStore>((set, get) => {
     })
     window.agentDesk.onDesktopNotification((sessionId) => { void openNotification(sessionId) })
     // 渲染进程重载会丢掉未决权限请求 + 聊天记录;从主进程补回
-    const transcriptHydration = transcriptHydrator.hydrateEager(metas, initialActiveId, {
-      listPendingPermissions: (sessionId) => window.agentDesk.listPendingPermissions(sessionId),
-      apply: (meta, permissions, transcript) => {
-        if (permissions.length === 0 && transcript.length === 0) return
-        set((s) => {
-          const session = s.sessions[meta.id]
-          if (!session) return s
-          const next = transcript.length > 0 ? replayTranscript(session, transcript) : session
-          return { sessions: { ...s.sessions, [meta.id]: mergeHydratedSessionPermissions(next, permissions) } }
-        })
-      }
-    })
+    const transcriptHydration = transcriptHydrator.hydrateEager(metas, initialActiveId,
+      id => restoreSessionView(id, undefined, livePermissionChanges.get(id)))
     const secondaryLabels = ['history', 'providers', 'projects', 'canonical projects', 'task recovery', 'workflow attention']
     const secondaryResults = await Promise.allSettled([
       window.agentDesk.listHistory().then((history) => set({ history })),
@@ -1382,9 +1768,46 @@ export const useStore = create<AppStore>((set, get) => {
         console.warn(`Failed to hydrate ${secondaryLabels[index]}`, result.reason)
       }
     })
-    await transcriptHydration
+    try {
+      await transcriptHydration
+    } finally {
+      collecting = false
+      livePermissionChanges.clear()
+    }
   },
-  handleEvent(sessionId, event, seq, eventId) {
+  handleEvent(sessionId, event, seq, eventId, instanceId) {
+    const checkpoint = checkpointReads.get(sessionId)
+    if (seq > (get().sessions[sessionId]?.lastSeq ?? 0)) {
+      if (event.kind === 'checkpoint-restore' && event.mode !== 'code') {
+        // The engine emits this audit entry before replying to the caller.
+        // Older in-flight transcript reads must not put the removed turn back.
+        transcriptReads.delete(sessionId)
+        transcriptHydrator.invalidate(sessionId)
+        if (checkpoint && checkpoint.localId === event.messageId) {
+          checkpoint.tail = [{ seq, event, eventId }]
+        } else if (get().sessions[sessionId]) {
+          // A second window has no IPC receipt. Read the committed transcript
+          // and merge only events observed since the restore, including deltas.
+          const remote = { tail: [{ seq, event, eventId }] }
+          checkpointReads.set(sessionId, remote)
+          void transcriptHydrator.load(sessionId).then(entries => {
+            if (checkpointReads.get(sessionId) !== remote) return
+            flushStreamBuffer(sessionId)
+            return restoreSessionView(sessionId, checkpointEntries(entries, remote.tail))
+          }).catch(() => undefined).finally(() => {
+            if (checkpointReads.get(sessionId) === remote) checkpointReads.delete(sessionId)
+          })
+        }
+      } else if (checkpoint) checkpoint.tail.push({ seq, event, eventId })
+    }
+    const changes = permissionReads.get(sessionId)
+    if (changes && (event.kind === 'permission-request' || event.kind === 'permission-resolved')) {
+      const id = event.kind === 'permission-request' ? event.request.requestId : event.requestId
+      const previous = changes.get(id)
+      if (!previous || seq > previous.seq) {
+        changes.set(id, { seq, instanceId, request: event.kind === 'permission-request' ? event.request : undefined })
+      }
+    }
     if (event.kind === 'subagent-result' || event.kind === 'task-dag-update') {
       flushStreamBuffer(sessionId)
       set((s) => {
@@ -1414,24 +1837,36 @@ export const useStore = create<AppStore>((set, get) => {
       return
     }
     flushStreamBuffer(sessionId)
+    let applied = false
     set((s) => {
       const session = s.sessions[sessionId]
       if (!session) {
-        stashPendingEvent(sessionId, seq, event, eventId)
+        stashPendingEvent(sessionId, seq, event, eventId, instanceId)
         return s
       }
-      return { sessions: { ...s.sessions, [sessionId]: applyEvent(session, seq, event, eventId) } }
+      const next = applyLiveEvent(session, seq, event, eventId, instanceId)
+      if (next === session) return s
+      applied = true
+      return { sessions: { ...s.sessions, [sessionId]: next } }
     })
+    if (applied && event.kind === 'turn-result') {
+      if (event.fileReceipt?.confirmed || event.fileReceipt?.pending) invalidateProjectTestResult(sessionId)
+      const optimisticId = settleComposerSend(sessionId, event)
+      if (optimisticId) set(s => {
+        const session = s.sessions[sessionId]
+        if (!session) return s
+        const items = session.items.filter(item => item.id !== optimisticId || item.kind !== 'user' || item.messageId)
+        return items.length === session.items.length ? s : { sessions: { ...s.sessions, [sessionId]: { ...session, items } } }
+      })
+    }
     // init 到达意味着 sdkSessionId 已确定,转录文件已可读;触发回放(仅 resume 会话需要)
     if (event.kind === 'init' && event.sdkSessionId) {
-      void transcriptHydrator.load(sessionId).then((transcript) => {
-        if (transcript.length === 0) return
-        set((s) => {
-          const session = s.sessions[sessionId]
-          if (!session) return s
-          return { sessions: { ...s.sessions, [sessionId]: replayTranscript(session, transcript) } }
-        })
-      })
+      void restoreSessionView(sessionId).catch(() => undefined)
+    } else if (event.kind === 'permission-request' || event.kind === 'permission-resolved') {
+      const current = get().sessions[sessionId]
+      if (current && instanceId && current.permissionInstanceId !== instanceId) {
+        void get().refreshPermissions(sessionId)
+      }
     }
     if (event.kind === 'turn-result' || event.kind === 'init') {
       void window.agentDesk.listHistory().then((history) => set({ history }))
@@ -1504,48 +1939,48 @@ export const useStore = create<AppStore>((set, get) => {
   handleBrowserEvent(event) {
     set((state) => reduceBrowserEvent(state, event))
   },
-  async createSession(opts) {
+  async createSession(opts, options) {
     const meta = await window.agentDesk.createSession(businessLineCreateOptions(opts, get().settings))
-    set((s) => ({
+    const closed = get().sessions[meta.id]?.meta.status === 'closed'
+    if (closed) invalidateSessionView(meta.id)
+    set((s) => sessionView(s, {
       sessions: {
         ...s.sessions,
-        [meta.id]: drainPendingEvents(meta.id, s.sessions[meta.id] ?? newSessionState(meta))
+        [meta.id]: drainPendingEvents(meta.id, !closed && s.sessions[meta.id] ? s.sessions[meta.id] : newSessionState(meta))
       },
       order: s.order.includes(meta.id) ? s.order : [...s.order, meta.id],
-      activeId: meta.id, settings: businessLineSessionSettings(s.settings, meta),
-      ...sessionProjectionPatch(s.studioSessionNavigationNonce, meta),
-      showNewSession: false,
-      newSessionProjectId: null
+      ...(options?.activate === false ? {} : {
+        activeId: meta.id, settings: businessLineSessionSettings(s.settings, meta),
+        ...sessionProjectionPatch(s.studioSessionNavigationNonce, meta),
+        showNewSession: false,
+        newSessionProjectId: null
+      })
     }))
     // M2 缺陷修复:resume 会话的 init 事件先于本 IPC 返回抵达,被 stash 后
     // drain 只做 reduce,不会触发 handleEvent 里的 init→转录回放副作用,
     // 导致恢复的会话聊天记录空白。此处注册完成后主动补拉一次转录。
     if (opts.resumeSdkSessionId || opts.forkFromSdkSessionId) {
-      const transcript = await transcriptHydrator.load(meta.id)
-      if (transcript.length > 0) {
-        set((s) => {
-          const session = s.sessions[meta.id]
-          if (!session) return s
-          return { sessions: { ...s.sessions, [meta.id]: replayTranscript(session, transcript) } }
-        })
-      }
+      await restoreSessionView(meta.id)
     }
     void get().refreshProjects() // 新会话的 cwd 已被主进程收藏,刷新项目列表
     return meta.id
   },
-  async syncSession(sessionId) {
+  async syncSession(sessionId, options) {
     const meta = (await window.agentDesk.listSessions()).find((candidate) => candidate.id === sessionId)
-    if (!meta) return false
-    set((state) => ({
+    if (!meta || meta.status === 'closed') return false
+    const reset = options?.reopen || get().sessions[sessionId]?.meta.status === 'closed'
+    if (reset) invalidateSessionView(sessionId)
+    set((state) => sessionView(state, {
+      ...(reset && state.activeId === sessionId ? { activeId: sessionId } : {}),
       sessions: {
         ...state.sessions,
         [meta.id]: drainPendingEvents(
           meta.id,
-          state.sessions[meta.id] ? { ...state.sessions[meta.id], meta } : newSessionState(meta)
+          !reset && state.sessions[meta.id] ? { ...state.sessions[meta.id], meta } : newSessionState(meta)
         )
       },
       order: state.order.includes(meta.id) ? state.order : [...state.order, meta.id]
-    }))
+    }, reset))
     return true
   },
   async startSessionWithPrompt(opts, prompt) {
@@ -1565,7 +2000,7 @@ export const useStore = create<AppStore>((set, get) => {
       set((s) => {
         const current = s.sessions[meta.id]
         const base = current ? { ...current, meta } : newSessionState(meta)
-        return {
+        return sessionView(s, {
           sessions: {
             ...s.sessions,
             [meta.id]: drainPendingEvents(meta.id, base)
@@ -1577,16 +2012,9 @@ export const useStore = create<AppStore>((set, get) => {
             newSessionProjectId: null,
             ...sessionProjectionPatch(s.studioSessionNavigationNonce, meta)
           } : {})
-        }
-      })
-      const transcript = await transcriptHydrator.load(meta.id)
-      if (transcript.length > 0) {
-        set((s) => {
-          const session = s.sessions[meta.id]
-          if (!session) return s
-          return { sessions: { ...s.sessions, [meta.id]: replayTranscript(session, transcript) } }
         })
-      }
+      })
+      await restoreSessionView(meta.id)
       const [history, projects, taskSnapshots] = await Promise.all([
         window.agentDesk.listHistory(),
         window.agentDesk.listProjects(),
@@ -1686,8 +2114,23 @@ export const useStore = create<AppStore>((set, get) => {
       return undefined
     }
   },
-  async resumeFromHistory(entry) {
-    await get().createSession(historyResumeOptions(entry))
+  async resumeFromHistory(entry, isCurrent = () => true) {
+    if (!isCurrent()) return
+    if (!entry.sdkSessionId?.trim()) throw new Error('这条历史缺少会话标识，已保留原记录。')
+    // A slow creation can finish after a newer click. Registering its engine
+    // must not take the user back to the old conversation or clear a draft.
+    const key = JSON.stringify([entry.id, entry.sdkSessionId])
+    let opening = historyOpens.get(key)
+    if (!opening) {
+      opening = get().createSession(historyResumeOptions(entry), { activate: false })
+      historyOpens.set(key, opening)
+    }
+    try {
+      const id = await opening
+      if (isCurrent() && !activateSession(id)) throw new Error('这条会话已关闭，请从历史记录重试。')
+    } finally {
+      if (historyOpens.get(key) === opening) historyOpens.delete(key)
+    }
   },
 
   forkFromHistory(entry) {
@@ -1731,38 +2174,10 @@ export const useStore = create<AppStore>((set, get) => {
   },
 
   selectSession(id) {
-    useLocalSitesNavigation.getState().setVisible(false)
-    useActivityStore.getState().setVisible(false)
-    const previousId = get().activeId
-    if (previousId && previousId !== id) closeNativeBrowserView(previousId)
-    set((s) => ({
-      activeId: id, settings: businessLineSessionSettings(s.settings, s.sessions[id]?.meta ?? {}),
-      ...sessionProjectionPatch(s.studioSessionNavigationNonce, s.sessions[id]?.meta ?? {}),
-      showNewSession: false,
-      newSessionProjectId: null,
-      workbench:
-        previousId && previousId !== id
-          ? {
-              ...s.workbench,
-              browserState: undefined,
-              browserAnnotations: [],
-              browserLoading: false,
-              browserError: undefined,
-              browserMessage: undefined
-            }
-          : s.workbench
-    }))
-    void transcriptHydrator.load(id).then((transcript) => {
-      if (transcript.length === 0) return
-      set((s) => {
-        const session = s.sessions[id]
-        if (!session) return s
-        return { sessions: { ...s.sessions, [id]: replayTranscript(session, transcript) } }
-      })
-    }).catch(() => undefined)
+    if (activateSession(id)) void restoreSessionView(id).catch(() => undefined)
   },
 
-  async sendMessage(input, sessionId) {
+  async sendMessage(input, sessionId, draft, revision) {
     const id = sessionId ?? get().activeId
     await sendActiveSessionMessage({
       getState: () => {
@@ -1771,7 +2186,7 @@ export const useStore = create<AppStore>((set, get) => {
       },
       setState: set,
       nextId: genId
-    }, input)
+    }, input, draft, revision)
   },
 
   async interrupt(sessionId) {
@@ -1782,15 +2197,20 @@ export const useStore = create<AppStore>((set, get) => {
   },
 
   async closeSession(id) {
+    discardComposerRecovery(id)
     closeNativeBrowserView(id)
     pendingEvents.delete(id)
+    invalidateSessionView(id)
     const closing = captureClosingSession(get(), id)
-    set((s) => removeClosingSession(s, id, closing.wasActive))
+    set((s) => sessionView(s, removeClosingSession(s, id, closing.wasActive)))
     await window.agentDesk.closeSession(id).catch((error) => {
-      set((s) => restoreClosingSession(s, id, closing, drainPendingEvents))
+      set((s) => sessionView(s, restoreClosingSession(s, id, closing, drainPendingEvents)))
+      void restoreSessionView(id).catch(() => undefined)
       throw error
     })
     pendingEvents.delete(id)
+    appliedEventIds.delete(id)
+    clearStreamBuffer(id)
     const [historyResult, taskSnapshotsResult] = await Promise.allSettled([
       window.agentDesk.listHistory(),
       window.agentDesk.listTaskSnapshots()
@@ -1811,8 +2231,24 @@ export const useStore = create<AppStore>((set, get) => {
     })
   },
 
+  refreshPermissions,
+
   async respondPermission(sessionId, requestId, allow, message) {
-    await window.agentDesk.respondPermission(sessionId, requestId, allow, message)
+    const current = get().sessions[sessionId]
+    if (!current || current.permissionSync === 'syncing' || current.permissionSync === 'error' ||
+      !current.pendingPermissions.some(item => item.requestId === requestId)) throw new Error('请先核对审批状态')
+    const api = window.agentDesk
+    if (api.submitPermissionDecision) {
+      if (!current.permissionInstanceId) throw new Error('请先核对当前任务的审批状态')
+      const receipt = await api.submitPermissionDecision(sessionId, current.permissionInstanceId, requestId, allow, message)
+      if (receipt.status !== 'submitted') await get().refreshPermissions(sessionId)
+      return
+    }
+    // Older preload versions cannot bind a choice to an engine instance.
+    // Confirm the exact live request before forwarding the user's decision.
+    if (!await get().refreshPermissions(sessionId)) throw new Error('暂时无法确认审批状态')
+    if (!get().sessions[sessionId]?.pendingPermissions.some(item => item.requestId === requestId)) return
+    await api.respondPermission(sessionId, requestId, allow, message)
   },
 
   forkFromCheckpoint(checkpointId, sourceText) {
@@ -1861,19 +2297,36 @@ export const useStore = create<AppStore>((set, get) => {
     }))
   },
 
-  async restoreCheckpoint(messageId, mode, dryRun) {
+  async restoreCheckpoint(messageId, mode, dryRun, previewToken) {
     const id = get().activeId
     if (!id) return undefined
-    const result = await window.agentDesk.restoreCheckpoint(id, messageId, mode, dryRun)
-    if (!dryRun && !result.error && result.applied && mode !== 'chat') invalidateProjectTestResult(id)
-    if (!dryRun && result.transcript) {
-      set((s) => {
-        const session = s.sessions[id]
-        if (!session) return s
-        return { sessions: { ...s.sessions, [id]: replaceTranscript(session, result.transcript ?? []) } }
-      })
+    if (dryRun) return window.agentDesk.restoreCheckpoint(id, messageId, mode, true)
+    if (checkpointReads.get(id)?.localId) return undefined
+    const pending = { localId: messageId, tail: [] as TranscriptEntry[] }
+    checkpointReads.set(id, pending)
+    try {
+      const result = await window.agentDesk.restoreCheckpoint(id, messageId, mode, false, previewToken)
+      if (checkpointReads.get(id) !== pending) return undefined
+      if (!result.error && result.applied && mode !== 'chat') invalidateProjectTestResult(id)
+      if (!result.error && result.applied !== false && result.transcript) {
+        flushStreamBuffer(id)
+        transcriptHydrator.invalidate(id)
+        // A restore replaces the entire history, even when the audit event
+        // advanced lastSeq. Replay new output without reusing the old items.
+        let entries = result.transcript
+        if (pending.tail.length && pending.tail[0].event.kind !== 'checkpoint-restore') {
+          // Older bridges can deliver a stale receipt without the audit. Read
+          // the committed prefix again. Never borrow state from a reopened ID.
+          try { entries = await transcriptHydrator.load(id) } catch { /* use the receipt */ }
+          if (checkpointReads.get(id) !== pending) return undefined
+          flushStreamBuffer(id)
+        }
+        await restoreSessionView(id, checkpointEntries(entries, pending.tail))
+      }
+      return checkpointReads.get(id) === pending ? result : undefined
+    } finally {
+      if (checkpointReads.get(id) === pending) checkpointReads.delete(id)
     }
-    return result
   },
 
   async setPermissionMode(mode) {
@@ -1956,19 +2409,24 @@ export const useStore = create<AppStore>((set, get) => {
     }, 300)
   },
 
-  async openTranscriptSearchHit(result) {
-    const state = get()
-    // 已打开的会话直接切换
-    const openId = state.order.find(
-      (id) => state.sessions[id]?.meta.sdkSessionId === result.sdkSessionId
-    )
-    if (openId) {
-      state.selectSession(openId)
+  async openTranscriptSearchHit(result, isCurrent = () => true) {
+    // Search results only carry an SDK ID. Do not guess among multiple
+    // live conversations or trust a stale local cache after restart.
+    const sdk = result.sdkSessionId?.trim()
+    if (!sdk || !isCurrent()) return
+    const live = (await window.agentDesk.listSessions())
+      .filter(meta => meta.status !== 'closed' && meta.sdkSessionId === sdk)
+    if (!isCurrent()) return
+    if (live.length > 1) throw new Error('这条记录对应多个运行，请从活动中心选择具体任务。')
+    if (live.length === 1 && await get().syncSession(live[0].id)) {
+      if (isCurrent()) get().selectSession(live[0].id)
       return
     }
-    // 未打开:找到对应历史条目,走既有恢复路径
-    const entry = state.history.find((item) => item.sdkSessionId === result.sdkSessionId)
-    if (entry) await state.resumeFromHistory(entry)
+    if (!isCurrent()) return
+    const entries = (await window.agentDesk.listHistory()).filter(item => item.sdkSessionId === sdk)
+    if (!isCurrent()) return
+    if (entries.length > 1) throw new Error('这条记录对应多个历史任务，请从历史记录选择具体任务。')
+    if (entries[0]) await get().resumeFromHistory(entries[0], isCurrent)
   },
 
   async updateSettings(patch) {
@@ -2051,9 +2509,11 @@ export const useStore = create<AppStore>((set, get) => {
   async refreshDiffPanel() {
     const id = get().activeId
     if (!id) return
+    const request = ++diffRequestSeq
     set((s) => ({ workbench: { ...s.workbench, diffLoading: true, diffError: undefined } }))
     try {
       const diff = await window.agentDesk.getWorkspaceDiff(id)
+      if (get().activeId !== id || request !== diffRequestSeq) return
       set((s) => ({
         workbench: {
           ...s.workbench,
@@ -2063,6 +2523,7 @@ export const useStore = create<AppStore>((set, get) => {
         }
       }))
     } catch (err) {
+      if (get().activeId !== id || request !== diffRequestSeq) return
       set((s) => ({
         workbench: {
           ...s.workbench,
@@ -2076,9 +2537,11 @@ export const useStore = create<AppStore>((set, get) => {
   async refreshGitStatus() {
     const id = get().activeId
     if (!id) return
+    const request = ++gitRequestSeq
     set((s) => ({ workbench: { ...s.workbench, gitLoading: true, gitError: undefined } }))
     try {
       const status = await window.agentDesk.gitStatus(id)
+      if (get().activeId !== id || request !== gitRequestSeq) return
       set((s) => ({
         workbench: {
           ...s.workbench,
@@ -2088,6 +2551,7 @@ export const useStore = create<AppStore>((set, get) => {
         }
       }))
     } catch (err) {
+      if (get().activeId !== id || request !== gitRequestSeq) return
       set((s) => ({
         workbench: {
           ...s.workbench,
@@ -2098,71 +2562,29 @@ export const useStore = create<AppStore>((set, get) => {
     }
   },
 
-  async applyWorkspaceHunk(filePath, hunkPatch, hunkKey) {
-    const id = get().activeId
-    if (!id) return undefined
-    set((s) => ({
-      workbench: {
-        ...s.workbench,
-        hunkBusyKey: hunkKey,
-        diffError: undefined,
-        diffMessage: undefined,
-        gitError: undefined,
-        gitMessage: undefined
-      }
-    }))
-    const result = await window.agentDesk.applyWorkspaceHunk(id, filePath, hunkPatch)
-    if (result.ok) invalidateProjectTestResult(id)
-    set((s) => ({
-      workbench: {
-        ...s.workbench,
-        hunkBusyKey: undefined,
-        diffMessage: result.ok ? '已暂存 hunk' : undefined,
-        diffError: result.ok ? undefined : result.error
-      }
-    }))
-    await Promise.all([get().refreshDiffPanel(), get().refreshGitStatus()])
-    return result
+  async applyWorkspaceHunk(filePath, hunkPatch, hunkKey, reviewDigest) {
+    return changeReviewedHunk('stage', filePath, hunkPatch, hunkKey, reviewDigest)
   },
 
-  async discardWorkspaceHunk(filePath, hunkPatch, hunkKey) {
-    const id = get().activeId
-    if (!id) return undefined
-    set((s) => ({
-      workbench: {
-        ...s.workbench,
-        hunkBusyKey: hunkKey,
-        diffError: undefined,
-        diffMessage: undefined,
-        gitError: undefined,
-        gitMessage: undefined
-      }
-    }))
-    const result = await window.agentDesk.discardWorkspaceHunk(id, filePath, hunkPatch)
-    if (result.ok) invalidateProjectTestResult(id)
-    set((s) => ({
-      workbench: {
-        ...s.workbench,
-        hunkBusyKey: undefined,
-        diffMessage: result.ok ? '已丢弃 hunk' : undefined,
-        diffError: result.ok ? undefined : result.error
-      }
-    }))
-    await Promise.all([get().refreshDiffPanel(), get().refreshGitStatus(), ...(result.effectStatus === 'waiting_reconciliation' ? [get().refreshTaskSnapshots()] : [])])
-    return result
+  async discardWorkspaceHunk(filePath, hunkPatch, hunkKey, reviewDigest) {
+    return changeReviewedHunk('discard', filePath, hunkPatch, hunkKey, reviewDigest)
   },
 
   async stageGitFiles(paths) {
     const id = get().activeId
     if (!id) return undefined
     set((s) => ({ workbench: { ...s.workbench, gitBusy: true, gitError: undefined, gitMessage: undefined } }))
+    const view = workspaceViewSeq
     const result = await window.agentDesk.stageFiles(id, paths)
     if (result.ok) invalidateProjectTestResult(id)
+    if (get().activeId !== id || view !== workspaceViewSeq) {
+      return result
+    }
     set((s) => ({
       workbench: {
         ...s.workbench,
         gitBusy: false,
-        gitMessage: result.ok ? '已暂存选中文件' : undefined,
+        gitMessage: result.ok ? (s.settings.language === 'zh' ? '已暂存选中文件' : 'Selected files staged') : undefined,
         gitError: result.ok ? undefined : result.error
       }
     }))
@@ -2174,13 +2596,17 @@ export const useStore = create<AppStore>((set, get) => {
     const id = get().activeId
     if (!id) return undefined
     set((s) => ({ workbench: { ...s.workbench, gitBusy: true, gitError: undefined, gitMessage: undefined } }))
+    const view = workspaceViewSeq
     const result = await window.agentDesk.stageAll(id)
     if (result.ok) invalidateProjectTestResult(id)
+    if (get().activeId !== id || view !== workspaceViewSeq) {
+      return result
+    }
     set((s) => ({
       workbench: {
         ...s.workbench,
         gitBusy: false,
-        gitMessage: result.ok ? '已暂存全部改动' : undefined,
+        gitMessage: result.ok ? (s.settings.language === 'zh' ? '已暂存全部改动' : 'All changes staged') : undefined,
         gitError: result.ok ? undefined : result.error
       }
     }))
@@ -2192,13 +2618,17 @@ export const useStore = create<AppStore>((set, get) => {
     const id = get().activeId
     if (!id) return undefined
     set((s) => ({ workbench: { ...s.workbench, gitBusy: true, gitError: undefined, gitMessage: undefined } }))
+    const view = workspaceViewSeq
     const result = await window.agentDesk.unstageFiles(id, paths)
     if (result.ok) invalidateProjectTestResult(id)
+    if (get().activeId !== id || view !== workspaceViewSeq) {
+      return result
+    }
     set((s) => ({
       workbench: {
         ...s.workbench,
         gitBusy: false,
-        gitMessage: result.ok ? '已取消暂存选中文件' : undefined,
+        gitMessage: result.ok ? (s.settings.language === 'zh' ? '已取消暂存选中文件' : 'Selected files unstaged') : undefined,
         gitError: result.ok ? undefined : result.error
       }
     }))
@@ -2210,12 +2640,16 @@ export const useStore = create<AppStore>((set, get) => {
     const id = get().activeId
     if (!id) return undefined
     set((s) => ({ workbench: { ...s.workbench, gitBusy: true, gitError: undefined, gitMessage: undefined } }))
+    const view = workspaceViewSeq
     const result = await window.agentDesk.gitCommit(id, message)
+    if (get().activeId !== id || view !== workspaceViewSeq) {
+      return result
+    }
     set((s) => ({
       workbench: {
         ...s.workbench,
         gitBusy: false,
-        gitMessage: result.ok ? `已提交 ${result.sha.slice(0, 8)}` : undefined,
+        gitMessage: result.ok ? `${s.settings.language === 'zh' ? '已提交' : 'Committed'} ${result.sha.slice(0, 8)}` : undefined,
         gitError: result.ok ? undefined : result.error
       }
     }))
@@ -2234,10 +2668,22 @@ export const useStore = create<AppStore>((set, get) => {
   async refreshWorktreePanel() {
     const id = get().activeId
     if (!id) return
+    const request = ++worktreeRequestSeq
+    const current = (): boolean => get().activeId === id && request === worktreeRequestSeq
     set((s) => ({
       workbench: {
         ...s.workbench,
+        ...(s.workbench.worktree?.record?.sessionId !== id ? {
+          worktree: undefined, worktreeLastReceipt: undefined, worktreePrResult: undefined,
+          worktreeApplying: false, worktreeCreatingPr: false
+        } : {}),
         worktreeLoading: true,
+        worktreeMergeSummary: undefined,
+        worktreeMergePatch: undefined,
+        worktreeApplyCheck: undefined,
+        worktreeMergeInspecting: false,
+        worktreeConflictLoading: false,
+        worktreeConflictFiles: undefined,
         worktreeApplyResult: undefined,
         worktreeError: undefined,
         worktreeMessage: undefined
@@ -2245,6 +2691,10 @@ export const useStore = create<AppStore>((set, get) => {
     }))
     try {
       const worktree = await window.agentDesk.getWorktreeSummary(id)
+      if (!current()) return
+      if (worktree.record && worktree.record.sessionId !== id) {
+        throw new Error(get().settings.language === 'zh' ? '工作树所属会话已变化，请刷新。' : 'The worktree session changed. Refresh to continue.')
+      }
       set((s) => ({
         workbench: {
           ...s.workbench,
@@ -2256,9 +2706,11 @@ export const useStore = create<AppStore>((set, get) => {
       // 顺带刷新最近一条合并回执(失败静默,不影响面板主数据)。
       await get().refreshWorktreeMergeReceipt()
     } catch (err) {
+      if (!current()) return
       set((s) => ({
         workbench: {
           ...s.workbench,
+          worktree: undefined,
           worktreeLoading: false,
           worktreeError: err instanceof Error ? err.message : String(err)
         }
@@ -2268,12 +2720,14 @@ export const useStore = create<AppStore>((set, get) => {
 
   async exportWorktreePatch() {
     const id = get().activeId
-    if (!id) return undefined
+    const record = get().workbench.worktree?.record
+    if (!id || record?.sessionId !== id || record.state !== 'active' || get().workbench.worktreeLoading) return undefined
     const result = await window.agentDesk.exportWorktreePatch(id)
+    if (get().activeId !== id || get().workbench.worktree?.record !== record) return result
     set((s) => ({
       workbench: {
         ...s.workbench,
-        worktreeMessage: result.ok ? `Patch 已导出: ${result.path}` : undefined,
+        worktreeMessage: result.ok ? `${s.settings.language === 'zh' ? '补丁已导出' : 'Patch exported'} · ${result.path}` : undefined,
         worktreeError: result.ok ? undefined : result.error
       }
     }))
@@ -2282,11 +2736,19 @@ export const useStore = create<AppStore>((set, get) => {
 
   async inspectWorktreeMerge() {
     const id = get().activeId
-    if (!id) return
+    const state = get().workbench
+    const record = state.worktree?.record
+    if (!id || record?.sessionId !== id || record.state !== 'active' || state.worktreeLoading ||
+      state.worktreeMergeInspecting || state.worktreeApplying) return
+    const request = worktreeRequestSeq
+    const current = (): boolean => get().activeId === id && get().workbench.worktree?.record === record && request === worktreeRequestSeq
     set((s) => ({
       workbench: {
         ...s.workbench,
         worktreeMergeInspecting: true,
+        worktreeMergeSummary: undefined,
+        worktreeMergePatch: undefined,
+        worktreeApplyCheck: undefined,
         worktreeApplyResult: undefined,
         worktreeConflictFiles: undefined,
         worktreeConflictLoading: false,
@@ -2300,6 +2762,10 @@ export const useStore = create<AppStore>((set, get) => {
         window.agentDesk.createWorktreeMergePatch(id),
         window.agentDesk.checkWorktreeApply(id)
       ])
+      if (!current()) return
+      if (summary.ok && patch.ok && !matchingWorktreeReview(record, summary, patch)) {
+        throw new Error(get().settings.language === 'zh' ? '工作树在检查时已变化，请重新检查。' : 'The worktree changed during inspection. Inspect it again.')
+      }
       const firstError =
         !summary.ok
           ? summary.error
@@ -2318,10 +2784,12 @@ export const useStore = create<AppStore>((set, get) => {
           worktreeApplyCheck: applyCheck,
           worktreeMergeInspecting: false,
           worktreeError: firstError,
-          worktreeMessage: firstError ? undefined : '合并检查通过，可应用到主工作区'
+          worktreeMessage: firstError ? undefined : s.settings.language === 'zh'
+            ? '合并检查通过，可应用到主工作区' : 'Merge check passed. The patch can be applied to the main workspace.'
         }
       }))
     } catch (err) {
+      if (!current()) return
       set((s) => ({
         workbench: {
           ...s.workbench,
@@ -2334,7 +2802,11 @@ export const useStore = create<AppStore>((set, get) => {
 
   async applyWorktreePatch() {
     const id = get().activeId
-    if (!id) return undefined
+    const state = get().workbench
+    const record = state.worktree?.record
+    if (!id || record?.sessionId !== id || state.worktreeApplying || state.worktreeLoading ||
+      state.worktreeMergeInspecting || state.worktreeApplyResult?.ok ||
+      !canApplyWorktreeReview(record, state.worktreeMergeSummary, state.worktreeMergePatch, state.worktreeApplyCheck)) return undefined
     set((s) => ({
       workbench: {
         ...s.workbench,
@@ -2346,18 +2818,21 @@ export const useStore = create<AppStore>((set, get) => {
     }))
     try {
       const result = await window.agentDesk.applyWorktreePatch(id)
+      if (get().activeId !== id) return result
       const worktree = await window.agentDesk.getWorktreeSummary(id).catch(() => undefined)
+      if (get().activeId !== id) return result
       set((s) => ({
         workbench: {
           ...s.workbench,
-          ...(worktree ? { worktree } : {}),
+          ...(worktree?.record?.sessionId === id ? { worktree } : {}),
+          worktreeApplyCheck: undefined,
           worktreeApplyResult: result,
           worktreeApplying: false,
           worktreeError: result.ok ? undefined : result.error,
           worktreeMessage: result.ok
             ? result.applied
-              ? `已应用 ${result.changedFiles} 个文件到主工作区`
-              : '没有需要应用的改动'
+              ? s.settings.language === 'zh' ? `已应用 ${result.changedFiles} 个文件到主工作区` : `Applied changes to ${result.changedFiles} files in the main workspace.`
+              : s.settings.language === 'zh' ? '没有需要应用的改动' : 'No changes to apply.'
             : undefined
         }
       }))
@@ -2366,9 +2841,11 @@ export const useStore = create<AppStore>((set, get) => {
       return result
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
+      if (get().activeId !== id) return { ok: false, error: message }
       set((s) => ({
         workbench: {
           ...s.workbench,
+          worktreeApplyCheck: undefined,
           worktreeApplying: false,
           worktreeError: message
         }
@@ -2379,16 +2856,20 @@ export const useStore = create<AppStore>((set, get) => {
 
   async loadWorktreeConflictFiles() {
     const id = get().activeId
-    if (!id) return
+    const check = get().workbench.worktreeApplyCheck
+    if (!id || get().workbench.worktree?.record?.sessionId !== id || !check?.ok || check.canApply) return
+    const current = (): boolean => get().activeId === id && get().workbench.worktreeApplyCheck === check
     set((s) => ({
       workbench: { ...s.workbench, worktreeConflictLoading: true, worktreeConflictFiles: undefined }
     }))
     try {
       const result = await window.agentDesk.getWorktreeConflictFiles(id)
+      if (!current()) return
       set((s) => ({
         workbench: { ...s.workbench, worktreeConflictFiles: result, worktreeConflictLoading: false }
       }))
     } catch (err) {
+      if (!current()) return
       set((s) => ({
         workbench: {
           ...s.workbench,
@@ -2402,8 +2883,10 @@ export const useStore = create<AppStore>((set, get) => {
   async refreshWorktreeMergeReceipt() {
     const id = get().activeId
     if (!id) return
+    const request = worktreeRequestSeq
     try {
       const receipts = await window.agentDesk.listWorktreeMergeReceipts()
+      if (get().activeId !== id || request !== worktreeRequestSeq) return
       // 回执按 mergedAt 倒序返回,取当前会话最近一条。
       const last = receipts.find((item) => item.sessionId === id)
       set((s) => ({ workbench: { ...s.workbench, worktreeLastReceipt: last } }))
@@ -2455,7 +2938,10 @@ export const useStore = create<AppStore>((set, get) => {
 
   async removeWorktree(opts) {
     const id = get().activeId
-    if (!id) return undefined
+    const state = get().workbench
+    const record = state.worktree?.record
+    if (!id || record?.sessionId !== id || record.state !== 'active' ||
+      state.worktreeLoading || state.worktreeApplying || state.worktreeMergeInspecting) return undefined
     const result = await window.agentDesk.removeWorktree(id, opts)
     set((s) => {
       const session = s.sessions[id]
@@ -2473,14 +2959,15 @@ export const useStore = create<AppStore>((set, get) => {
                 }
               }
             : s.sessions,
-        workbench: {
+        workbench: s.activeId !== id || s.workbench.worktree?.record !== record ? s.workbench : {
           ...s.workbench,
+          worktreeApplyCheck: undefined,
           worktree: result.ok
             ? s.workbench.worktree
               ? { ...s.workbench.worktree, record: result.record, dirty: false }
               : s.workbench.worktree
             : s.workbench.worktree,
-          worktreeMessage: result.ok ? '隔离 worktree 已丢弃' : undefined,
+          worktreeMessage: result.ok ? (s.settings.language === 'zh' ? '隔离工作树已丢弃' : 'Worktree discarded') : undefined,
           worktreeError: result.ok ? undefined : result.error
         }
       }
@@ -2914,6 +3401,8 @@ export const useStore = create<AppStore>((set, get) => {
     const cleanNote = note.trim()
     const path = preview?.path ?? previewPath
     if (!id || !path || !cleanNote) return
+    const request = previewRequestSeq
+    const current = (): boolean => get().activeId === id && get().workbench.previewPath === previewPath && request === previewRequestSeq
     try {
       const annotation = await window.agentDesk.savePreviewAnnotation(id, {
         sessionId: id,
@@ -2923,6 +3412,7 @@ export const useStore = create<AppStore>((set, get) => {
         note: cleanNote,
         locator: locator ?? null
       })
+      if (!current()) return
       set((s) => {
         const known = new Set(s.workbench.previewAnnotations.map((item) => item.id))
         return {
@@ -2936,6 +3426,7 @@ export const useStore = create<AppStore>((set, get) => {
         }
       })
     } catch (err) {
+      if (!current()) return
       set((s) => ({
         workbench: {
           ...s.workbench,
@@ -2948,8 +3439,10 @@ export const useStore = create<AppStore>((set, get) => {
   async refreshPreviewAnnotations() {
     const id = get().activeId
     const path = get().workbench.previewPath
-    if (!id) return
+    if (!id || !path) return
+    const request = previewRequestSeq
     const annotations = await window.agentDesk.listPreviewAnnotations(id, path)
+    if (request !== previewRequestSeq || get().activeId !== id || get().workbench.previewPath !== path) return
     set((s) => ({ workbench: { ...s.workbench, previewAnnotations: annotations } }))
   },
 
@@ -3370,7 +3863,7 @@ export const useStore = create<AppStore>((set, get) => {
     const text = suggestion.text.trim()
     const title = text.length > 28 ? `${text.slice(0, 28)}...` : text || '用户约定'
     closeNativeBrowserView(get().activeId)
-    set((s) => ({
+    set((s) => sessionView(s, {
       activeId: suggestion.sessionId,
       workbench: {
         ...s.workbench,

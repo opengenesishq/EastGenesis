@@ -16,6 +16,7 @@ import type {
   WorkItemOwner
 } from '../../shared/project-workspace-types'
 import { isGoalRiskLevel } from '../../shared/project-workspace-types'
+import { isBillingDeadlineAt } from '../../shared/goal-billing-deadline'
 import { ProjectWorkspaceError } from './errors'
 import { isProjectInstitutionTemplateRef, type ProjectInstitutionTemplateRef } from '../../shared/project-institution-template'
 
@@ -460,6 +461,10 @@ function normalizeBudget(value: GoalBudget | undefined): GoalBudget | undefined 
     if (budget.amount < 0) throw new ProjectWorkspaceError('invalid_input', 'goal budget amount must be non-negative')
   }
   if (value.currency !== undefined) budget.currency = requiredText(value.currency, 'goal budget currency')
+  if (value.billingDeadlineAt !== undefined) {
+    if (!isBillingDeadlineAt(value.billingDeadlineAt)) throw new ProjectWorkspaceError('invalid_input', '目标的收费截止时间无效。')
+    budget.billingDeadlineAt = value.billingDeadlineAt
+  }
   if (value.maxTokens !== undefined) {
     budget.maxTokens = positiveInteger(value.maxTokens, 'goal budget maxTokens', 0)
     if (budget.maxTokens === 0) throw new ProjectWorkspaceError('invalid_input', 'goal budget maxTokens must be greater than zero')

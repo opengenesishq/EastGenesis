@@ -2,6 +2,7 @@
 import './app-runtime-paths'
 import { temporaryTaskRuntime } from './app-runtime-paths'
 import './security/main-process-console-redaction'
+import { prepareWindowsStorage, verifyWindowsStorage } from './security/windows-storage-startup'
 import { finishTemporaryTaskChildren } from './temporary-task/temporary-task-service'
 import {
   app,
@@ -18,6 +19,7 @@ import { configureDesktopNotifications } from './desktopNotify'
 import { registerTaskWindows } from './task-window'
 import { join } from 'node:path'
 import { registerIpc } from './ipc'
+import { recoverInterruptedRequestBudgets } from './budget/request-budget-store'
 import { sessionManager } from './sessionManager'
 import { disposeProjectIndexers } from './indexer'
 import { disposeTypeScriptLanguageServers } from './typescriptLanguageServer'
@@ -102,6 +104,7 @@ if (temporaryTaskRuntime) {
 if (!singleInstanceOwner) {
   app.quit()
 } else {
+  if (!temporaryTaskRuntime) prepareWindowsStorage()
   app.on('second-instance', () => showMainWindow())
 }
 
@@ -404,12 +407,19 @@ async function reconcileProjectRefactorRecoveryAtStartup(): Promise<void> {
 
 void app.whenReady().then(async () => {
   if (!singleInstanceOwner) return
+  verifyWindowsStorage()
 
   // Create the shell before recovery/migration work. A damaged or slow durable
   // store must never leave the user with a process and no diagnosable window.
-  // IPC handlers are safe to register before session hydration; they expose the
-  // current (possibly empty) session set until recovery completes.
+  // Register IPC immediately. The first session list waits for recovery so
+  // the renderer sees the active engines even if its shell starts first.
   ensureApplicationShell()
+  // Still in the same synchronous turn, before any queued IPC or task restart.
+  try { recoverInterruptedRequestBudgets(app.getPath('userData')) }
+  catch (error) {
+    // Admission retries this recovery before it can create a new reservation.
+    console.error('[caogen] Interrupted request budget recovery failed:', error instanceof Error ? error.name : 'UnknownError')
+  }
   if (temporaryTaskRuntime) {
     await sessionManager.whenInitialized()
     return
@@ -505,6 +515,9 @@ app.on('before-quit', (event) => {
   // 退出前等待任务快照落盘,再释放项目索引 watcher/SQLite 句柄。
   void (async () => {
     await finishTemporaryTaskChildren()
+    // Engine disposal emits "closed" while the original task is retained for
+    // restart. Finish pending receipts and detach before that transient status.
+    await disposeRoutineSessionLifecycle()
     await sessionManager.disposeAll()
     await Promise.all([
       disposeProjectIndexers(),

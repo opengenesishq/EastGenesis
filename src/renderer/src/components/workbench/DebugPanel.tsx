@@ -1,12 +1,13 @@
-import {
-  ArrowRight, Bug, CornerDownRight, CornerUpRight,
-  Pause, Play, Plus, RefreshCw, Square, Trash2
-} from 'lucide-react'
+import { PanelHeader, PanelRefresh } from './PanelHeader'
+import { DisclosureSummary } from '../DisclosureSummary'
+import { EGActionIcon, EGButton, EGInput } from '../../design-system'
+import { ArrowRight, Bug, CornerDownRight, CornerUpRight, Pause, Play, Plus, Square } from 'lucide-react'
 import { useState } from 'react'
 import type { ProjectDebugState, ProjectDebugVariable } from '../../../../shared/types'
 import { useT } from '../../i18n'
 import { useProjectDebugger } from './useProjectDebugger'
 import { DisclosureChevron } from '../DisclosureChevron'
+import './developer-panel.css'
 
 export default function DebugPanel(): React.JSX.Element {
   const t = useT()
@@ -23,17 +24,10 @@ export default function DebugPanel(): React.JSX.Element {
 
   return (
     <div className="debug-panel" data-project-debug-panel>
-      <header className="workspace-diff-top">
-        <div>
-          <div className="workspace-diff-title">{t('projectDebugTitle')}</div>
-          <div className="workspace-diff-sub">{t('projectDebugSubtitle')}</div>
-        </div>
-        <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('projectDebugRefresh')}
-          title={t('projectDebugRefresh')} disabled={!debug.activeId || debug.loading || active}
-          onClick={() => void debug.refresh()}>
-          <RefreshCw size={14} aria-hidden="true" />
-        </button>
-      </header>
+      <PanelHeader title={t('projectDebugTitle')} subtitle={t('projectDebugSubtitle')}>
+        <PanelRefresh label={t('projectDebugRefresh')} loading={debug.loading} disabled={!debug.activeId || active}
+          onClick={() => void debug.refresh()} />
+      </PanelHeader>
 
       {debug.error && <div className="notice notice-error debug-panel-notice" role="alert">{debug.error}</div>}
       <div className="debug-panel-body">
@@ -82,16 +76,15 @@ function DebugSetup({
         <div className="debug-target-list">
           {debug.targets.map((target) => (
             <div className="debug-target-row" key={target.id} data-project-debug-target={target.runtime}>
-              <button type="button" className="debug-target-copy" disabled={active}
+              <EGButton bare type="button" className="debug-target-copy" disabled={active || debug.pending}
+                aria-label={`${t('projectDebugStart')}: ${target.label} · ${target.relativePath} · ${target.runtime}`} title={t('projectDebugStart')}
                 onClick={() => { onBreakpointPathChange(target.relativePath); void debug.launch(target) }}>
                 <strong>{target.label}</strong>
                 <span>{target.relativePath} · {target.runtime}</span>
-              </button>
-              <button type="button" className="btn btn-ghost btn-icon-sm"
+              </EGButton>
+              <EGButton variant="ghost" size="sm" icon={<EGActionIcon name="run" />} type="button" className="btn btn-ghost btn-icon-sm"
                 aria-label={`${t('projectDebugStart')}: ${target.label}`} title={t('projectDebugStart')}
-                disabled={active || debug.pending} onClick={() => void debug.launch(target)}>
-                <Play size={14} aria-hidden="true" />
-              </button>
+                disabled={active || debug.pending} onClick={() => void debug.launch(target)} />
             </div>
           ))}
         </div>
@@ -99,24 +92,20 @@ function DebugSetup({
       <div className="debug-setup-column debug-breakpoints">
         <div className="test-section-label">{t('projectDebugBreakpoints')}</div>
         <form className="debug-breakpoint-form" onSubmit={(event) => { event.preventDefault(); onAddBreakpoint() }}>
-          <input aria-label={t('projectDebugBreakpointPath')} placeholder={t('projectDebugBreakpointPath')}
+          <EGInput bare aria-label={t('projectDebugBreakpointPath')} placeholder={t('projectDebugBreakpointPath')}
             value={breakpointPath} disabled={active} onChange={(event) => onBreakpointPathChange(event.target.value)} />
-          <input className="debug-line-input" aria-label={t('projectDebugBreakpointLine')} type="number" min="1"
+          <EGInput bare className="debug-line-input" aria-label={t('projectDebugBreakpointLine')} type="number" min="1"
             value={breakpointLine} disabled={active} onChange={(event) => onBreakpointLineChange(event.target.value)} />
-          <button type="submit" className="btn btn-ghost btn-icon-sm" aria-label={t('projectDebugAddBreakpoint')}
-            title={t('projectDebugAddBreakpoint')} disabled={active || !breakpointPath.trim()} onClick={onAddBreakpoint}>
-            <Plus size={14} aria-hidden="true" />
-          </button>
+          <EGButton variant="ghost" size="sm" icon={<Plus size={14} aria-hidden="true" />} type="submit" className="btn btn-ghost btn-icon-sm" aria-label={t('projectDebugAddBreakpoint')}
+            title={t('projectDebugAddBreakpoint')} disabled={active || !breakpointPath.trim()} />
         </form>
         {debug.breakpoints.length === 0 && <DebugEmpty text={t('projectDebugNoBreakpoints')} />}
         <div className="debug-breakpoint-list">
           {debug.breakpoints.map((breakpoint, index) => (
             <div className="debug-breakpoint-row" key={`${breakpoint.path}:${breakpoint.line}`}>
               <span><strong>{breakpoint.path}</strong>:{breakpoint.line}</span>
-              <button type="button" className="btn btn-ghost btn-icon-sm" aria-label={t('projectDebugRemoveBreakpoint')}
-                title={t('projectDebugRemoveBreakpoint')} disabled={active} onClick={() => debug.removeBreakpoint(index)}>
-                <Trash2 size={13} aria-hidden="true" />
-              </button>
+              <EGButton variant="ghost" size="sm" type="button" icon={<EGActionIcon name="remove" />} aria-label={t('projectDebugRemoveBreakpoint')}
+                title={t('projectDebugRemoveBreakpoint')} disabled={active} onClick={() => debug.removeBreakpoint(index)} />
             </div>
           ))}
         </div>
@@ -140,11 +129,11 @@ function DebugRuntime({ debug }: { debug: ProjectDebuggerView }): React.JSX.Elem
               {debug.state.frames.length === 0 && <DebugEmpty text={paused ? t('projectDebugNoFrames') : t('projectDebugRunning')} />}
               <div className="debug-stack-list">
                 {debug.state.frames.map((frame) => (
-                  <button type="button" key={frame.id} className={frame.id === debug.state.selectedFrameId ? 'debug-frame-selected' : ''}
+                  <EGButton bare type="button" key={frame.id} className={frame.id === debug.state.selectedFrameId ? 'debug-frame-selected' : ''}
                     onClick={() => void debug.selectFrame(frame.id)}>
                     <strong>{frame.name}</strong>
                     <span>{frame.location ? `${frame.location.path}:${frame.location.line}` : t('projectDebugRuntimeFrame')}</span>
-                  </button>
+                  </EGButton>
                 ))}
               </div>
             </div>
@@ -154,7 +143,7 @@ function DebugRuntime({ debug }: { debug: ProjectDebuggerView }): React.JSX.Elem
               <div className="debug-scope-list">
                 {debug.state.scopes.map((scope, index) => (
                   <details open={index < 2} key={`${scope.name}:${index}`}>
-                    <summary>{scope.name}</summary>
+                    <DisclosureSummary>{scope.name}</DisclosureSummary>
                     {scope.variables.map((variable) => (
                       <DebugVariableRow key={`${variable.name}:${variable.id ?? variable.value}`} variable={variable} sessionId={debug.activeId ?? ''} />
                     ))}
@@ -197,10 +186,9 @@ function DebugControls(props: {
       <span className="debug-target-active">{props.state.targetLabel}</span>
       <div className="debug-control-actions">
         {controls.map(({ action, label, icon: Icon, disabled }) => (
-          <button type="button" className="btn btn-ghost btn-icon-sm" key={action} aria-label={label} title={label}
-            disabled={props.pending || disabled} onClick={() => props.onControl(action)}>
-            <Icon size={14} aria-hidden="true" />
-          </button>
+          <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-icon-sm" key={action}
+            icon={<Icon size={14} aria-hidden="true" />} aria-label={label} title={label}
+            disabled={props.pending || disabled} onClick={() => props.onControl(action)} />
         ))}
       </div>
     </div>
@@ -219,14 +207,14 @@ function DebugVariableRow({ variable, sessionId }: { variable: ProjectDebugVaria
   }
   return (
     <div className="debug-variable-tree">
-      <button type="button" className="debug-variable-row" disabled={!variable.expandable} onClick={() => void toggle()}>
+      <EGButton bare type="button" className="debug-variable-row" aria-expanded={variable.expandable ? expanded : undefined} disabled={!variable.expandable} onClick={() => void toggle()}>
         <span className="debug-variable-chevron">
-          {variable.expandable && <DisclosureChevron expanded={expanded} size={12} />}
+          {variable.expandable && <DisclosureChevron expanded={expanded} />}
         </span>
         <strong>{variable.name}</strong>
         <span className="debug-variable-value">{variable.value}</span>
         <em>{variable.type}</em>
-      </button>
+      </EGButton>
       {expanded && children && (
         <div className="debug-variable-children">
           {children.map((child) => <DebugVariableRow key={`${child.name}:${child.id ?? child.value}`} variable={child} sessionId={sessionId} />)}

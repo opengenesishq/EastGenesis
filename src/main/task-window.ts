@@ -62,9 +62,13 @@ async function openWindow(sessionId: string, getMainWindow: () => BrowserWindow 
   const existing = windows.get(sessionId)
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore()
+    // The old view can remain open after the task was explicitly closed.
+    // History recovery reuses its ID but owns a new engine and approval queue.
+    const state = stateOf(existing)
+    existing.webContents.send('task-window:state-changed', state)
     existing.show()
     existing.focus()
-    return stateOf(existing)
+    return state
   }
   const win = new BrowserWindow({
       width: 1100, height: 820, minWidth: 600, minHeight: 520,

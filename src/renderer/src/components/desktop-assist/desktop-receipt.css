@@ -1,0 +1,57 @@
+.turn-result:has(.da-receipt) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.da-receipt {
+  min-width: 0;
+  border: 1px solid var(--eg-border, var(--border));
+  border-radius: 12px;
+  color: var(--eg-text-dim, var(--text-dim));
+  text-align: left;
+  font-size: var(--eg-fs-sm, 12px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.da-receipt > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.da-receipt b, .da-receipt li > span:first-of-type {
+  color: var(--eg-text, var(--text));
+  font-weight: 600;
+}
+.da-receipt summary span {
+  padding-inline: 7px;
+  background: var(--eg-bg-hover);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.da-receipt summary [data-outcome=review],
+.da-receipt li[data-outcome=review] > :last-child { color: var(--red); font-weight: 600; }
+.da-receipt ol {
+  list-style: none;
+  margin: 0 12px;
+  padding: 0;
+}
+.da-receipt li {
+  padding: 7px 2px;
+  display: grid;
+  grid-template-columns: 16px minmax(86px, 32%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 1px 8px;
+  border-top: 1px solid var(--eg-border, var(--border));
+}
+.da-receipt li svg { align-self: start; margin-top: 3px; }
+.da-receipt code { font-size: 11px; color: var(--eg-text-dim, var(--text-dim)); }
+.da-receipt p { margin: 1px 12px 10px; }
+@container (max-width: 385px) {
+  .da-receipt li { grid-template-columns: 16px minmax(0,1fr); }
+  .da-receipt li > :last-child { grid-column: 2; }
+}

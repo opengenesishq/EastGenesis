@@ -52,7 +52,12 @@ export function hasModelAttemptReconciliation(
   db: WorkflowLedgerDatabase,
   query: ModelAttemptReconciliationQuery
 ): boolean {
-  return listModelAttemptReconciliations(db, { ...query, limit: 1 }).length > 0
+  if (!modelAttemptSchemaExists(db)) return false
+  verifyModelAttemptLedger(db)
+  const normalized = normalizeReconciliationQuery({ ...query, limit: 1 })
+  // A pending check needs no retry-chain projection for settled attempts.
+  return readRawModelAttempts(db).some(attempt =>
+    attempt.status === 'started' && matchesQuery(db, attempt, normalized))
 }
 
 export function listModelAttemptRetryAuthorizations(

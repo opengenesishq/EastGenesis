@@ -1,4 +1,5 @@
 import type { IpcMain } from 'electron'
+import { revokeDesktopAccess } from './desktop-assist-handlers'
 import { assertTrustedWorkflowLedgerSender } from './workflow-ledger-handlers'
 import { getSettings, updateSettings, getRoutingSettingsBoundary } from '../settings'
 import { listProviders, getProviderConnectionIdentity } from '../providers'
@@ -114,6 +115,8 @@ export function registerSettingsDomainIpc(ipcMain: IpcMain): void {
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('settings-domain:update requires one object argument')
     const next = updateSettings(patch)
     if (!next.guiAutomationEnabled) revokeAllGuiAutomationGrants()
+    if (!next.guiAutomationEnabled || next.sandboxMode === 'disabled' || next.limitedFileExecutionEnabled ||
+        next.driveMode === 'spark') revokeDesktopAccess()
     if (next.browserDebug?.enabled !== true) browserDebugController.revokeAll()
     configureProviderCircuitBreaker(next.providerCircuitBreaker)
     return next

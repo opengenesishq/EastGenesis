@@ -1,5 +1,9 @@
+import { PanelClose, PanelHeader, PanelRefresh } from './PanelHeader'
+import { EGButton } from '../../design-system'
+import './file-workspace-controls.css'
 import { useEffect, useState } from 'react'
 import { useStore } from '../../store'
+import { canApplyWorktreeReview } from '../../store/worktree-review'
 import { useT } from '../../i18n'
 import { formatTime } from '../../format'
 import WorktreeMergeInspector from './WorktreeMergeInspector'
@@ -54,74 +58,88 @@ export default function WorktreePanel(): React.JSX.Element {
     try {
       const meta = await window.agentDesk.handoffWorkspace(id)
       useStore.setState(state => state.sessions[id] ? { sessions: { ...state.sessions, [id]: { ...state.sessions[id], meta } } } : {})
-      await refresh()
-    } catch (error) { setHandoffError(error instanceof Error ? error.message : String(error)) }
+      if (useStore.getState().activeId === id) await refresh()
+    } catch (error) {
+      if (useStore.getState().activeId === id) setHandoffError(error instanceof Error ? error.message : String(error))
+    }
     finally { setHandoffBusy(false) }
   }
 
   useEffect(() => {
+    setHandoffError(undefined)
+    setPrPreparing(false)
+    setPrWorkspaceOpen(false)
     if (activeId) void refresh()
   }, [activeId, refresh])
 
-  const record = worktree?.record
+  const record = activeId && worktree?.record?.sessionId === activeId ? worktree.record : undefined
   const isolated = Boolean(record)
-  const canApply = worktreeApplyCheck?.ok === true && worktreeApplyCheck.canApply === true
+  const canApply = canApplyWorktreeReview(record, worktreeMergeSummary, worktreeMergePatch, worktreeApplyCheck)
   const applied = worktreeApplyResult?.ok === true
+  const busy = removing || exporting || handoffBusy || worktreeLoading || worktreeApplying || worktreeMergeInspecting || worktreeCreatingPr
+  const currentTarget = (): boolean => {
+    const state = useStore.getState()
+    return !!record && record.state === 'active' && state.activeId === activeId && state.workbench.worktree?.record === record
+  }
 
   const onExport = async (): Promise<void> => {
+    if (busy || !currentTarget()) return
     setExporting(true)
-    await exportPatch()
-    setExporting(false)
+    setHandoffError(undefined)
+    try { await exportPatch() }
+    catch (error) { if (currentTarget()) setHandoffError(error instanceof Error ? error.message : String(error)) }
+    finally { setExporting(false) }
   }
 
   const onRemove = async (): Promise<void> => {
-    const ok = window.confirm(t('worktreeRemoveConfirm'))
-    if (!ok) return
+    if (busy || !record || !currentTarget()) return
+    const ok = window.confirm(t('worktreeRemoveConfirm', { branch: record.branch, path: record.worktreePath }))
+    if (!ok || !currentTarget()) return
     setRemoving(true)
-    await removeWorktree({ deleteBranch: true, force: true })
-    await refresh()
-    setRemoving(false)
+    setHandoffError(undefined)
+    try {
+      const result = await removeWorktree({ deleteBranch: true, force: true })
+      if (result?.ok && useStore.getState().activeId === activeId) await refresh()
+    } catch (error) {
+      if (currentTarget()) setHandoffError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setRemoving(false)
+    }
   }
 
   const onApply = async (): Promise<void> => {
-    const ok = window.confirm(t('worktreeApplyConfirm'))
-    if (!ok) return
+    if (busy || !record || !canApply || applied || !currentTarget()) return
+    const ok = window.confirm(t('worktreeApplyConfirm', { branch: record.branch, path: record.worktreePath, target: record.repoRoot }))
+    if (!ok || !currentTarget() || useStore.getState().workbench.worktreeApplyCheck !== worktreeApplyCheck) return
     await applyPatch()
   }
 
   return (
     <div className="worktree-panel">
-      <header className="workspace-diff-top">
-        <div>
-          <div className="workspace-diff-title">{t('worktreePanelTitle')}</div>
-          <div className="workspace-diff-sub">{record?.worktreePath ?? session?.meta.cwd ?? ''}</div>
-        </div>
-        <div className="workspace-diff-actions">
-          <button className="btn btn-ghost btn-sm" disabled={worktreeLoading} onClick={() => void refresh()}>
-            {worktreeLoading ? t('loadingDiff') : t('refresh')}
-          </button>
-          <button className="btn btn-ghost btn-sm" onClick={close}>
-            {t('close')}
-          </button>
-        </div>
-      </header>
+      <PanelHeader title={t('worktreePanelTitle')} subtitle={record?.worktreePath ?? session?.meta.cwd}>
+        <PanelRefresh label={t('refresh')} loading={worktreeLoading} disabled={busy} loadingLabel={t('loadingDiff')} onClick={() => void refresh()} />
+        <PanelClose label={t('close')} onClick={close} />
+      </PanelHeader>
 
       <div className="worktree-panel-body">
         {session && <div className="worktree-actions">
-          <button className="btn btn-primary btn-sm" disabled={handoffBusy || worktreeLoading} onClick={() => void onHandoff()}>
-            {handoffBusy ? '正在交接…' : session.meta.workspaceHandoffPending ? '继续上次交接' : session.meta.isolated ? '交接到本地目录' : '交接到 Worktree'}
-          </button>
-          <span>保留当前任务、对话、文件与暂存状态</span>
-          <button className="btn btn-ghost btn-sm" onClick={() => setPrWorkspaceOpen(value => !value)}>浏览 PR/MR</button>
+          <EGButton variant="primary" size="sm" type="button" disabled={busy} onClick={() => void onHandoff()}>
+            {handoffBusy ? zh ? '正在交接…' : 'Handing off…'
+              : session.meta.workspaceHandoffPending ? zh ? '继续上次交接' : 'Resume handoff'
+              : session.meta.isolated ? zh ? '交接到本地目录' : 'Move to local directory'
+              : zh ? '交接到工作树' : 'Move to worktree'}
+          </EGButton>
+          <span>{zh ? '保留当前任务、对话、文件与暂存状态' : 'Keep the task, conversation, files and staged changes.'}</span>
+          <EGButton variant="ghost" size="sm" type="button" aria-expanded={prWorkspaceOpen} onClick={() => setPrWorkspaceOpen(value => !value)}>{zh ? '浏览 PR/MR' : 'Browse PR/MR'}</EGButton>
         </div>}
         {prWorkspaceOpen && activeId && <PullRequestWorkspace key={activeId} sessionId={activeId} onClose={() => setPrWorkspaceOpen(false)} />}
-        {handoffError && <div className="notice notice-error">{handoffError}</div>}
-        {worktreeError && <div className="notice notice-error">{worktreeError}</div>}
-        {worktreeMessage && <div className="notice notice-info">{worktreeMessage}</div>}
-        {worktreeLoading && !worktree && <div className="workspace-diff-empty">{t('loadingDiff')}</div>}
+        {handoffError && <div role="alert" className="notice notice-error">{handoffError}</div>}
+        {worktreeError && <div role="alert" className="notice notice-error">{worktreeError}</div>}
+        {worktreeMessage && <div role="status" className="notice notice-info">{worktreeMessage}</div>}
+        {worktreeLoading && !record && <div className="workspace-diff-empty" role="status">{t('loadingDiff')}</div>}
 
         {!isolated ? (
-          <div className="workspace-diff-empty">{t('worktreeNotIsolated')}</div>
+          !worktreeLoading && !worktreeError && <div className="workspace-diff-empty">{t('worktreeNotIsolated')}</div>
         ) : record ? (
           <>
             <div className="worktree-stats">
@@ -132,7 +150,7 @@ export default function WorktreePanel(): React.JSX.Element {
               <div className="worktree-stat">
                 <span>{t('worktreeBase')}</span>
                 <b>
-                  {record.baseBranch ?? 'detached'} · {shortSha(record.baseSha)}
+                  {record.baseBranch ?? (zh ? '游离提交' : 'detached')} · {shortSha(record.baseSha)}
                 </b>
               </div>
               <div className="worktree-stat">
@@ -145,7 +163,7 @@ export default function WorktreePanel(): React.JSX.Element {
               </div>
               <div className="worktree-stat">
                 <span>{t('worktreeState')}</span>
-                <b>{record.state}</b>
+                <b>{zh ? record.state === 'active' ? '可用' : '已移除' : record.state}</b>
               </div>
             </div>
 
@@ -161,15 +179,15 @@ export default function WorktreePanel(): React.JSX.Element {
             </div>
 
             <div className="worktree-actions">
-              <button className="btn btn-ghost" onClick={() => void openDiff()}>
+              <EGButton variant="ghost" className="btn btn-ghost" onClick={() => void openDiff()}>
                 {t('worktreeOpenDiff')}
-              </button>
-              <button className="btn btn-ghost" disabled={exporting} onClick={() => void onExport()}>
+              </EGButton>
+              <EGButton variant="ghost" type="button" disabled={busy || record.state !== 'active'} onClick={() => void onExport()}>
                 {exporting ? t('exportingPatch') : t('worktreeExportPatch')}
-              </button>
-              <button className="btn btn-danger" disabled={removing} onClick={() => void onRemove()}>
+              </EGButton>
+              <EGButton variant="danger" type="button" disabled={busy || record.state !== 'active'} onClick={() => void onRemove()}>
                 {removing ? t('removingWorktree') : t('worktreeRemove')}
-              </button>
+              </EGButton>
             </div>
 
             {worktreeLastReceipt && (
@@ -187,6 +205,7 @@ export default function WorktreePanel(): React.JSX.Element {
             )}
 
             <WorktreeMergeInspector
+              zh={zh}
               summary={worktreeMergeSummary}
               patch={worktreeMergePatch}
               applyCheck={worktreeApplyCheck}
@@ -196,9 +215,9 @@ export default function WorktreePanel(): React.JSX.Element {
               isApplying={worktreeApplying}
               isCreatingPr={worktreeCreatingPr}
               isLoadingConflicts={worktreeConflictLoading}
-              inspectDisabled={worktreeLoading || record.state !== 'active'}
-              applyDisabled={!canApply || applied || record.state !== 'active'}
-              createPrDisabled={worktreeCreatingPr || record.state !== 'active'}
+              inspectDisabled={busy || record.state !== 'active'}
+              applyDisabled={busy || !canApply || applied}
+              createPrDisabled={busy || record.state !== 'active'}
               labels={{
                 title: t('worktreeMergeTitle'),
                 subtitle: t('worktreeMergeSubtitle'),
@@ -206,7 +225,7 @@ export default function WorktreePanel(): React.JSX.Element {
                 inspecting: t('worktreeInspectingMerge'),
                 apply: t('worktreeApplyPatch'),
                 applying: t('worktreeApplyingPatch'),
-                createPr: '准备 PR/MR',
+                createPr: zh ? '准备 PR/MR' : 'Prepare PR/MR',
                 creatingPr: t('worktreeCreatingPr'),
                 summary: t('worktreeMergeSummary'),
                 patch: t('worktreeMergePatch'),

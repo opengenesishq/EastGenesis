@@ -200,7 +200,20 @@ async function main() {
     let result = await checkStudioResultFiles(meta, root)
     assert.equal(result.files.find(file => file.artifactId === 'artifact:unrelated')?.reason, 'missing')
     assert.equal((await ledger()).acceptances.items.find(item => item.id === 'acceptance:unrelated')?.status, 'pending')
-    symlinkSync(join(root, 'report.txt'), join(root, 'unrelated.txt'))
+    const alias = join(root, 'unrelated.txt')
+    try {
+      symlinkSync(join(root, 'report.txt'), alias)
+      assert.equal(realpathSync(alias), realpathSync(join(root, 'report.txt')))
+    } catch (error) {
+      if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+      // Stock Windows often disallows file symlinks. Exercise the same real
+      // path substitution check with a junction in this disposable fixture.
+      const target = mkdtempSync(join(root, 'substitute-'))
+      writeFileSync(join(target, 'bait.txt'), 'Unrelated private bytes')
+      symlinkSync(target, alias, 'junction')
+      assert.equal(realpathSync(alias), realpathSync(target))
+      console.log('Windows directory junction verified in place of a privileged file symlink')
+    }
     result = await checkStudioResultFiles(meta, root)
     assert.equal(result.files.find(file => file.artifactId === 'artifact:unrelated')?.reason, 'unsafe_path')
     assert.equal(readFileSync(join(root, 'report.txt'), 'utf8'), 'Original report content')
@@ -219,7 +232,7 @@ async function runFileCheckProcess(): Promise<StudioResultFileCheck> {
 }
 async function runFixtureChild(mode: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolveChild, reject) => {
-    const child = spawn(resolve('node_modules/.bin/tsx'), [resolve(process.argv[1]), mode, root],
+    const child = spawn(process.execPath, ['--import', 'tsx', resolve(process.argv[1]), mode, root],
       { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = '', stderr = ''
     child.stdout.on('data', chunk => { stdout += chunk })

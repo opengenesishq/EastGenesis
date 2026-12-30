@@ -1,3 +1,4 @@
+import { EGSelect } from '../design-system'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MemoryOverrides, MemoryPreferences, TaskMemoryPreferences as Snapshot } from '../../../shared/memory-preferences-types'
 
@@ -54,12 +55,12 @@ export default function TaskMemoryPreferences({ control }: { control: ReturnType
     <p className="field-hint">分别选择跟随全局、开启或关闭。关闭后保留历史记录、已有对话和当前任务专属记忆；后续检索与共享写入按此设置执行。</p>
     {(['useSharedMemory', 'contributeSharedMemory'] as const).map(key => <label className="field-label" key={key}>
       {key === 'useSharedMemory' ? '使用共享记忆' : '贡献共享记忆'}
-      <select className="input input-block" disabled={!control.snapshot || control.saving || control.snapshot.temporary}
+      <EGSelect native disabled={!control.snapshot || control.saving || control.snapshot.temporary}
         value={control.snapshot?.overrides[key] === undefined ? 'inherit' : control.snapshot.overrides[key] ? 'on' : 'off'}
         onChange={event => { void control.update(key, event.target.value) }}>
         <option value="inherit">跟随全局{control.snapshot ? `（${control.snapshot.defaults[key] ? '开启' : '关闭'}）` : ''}</option>
         <option value="on">当前任务开启</option><option value="off">当前任务关闭</option>
-      </select>
+      </EGSelect>
       {control.snapshot && <span className="field-hint">当前生效：{control.snapshot.effective[key] ? '开启' : '关闭'}</span>}
     </label>)}
     {control.snapshot?.temporary && <p className="field-hint">临时资料环境不使用或贡献共享记忆。</p>}

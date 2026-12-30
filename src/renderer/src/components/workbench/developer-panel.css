@@ -1,0 +1,36 @@
+.developer-panel { container: developer-tools / inline-size; }
+.developer-panel .developer-panel-tabs {
+  min-width: 0;
+  flex-wrap: wrap;
+  flex-basis: auto;
+  padding-top: var(--eg-s1);
+}
+.developer-panel .developer-panel-tabs button {
+  color: var(--eg-text-dim);
+  white-space: nowrap;
+}
+.developer-panel .developer-panel-tabs button[aria-selected=true] {
+  color: var(--eg-text);
+  border-bottom-color: var(--eg-brand-red);
+  font-weight: var(--eg-fw-semibold);
+}
+@container developer-tools (max-width: 425px) {
+  .developer-panel .developer-panel-tabs button { padding-inline: 6px; gap: var(--eg-s1); }
+}
+@container developer-tools (max-width: 350px) {
+  .developer-panel .developer-panel-tabs button svg { display: none; }
+}
+
+.debug-panel { container: debug-panel / inline-size; }
+.debug-panel .debug-target-copy:disabled { cursor: not-allowed; }
+@container debug-panel (max-width: 560px) {
+  .debug-panel .debug-panel-body { grid-template-rows: minmax(190px, 42%) minmax(0, 1fr); }
+  .debug-panel .debug-setup {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(70px, 1fr) minmax(100px, 1.2fr);
+  }
+  .debug-panel .debug-setup-column + .debug-setup-column { border-top: 1px solid var(--border); border-left: 0; }
+  .debug-panel .debug-inspector { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .debug-panel .debug-variable-row { grid-template-columns: 14px minmax(0, .65fr) minmax(0, 1.35fr); }
+  .debug-panel .debug-variable-row em { display: none; }
+}

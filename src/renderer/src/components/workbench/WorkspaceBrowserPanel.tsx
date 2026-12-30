@@ -1,5 +1,6 @@
+import { EGActionIcon, EGButton, EGInput } from '../../design-system'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Globe2, RotateCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Globe2 } from 'lucide-react'
 import type { BrowserStateActionResult, BrowserViewState } from '../../../../shared/types'
 import { useStore } from '../../store'
 import BrowserTabStrip from './BrowserTabStrip'
@@ -115,11 +116,11 @@ export default function WorkspaceBrowserPanel({ active }: { active: boolean }): 
   return <section className="workspace-browser-panel">
     <BrowserTabStrip contextId={contextId} onSnapshot={updateTabs} />
     <form className="workspace-browser-toolbar no-drag" onSubmit={(event) => { event.preventDefault(); navigate() }}>
-      <button type="button" className="icon-btn" disabled={busy || !state?.canGoBack} aria-label={zh ? '后退' : 'Back'} title={zh ? '后退' : 'Back'} onClick={() => void run((id, target) => window.agentDesk.browserGoBack(id, target))}><ArrowLeft size={14} /></button>
-      <button type="button" className="icon-btn" disabled={busy || !state?.canGoForward} aria-label={zh ? '前进' : 'Forward'} title={zh ? '前进' : 'Forward'} onClick={() => void run((id, target) => window.agentDesk.browserGoForward(id, target))}><ArrowRight size={14} /></button>
-      <button type="button" className="icon-btn" disabled={busy || !state || state.url === 'about:blank'} aria-label={zh ? '刷新' : 'Reload'} title={zh ? '刷新' : 'Reload'} onClick={() => void run((id, target) => window.agentDesk.reloadBrowser(id, target))}><RotateCw size={14} /></button>
-      <input ref={input} className="input" aria-label={zh ? '网址' : 'Website address'} placeholder={zh ? '输入网址' : 'Enter a website address'} value={address} onChange={(event) => { addressDirty.current = true; addressRevision.current += 1; setAddress(event.target.value) }} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-      <button className="btn btn-ghost btn-sm" disabled={busy || !state?.tabId || !address.trim()}>{zh ? '打开' : 'Go'}</button>
+      <EGButton variant="text" size="sm" type="button" className="icon-btn" icon={<ArrowLeft size={14} aria-hidden="true" />} disabled={busy || !state?.canGoBack} aria-label={zh ? '后退' : 'Back'} title={zh ? '后退' : 'Back'} onClick={() => void run((id, target) => window.agentDesk.browserGoBack(id, target))} />
+      <EGButton variant="text" size="sm" type="button" className="icon-btn" icon={<ArrowRight size={14} aria-hidden="true" />} disabled={busy || !state?.canGoForward} aria-label={zh ? '前进' : 'Forward'} title={zh ? '前进' : 'Forward'} onClick={() => void run((id, target) => window.agentDesk.browserGoForward(id, target))} />
+      <EGButton variant="text" size="sm" type="button" className="icon-btn" icon={<EGActionIcon name="refresh" />} disabled={busy || !state || state.url === 'about:blank'} aria-label={zh ? '刷新' : 'Reload'} title={zh ? '刷新' : 'Reload'} onClick={() => void run((id, target) => window.agentDesk.reloadBrowser(id, target))} />
+      <EGInput bare ref={input} className="input" aria-label={zh ? '网址' : 'Website address'} placeholder={zh ? '输入网址' : 'Enter a website address'} value={address} onChange={(event) => { addressDirty.current = true; addressRevision.current += 1; setAddress(event.target.value) }} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+      <EGButton type="submit" variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={busy || !state?.tabId || !address.trim()}>{zh ? '打开' : 'Go'}</EGButton>
     </form>
     <BrowserSiteControls state={state} />
     {error && <div className="notice notice-error" role="alert">{error}</div>}

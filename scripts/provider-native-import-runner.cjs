@@ -59,7 +59,7 @@ async function run() {
   await capture(win, 'codex-native-import-preview.png')
 
   const applied = await rendererValue(win, `(() => {
-    const button = document.querySelector('[data-provider-native-preview] .btn-primary');
+    const button = document.querySelector('[data-provider-native-preview] [data-provider-native-apply]');
     button?.click();
     return Boolean(button);
   })()`)

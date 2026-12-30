@@ -25,6 +25,7 @@ import {
 import {
   assertProjectSessionPurgeable,
   collectProjectSessionInventory,
+  purgeLegacySessionFileResiduals,
   purgeProjectSessionData,
   scanProjectSessionResiduals
 } from './project-session-purge'
@@ -261,6 +262,9 @@ async function executeDeletionLocked(
   if (current() < phaseIndex('workspace_purged')) {
     assertDeletionAllowed(root, entry)
     purgeProjectSessionData(root, entry.projectId, entry.sessionIds, entry.sdkSessionIds)
+  } else if (journal.getPendingProject(entry.projectId)?.operationId === entry.operationId) {
+    // Resume an older journal using only the frozen Session inventory.
+    purgeLegacySessionFileResiduals(root, entry.sessionIds, () => assertDeletionAllowed(root, entry))
   }
   if (sessionDataPending) await advance('session_data_purged')
 
@@ -361,8 +365,8 @@ async function verifyAndWriteProof(
 ): Promise<Record<string, number>> {
   let entry = progress.entry()
   const residuals = await scanProjectDeletionResiduals(root, entry)
+  assertNoResiduals(residuals)
   if (progress.current() < phaseIndex('verified')) {
-    assertNoResiduals(residuals)
     await progress.advance('verified')
     entry = progress.entry()
   }

@@ -2,6 +2,8 @@ import { app } from 'electron'
 import { existsSync, readFileSync } from 'node:fs'
 import { contextPackPath } from '../src/main/agent/context-pack-persistence'
 import { OpenAIEngine } from '../src/main/openaiEngine'
+import { chatContextChecks } from './chat-context-recovery-required'
+import { contextOverflowChecks } from './context-overflow-required'
 import type { ChatMessage } from '../src/main/openAiEngineTypes'
 import type { SessionMeta } from '../src/shared/types'
 
@@ -60,7 +62,15 @@ function emitHistory(value: any): void {
   }
 }
 
-export async function run(stage: 'write' | 'read', userData: string): Promise<void> {
+export async function run(stage: 'write' | 'read' | 'request', userData: string): Promise<void> {
+  if (stage === 'request') {
+    // Isolate native prompt and user-rule lookup from the developer's home.
+    process.env.CAOGEN_TEMPORARY_PROFILE_ID = 'context-pack-fixture'
+    const request = await chatContextChecks(userData)
+    request.checks.push(...await contextOverflowChecks(userData))
+    console.log(JSON.stringify({ stage, ...request }))
+    return
+  }
   if (stage === 'write') {
     const emitted: unknown[] = []
     const value = engine((event) => emitted.push(event))
@@ -75,7 +85,7 @@ export async function run(stage: 'write' | 'read', userData: string): Promise<vo
     const file = contextPackPath(userData, SESSION_ID)
     if (!existsSync(file)) throw new Error('compression did not persist a Context Pack')
     const pack = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
-    if (pack.summary !== SUMMARY) throw new Error('persisted summary mismatch')
+    if (pack.summary !== JSON.stringify({ unverifiedHistory: SUMMARY })) throw new Error('persisted summary mismatch')
     console.log(JSON.stringify({ stage, sessionId: SESSION_ID, boundarySeq: pack.boundarySeq, trailingRuntimeEvents: emitted.length, digest: pack.digest }))
     return
   }
@@ -83,7 +93,8 @@ export async function run(stage: 'write' | 'read', userData: string): Promise<vo
   const emitted: unknown[] = []
   const value = engine((event) => emitted.push(event), true)
   const history = (value as any).chatHistory as ChatMessage[]
-  if (history[0]?.role !== 'system' || !String(history[0]?.content).includes(SUMMARY)) {
+  if (history[0]?.role !== 'system' || !String(history[0]?.content).includes('目标、计划和交付物以本轮要求为准') ||
+      !String(history[0]?.content).endsWith(JSON.stringify({ unverifiedHistory: SUMMARY }))) {
     throw new Error('restart did not restore persisted summary into OpenAI chat history')
   }
   if (history.length !== RECENT.length + 1) throw new Error(`restart restored unexpected history length: ${history.length}`)

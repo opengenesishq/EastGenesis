@@ -1,7 +1,7 @@
 export const PROVIDER_GATEWAY_TRANSLATIONS = {
   providerSettingsGateway: { zh: "本地网关", en: "Local gateway" },
   providerGatewayTitle: {
-    zh: "本地 Provider 网关",
+    zh: "本地厂商网关",
     en: "Local Provider gateway",
   },
   providerGatewayState: { zh: "运行状态", en: "Runtime state" },
@@ -44,7 +44,7 @@ export const PROVIDER_GATEWAY_TRANSLATIONS = {
     zh: "暂无可路由的 OpenAI 兼容模型",
     en: "No routable OpenAI-compatible models",
   },
-  providerGatewayProvider: { zh: "Provider", en: "Provider" },
+  providerGatewayProvider: { zh: "厂商", en: "Provider" },
   providerGatewayModel: { zh: "模型", en: "Model" },
   providerGatewayPublicId: { zh: "网关模型 ID", en: "Gateway model ID" },
   providerGatewayCopied: { zh: "已复制", en: "Copied" },

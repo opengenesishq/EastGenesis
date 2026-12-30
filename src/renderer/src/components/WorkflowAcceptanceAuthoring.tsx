@@ -12,6 +12,7 @@ import {
 } from './workflow-ledger-ui'
 import type { CriterionDraft } from './workflow-ledger-ui'
 import { useT } from '../i18n'
+import { EGButton, EGCheck, EGSelect, EGTextarea } from '../design-system'
 
 type Translate = ReturnType<typeof useT>
 
@@ -180,12 +181,12 @@ export function WorkflowAcceptanceAuthoring({
           <h4>{t('workflowLedgerAuthoringTitle')}</h4>
           <p className="settings-hint">{t('workflowLedgerAuthoringHint')}</p>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={controller.reset} disabled={controller.saving}>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-sm" onClick={controller.reset} disabled={controller.saving}>
           {t('workflowLedgerClear')}
-        </button>
+        </EGButton>
       </div>
       <label className="field-label" htmlFor="workflow-acceptance-work-item">{t('workflowLedgerWorkItem')}</label>
-      <select
+      <EGSelect native
         id="workflow-acceptance-work-item"
         className="select select-block"
         value={controller.selectedWorkItemId}
@@ -193,7 +194,7 @@ export function WorkflowAcceptanceAuthoring({
         disabled={controller.saving}
       >
         {workItems.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.id}</option>)}
-      </select>
+      </EGSelect>
       <div className="workflow-criterion-list">
         {controller.criteria.map((criterion, index) => (
           <CriterionEditor
@@ -209,17 +210,17 @@ export function WorkflowAcceptanceAuthoring({
         ))}
       </div>
       <div className="workflow-acceptance-authoring-actions">
-        <button
+        <EGButton variant="ghost" size="sm"
           type="button"
           className="btn btn-ghost btn-sm"
           onClick={controller.addCriterion}
           disabled={controller.saving || controller.criteria.length >= 32}
         >
           {t('workflowLedgerAddCriterion')}
-        </button>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={controller.saving || !controller.selectedWorkItem}>
+        </EGButton>
+        <EGButton variant="primary" size="sm" type="submit" className="btn btn-primary btn-sm" disabled={controller.saving || !controller.selectedWorkItem}>
           {controller.saving ? t('workflowLedgerSaving') : t('workflowLedgerSavePendingAcceptance')}
-        </button>
+        </EGButton>
       </div>
       {controller.error && <div className="notice notice-error">{controller.error}</div>}
       {controller.success && <div className="notice notice-success">{controller.success}</div>}
@@ -249,12 +250,12 @@ function CriterionEditor({
     <fieldset className="workflow-criterion-editor">
       <div className="workflow-criterion-editor-head">
         <legend>{t('workflowLedgerCriterionNumber', { number: index + 1 })}</legend>
-        <button type="button" className="btn btn-ghost btn-xs" onClick={onRemove} disabled={!canRemove || disabled}>
+        <EGButton variant="ghost" size="sm" type="button" className="btn btn-ghost btn-xs" onClick={onRemove} disabled={!canRemove || disabled}>
           {t('workflowLedgerRemove')}
-        </button>
+        </EGButton>
       </div>
       <label className="field-label" htmlFor={`workflow-criterion-${criterion.id}`}>{t('workflowLedgerContent')}</label>
-      <textarea
+      <EGTextarea
         id={`workflow-criterion-${criterion.id}`}
         className="input workflow-criterion-input"
         value={criterion.criterion}
@@ -267,22 +268,22 @@ function CriterionEditor({
       <div className="workflow-criterion-policy-grid">
         <label>
           <span className="field-label">{t('workflowLedgerEvidenceKind')}</span>
-          <select
+          <EGSelect native
             className="select select-block"
             value={criterion.evidenceKind}
             onChange={(event) => onChange(index, { evidenceKind: event.target.value as CriterionDraft['evidenceKind'] })}
             disabled={disabled}
           >
             {EVIDENCE_KINDS.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
-          </select>
+          </EGSelect>
         </label>
         <div>
           <span className="field-label">{t('workflowLedgerAllowedSources')}</span>
           <div className="workflow-policy-sources">
             {EVIDENCE_SOURCES.map((source) => (
               <label className="workflow-policy-source" key={source}>
-                <input
-                  type="checkbox"
+                <EGCheck
+                  bare
                   checked={criterion.allowedSources.includes(source)}
                   onChange={() => onToggleSource(index, source)}
                   disabled={disabled}

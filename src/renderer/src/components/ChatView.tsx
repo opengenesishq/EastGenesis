@@ -1,18 +1,26 @@
+import { EGActionIcon, EGButton } from '../design-system'
+import './conversation-layout.css'
+import { createPortal } from 'react-dom'
+import { useKeyLayer } from '../hooks/use-focus-trap'
+import { firstPublicRequest, taskDisplayTitle } from './experience/task-display'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { createRewindShortcutMatcher } from '../desktop-keyboard'
 import { useT } from '../i18n'
 import { HeaderIcon, type HeaderIconName } from './ChatHeaderIcons'
+import ChatTaskHeading from './ChatTaskHeading'
 import MessageItem, { type MessageFork, type MessageRevision } from './MessageItem'
 import PermissionBar from './PermissionBar'
 import Composer from './Composer'
-import TaskGoalBar from './workbench/TaskGoalBar'
+import { DesktopRecordFooter } from './desktop-assist/DesktopAssist'
 import RewindPanel from './RewindPanel'
 import type { ProviderView } from '../../../shared/types'
 import type { ChatItem, ToolResultInfo } from '../store'
 import ChatStatusBar from './experience/ChatStatusBar'
+import { moveMenuFocus } from './menu-navigation'
 import TaskPlanWorkbench from './experience/TaskPlanWorkbench'
-import { useExperienceProjection } from './experience/ExperienceProjection'
+import { requestTaskPlanNavigation } from './experience/task-plan-navigation'
+import { taskWindowSessionId } from '../task-window-context'
 import SessionModelPicker from './composer/SessionModelPicker'
 import { sessionRoutingLabel } from './composer/session-routing-form'
 import { ConversationFindBar, revealConversationMessage, useConversationFind } from './conversation-find'
@@ -44,22 +52,22 @@ function providerDisplayName(
     : t('providerOfficial')
 }
 
-export default function ChatView(): React.JSX.Element | null {
+export default function ChatView({ sideVisible, terminalVisible, onToggleTerminal, onShowConversation }: {
+  sideVisible: boolean
+  terminalVisible: boolean
+  onToggleTerminal: () => void
+  onShowConversation: () => void
+}): React.JSX.Element | null {
   const t = useT()
   const activeId = useStore((s) => s.activeId)
   const session = useStore((s) => (s.activeId ? s.sessions[s.activeId] : undefined))
   const providers = useStore((s) => s.providers)
-  const projection = useExperienceProjection()
   const closeSession = useStore((s) => s.closeSession)
-  const interrupt = useStore((s) => s.interrupt)
   const zh = useStore((s) => s.settings.language === 'zh')
   const openLatestRewindPanel = useStore((s) => s.openLatestRewindPanel)
   const openBrowserPanel = useStore((s) => s.openBrowserPanel)
   const openFilesPanel = useStore((s) => s.openFilesPanel)
-  const openTerminalPanel = useStore((s) => s.openTerminalPanel)
-  const closeTerminalPanel = useStore((s) => s.closeTerminalPanel)
-  const terminalDockOpen = useStore((s) => s.workbench.terminalDockOpen || s.workbench.activePanelId === 'terminal')
-  const activePanelId = useStore((s) => s.workbench.activePanelId)
+  const activePanelId = useStore((s) => sideVisible ? s.workbench.activePanelId : null)
   const openPanel = useStore((s) => s.openPanel)
   const closePanel = useStore((s) => s.closePanel)
   const memorySuggestion = useStore((s) => s.workbench.memorySuggestion)
@@ -77,9 +85,35 @@ export default function ChatView(): React.JSX.Element | null {
   const find = useConversationFind(activeId, session?.items ?? [], chatRoot, () => { stickToBottom.current = false })
   const scrollFrame = useRef<number | null>(null)
   const [scrollSnapshot, setScrollSnapshot] = useState<ScrollSnapshot>({ top: 0, height: 0 })
+  const [runtimeOpen, setRuntimeOpen] = useState(false)
+  const runtimeRef = useRef<HTMLDivElement>(null)
+  const menuEdge = useRef<'first' | 'last'>('first')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [windowError, setWindowError] = useState<{ id: string; message: string }>()
   const [modelPickerSessionId, setModelPickerSessionId] = useState<string | null>(null)
   const moreRef = useRef<HTMLDivElement>(null)
+  const [headerHost, setHeaderHost] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => setHeaderHost(document.getElementById('desktop-task-header')), [])
+  useLayoutEffect(() => {
+    if (find.open || (activeId && modelPickerSessionId === activeId)) onShowConversation()
+  }, [find.open, activeId, modelPickerSessionId, onShowConversation])
+  const closeToTrigger = (): void => {
+    setMoreOpen(false)
+    find.openerRef.current?.focus({ preventScroll: true })
+  }
+  useKeyLayer({ active: moreOpen, onEsc: closeToTrigger, onTab: closeToTrigger })
+  useLayoutEffect(() => {
+    if (!moreOpen) return
+    const items = moreRef.current?.querySelectorAll<HTMLButtonElement>('[role="menu"] button:enabled')
+    if (items?.length) items[menuEdge.current === 'last' ? items.length - 1 : 0].focus()
+  }, [moreOpen])
+  useLayoutEffect(() => {
+    setMoreOpen(false)
+    setRuntimeOpen(false)
+  }, [activeId])
+  useLayoutEffect(() => {
+    if (runtimeOpen) runtimeRef.current?.focus({ preventScroll: true })
+  }, [runtimeOpen])
 
   const updateScrollSnapshot = useCallback((): void => {
     const el = scrollRef.current
@@ -116,18 +150,15 @@ export default function ChatView(): React.JSX.Element | null {
 
   useEffect(() => {
     if (!moreOpen) return
-    const onPointerDown = (event: MouseEvent): void => {
+    const onPointerDown = (event: Event): void => {
       if (moreRef.current?.contains(event.target as Node)) return
       setMoreOpen(false)
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setMoreOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown, true)
-    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('focusin', onPointerDown)
     return () => {
-      document.removeEventListener('mousedown', onPointerDown, true)
-      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('focusin', onPointerDown)
     }
   }, [moreOpen])
 
@@ -143,15 +174,18 @@ export default function ChatView(): React.JSX.Element | null {
   }, [itemCount, streamLen, activeId, updateScrollSnapshot])
 
   useEffect(() => {
+    const viewport = scrollRef.current
+    const observer = new ResizeObserver(() => {
+      if (viewport && stickToBottom.current) viewport.scrollTop = viewport.scrollHeight
+      updateScrollSnapshot()
+    })
+    if (viewport) observer.observe(viewport)
     updateScrollSnapshot()
     return () => {
+      observer.disconnect()
       if (scrollFrame.current !== null) window.cancelAnimationFrame(scrollFrame.current)
     }
   }, [activeId, updateScrollSnapshot])
-
-  useEffect(() => {
-    setMoreOpen(false)
-  }, [activeId])
 
   useEffect(() => {
     const matchesRewind = createRewindShortcutMatcher()
@@ -172,9 +206,6 @@ export default function ChatView(): React.JSX.Element | null {
   const running = meta.status === 'running' || meta.status === 'starting'
   const providerName = providerDisplayName(meta.providerId, providers, t)
   const activeMemorySuggestion = memorySuggestion?.sessionId === activeId ? memorySuggestion : undefined
-  const statusLabel = session.pendingPermissions.length > 0 ? (zh ? '等待审批' : 'Needs approval')
-    : t(meta.status === 'running' ? 'statusRunning' : meta.status === 'starting' ? 'statusStarting'
-      : meta.status === 'error' ? 'statusError' : meta.status === 'closed' ? 'statusClosed' : 'statusIdle')
 
   const onScroll = (): void => {
     const el = scrollRef.current
@@ -197,7 +228,13 @@ export default function ChatView(): React.JSX.Element | null {
     const files = preview.filesChanged?.length ?? preview.code?.filesChanged?.length ?? 0
     const events = preview.chatRemovedEntries ?? preview.chat?.removedEntries ?? 0
     if (files > 0 && !window.confirm(t('messageRevisionConfirm', { files, events }))) return false
-    const restored = await restoreCheckpoint(revision.checkpointId, revision.restoreMode, false)
+    if (!preview.previewToken) throw new Error(t('messageRevisionUnavailable'))
+    if (revision.restoreMode === 'chat') {
+      await sendMessage(text, activeId, { text, images: [], documents: [] },
+        { checkpointId: revision.checkpointId, previewToken: preview.previewToken })
+      return true
+    }
+    const restored = await restoreCheckpoint(revision.checkpointId, revision.restoreMode, false, preview.previewToken)
     if (!restored || restored.error || !restored.applied) {
       throw new Error(restored?.error || t('messageRevisionUnavailable'))
     }
@@ -210,131 +247,154 @@ export default function ChatView(): React.JSX.Element | null {
     forkFromCheckpoint(fork.checkpointId, fork.text)
   }
 
+  const firstMessage = firstPublicRequest(session.items)
+  const title = taskDisplayTitle(meta.title, firstMessage)
+  const sourcesLabel = zh ? '任务资料与来源' : 'Task materials and sources'
+  const header = (
+    <header className="chat-header drag-region">
+      <ChatTaskHeading key={activeId} title={title} status={meta.status} zh={zh}
+        approval={session.permissionSync === 'error' ? 'error' : session.pendingPermissions.length ? 'pending' : undefined} />
+      <div className="chat-controls no-drag">
+        <EGButton variant="ghost" size="sm" type="button" icon={<HeaderIcon name="files" />}
+          className={`btn btn-ghost btn-sm${activePanelId === 'sources' ? ' active' : ''}`} data-task-sources-launcher
+          aria-pressed={activePanelId === 'sources'} aria-label={sourcesLabel} title={sourcesLabel}
+          onClick={() => activePanelId === 'sources' ? closePanel() : openPanel('sources')}>
+          {zh ? '资料' : 'Sources'}
+        </EGButton>
+        <div className="header-more" ref={moreRef}>
+          <EGButton variant="text" size="sm" icon={<EGActionIcon name="more" />}
+            ref={find.openerRef}
+            type="button"
+            className="eg-btn--utility"
+            aria-label={t('moreActions')}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            title={t('moreActions')}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
+              event.preventDefault()
+              menuEdge.current = event.key === 'ArrowUp' ? 'last' : 'first'
+              setMoreOpen(true)
+            }}
+            onClick={() => { menuEdge.current = 'first'; setMoreOpen(v => !v) }}
+          />
+          {moreOpen && (
+            <div className="header-more-menu" role="menu" aria-label={t('moreActions')} onKeyDown={moveMenuFocus}>
+              <MenuItem action="find-conversation" icon="review" label={zh ? '查找当前对话' : 'Find in conversation'}
+                onSelect={() => { setMoreOpen(false); find.show() }} />
+              <EGButton bare type="button" className="header-more-item" role="menuitem" data-session-routing-open
+                onClick={() => { closeToTrigger(); setModelPickerSessionId(modelPickerSessionId === activeId ? null : activeId) }}>
+                <HeaderIcon name="tools" /><span>{t('switchModel')}</span><small>{sessionRoutingLabel(meta, zh)}</small>
+              </EGButton>
+              <MenuItem action="runtime" icon="status" label={zh ? '运行信息' : 'Runtime details'} checked={runtimeOpen}
+                onSelect={() => {
+                  closeToTrigger()
+                  if (!runtimeOpen) onShowConversation()
+                  setRuntimeOpen(!runtimeOpen)
+                }} />
+              <MenuItem action="files" icon="files" label={t('filesShort')} checked={activePanelId === 'files' || activePanelId === 'preview'}
+                onSelect={() => { setMoreOpen(false); activePanelId === 'files' || activePanelId === 'preview' ? closePanel() : void openFilesPanel() }} />
+              <MenuItem action="diff" icon="review" label={zh ? '代码差异' : 'Review changes'} checked={activePanelId === 'diff' || activePanelId === 'worktree'}
+                onSelect={() => { setMoreOpen(false); activePanelId === 'diff' || activePanelId === 'worktree' ? closePanel() : openPanel('diff') }} />
+              <MenuItem action="terminal" icon="terminal" label={t('terminalShort')} checked={terminalVisible}
+                onSelect={() => { setMoreOpen(false); onToggleTerminal() }} />
+              <MenuItem action="browser" icon="browser" label={t('browserShort')} checked={activePanelId === 'browser'}
+                onSelect={() => { setMoreOpen(false); activePanelId === 'browser' ? closePanel() : void openBrowserPanel() }} />
+              <MenuItem action="plan" icon="summary" label={t('taskPlanTitle')}
+                onSelect={() => { setMoreOpen(false); requestTaskPlanNavigation(activeId) }} />
+              <MenuItem action="execution" icon="summary" label={t('deskExecution')}
+                onSelect={() => { setMoreOpen(false); openPanel('execution') }} />
+              <MenuItem action="routine" icon="routines" label={zh ? '定时收件箱' : 'Scheduled runs'} checked={activePanelId === 'routine'}
+                onSelect={() => { setMoreOpen(false); openPanel('routine') }} />
+              <MenuItem action="result" icon="summary" label={zh ? '成果与验收' : 'Results and acceptance'}
+                onSelect={() => { setMoreOpen(false); openPanel('result') }} />
+              {!taskWindowSessionId() && typeof window.agentDesk?.openTaskWindow === 'function' &&
+                <MenuItem action="task-window" icon="taskWindow" label={zh ? '在独立窗口打开' : 'Open in a separate window'}
+                  onSelect={() => {
+                    closeToTrigger()
+                    setWindowError(undefined)
+                    void window.agentDesk.openTaskWindow(activeId).catch(error => {
+                      setWindowError({ id: activeId, message: error instanceof Error ? error.message : String(error) })
+                    })
+                  }} />}
+              <div className="header-more-separator" role="separator" />
+              <MenuItem
+                action="zoom-out"
+                disabled={layout.chatScale <= CHAT_SCALE_MIN}
+                icon="zoomOut"
+                label={t('zoomOutChat')}
+                meta={`${Math.round(layout.chatScale * 100)}%`}
+                onSelect={() => {
+                  setMoreOpen(false)
+                  setChatScale(layout.chatScale - CHAT_SCALE_STEP)
+                }}
+              />
+              <MenuItem
+                action="zoom-reset"
+                disabled={layout.chatScale === 1}
+                icon="zoomReset"
+                label={t('resetChatZoom')}
+                meta="100%"
+                onSelect={() => {
+                  setMoreOpen(false)
+                  setChatScale(1)
+                }}
+              />
+              <MenuItem
+                action="zoom-in"
+                disabled={layout.chatScale >= CHAT_SCALE_MAX}
+                icon="zoomIn"
+                label={t('zoomInChat')}
+                meta={`${Math.round(layout.chatScale * 100)}%`}
+                onSelect={() => {
+                  setMoreOpen(false)
+                  setChatScale(layout.chatScale + CHAT_SCALE_STEP)
+                }}
+              />
+              <MenuItem
+                action="density"
+                checked={layout.chatDensity === 'compact'}
+                icon="density"
+                label={t('compactChatDensity')}
+                meta={layout.chatDensity === 'compact'
+                  ? t('compactChatDensityValue')
+                  : t('comfortableChatDensity')}
+                onSelect={() => {
+                  setMoreOpen(false)
+                  patchLayout({
+                    chatDensity: layout.chatDensity === 'compact' ? 'comfortable' : 'compact'
+                  })
+                }}
+              />
+              <div className="header-more-separator" role="separator" />
+              <EGButton bare type="button" className="header-more-item" role="menuitem" data-header-action="close-session"
+                onClick={() => { setMoreOpen(false); void closeSession(activeId) }}>
+                <EGActionIcon name="close" /><span>{t('closeSession')}</span>
+              </EGButton>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  )
+
   return (
     <div
       ref={chatRoot}
+      data-density={layout.chatDensity}
       className={`chat chat-density-${layout.chatDensity}`}
       style={{ '--chat-scale': layout.chatScale } as React.CSSProperties}
     >
-      <header className="chat-header drag-region">
-        <div className="chat-heading">
-          <div className="workbench-task-title-row">
-            <div className="chat-title" title={meta.title}>{meta.title}</div>
-            <span className={`workbench-task-status status-${meta.status}`} title={statusLabel} role="status">
-              <span className={`status-dot status-${meta.status}`} /><span>{statusLabel}</span>
-            </span>
-          </div>
-        </div>
-        <div className="chat-controls no-drag">
-          <button type="button" className={`btn btn-ghost btn-sm${activePanelId === 'sources' ? ' active' : ''}`} data-task-sources-launcher aria-pressed={activePanelId === 'sources'} title={zh ? '任务资料与来源' : 'Task materials and sources'} onClick={() => activePanelId === 'sources' ? closePanel() : openPanel('sources')}>{zh ? '资料' : 'Sources'}</button>
-          {running && (
-            <button className="btn btn-danger" onClick={() => void interrupt()}>
-              {t('stop')}
-            </button>
-          )}
-          <IconButton icon="files" label={t('filesShort')} active={activePanelId === 'files' || activePanelId === 'preview'}
-            onClick={() => activePanelId === 'files' || activePanelId === 'preview' ? closePanel() : void openFilesPanel()} />
-          <IconButton icon="review" label={zh ? '代码差异' : 'Review changes'} active={activePanelId === 'diff' || activePanelId === 'worktree'}
-            onClick={() => activePanelId === 'diff' || activePanelId === 'worktree' ? closePanel() : openPanel('diff')} />
-          <IconButton
-            icon="terminal"
-            label={t('terminalShort')}
-            active={terminalDockOpen}
-            onClick={() => terminalDockOpen ? closeTerminalPanel() : void openTerminalPanel()}
-          />
-          <IconButton
-            icon="browser"
-            label={t('browserShort')}
-            active={activePanelId === 'browser'}
-            onClick={() => activePanelId === 'browser' ? closePanel() : void openBrowserPanel()}
-          />
-          <div className="header-more" ref={moreRef}>
-            <button
-              type="button"
-              className={`icon-btn ${moreOpen ? 'icon-btn-active' : ''}`}
-              aria-label={t('moreActions')}
-              aria-haspopup="menu"
-              aria-expanded={moreOpen}
-              title={t('moreActions')}
-              onClick={() => setMoreOpen((v) => !v)}
-            >
-              <span className="header-more-glyph">⋯</span>
-            </button>
-            {moreOpen && (
-              <div className="header-more-menu" role="menu">
-                <MenuItem action="find-conversation" icon="review" label={zh ? '查找当前对话' : 'Find in conversation'} meta="⌘/Ctrl F"
-                  onSelect={() => { setMoreOpen(false); find.show() }} />
-                <button type="button" className="header-more-item" role="menuitem" data-session-routing-open
-                  onClick={() => { setMoreOpen(false); setModelPickerSessionId(modelPickerSessionId === activeId ? null : activeId) }}>
-                  <HeaderIcon name="tools" /><span>{t('switchModel')}</span><small>{sessionRoutingLabel(meta, zh)}</small>
-                </button>
-                <MenuItem action="execution" icon="summary" label={t('deskExecution')}
-                  onSelect={() => { setMoreOpen(false); openPanel('execution') }} />
-                <MenuItem action="result" icon="summary" label={zh ? '成果与验收' : 'Results and acceptance'}
-                  onSelect={() => { setMoreOpen(false); openPanel('result') }} />
-                <div className="header-more-separator" role="separator" />
-                <MenuItem
-                  action="zoom-out"
-                  disabled={layout.chatScale <= CHAT_SCALE_MIN}
-                  icon="zoomOut"
-                  label={t('zoomOutChat')}
-                  meta={`${Math.round(layout.chatScale * 100)}%`}
-                  onSelect={() => {
-                    setMoreOpen(false)
-                    setChatScale(layout.chatScale - CHAT_SCALE_STEP)
-                  }}
-                />
-                <MenuItem
-                  action="zoom-reset"
-                  disabled={layout.chatScale === 1}
-                  icon="zoomReset"
-                  label={t('resetChatZoom')}
-                  meta="100%"
-                  onSelect={() => {
-                    setMoreOpen(false)
-                    setChatScale(1)
-                  }}
-                />
-                <MenuItem
-                  action="zoom-in"
-                  disabled={layout.chatScale >= CHAT_SCALE_MAX}
-                  icon="zoomIn"
-                  label={t('zoomInChat')}
-                  meta={`${Math.round(layout.chatScale * 100)}%`}
-                  onSelect={() => {
-                    setMoreOpen(false)
-                    setChatScale(layout.chatScale + CHAT_SCALE_STEP)
-                  }}
-                />
-                <MenuItem
-                  action="density"
-                  checked={layout.chatDensity === 'compact'}
-                  icon="density"
-                  label={t('compactChatDensity')}
-                  meta={layout.chatDensity === 'compact'
-                    ? t('compactChatDensityValue')
-                    : t('comfortableChatDensity')}
-                  onSelect={() => {
-                    setMoreOpen(false)
-                    patchLayout({
-                      chatDensity: layout.chatDensity === 'compact' ? 'comfortable' : 'compact'
-                    })
-                  }}
-                />
-                <div className="header-more-separator" role="separator" />
-                <button type="button" className="header-more-item" role="menuitem"
-                  onClick={() => { setMoreOpen(false); void closeSession(activeId) }}>
-                  <span className="header-close-glyph" aria-hidden="true">✕</span><span>{t('closeSession')}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
+      {headerHost ? createPortal(header, headerHost) : header}
+      {windowError?.id === activeId && <div className="notice notice-error" role="alert">
+        {windowError.message}
+        <EGButton variant="ghost" size="sm" onClick={() => setWindowError(undefined)}>{zh ? '关闭' : 'Dismiss'}</EGButton>
+      </div>}
       <ConversationFindBar find={find} zh={zh} />
+      <TaskPlanWorkbench compact sessionId={activeId} strategy={meta.taskStrategy}
+        firstPrompt={firstMessage} running={running} onShowConversation={onShowConversation} />
       <div className="chat-scroll" ref={scrollRef} onScroll={onScroll}>
         <div className="chat-inner">
-          {projection !== 'assistant' && <TaskPlanWorkbench sessionId={activeId} strategy={meta.taskStrategy} running={running} compact />}
           <MessageList
             activeId={activeId}
             items={session.items}
@@ -357,7 +417,8 @@ export default function ChatView(): React.JSX.Element | null {
             </div>
           )}
           {session.streamText && <div className="assistant-text streaming">{session.streamText}</div>}
-          {running && !session.streamText && !session.streamThinking && (
+          {running && !session.pendingPermissions.length && session.permissionSync !== 'error' &&
+            !session.streamText && !session.streamThinking && (
             <div className="working-indicator">
               <span className="spinner" /> {t('agentWorking')}
             </div>
@@ -373,32 +434,45 @@ export default function ChatView(): React.JSX.Element | null {
             title={activeMemorySuggestion.text}
             data-memory-suggestion-text
           >
-            记住这条约定? {activeMemorySuggestion.text}
+            {zh ? '记住这条约定？' : 'Remember this preference?'} {activeMemorySuggestion.text}
           </div>
-          <button
-            className="btn btn-primary btn-sm"
+          <EGButton variant="approve" size="sm"
+            className="btn btn-sm"
             data-memory-suggestion-action="accept"
             onClick={acceptMemorySuggestion}
           >
-            记住
-          </button>
-          <button
+            {zh ? '记住' : 'Remember'}
+          </EGButton>
+          <EGButton variant="ghost" size="sm"
             className="btn btn-ghost btn-sm"
             data-memory-suggestion-action="dismiss"
             onClick={dismissMemorySuggestion}
           >
-            忽略
-          </button>
+            {zh ? '忽略' : 'Dismiss'}
+          </EGButton>
         </div>
       )}
-      <details className="workbench-runtime-info">
-        <summary>{zh ? '运行信息' : 'Runtime details'}<span>{session.effectiveModel || sessionRoutingLabel(meta, zh)}</span></summary>
-        <ChatStatusBar meta={meta} providerName={providerName} session={session} />
-      </details>
+      {runtimeOpen && (
+        <div className="workbench-runtime-info" role="region" ref={runtimeRef} tabIndex={-1}
+          aria-label={zh ? '运行信息' : 'Runtime details'}
+          onKeyDown={event => {
+            if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+            event.preventDefault()
+            event.stopPropagation()
+            setRuntimeOpen(false)
+            closeToTrigger()
+          }}>
+          <ChatStatusBar meta={meta} providerName={providerName} session={session} />
+          <EGButton variant="text" size="sm" className="eg-btn--utility" icon={<EGActionIcon name="close" />}
+            aria-label={zh ? '关闭运行信息' : 'Close runtime details'}
+            onClick={() => { setRuntimeOpen(false); closeToTrigger() }} />
+        </div>
+      )}
       {modelPickerSessionId === activeId && <SessionModelPicker key={activeId} sessionId={activeId} onClose={() => setModelPickerSessionId(null)} />}
-      {projection !== 'assistant' && <TaskGoalBar key={activeId} meta={meta} />}
-      <Composer running={running} onModelRequest={setModelPickerSessionId} />
-      <RewindPanel />
+      {meta.desktopAssistMode
+        ? <DesktopRecordFooter key={activeId} id={activeId} model={meta.model} providerId={meta.providerId} />
+        : <><Composer running={running} onModelRequest={setModelPickerSessionId} modelOpen={modelPickerSessionId === activeId} />
+            <RewindPanel /></>}
     </div>
   )
 }
@@ -414,8 +488,32 @@ interface MessageListProps {
   running: boolean
   onRevise: (revision: MessageRevision, text: string) => Promise<boolean>
   onFork: (fork: MessageFork) => void
-  reveal?: { itemId: string; revision: number }
+  reveal?: { itemId: string; revision: number; match: string }
   onReveal: () => void
+}
+
+type ReadingPosition = { activeId: string; itemId: string; top: number }
+type PositionRef = React.MutableRefObject<ReadingPosition | null>
+
+// Read the visible row once, while the non-virtual rows are still mounted.
+function PlainMessageRows({ children, activeId, scrollRef, stickToBottom, position }: React.PropsWithChildren<
+  Pick<MessageListProps, 'activeId' | 'scrollRef' | 'stickToBottom'> & { position: PositionRef }
+>): React.JSX.Element {
+  useLayoutEffect(() => () => {
+    position.current = null
+    const scroll = scrollRef.current
+    if (!scroll || stickToBottom.current) return
+    const viewport = scroll.getBoundingClientRect()
+    for (const row of scroll.querySelectorAll<HTMLElement>('.chat-message-row')) {
+      const rect = row.getBoundingClientRect()
+      if (rect.bottom <= viewport.top || !row.dataset.chatMessageId) continue
+      if (rect.top < viewport.bottom) {
+        position.current = { activeId, itemId: row.dataset.chatMessageId, top: rect.top - viewport.top }
+      }
+      break
+    }
+  }, [activeId, scrollRef, stickToBottom, position])
+  return <>{children}</>
 }
 
 function MessageList({
@@ -432,6 +530,7 @@ function MessageList({
   reveal,
   onReveal
 }: MessageListProps): React.JSX.Element {
+  const position = useRef<ReadingPosition | null>(null)
   const revisions = useMemo(() => messageRevisions(items, running), [items, running])
   const forks = useMemo(() => messageForks(items, running), [items, running])
   useLayoutEffect(() => {
@@ -439,12 +538,12 @@ function MessageList({
     const node = Array.from(scrollRef.current.querySelectorAll<HTMLElement>('[data-chat-message-id]'))
       .find((element) => element.dataset.chatMessageId === reveal.itemId)
     if (!node) return
-    revealConversationMessage(scrollRef.current, node)
+    revealConversationMessage(scrollRef.current, node, reveal?.match)
     onReveal()
   }, [activeId, reveal?.itemId, reveal?.revision, scrollRef, onReveal])
   if (items.length <= VIRTUAL_MESSAGE_THRESHOLD) {
     return (
-      <>
+      <PlainMessageRows activeId={activeId} scrollRef={scrollRef} stickToBottom={stickToBottom} position={position}>
         {items.map((item) => (
           <div key={item.id} data-chat-message-id={item.id} className={`chat-message-row${reveal?.itemId === item.id ? ' chat-find-selected' : ''}`}>
             <MessageItem
@@ -459,12 +558,13 @@ function MessageList({
             />
           </div>
         ))}
-      </>
+      </PlainMessageRows>
     )
   }
 
   return (
     <VirtualMessageList
+      position={position}
       activeId={activeId}
       items={items}
       toolResults={toolResults}
@@ -482,6 +582,7 @@ function MessageList({
 }
 
 function VirtualMessageList({
+  position,
   activeId,
   items,
   toolResults,
@@ -494,7 +595,7 @@ function VirtualMessageList({
   onFork,
   reveal,
   onReveal
-}: MessageListProps): React.JSX.Element {
+}: MessageListProps & { position: PositionRef }): React.JSX.Element {
   const revisions = useMemo(() => messageRevisions(items, running), [items, running])
   const forks = useMemo(() => messageForks(items, running), [items, running])
   const listRef = useRef<HTMLDivElement>(null)
@@ -502,7 +603,7 @@ function VirtualMessageList({
   const heightFrame = useRef<number | null>(null)
   const [heightVersion, setHeightVersion] = useState(0)
   const [listTop, setListTop] = useState(0)
-  const pendingReveal = useRef<string | null>(null)
+  const pendingReveal = useRef<{ itemId: string; top?: number } | null>(null)
   useEffect(() => {
     const scroll = scrollRef.current
     if (!scroll) return
@@ -541,6 +642,7 @@ function VirtualMessageList({
     setListTop(0)
     return () => {
       if (heightFrame.current !== null) window.cancelAnimationFrame(heightFrame.current)
+      heightFrame.current = null
     }
   }, [activeId, scheduleHeightVersion])
 
@@ -602,27 +704,37 @@ function VirtualMessageList({
 
   // Jump using virtual offsets first; then center the mounted, measured row.
   useLayoutEffect(() => {
-    pendingReveal.current = null
-    if (!reveal || !scrollRef.current || !listRef.current) return
-    const index = items.findIndex((item) => item.id === reveal.itemId)
-    if (index < 0) return
-    pendingReveal.current = reveal.itemId
-    const scroll = scrollRef.current
-    const top = listRef.current.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop
-    stickToBottom.current = false
-    scroll.scrollTop = Math.max(0, top + offsets[index] - 32)
-    onReveal()
-  }, [activeId, reveal?.itemId, reveal?.revision, scrollRef, stickToBottom, onReveal])
+    if (reveal || position.current?.activeId !== activeId) position.current = null
+    pendingReveal.current = reveal ? { itemId: reveal.itemId } : position.current
+    if (reveal) stickToBottom.current = false
+  }, [activeId, reveal?.itemId, reveal?.revision, position, stickToBottom])
 
   useLayoutEffect(() => {
-    const id = pendingReveal.current
-    if (!id || !scrollRef.current || !listRef.current) return
+    const pending = pendingReveal.current
+    if (!pending || !scrollRef.current || !listRef.current) return
+    const { itemId: id, top: savedTop } = pending
+    const index = items.findIndex(item => item.id === id)
+    if (index < 0) return
     const node = Array.from(listRef.current.querySelectorAll<HTMLElement>('[data-chat-message-id]'))
       .find((element) => element.dataset.chatMessageId === id)
-    if (!node) return
-    revealConversationMessage(scrollRef.current, node)
+    const scroll = scrollRef.current
+    // A deep in-row jump must wait until the virtual offsets include the measured height.
+    if (node && node.getBoundingClientRect().height > sizes[index]) return
+    if (node && savedTop !== undefined) {
+      const delta = node.getBoundingClientRect().top - scroll.getBoundingClientRect().top - savedTop
+      if (heightVersion > 0 && Math.abs(delta) < 1) pendingReveal.current = null
+      else scroll.scrollTop += delta
+    } else if (node) {
+      revealConversationMessage(scroll, node, reveal?.match)
+    } else {
+      // A tall neighbour can move the target outside the mounted range after measurement.
+      // Recompute from the latest offsets until the matching row is mounted.
+      const top = listRef.current.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop
+      scroll.scrollTop = Math.max(0, top + offsets[index] - 32)
+    }
     onReveal()
-  }, [heightVersion, offsets, scrollSnapshot.top, scrollSnapshot.height, scrollRef, onReveal])
+  }, [heightVersion, items, offsets, sizes, scrollSnapshot.top, scrollSnapshot.height, scrollRef, onReveal,
+    reveal?.itemId, reveal?.revision, reveal?.match])
 
   const totalHeight = offsets[offsets.length - 1] ?? 0
   const visibleTop = Math.max(0, scrollSnapshot.top - listTop - VIRTUAL_MESSAGE_OVERSCAN_PX)
@@ -734,22 +846,6 @@ function findVirtualIndex(offsets: number[], target: number): number {
   return low
 }
 
-interface IconButtonProps {
-  expert?: boolean
-  active?: boolean
-  icon: HeaderIconName
-  label: string
-  onClick: () => void
-}
-
-function IconButton({ expert = false, active = false, icon, label, onClick }: IconButtonProps): React.JSX.Element {
-  return (
-    <button type="button" className={`icon-btn${active ? ' icon-btn-active' : ''}`} aria-label={label} title={label} aria-pressed={active} data-expert-control={expert || undefined} onClick={onClick}>
-      <HeaderIcon name={icon} />
-    </button>
-  )
-}
-
 interface MenuItemProps {
   action: string
   checked?: boolean
@@ -778,6 +874,7 @@ function messageRevisions(items: ChatItem[], running: boolean): Map<string, Mess
   for (let index = assistantIndex - 1; index >= 0; index -= 1) {
     const item = items[index]
     if (item.kind !== 'user') continue
+    if (item.localOnly) break
     const source = revisions.get(item.id)
     if (source) {
       revisions.set(items[assistantIndex].id, { ...source, kind: 'regenerate' })
@@ -792,6 +889,7 @@ function messageForks(items: ChatItem[], running: boolean): Map<string, MessageF
   if (running) return forks
   for (const item of items) {
     if (item.kind !== 'user' || !item.checkpointId || !item.text.trim() || item.attachments?.length) continue
+    if (item.localOnly) continue
     forks.set(item.id, { checkpointId: item.checkpointId, text: item.text })
   }
   return forks
@@ -799,7 +897,7 @@ function messageForks(items: ChatItem[], running: boolean): Map<string, MessageF
 
 function MenuItem({ action, checked, disabled = false, icon, label, meta, onSelect }: MenuItemProps): React.JSX.Element {
   return (
-    <button
+    <EGButton bare
       type="button"
       className="header-more-item"
       role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
@@ -812,6 +910,6 @@ function MenuItem({ action, checked, disabled = false, icon, label, meta, onSele
       <span>{label}</span>
       {meta && <small>{meta}</small>}
       {checked !== undefined && <span className="header-more-check" aria-hidden="true">{checked ? '✓' : ''}</span>}
-    </button>
+    </EGButton>
   )
 }

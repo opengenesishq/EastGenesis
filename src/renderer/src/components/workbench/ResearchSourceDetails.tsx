@@ -1,3 +1,4 @@
+import { EGButton } from '../../design-system'
 import { useState } from 'react'
 import type { StudioResultEvidence } from '../../../../shared/studio-result-types'
 import './research-source-details.css'
@@ -22,10 +23,10 @@ export default function ResearchSourceDetails({ evidence, language, onOpen }: {
         : evidence.source === 'human' ? (en ? 'User supplied' : '用户提供')
           : evidence.source === 'recovery' ? (en ? 'Recovery record' : '恢复记录') : (en ? 'Imported record' : '导入记录')}
     </p>
-    {evidence.sourceUri ? <button type="button" className="btn btn-ghost btn-sm" title={evidence.sourceUri}
+    {evidence.sourceUri ? <EGButton type="button" variant="ghost" size="sm" title={evidence.sourceUri}
       onClick={() => { setError(false); void onOpen(evidence.sourceUri!).catch(() => setError(true)) }}>
       {en ? 'Open recorded source' : '打开来源原文'} · {new URL(evidence.sourceUri).hostname}
-    </button> : <span className="studio-result-muted">{en ? 'No recorded web link' : '未登记可打开的网页来源'}</span>}
+    </EGButton> : <span className="studio-result-muted">{en ? 'No recorded web link' : '未登记可打开的网页来源'}</span>}
     {error && <p role="alert">{en ? 'The source could not be opened. Try again.' : '来源暂时无法打开，请重试。'}</p>}
   </div>
 }

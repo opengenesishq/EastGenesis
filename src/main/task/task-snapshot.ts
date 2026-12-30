@@ -236,6 +236,9 @@ export function deleteTaskSnapshot(
     try {
       assertTaskDagFinalizationParentDeletable(store.db, id)
       const previous = findRecoverySnapshot(store.db, id, id, store.readMode)
+      // A delayed finalizer must never erase a successor's recovery record.
+      // Check inside the mutation queue, alongside the delete.
+      if (finalRun && previous?.run && previous.run.id !== finalRun.id) return false
       if (finalRun) {
         upsertTaskRun(store.db, finalRun, store.readMode, previous?.meta.projectId, previous ?? undefined)
       }

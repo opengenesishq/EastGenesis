@@ -148,7 +148,7 @@ export function buildCrossValidationArbitrationPrompt(input: CrossValidationArbi
 function latestUserPrompt(transcript: readonly TranscriptEntry[]): string {
   for (let index = transcript.length - 1; index >= 0; index -= 1) {
     const event = transcript[index]?.event
-    if (event?.kind === 'user-message') return event.text
+    if (event?.kind === 'user-message' && !event.localOnly) return event.text
   }
   return ''
 }

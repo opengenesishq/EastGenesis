@@ -156,6 +156,8 @@ export interface TaskPlanApprovalEvent {
 export interface TaskPlanStateView {
   sessionId: string
   currentVersion?: TaskPlanVersion
+  /** Correlation key for this version only. Its presence does not mean it ran. */
+  expectedExecutionId?: string
   versions: TaskPlanVersion[]
   approvalEvents: TaskPlanApprovalEvent[]
   approvalStatus: 'not_created' | 'pending' | 'approved'
@@ -167,6 +169,8 @@ export interface TaskPlanStateView {
 export interface TaskPlanApprovalInput {
   version: number
   digest: string
+  /** Binds a previously local plan's fresh review to the first explicit model selection. */
+  firstModelDigest?: string
   reason?: string
 }
 

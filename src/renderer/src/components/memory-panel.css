@@ -1,0 +1,62 @@
+.memory-panel {
+  container: memory / inline-size;
+  padding: var(--eg-s4);
+  overflow-wrap: anywhere;
+}
+.memory-panel :is(.settings-section-head, .memory-panel-actions, .provider-row-actions, .provider-row-name, .modal-actions) {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--eg-s2);
+}
+.memory-panel .settings-section-head { flex-direction: row; align-items: center; justify-content: space-between; }
+.memory-panel .field-hint { color: var(--eg-text-dim); font-size: var(--eg-fs-sm); opacity: 1; }
+.memory-panel .settings-section-head .settings-h3 { margin: 0; }
+.memory-panel .memory-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--eg-s2);
+  margin: var(--eg-s3) 0;
+}
+.memory-panel .memory-scope select { width: min(200px, 68%); }
+.memory-tools { border-top: 1px solid var(--border-soft); }
+.memory-tools > summary {
+  cursor: pointer;
+  color: var(--text);
+  font-size: var(--eg-fs-md);
+  line-height: 1.5;
+  padding: var(--eg-s2) 0;
+}
+.memory-tools > summary span {
+  margin-left: var(--eg-s3);
+  color: var(--text-dim);
+  font-size: var(--eg-fs-sm);
+}
+.memory-tools[open] { padding-bottom: var(--eg-s2); }
+.memory-tools[open] + .memory-preferences-error { display: none; }
+.memory-panel summary:focus-visible { outline: 2px solid var(--eg-focus-ring-color); outline-offset: 1px; }
+.memory-panel .memory-group, .memory-panel .memory-form { min-width: 0; }
+.memory-panel .memory-form :is(.eg-input-native, .eg-select, .eg-textarea),
+.memory-tools .field-label > select { display: block; width: 100%; min-width: 0; }
+.memory-panel .provider-empty { padding: var(--eg-s2) 0; text-align: left; }
+.memory-panel .memory-row {
+  min-width: 0;
+  padding: var(--eg-s3) 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0;
+}
+.memory-panel .memory-row :is(.provider-row-name, .memory-body) {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-width: 100%;
+}
+.memory-panel .memory-row .provider-row-actions { max-width: 100%; }
+.memory-panel .memory-row .provider-row-body { min-width: 0; max-width: 100%; }
+.memory-panel .memory-row .field-hint { margin-top: var(--eg-s1); }
+@container memory (width < 560px) {
+  .memory-panel .memory-row { flex-direction: column; align-items: stretch; }
+  .memory-panel .memory-row .provider-row-actions { justify-content: flex-start; }
+  .memory-panel .learning-skill-versions { grid-template-columns: minmax(0, 1fr); }
+}

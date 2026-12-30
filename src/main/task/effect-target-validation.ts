@@ -162,6 +162,15 @@ function isOfficeArtifactTarget(record: Record<string, unknown>): boolean {
     isString(record.mediaType),
     isStringArray(record.sourceRefs),
     record.sourceSnapshots === undefined || isOfficeSourceSnapshots(record.sourceSnapshots, record.sourceRefs),
+    record.csvReport === undefined || (
+      (record.artifactKind === 'document' || record.artifactKind === 'presentation') &&
+      record.outputBindingVersion === 1 &&
+      Array.isArray(record.sourceSnapshots) && record.sourceSnapshots.length === 1 &&
+      isRecord(record.csvReport) && record.csvReport.version === 1 &&
+      isNonNegativeInteger(record.csvReport.index) &&
+      [record.csvReport.groupDigest, record.csvReport.summaryDigest, record.csvReport.textDigest]
+        .every(value => isString(value) && /^[a-f0-9]{64}$/.test(value))
+    ),
     isString(record.title)
   ].every(Boolean)
 }

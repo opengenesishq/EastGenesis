@@ -63,9 +63,13 @@ export interface ProviderUsageCostSourceSummary {
   costUsd: number
 }
 
+/** Count of observed measurements per metric. Present zeroes are measurements. */
+export type ProviderTokenSamples = Required<ModelAttemptUsage>
+
 export interface ProviderUsageAggregate {
   id: string
   label: string
+  tokenSamples?: ProviderTokenSamples
   requests: number
   succeeded: number
   failed: number
@@ -94,6 +98,8 @@ export interface ProviderUsageCredentialAggregate extends ProviderUsageAggregate
 export interface ProviderUsageBucket {
   from: number
   to: number
+  tokenSamples?: ProviderTokenSamples
+  pricedRequests?: number
   requests: number
   succeeded: number
   failed: number
@@ -107,6 +113,14 @@ export interface ProviderUsageBucket {
 export interface ProviderUsageSummary {
   from: number
   to: number
+  tokenSamples?: ProviderTokenSamples
+  /** Computed per request before grouping. Raw input can include cached reads on some protocols. */
+  tokenAccounting?: {
+    totalTokens: number
+    measuredRequests: number
+    completeRequests: number
+    cacheInputTokens?: number
+  }
   /** True when the persisted attempt scan reached its safety limit before exhausting the ledger. */
   truncated: boolean
   requests: number

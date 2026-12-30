@@ -25,7 +25,7 @@ export function restoreProviderChatCheckpoint(
   checkpointId: string,
   mode: CheckpointRestoreMode,
   dryRun: boolean,
-  onApplied: (entries: TranscriptEntry[]) => void
+  onApplied: (entries: TranscriptEntry[], previousHead?: string) => void
 ): CheckpointRestoreResult {
   if (mode !== 'chat') {
     return unavailable(mode, checkpointId, '该 Provider 只支持安全恢复聊天，不支持文件回退')
@@ -70,7 +70,7 @@ export function restoreProviderChatCheckpoint(
       chat: restored.plan
     }
   }
-  onApplied(restored.entries)
+  onApplied(restored.entries, entries.at(-1)?.digest)
   return {
     mode,
     checkpointId,
@@ -86,9 +86,28 @@ export function restoreProviderChatCheckpoint(
 function crossesExternalEffects(entries: readonly TranscriptEntry[], removeFromSeq: number): boolean {
   return entries.some((entry) => {
     if (entry.seq < removeFromSeq) return false
+    if (entry.event.kind === 'checkpoint-restore' && entry.event.revertedRevision) return false
     if (UNSAFE_RESTORE_KINDS.has(entry.event.kind)) return true
     return entry.event.kind === 'assistant-message' && entry.event.blocks.some((block) => block.type === 'tool_use')
   })
+}
+
+/** Roll back only the local chat view. Never reissue a provider or tool request. */
+export function finishChatRevision(
+  rollback: (() => boolean) | undefined, failed: boolean, messageId: string | undefined, hadTools: boolean,
+  rebuild: () => void, emit: (event: AgentEvent) => void
+): string | undefined {
+  if (!rollback || !failed || !messageId || hadTools) return
+  try {
+    if (!rollback()) return '未能安全恢复原对话，请核对会话记录。'
+    rebuild()
+    const note = '编辑未完成，已恢复原对话。'
+    emit({ kind: 'checkpoint-restore', mode: 'chat', messageId: providerChatCheckpointId(messageId),
+      filesChanged: [], revertedRevision: true, note })
+    return note
+  } catch {
+    return '恢复原对话时出现错误，请重新打开会话核对。'
+  }
 }
 
 function unavailable(

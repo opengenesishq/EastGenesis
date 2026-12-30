@@ -84,22 +84,36 @@ try {
     provider.baseUrl = 'https://fixture.invalid/v1'
   })
   await check('production OpenAI physical dispatch claims before fetch and never retries', async () => {
-    let fetches = 0
+    let fetches = 0, budgetChecks = 0
     const physical = method('src/main/openaiEngine.ts', 'OpenAIEngine', 'executeProviderFetch', {
       ...guard, getProvider: () => provider, providerCredentialScopeForSession: () => ({}), ensureProviderAuthorizationFresh: async () => undefined,
       issueProviderCredentialLease: () => ({ available: true, lease: {} }), openAIRequestHeaders: () => ({}),
-      fetchWithProviderCredentialLease: async () => { assert.equal(persisted, 1); fetches++; throw new Error('unknown transport result') }
+      fetchWithProviderCredentialLease: async () => {
+        assert.equal(persisted, 1); assert.equal(budgetChecks, 1); fetches++; throw new Error('unknown transport result')
+      }
     })
     const engine = { meta, effectiveModel: () => participant.model, protocol: () => 'chat' }
-    const args = ['https://fixture.invalid/v1/chat/completions', { body: JSON.stringify({ model: participant.model }) }, { provider, providerId: provider.id, authMode: 'none' }, 'operation']
+    const body = JSON.stringify({ model: participant.model })
+    const args = ['https://fixture.invalid/v1/chat/completions', { body }, { provider, providerId: provider.id, authMode: 'none' }, 'operation',
+      wire => { assert.equal(wire, body); assert.equal(persisted, 1); budgetChecks++ }]
     await assert.rejects(physical.call(engine, ...args), /unknown transport/)
     await assert.rejects(physical.call(engine, ...args), /禁止重试/)
-    assert.equal(fetches, 1); assert.deepEqual(binding.requestClaims, [meta.id])
+    assert.equal(fetches, 1); assert.equal(budgetChecks, 1); assert.deepEqual(binding.requestClaims, [meta.id])
     await assert.rejects(physical.call({ ...engine, meta: { ...meta, taskStrategy: 'execute' } }, ...args), /绑定/)
   })
   await check('actual native tool gate denies read, write, network and recursion before permissions', () => {
-    const preflight = method('src/main/native-tool-runtime.ts', 'NativeToolRuntime', 'preflightToolGate', { isCouncilSession: guard.isCouncilSession })
-    for (const tool of ['read_file', 'web_search', 'write_file', 'task_dispatch_dag', 'mcp_call_tool']) assert.equal(preflight.call({ meta }, tool, {}, 'tool').allow, false)
+    const { allowedByChoice } = source('src/main/agent/context-choice-state.ts')
+    const preflight = method('src/main/native-tool-runtime.ts', 'NativeToolRuntime', 'preflightToolGate', {
+      allowedByChoice, isCouncilSession: guard.isCouncilSession
+    })
+    // An earlier choice restriction must not masquerade as the council policy.
+    for (const tool of ['read_file', 'web_search', 'write_file', 'task_dispatch_dag', 'mcp_call_tool']) {
+      assert.equal(allowedByChoice(undefined, tool), true)
+      const decision = preflight.call({ meta, choiceScope: undefined }, tool, {}, 'tool')
+      assert.equal(decision.allow, false)
+      assert.equal(decision.reasonKind, 'policy')
+      assert.match(decision.message, /议事参与者/)
+    }
   })
   await check('production child completion never enters generic finalizer or sends parent turn', async () => {
     let opinions = 0

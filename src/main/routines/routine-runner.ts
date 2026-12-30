@@ -6,6 +6,7 @@ import { listRoutines, markRun, updateRoutine, type Routine } from '../routineSt
 import { writeDurableFile } from '../durable-file'
 import { goalModeGeneration } from './goal-mode-generation'
 import type { RoutineHeartbeatRun } from '../../shared/routine-heartbeat-types'
+import type { RoutineInboxStatus } from '../../shared/types'
 import { normalizeRoutineSessionTarget, sameRoutineSessionTarget } from './routine-heartbeat-target'
 
 export type RoutineRunStatus = 'queued' | 'running' | 'succeeded' | 'failed'
@@ -24,7 +25,7 @@ export interface RoutineRunRecord {
   startedAt: number
   finishedAt?: number
   status: RoutineRunStatus
-  inboxStatus: 'running' | 'waiting_approval' | 'needs_review' | 'accepted' | 'rejected' | 'failed'
+  inboxStatus: RoutineInboxStatus
   dispatchState: RoutineDispatchState
   sessionId?: string
   workflowRunId?: string
@@ -144,6 +145,7 @@ export async function patchRoutineHeartbeat(rootDir: string, id: string, patch: 
     if (current.workflowRunId && patch.workflowRunId && current.workflowRunId !== patch.workflowRunId) throw new Error('定时继续的运行身份冲突。')
     const { phase, error, ...fields } = patch
     const updated: RoutineRunRecord = { ...current, ...fields, error: error === null ? undefined : error ?? current.error,
+      ...(phase === 'accepted' ? { dispatchState: 'prompt_accepted' } : {}),
       heartbeat: { ...current.heartbeat, ...(phase ? { phase } : {}) } }
     await writeRuns(rootDir, retainPendingRuns(file.runs.map((run) => run.id === id ? updated : run)))
     return updated
@@ -220,6 +222,14 @@ export async function runRoutineWithHistory(
   }
 }
 
+// A goal can complete before an occurrence ever leaves the queue. There is
+// no new result for a user to review, and no implicit acceptance to record.
+function stoppedBeforeDispatch(run: RoutineRunRecord): boolean {
+  return run.status === 'succeeded' && run.heartbeat?.phase === 'queued' &&
+    run.dispatchState === 'preparing' && !run.workflowRunId && !run.resultObservedAt &&
+    !run.artifactId && !run.evidenceId && !run.reviewDecision
+}
+
 export async function settleRoutineRun(
   rootDir: string,
   runId: string,
@@ -245,6 +255,7 @@ export async function settleRoutineRun(
       resultText: cleanOptionalText(input.resultText) ?? current.resultText,
       error: status === 'failed' ? cleanOptionalText(input.error) ?? 'Routine execution failed' : undefined
     }
+    if (stoppedBeforeDispatch(record)) record.inboxStatus = 'skipped'
     await writeRuns(rootDir, retainPendingRuns([record, ...file.runs.filter((run) => run.id !== runId)]))
     return { record, changed: true }
   })
@@ -364,12 +375,14 @@ export async function reviewRoutineRunRecord(
   runId: string,
   decision: RoutineReviewDecision,
   note?: string,
-  reviewedAt = Date.now()
+  reviewedAt = Date.now(),
+  guard?: (record: RoutineRunRecord) => void
 ): Promise<RoutineRunRecord | null> {
   return withRunStoreWriteLock(rootDir, async () => {
     const file = await readRuns(rootDir)
     const current = file.runs.find((run) => run.id === runId)
     if (!current) return null
+    guard?.(current)
     if (current.reviewDecision) {
       if (current.reviewDecision !== decision) throw new Error(`Routine Run ${runId} was already reviewed`)
       return current
@@ -556,7 +569,10 @@ function normalizeRunRecord(value: unknown): RoutineRunRecord | null {
     : record.sessionId
       ? 'prompt_accepted'
       : 'preparing'
-  return { ...record, status, inboxStatus, dispatchState } as unknown as RoutineRunRecord
+  const normalized = { ...record, status, inboxStatus, dispatchState } as unknown as RoutineRunRecord
+  // Older archives used needs_review for all successful occurrences.
+  if (stoppedBeforeDispatch(normalized)) normalized.inboxStatus = 'skipped'
+  return normalized
 }
 
 function cleanOptionalText(value: string | undefined): string | undefined {

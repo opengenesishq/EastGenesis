@@ -253,13 +253,26 @@ export async function updateRoutine(
   inputPatch: UpdateRoutineInput,
   expectedSchedule?: RoutineScheduleDefinition
 ): Promise<Routine | null> {
+  return updateRoutineFromCurrent(rootDir,id,() => inputPatch,expectedSchedule)
+}
+
+/** Use the current record inside the store's write queue. A delayed result
+ * must not overwrite a pause, cap change, reservation or later generation. */
+export async function updateRoutineFromCurrent(
+  rootDir: string,
+  id: string,
+  compute: (current: Readonly<Routine>) => UpdateRoutineInput | undefined,
+  expectedSchedule?: RoutineScheduleDefinition
+): Promise<Routine | null> {
   return withRoutineStoreWriteLock(rootDir, async () => {
     const file = await readStore(rootDir)
     const index = file.routines.findIndex((routine) => routine.id === id)
     if (index === -1) return null
 
   const current = file.routines[index]
-  const patch = { ...inputPatch }
+  const change = compute(current)
+  if (!change) return current
+  const patch = { ...change }
   if (expectedSchedule && (expectedSchedule.schedule !== current.schedule || expectedSchedule.timeZone !== current.timeZone || expectedSchedule.startAt !== current.startAt)) {
     // A finished old run cannot overwrite the next time chosen by a concurrent schedule edit.
     delete patch.nextRunAt

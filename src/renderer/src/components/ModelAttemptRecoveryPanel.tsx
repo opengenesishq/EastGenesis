@@ -1,3 +1,4 @@
+import { EGButton } from '../design-system'
 import { useMemo } from 'react'
 import type {
   ModelAttemptReconciliationResolution,
@@ -5,10 +6,12 @@ import type {
 } from '../../../shared/model-attempt-types'
 import type { TaskSnapshotRecord } from '../../../shared/types'
 import { useStore } from '../store'
+import { recoveryTime } from './task-recovery-labels'
 
 type ModelAttemptResolver = (view: ModelAttemptReconciliationView, resolution: ModelAttemptReconciliationResolution) => void | Promise<void>
 
 interface ModelAttemptRecoveryPanelProps {
+  zh: boolean
   reconciliations: ModelAttemptReconciliationView[]
   snapshots: TaskSnapshotRecord[]
   busyId: string | null
@@ -16,6 +19,7 @@ interface ModelAttemptRecoveryPanelProps {
 }
 
 export function ModelAttemptRecoveryPanel({
+  zh,
   reconciliations,
   snapshots,
   busyId,
@@ -56,18 +60,20 @@ export function ModelAttemptRecoveryPanel({
   }
 
   return (
-    <section className="model-attempt-recovery-panel" aria-label="模型请求恢复">
+    <section className="model-attempt-recovery-panel" aria-label={zh ? '模型请求恢复' : 'Model request recovery'}>
       <div className="model-attempt-recovery-heading">
-        模型请求结果未知 ({reconciliations.length})
+        {zh ? '模型请求结果未知' : 'Model requests with unknown outcomes'} ({reconciliations.length})
       </div>
       <div className="task-recovery-meta model-attempt-recovery-warning">
-        应用退出前未收到可验证的 Provider 结果，已禁止自动重放。
+        {zh ? '应用退出前未收到可验证的服务商结果，已禁止自动重放。' :
+          'The app closed without a verified provider response. Automatic replay is blocked.'}
       </div>
       {reconciliations.map((reconciliation) => (
         <ModelAttemptRecoveryItem
+          zh={zh}
           key={reconciliation.attempt.id}
           reconciliation={reconciliation}
-          retryAvailable={retryableAttemptIds.has(reconciliation.attempt.id)}
+          retryAvailable={!reconciliation.interruptedRevision && retryableAttemptIds.has(reconciliation.attempt.id)}
           disabled={disabled}
           onResolve={resolve}
         />
@@ -77,11 +83,13 @@ export function ModelAttemptRecoveryPanel({
 }
 
 function ModelAttemptRecoveryItem({
+  zh,
   reconciliation,
   retryAvailable,
   disabled,
   onResolve
 }: {
+  zh: boolean
   reconciliation: ModelAttemptReconciliationView
   retryAvailable: boolean
   disabled: boolean
@@ -93,32 +101,37 @@ function ModelAttemptRecoveryItem({
       <div className="task-recovery-main">
         <div className="task-recovery-title">{attempt.providerId} / {attempt.model}</div>
         <div className="task-recovery-meta">
-          会话 {sessionId} · 请求 {requestId} · Run {runId}
+          {zh ? '会话' : 'Session'} {sessionId} · {zh ? '请求' : 'Request'} {requestId} · {zh ? '运行' : 'Run'} {runId}
         </div>
         <div className="task-recovery-meta">
-          {attempt.routeReason} · {formatTime(attempt.startedAt)} · revision {attempt.revision}
+          {attempt.routeReason} · {recoveryTime(attempt.startedAt, zh)} · {zh ? '修订' : 'revision'} {attempt.revision}
         </div>
-        {!retryAvailable && (
+        {reconciliation.interruptedRevision && (
           <div className="task-recovery-meta model-attempt-recovery-unavailable">
-            缺少可恢复任务快照，无法安全重放；只能取消本次请求。
+            {zh ? '已恢复原对话。取消后可继续提问，改稿仍可取回。取消不会撤销服务商可能已收取的费用。' :
+              'The original conversation is restored. Cancel to continue with your draft available. Any fees already charged will remain.'}
+          </div>
+        )}
+        {!retryAvailable && !reconciliation.interruptedRevision && (
+          <div className="task-recovery-meta model-attempt-recovery-unavailable">
+            {zh ? '缺少可恢复任务快照，无法安全重放。只能取消本次请求。' :
+              'No recoverable task snapshot is available. You can only cancel this request.'}
           </div>
         )}
       </div>
       <div className="task-recovery-actions">
-        <button
-          className="btn btn-primary btn-sm"
+        <EGButton variant="approve" size="sm"
           disabled={disabled || !retryAvailable}
           onClick={() => void onResolve(reconciliation, 'retry_authorized')}
         >
-          授权重试
-        </button>
-        <button
-          className="btn btn-ghost btn-sm"
+          {zh ? '授权重试' : 'Authorize retry'}
+        </EGButton>
+        <EGButton variant="ghost" size="sm"
           disabled={disabled}
           onClick={() => void onResolve(reconciliation, 'cancelled_by_user')}
         >
-          取消本次请求
-        </button>
+          {zh ? '取消本次请求' : 'Cancel this request'}
+        </EGButton>
       </div>
     </div>
   )
@@ -131,12 +144,4 @@ export function modelAttemptMatchesSnapshot(
   return snapshot.run
     ? snapshot.run.id === reconciliation.runId
     : snapshot.sessionId === reconciliation.sessionId
-}
-
-function formatTime(value: number): string {
-  try {
-    return new Date(value).toLocaleString()
-  } catch {
-    return String(value)
-  }
 }

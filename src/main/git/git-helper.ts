@@ -1,4 +1,5 @@
 import { spawnSyncInExecutionEnvironment as spawnSync } from '../wsl/process'
+import { isRuntimePath, runtimeExclusions } from './runtime-paths'
 import { parseWslHostPath } from '../wsl/binding'
 import { randomUUID } from 'node:crypto'
 import {
@@ -31,7 +32,8 @@ const MAX_BUFFER = 16 * 1024 * 1024
 const MAX_OUTPUT_CHARS = 24_000
 const CONFLICT_CODES = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'])
 const SUPPORTED_PR_PROVIDERS = new Set<PullRequestProvider>(['github', 'gitlab'])
-const TRUSTED_EMPTY_HOOKS_DIR = createTrustedEmptyHooksDir()
+// Status and CI review are read-only. Only mutating Git operations need this.
+let emptyHooksDir: string | undefined
 
 export type PullRequestProvider = 'github' | 'gitlab' | 'gitee' | 'unknown'
 export type PullRequestTool = 'gh' | 'glab'
@@ -204,7 +206,7 @@ export function gitStatus(cwd: string): GitStatusOperationResult {
   )
   if (!status.ok) return failure('读取 Git 状态失败', repo.repoRoot, status.error)
 
-  const files = parsePorcelainStatus(status.stdout)
+  const files = parsePorcelainStatus(status.stdout).filter(file => file.staged || !isRuntimePath(file.path))
   const branch = readBranchInfo(repo.repoRoot, readBoundary.env)
   return {
     ok: true,
@@ -235,7 +237,8 @@ export function gitDiff(cwd: string, rawFile?: string): GitDiffOperationResult {
     file = { absolute: normalized.absolute, relative: normalized.relative }
   }
 
-  const pathArgs = file?.relative ? ['--', file.relative] : ['--']
+  if (file?.relative && isRuntimePath(file.relative)) return failure('不能读取运行记录的差异', repo.repoRoot)
+  const pathArgs = file?.relative ? ['--', ':(literal)' + file.relative, ...runtimeExclusions] : ['--', '.', ...runtimeExclusions]
   const staged = runBoundGit(
     repo.repoRoot,
     ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty', '--cached', ...pathArgs],
@@ -266,7 +269,10 @@ export function gitDiff(cwd: string, rawFile?: string): GitDiffOperationResult {
   }
 }
 
-export function gitCommit(cwd: string, message: string): GitCommitOperationResult {
+export function gitCommit(
+  cwd: string, message: string, approved: Extract<EffectTarget, { kind: 'git_commit' }>, testedRunId?: string
+): GitCommitOperationResult {
+  if (approved?.kind !== 'git_commit') return failure('缺少已核对的提交目标，请刷新后重试。')
   const repo = resolveRepo(cwd)
   if (repo.ok === false) return repo
 
@@ -275,6 +281,9 @@ export function gitCommit(cwd: string, message: string): GitCommitOperationResul
 
   const status = gitStatus(repo.repoRoot)
   if (status.ok === false) return status
+  if (status.files.some(file => file.staged && (isRuntimePath(file.path) || (file.oldPath && isRuntimePath(file.oldPath))))) {
+    return failure('已暂存操作日志、索引或自动备份，请先取消暂存。', repo.repoRoot)
+  }
   if (status.conflicted > 0) {
     return failure(
       '存在未解决冲突，已阻止提交',
@@ -288,10 +297,23 @@ export function gitCommit(cwd: string, message: string): GitCommitOperationResul
     return failure('没有已暂存的改动；为避免误提交其他 Agent 改动，git_commit 不会自动 git add', repo.repoRoot)
   }
 
+  if (testedRunId && status.files.some(file => !file.staged || file.unstaged)) {
+    return failure('工作区与已测试的提交范围不同，请刷新后重新核对。', repo.repoRoot)
+  }
+  const env = isolatedLocalGitEnv(process.env)
+  const head = isolatedGitText(repo.repoRoot, ['rev-parse', 'HEAD'], env)
+  const staged = runBoundGit(repo.repoRoot,
+    ['diff', '--cached', '--binary', '--full-index', '--no-ext-diff', '--no-textconv', '--no-renames'], env)
+  if (!head.ok || head.text !== approved.preHead || status.branch !== approved.branch ||
+      resolve(approved.repoRoot) !== resolve(repo.repoRoot) || stableValueDigest(text) !== approved.messageDigest ||
+      !staged.ok || stableValueDigest(staged.stdout) !== approved.stagedDiffDigest) {
+    return failure('分支、暂存内容或提交说明已变化，请刷新后重新核对。', repo.repoRoot)
+  }
+
   const checks: GitCommitCheckResult[] = []
   const commit = runGit(repo.repoRoot, [
     '-c',
-    `core.hooksPath=${TRUSTED_EMPTY_HOOKS_DIR}`,
+    `core.hooksPath=${trustedEmptyHooksDir()}`,
     '-c',
     'commit.gpgSign=false',
     'commit',
@@ -328,7 +350,7 @@ export function gitPush(cwd: string, rawBranch?: string, approved?: Extract<Effe
   }
   const push = runGit(repo.repoRoot, [
     '-c',
-    `core.hooksPath=${TRUSTED_EMPTY_HOOKS_DIR}`,
+    `core.hooksPath=${trustedEmptyHooksDir()}`,
     '-c',
     'push.gpgSign=false',
     'push',
@@ -1170,9 +1192,11 @@ function mergeOperationState(worktreeGitDir: string): string[] {
   ].filter((entry) => existsSync(join(worktreeGitDir, entry)))
 }
 
-function createTrustedEmptyHooksDir(): string {
+function trustedEmptyHooksDir(): string {
+  if (emptyHooksDir) return emptyHooksDir
   const dir = join(tmpdir(), `caogen-empty-git-hooks-${process.pid}-${randomUUID()}`)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
+  emptyHooksDir = dir
   return dir
 }
 
@@ -1218,7 +1242,7 @@ function runSafeMergeGit(
   args: string[],
   env: NodeJS.ProcessEnv,
   options: GitCommandOptions = {},
-  hooksPath = TRUSTED_EMPTY_HOOKS_DIR
+  hooksPath = trustedEmptyHooksDir()
 ): GitRunResult {
   return runCommand(
     'git',
@@ -1359,7 +1383,7 @@ function untrackedFiles(repoRoot: string, env?: NodeJS.ProcessEnv): string[] {
     ? runBoundGit(repoRoot, ['ls-files', '--others', '--exclude-standard', '-z', '--full-name', '--', '.'], env)
     : runGit(repoRoot, ['ls-files', '--others', '--exclude-standard', '-z', '--full-name', '--', '.'])
   if (!result.ok) return []
-  return result.stdout.split('\0').filter(Boolean)
+  return result.stdout.split('\0').filter(file => file && !isRuntimePath(file))
 }
 
 function hasStagedChanges(repoRoot: string): boolean {

@@ -9,5 +9,6 @@ export interface PersonalTaskRuntime {
   send(sessionId: string, payload: SendMessagePayload): Promise<boolean>
   persistTaskRunLifecycleBarrier(sessionId: string): Promise<TaskRunRecord | undefined>
   getTaskPlan(sessionId: string): TaskPlanStateView
+  generateTaskPlan?(sessionId: string, input: { objective: string }): Promise<TaskPlanStateView>
   createTaskPlanVersion(sessionId: string, draft: TaskPlanDraftInput): Promise<TaskPlanStateView>
 }

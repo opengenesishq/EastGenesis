@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { DisclosureSummary } from './DisclosureSummary'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { EGButton, EGInput, EGSelect, EGTextarea } from '../design-system'
 import type {
   LayeredMemoryEntry,
   ProjectMemoryDraft,
@@ -9,6 +11,7 @@ import LearningApprovalPanel from './LearningApprovalPanel'
 import LegacyMemoryImportPanel from './LegacyMemoryImportPanel'
 import MemoryRetentionPanel from './MemoryRetentionPanel'
 import TaskMemoryPreferences, { useTaskMemoryPreferences } from './TaskMemoryPreferences'
+import './memory-panel.css'
 
 const EMPTY_FORM = { kind: 'note', title: '', body: '', reason: '' }
 type LoopOutcome = 'success' | 'partial' | 'failure'
@@ -44,6 +47,7 @@ export default function MemoryPanel(props: Props): React.JSX.Element {
 }
 
 function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: Props): React.JSX.Element {
+  const fieldId = useId()
   const memoryControl = useTaskMemoryPreferences(sessionId)
   const contributionAllowed = memoryControl.snapshot?.effective.contributeSharedMemory === true && !memoryControl.saving
   const loadSequence = useRef(0)
@@ -295,8 +299,8 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
       <div className="settings-section-head">
         <h3 className="settings-h3">{viewScope === 'task' ? '任务记忆' : viewScope === 'project' ? '项目记忆' : '任务与项目记忆'}</h3>
         <div className="memory-panel-actions">
-          <button
-            className="btn btn-ghost btn-sm"
+          <EGButton type="button" variant={showForm ? 'ghost' : 'primary'} size="sm"
+            aria-expanded={showForm}
             disabled={acting}
             onClick={() => {
               setRevising(null)
@@ -306,37 +310,52 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
             }}
           >
             {showForm ? '取消' : '添加记忆'}
-          </button>
+          </EGButton>
           {onClose && (
-            <button className="btn btn-ghost btn-sm" onClick={onClose}>
+            <EGButton type="button" variant="ghost" size="sm" onClick={onClose}>
               关闭
-            </button>
+            </EGButton>
           )}
         </div>
       </div>
       <p className="settings-hint">
-        任务记忆只供当前任务使用，保存后生效；项目记忆供同项目任务共享，草稿确认后生效。记忆不授予工具权限。
+        任务记忆保存后仅本任务可用。项目草稿确认后在同一项目共享。记忆不授予工具权限。
       </p>
-      <TaskMemoryPreferences control={memoryControl} />
-      {memoryControl.snapshot && !contributionAllowed && <p className="field-hint">共享记忆贡献已关闭；可浏览或删除旧记录，并继续保存当前任务记忆。</p>}
-      <label className="field-label">查看范围
-        <select className="input input-block" aria-label="记忆查看范围" value={viewScope}
+      <label className="field-label memory-scope">查看范围
+        <EGSelect native aria-label="记忆查看范围" value={viewScope}
           onChange={event => setViewScope(event.target.value as 'all' | 'task' | 'project')}>
           <option value="all">全部可用记忆</option>
           <option value="task">仅当前任务</option>
           <option value="project">当前项目共享</option>
-        </select>
+        </EGSelect>
       </label>
 
-      {viewScope === 'all' && <><LegacyMemoryImportPanel key={sessionId} sessionId={sessionId} onImported={load} contributionAllowed={contributionAllowed} />
-      <MemoryRetentionPanel key={`retention-${sessionId}`} sessionId={sessionId} onChanged={load} />
+      <details className="memory-tools">
+        <DisclosureSummary>
+          共享设置
+          {memoryControl.snapshot && <span>
+            使用{memoryControl.snapshot.effective.useSharedMemory ? '开启' : '关闭'} · 贡献{memoryControl.snapshot.effective.contributeSharedMemory ? '开启' : '关闭'}
+          </span>}
+        </DisclosureSummary>
+        <TaskMemoryPreferences control={memoryControl} />
+      </details>
+      {memoryControl.error && <p role="alert" className="notice notice-error memory-preferences-error">{memoryControl.error}</p>}
+      {memoryControl.snapshot && !memoryControl.snapshot.effective.contributeSharedMemory && (
+        <p className="field-hint">共享贡献已关闭。仍可保存当前任务记忆、浏览和删除旧记录。</p>
+      )}
 
-      <div className="memory-group">
-        <h4 className="settings-h3">任务复盘</h4>
+      {viewScope === 'all' && <>
+      <details className="memory-tools">
+        <DisclosureSummary>保留期限与旧记忆</DisclosureSummary>
+        <MemoryRetentionPanel key={`retention-${sessionId}`} sessionId={sessionId} onChanged={load} />
+        <LegacyMemoryImportPanel key={sessionId} sessionId={sessionId} onImported={load} contributionAllowed={contributionAllowed} />
+      </details>
+
+      <details className="memory-tools">
+        <DisclosureSummary>任务复盘<span>生成待确认草稿</span></DisclosureSummary>
         <div className="memory-form" data-memory-loop-form="true">
-          <label className="field-label">结果</label>
-          <select
-            className="input input-block"
+          <label className="field-label" htmlFor={fieldId + '-outcome'}>结果</label>
+          <EGSelect native id={fieldId + '-outcome'}
             data-memory-loop-field="outcome"
             value={reviewForm.outcome}
             onChange={(e) =>
@@ -346,53 +365,47 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
             <option value="success">成功</option>
             <option value="partial">部分完成</option>
             <option value="failure">失败</option>
-          </select>
-          <label className="field-label">标题</label>
-          <input
-            className="input input-block"
+          </EGSelect>
+          <label className="field-label" htmlFor={fieldId + '-review-title'}>标题</label>
+          <EGInput bare id={fieldId + '-review-title'}
             data-memory-loop-field="title"
             value={reviewForm.title}
             placeholder="任务或问题名称"
             onChange={(e) => setReviewForm((draft) => ({ ...draft, title: e.target.value }))}
           />
-          <label className="field-label">摘要</label>
-          <textarea
-            className="input input-block textarea"
+          <label className="field-label" htmlFor={fieldId + '-summary'}>摘要</label>
+          <EGTextarea id={fieldId + '-summary'}
             data-memory-loop-field="summary"
             rows={3}
             value={reviewForm.summary}
             placeholder="实际完成或当前状态"
             onChange={(e) => setReviewForm((draft) => ({ ...draft, summary: e.target.value }))}
           />
-          <label className="field-label">失败信号</label>
-          <textarea
-            className="input input-block textarea"
+          <label className="field-label" htmlFor={fieldId + '-failure'}>失败信号</label>
+          <EGTextarea id={fieldId + '-failure'}
             data-memory-loop-field="failure"
             rows={2}
             value={reviewForm.failure}
             placeholder="报错、阻塞、超时或未完成点"
             onChange={(e) => setReviewForm((draft) => ({ ...draft, failure: e.target.value }))}
           />
-          <label className="field-label">根因</label>
-          <input
-            className="input input-block"
+          <label className="field-label" htmlFor={fieldId + '-cause'}>根因</label>
+          <EGInput bare id={fieldId + '-cause'}
             data-memory-loop-field="rootCause"
             value={reviewForm.rootCause}
             placeholder="已确认则填写"
             onChange={(e) => setReviewForm((draft) => ({ ...draft, rootCause: e.target.value }))}
           />
-          <label className="field-label">验证</label>
-          <textarea
-            className="input input-block textarea"
+          <label className="field-label" htmlFor={fieldId + '-verification'}>验证</label>
+          <EGTextarea id={fieldId + '-verification'}
             data-memory-loop-field="verification"
             rows={2}
             value={reviewForm.verification}
             placeholder="每行一个命令或证据"
             onChange={(e) => setReviewForm((draft) => ({ ...draft, verification: e.target.value }))}
           />
-          <label className="field-label">偏好</label>
-          <textarea
-            className="input input-block textarea"
+          <label className="field-label" htmlFor={fieldId + '-preference'}>偏好</label>
+          <EGTextarea id={fieldId + '-preference'}
             data-memory-loop-field="preference"
             rows={2}
             value={reviewForm.preference}
@@ -400,35 +413,33 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
             onChange={(e) => setReviewForm((draft) => ({ ...draft, preference: e.target.value }))}
           />
           <div className="modal-actions">
-            <button
-              className="btn btn-primary btn-sm"
+            <EGButton type="button" variant="primary" size="sm"
               data-memory-loop-action="submit"
               disabled={acting || !contributionAllowed}
               onClick={() => void submitReview()}
             >
               {acting ? '生成中…' : '生成复盘'}
-            </button>
+            </EGButton>
           </div>
-          {reviewNotice && <div className="notice notice-info">{reviewNotice}</div>}
+          {reviewNotice && <div role="status" className="notice notice-info">{reviewNotice}</div>}
         </div>
-      </div>
+      </details>
 
       </>}
 
       {showForm && (
         <div className="memory-form" data-memory-form="true">
-          <label className="field-label">使用范围</label>
-          <select className="input input-block" data-memory-form-field="scope" value={formScope}
+          <label className="field-label" htmlFor={fieldId + '-scope'}>使用范围</label>
+          <EGSelect native id={fieldId + '-scope'} data-memory-form-field="scope" value={formScope}
             disabled={acting || Boolean(revising)} onChange={(event) => setFormScope(event.target.value as 'task' | 'project')}>
             <option value="task">仅当前任务</option>
             <option value="project" disabled={!contributionAllowed}>当前项目共享</option>
-          </select>
+          </EGSelect>
           {revising && <div className="field-hint">修订 v{revising.version} · {revising.source}。确认新版本前，当前版本继续生效。</div>}
           {formScope === 'project' && (
             <>
-              <label className="field-label">类型</label>
-              <input
-                className="input input-block"
+              <label className="field-label" htmlFor={fieldId + '-kind'}>类型</label>
+              <EGInput bare id={fieldId + '-kind'}
                 data-memory-form-field="kind"
                 value={form.kind}
                 placeholder="note / convention / gotcha …"
@@ -436,17 +447,16 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
               />
             </>
           )}
-          <label className="field-label">标题</label>
-          <input
-            className="input input-block"
+          <label className="field-label" htmlFor={fieldId + '-title'}>标题</label>
+          <EGInput bare id={fieldId + '-title'}
+            autoFocus
             data-memory-form-field="title"
             value={form.title}
             placeholder="一句话概括"
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
           />
-          <label className="field-label">内容</label>
-          <textarea
-            className="input input-block textarea"
+          <label className="field-label" htmlFor={fieldId + '-body'}>内容</label>
+          <EGTextarea id={fieldId + '-body'}
             data-memory-form-field="body"
             rows={3}
             value={form.body}
@@ -455,9 +465,8 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
           />
           {formScope === 'project' && (
             <>
-              <label className="field-label">理由 <span className="field-hint">可选</span></label>
-              <input
-                className="input input-block"
+              <label className="field-label" htmlFor={fieldId + '-reason'}>理由 <span className="field-hint">可选</span></label>
+              <EGInput bare id={fieldId + '-reason'}
                 data-memory-form-field="reason"
                 value={form.reason}
                 placeholder="为什么值得记住"
@@ -466,20 +475,19 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
             </>
           )}
           <div className="modal-actions">
-            <button
-              className="btn btn-primary btn-sm"
+            <EGButton type="button" variant="primary" size="sm"
               data-memory-form-action="propose"
               disabled={acting || (formScope === 'project' && !contributionAllowed)}
               onClick={() => void propose()}
             >
               {acting ? '保存中…' : formScope === 'task' ? '保存到当前任务' : revising ? '提交修订草稿' : '提交草稿'}
-            </button>
+            </EGButton>
           </div>
         </div>
       )}
 
-      {error && <div className="notice notice-error">{error}</div>}
-      {loading && <div className="provider-empty">加载中…</div>}
+      {error && <div className="notice notice-error" role="alert">{error}</div>}
+      {loading && <div className="provider-empty" role="status">加载中…</div>}
 
       {!loading && (
         <>
@@ -502,20 +510,18 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                       {d.reason && <div className="field-hint">理由:{d.reason}</div>}
                     </div>
                     <div className="provider-row-actions">
-                      <button
-                        className="btn btn-ghost btn-sm"
+                      <EGButton type="button" variant="approve" size="sm"
                         disabled={acting || !contributionAllowed}
                         onClick={() => void accept(d.id)}
                       >
                         采纳
-                      </button>
-                      <button
-                        className="btn btn-ghost btn-sm"
+                      </EGButton>
+                      <EGButton type="button" variant="danger" size="sm"
                         disabled={acting}
                         onClick={() => void remove(d.id)}
                       >
                         删除
-                      </button>
+                      </EGButton>
                     </div>
                   </div>
                 ))}
@@ -540,8 +546,7 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                       <div className="field-hint">来源: {m.source}{m.version ? ` · v${m.version}` : ''} · {m.updatedAt}</div>
                     </div>
                     <div className="provider-row-actions">
-                      {m.version && <button
-                        className="btn btn-ghost btn-sm"
+                      {m.version && <EGButton type="button" variant="ghost" size="sm"
                         disabled={acting || !contributionAllowed}
                         onClick={() => {
                           setRevising(m)
@@ -549,14 +554,13 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                           setForm({ kind: m.kind, title: m.title, body: m.body, reason: m.reason })
                           setShowForm(true)
                         }}
-                      >修订</button>}
-                      <button
-                        className="btn btn-ghost btn-sm"
+                      >修订</EGButton>}
+                      <EGButton type="button" variant="danger" size="sm"
                         disabled={acting}
                         onClick={() => void remove(m.id)}
                       >
                         删除
-                      </button>
+                      </EGButton>
                     </div>
                   </div>
                 ))}
@@ -584,15 +588,13 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                         </div>
                         {editing ? (
                           <div className="memory-form">
-                            <input
+                            <EGInput bare
                               aria-label="记忆标题"
-                              className="input input-block"
                               value={layeredDraft.title}
                               onChange={(e) => setLayeredDraft((draft) => ({ ...draft, title: e.target.value }))}
                             />
-                            <textarea
+                            <EGTextarea
                               aria-label="记忆内容"
-                              className="input input-block textarea"
                               rows={3}
                               value={layeredDraft.body}
                               onChange={(e) => setLayeredDraft((draft) => ({ ...draft, body: e.target.value }))}
@@ -606,21 +608,21 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                       <div className="provider-row-actions">
                         {editing ? (
                           <>
-                            <button className="btn btn-ghost btn-sm" disabled={acting || (!entry.sessionId && !entry.workItemId && !contributionAllowed)} onClick={() => void saveLayered(entry)}>
+                            <EGButton type="button" variant="ghost" size="sm" disabled={acting || (!entry.sessionId && !entry.workItemId && !contributionAllowed)} onClick={() => void saveLayered(entry)}>
                               保存
-                            </button>
-                            <button className="btn btn-ghost btn-sm" disabled={acting} onClick={() => setEditingLayeredId(null)}>
+                            </EGButton>
+                            <EGButton type="button" variant="ghost" size="sm" disabled={acting} onClick={() => setEditingLayeredId(null)}>
                               取消
-                            </button>
+                            </EGButton>
                           </>
                         ) : (
                           <>
-                            <button className="btn btn-ghost btn-sm" disabled={acting || (!entry.sessionId && !entry.workItemId && !contributionAllowed)} onClick={() => startLayeredEdit(entry)}>
+                            <EGButton type="button" variant="ghost" size="sm" disabled={acting || (!entry.sessionId && !entry.workItemId && !contributionAllowed)} onClick={() => startLayeredEdit(entry)}>
                               编辑
-                            </button>
-                            <button className="btn btn-ghost btn-sm" disabled={acting} onClick={() => void removeLayered(entry.id)}>
+                            </EGButton>
+                            <EGButton type="button" variant="danger" size="sm" disabled={acting} onClick={() => void removeLayered(entry.id)}>
                               删除
-                            </button>
+                            </EGButton>
                           </>
                         )}
                       </div>

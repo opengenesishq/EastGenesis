@@ -1,5 +1,6 @@
+import { DisclosureSummary } from '../DisclosureSummary'
+import { EGActionIcon, EGButton, EGInput, EGSelect } from '../../design-system'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
 import type { SessionMeta, TranscriptEntry } from '../../../../shared/types'
 import type { SessionState } from '../../store'
 import { formatPermissionInput } from '../PermissionBar'
@@ -53,14 +54,14 @@ function BoundRecords({ binding, zh }: { binding: Binding; zh: boolean }): React
   return <div className="session-raw-records" data-session-raw-records={binding.id}>
     <div className="session-raw-records-toolbar">
       <h3>{zh ? '原始会话记录' : 'Original session records'}</h3>
-      <button type="button" className="btn btn-ghost btn-sm" title={refreshLabel} aria-label={refreshLabel} disabled={loading} onClick={() => void refresh()}><RefreshCw size={14} aria-hidden="true" /></button>
-      <select aria-label={zh ? '记录类型' : 'Record type'} value={filter} onChange={event => { setFilter(event.target.value as RecordFilter); setVisibleCount(100) }}>
+      <EGButton type="button" variant="ghost" size="sm" icon={<EGActionIcon name={loading ? 'loading' : 'refresh'} />} title={refreshLabel} aria-label={refreshLabel} disabled={loading} onClick={() => void refresh()} />
+      <EGSelect native aria-label={zh ? '记录类型' : 'Record type'} value={filter} onChange={event => { setFilter(event.target.value as RecordFilter); setVisibleCount(100) }}>
         <option value="all">{zh ? '全部事件' : 'All events'}</option>
         <option value="tools">{zh ? '工具与测试输出' : 'Tools and test output'}</option>
         <option value="permissions">{zh ? '授权决定' : 'Permission decisions'}</option>
         <option value="failures">{zh ? '失败记录' : 'Failures'}</option>
-      </select>
-      <input type="search" aria-label={zh ? '搜索原始记录' : 'Search source records'} placeholder={zh ? '搜索记录' : 'Search records'} value={query}
+      </EGSelect>
+      <EGInput bare type="search" aria-label={zh ? '搜索原始记录' : 'Search source records'} placeholder={zh ? '搜索记录' : 'Search records'} value={query}
         onChange={event => { setQuery(event.target.value); setVisibleCount(100) }} />
     </div>
     <p className="session-raw-records-identity">{binding.id}</p>
@@ -71,10 +72,10 @@ function BoundRecords({ binding, zh }: { binding: Binding; zh: boolean }): React
     {error && <p role="alert">{error}</p>}
     {!loading && !error && matching.length === 0 && <p>{zh ? '当前没有匹配的原始记录。' : 'No matching source records.'}</p>}
     {matching.slice(0, visibleCount).map(({ entry, text }) => <details key={`${entry.seq}:${entry.eventId ?? ''}`} data-raw-record-seq={entry.seq}>
-      <summary>#{entry.seq} · {entry.event.kind}{entry.occurredAt ? ` · ${new Date(entry.occurredAt).toLocaleString()}` : ''}{entry.event.kind === 'tool-result' && entry.event.isError ? (zh ? ' · 失败' : ' · Failed') : ''}</summary>
+      <DisclosureSummary>#{entry.seq} · {entry.event.kind}{entry.occurredAt ? ` · ${new Date(entry.occurredAt).toLocaleString()}` : ''}{entry.event.kind === 'tool-result' && entry.event.isError ? (zh ? ' · 失败' : ' · Failed') : ''}</DisclosureSummary>
       <pre>{text}</pre>
     </details>)}
-    {matching.length > visibleCount && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setVisibleCount(count => count + 100)}>{zh ? '加载更多记录' : 'Show more records'}</button>}
+    {matching.length > visibleCount && <EGButton type="button" variant="ghost" size="sm" onClick={() => setVisibleCount(count => count + 100)}>{zh ? '加载更多记录' : 'Show more records'}</EGButton>}
   </div>
 }
 

@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { activityService, observeActivity, readActivityRecord } from '../activity/activity-runtime'
+import { readOfflineHistory } from '../activity/offline-history'
 import { sessionManager } from '../sessionManager'
 import { desktopWindowRole } from '../desktop-window-registry'
 import { taskSessionForWindow } from '../task-window'
@@ -26,6 +27,16 @@ function broadcast(): void {
   }, 1000)
 }
 export function registerActivityIpc(): void {
+  ipcMain.handle('history:offlineRecord', async (event, id: unknown) => {
+    if (typeof id !== 'string' || !id || id.length > 200 || id.trim() !== id) return null
+    const allowed = () => {
+      const scope = ownerFor(event).sessionId
+      return !scope || scope === id
+    }
+    if (!allowed()) return null
+    await sessionManager.whenInitialized()
+    return readOfflineHistory(id, allowed)
+  })
   const owners = new Set<number>()
   ipcMain.handle('activity:list', async event => {
     const { owner, win, sessionId } = ownerFor(event)

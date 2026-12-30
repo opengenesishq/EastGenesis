@@ -13,6 +13,7 @@ import { currentTaskMemoryPreferences } from './memory/memory-preferences'
 export interface LayeredPayloadResult {
   payload: StableMessagePayload
   hasMemoryContext: boolean
+  hasIdeContext?: boolean
 }
 
 export async function augmentNativePayloadWithLayeredMemory(
@@ -80,6 +81,7 @@ export async function augmentNativePayloadWithLayeredMemory(
         .filter((item) => item.trim().length > 0)
         .join('\n\n')
     },
-    hasMemoryContext
+    hasMemoryContext,
+    hasIdeContext: Boolean(ideDocumentContext.trim())
   }
 }

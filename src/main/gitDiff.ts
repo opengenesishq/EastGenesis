@@ -1,8 +1,11 @@
 import { execFileSyncInExecutionEnvironment as execFileSync } from './wsl/process'
-import { readFileSync } from 'node:fs'
+import { lstatSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { resolveExistingProjectPathSync, resolveWritableProjectPathSync, ensureInsideRoot } from './utils/safe-project-path'
+import { isRuntimePath, runtimeExclusions } from './git/runtime-paths'
 import path from 'node:path'
 import { inspectSingleFilePatch } from './git/git-patch-inspection'
-import { isolatedLocalGitEnv, withSafeLocalGitConfig } from './git/safe-git'
+import { isolatedLocalGitEnv, unsafeMergeConfigKeys, withSafeLocalGitConfig } from './git/safe-git'
 import type {
   WorkspaceHunkResult,
   WorkspaceDiff,
@@ -50,7 +53,7 @@ export function applyHunk(
   }
 }
 
-export function getWorkspaceDiff(cwd: string): WorkspaceDiff {
+export function getWorkspaceDiff(cwd: string, sessionId = ''): WorkspaceDiff {
   let output: Buffer
   let repoRoot: string
   try {
@@ -59,9 +62,16 @@ export function getWorkspaceDiff(cwd: string): WorkspaceDiff {
       env: isolatedLocalGitEnv(process.env),
       stdio: ['ignore', 'pipe', 'pipe']
     }).trim()
+    const config = execFileSync('git', withSafeLocalGitConfig(['-C', cwd, 'config', '--includes', '-z', '--list']), {
+      encoding: 'utf8', env: isolatedLocalGitEnv(process.env), timeout: 10000, stdio: ['ignore', 'pipe', 'pipe']
+    })
+    if (unsafeMergeConfigKeys(config).some(key => /^filter\..+\.(?:clean|smudge|process)$/i.test(key))) {
+      throw new Error('仓库配置了可执行的 Git 过滤器，已停止读取差异。')
+    }
     output = execFileSync(
       'git',
-      withSafeLocalGitConfig(['-C', cwd, 'diff', '--no-ext-diff', '--no-textconv', '--binary', '--', '.']),
+      withSafeLocalGitConfig(['-C', cwd, '-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv',
+        '--no-color', '--full-index', '--binary', '--', '.', ...runtimeExclusions]),
       {
         encoding: 'buffer',
         env: isolatedLocalGitEnv(process.env),
@@ -85,13 +95,51 @@ export function getWorkspaceDiff(cwd: string): WorkspaceDiff {
   const parseText = truncated ? text.slice(0, MAX_DIFF_CHARS) : text
   const untracked = truncated ? { files: [], rawBytes: 0 } : getUntrackedFilesDiff(cwd, repoRoot)
 
+  const files = [...parseUnifiedDiff(parseText), ...untracked.files].filter(file => !isRuntimePath(diffPath(file)))
+  if (!truncated) {
+    for (const file of files) file.reviewDigest = reviewFile(cwd, repoRoot, sessionId, file)
+  }
   return {
     ok: true,
     cwd,
-    files: [...parseUnifiedDiff(parseText), ...untracked.files],
+    files,
     rawBytes: rawBytes + untracked.rawBytes,
     ...(truncated ? { truncated: true } : {})
   }
+}
+
+function diffPath(file: WorkspaceDiffFile): string {
+  return file.newPath && file.newPath !== '/dev/null' ? file.newPath : file.oldPath
+}
+
+// A hunk can still apply after an unrelated line in the same file changes.
+// Bind the displayed version to the whole file as well as the actual patch.
+function reviewFile(cwd: string, root: string, session: string, file: WorkspaceDiffFile): string | undefined {
+  if (file.binary || !file.hunks.length || file.status === 'renamed') return
+  const name = diffPath(file)
+  try {
+    const { fullPath } = resolveWritableProjectPathSync(root, name)
+    ensureInsideRoot(path.resolve(cwd), fullPath)
+    const hash = createHash('sha256').update(JSON.stringify([session, cwd, root, name, file.status, file.hunks.map(h => h.patch)]))
+    if (file.status === 'deleted') {
+      if (lstatSync(fullPath, { throwIfNoEntry: false })) return
+      return hash.update('absent').digest('hex')
+    }
+    const stat = lstatSync(fullPath, { bigint: true })
+    if (!stat.isFile() || stat.size > 64n * 1024n * 1024n) return
+    hash.update([stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join('/'))
+    return hash.update(readFileSync(fullPath)).digest('hex')
+  } catch {
+    return
+  }
+}
+
+export function currentHunk(cwd: string, session: string, filePath: unknown, patch: unknown, digest: unknown): boolean {
+  if (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest) || typeof patch !== 'string' ||
+      typeof filePath !== 'string' || !patch || patch.length > MAX_DIFF_CHARS || isRuntimePath(filePath)) return false
+  const diff = getWorkspaceDiff(cwd, session)
+  return diff.ok && !diff.truncated && diff.files.some(file => file.reviewDigest === digest &&
+    diffPath(file) === filePath && file.hunks.some(hunk => hunk.patch === patch))
 }
 
 function getUntrackedFilesDiff(cwd: string, repoRoot: string): { files: WorkspaceDiffFile[]; rawBytes: number } {
@@ -99,7 +147,7 @@ function getUntrackedFilesDiff(cwd: string, repoRoot: string): { files: Workspac
   try {
     output = execFileSync(
       'git',
-      withSafeLocalGitConfig(['-C', cwd, 'ls-files', '--others', '--exclude-standard', '-z', '--full-name', '--', '.']),
+      withSafeLocalGitConfig(['-C', cwd, 'ls-files', '--others', '--exclude-standard', '-z', '--full-name', '--', '.', ...runtimeExclusions]),
       {
         encoding: 'buffer',
         env: isolatedLocalGitEnv(process.env),
@@ -115,9 +163,17 @@ function getUntrackedFilesDiff(cwd: string, repoRoot: string): { files: Workspac
   let rawBytes = 0
   const files: WorkspaceDiffFile[] = []
   for (const relPath of paths) {
-    const fullPath = path.join(repoRoot, relPath)
+    if (isRuntimePath(relPath)) continue
     let buffer: Buffer
     try {
+      const { fullPath } = resolveExistingProjectPathSync(repoRoot, relPath)
+      ensureInsideRoot(path.resolve(cwd), fullPath)
+      const info = lstatSync(fullPath)
+      if (!info.isFile()) continue
+      if (info.size > MAX_UNTRACKED_FILE_BYTES || rawBytes + info.size > MAX_EXEC_BUFFER) {
+        files.push({ oldPath: relPath, newPath: relPath, status: 'binary', hunks: [], binary: true })
+        continue
+      }
       buffer = readFileSync(fullPath)
     } catch {
       continue
@@ -194,13 +250,18 @@ function parseUnifiedDiff(text: string): WorkspaceDiffFile[] {
       continue
     }
 
-    if (line.startsWith('--- ')) {
+    if (!currentHunk && line.startsWith('index ')) {
+      currentFile.patchHeader.push(line)
+      continue
+    }
+
+    if (!currentHunk && line.startsWith('--- ')) {
       currentFile.patchHeader.push(line)
       currentFile.oldPath = parseFilePathLine(line.slice(4))
       continue
     }
 
-    if (line.startsWith('+++ ')) {
+    if (!currentHunk && line.startsWith('+++ ')) {
       currentFile.patchHeader.push(line)
       currentFile.newPath = parseFilePathLine(line.slice(4))
       continue

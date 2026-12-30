@@ -1,9 +1,39 @@
-import { isValidElement, memo, type ReactNode } from 'react'
+import { isValidElement, memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import CopyButton from './CopyButton'
 import InlineVisualization from './InlineVisualization'
+import { useStore } from '../store'
+import './markdown-table.css'
+
+function MarkdownTable({ children }: { children?: ReactNode }): React.JSX.Element {
+  const zh = useStore((s) => s.settings.language === 'zh')
+  const region = useRef<HTMLDivElement>(null)
+  const [scrollable, setScrollable] = useState(false)
+  useLayoutEffect(() => {
+    const el = region.current
+    if (!el) return
+    const measure = (): void => setScrollable(el.scrollWidth > el.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    if (el.firstElementChild) observer.observe(el.firstElementChild)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div
+      ref={region}
+      className="markdown-table-scroll"
+      role={scrollable ? 'region' : undefined}
+      tabIndex={scrollable ? 0 : undefined}
+      aria-label={scrollable ? (zh ? '可横向滚动的表格' : 'Horizontally scrollable table') : undefined}
+    >
+      <table>{children}</table>
+    </div>
+  )
+}
 
 /**
  * 助手消息 Markdown 渲染:GFM(表格/删除线/任务列表)+ 代码高亮。
@@ -16,6 +46,7 @@ function MarkdownImpl({ text, sessionId, messageId }: { text: string; sessionId?
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
         components={{
+          table: MarkdownTable,
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noreferrer noopener">
               {children}

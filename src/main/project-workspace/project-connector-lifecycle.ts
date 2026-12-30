@@ -8,7 +8,7 @@ import type {
   ProjectWorkspace,
   MutationOptions
 } from '../../shared/project-workspace-types'
-import { connectorAuthorizationDigest, connectorResourceAvailability, projectConnectorResource } from './connector-resource'
+import { connectorAuthorizationDigest, connectorEvidenceDigest, connectorResourceAvailability, projectConnectorResource } from './connector-resource'
 import { assertProjectConnectorReadEgressAllowed } from './resource-context'
 import { openProjectWorkspaceStore } from './store'
 import { readProjectConnector } from './project-connector-read-adapter'
@@ -93,7 +93,7 @@ async function executeRequestedProjectConnectorRefresh(
       kind: 'research_source',
       title: 'Project connector refresh source',
       summary: 'An authorized Project connector returned a bounded source version.',
-      contentDigest: citation.contentDigest,
+      contentDigest: connectorEvidenceDigest(citation.contentDigest),
       mediaType: 'text/plain',
       metadata: {
         resourceId,

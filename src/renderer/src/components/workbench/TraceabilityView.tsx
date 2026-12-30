@@ -1,19 +1,21 @@
+import { EGButton } from '../../design-system'
+import { resultStatusLabel } from './StudioResultSummary'
 import type { StudioResultSnapshot } from '../../../../shared/types'
 
 const I18N = {
   zh: {
-    title: '追溯视图（Artifact → Evidence → Acceptance）',
-    noArtifact: '当前范围没有 canonical Artifact，无可追溯链路',
+    title: '产物与验收依据',
+    noArtifact: '暂无可追溯的产物。',
     evidence: '证据',
     acceptance: '验收',
     criteria: '标准',
     artifact: '产物',
-    unknownEvidence: '未知 Evidence',
-    unknownAcceptance: '未知 Acceptance'
+    unknownEvidence: '未知证据',
+    unknownAcceptance: '未知验收记录'
   },
   en: {
-    title: 'Traceability (Artifact → Evidence → Acceptance)',
-    noArtifact: 'No canonical Artifact in this scope; nothing to trace',
+    title: 'Artifacts and verification',
+    noArtifact: 'No artifacts to trace.',
     evidence: 'Evidence',
     acceptance: 'Acceptance',
     criteria: 'criteria',
@@ -56,33 +58,29 @@ export function TraceabilityView({
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, fontSize: 13 }}>
         {snapshot.artifacts.map((artifact) => (
           <li key={artifact.id} style={{ margin: '6px 0' }}>
-            <button
+            <EGButton variant="text" size="sm"
               type="button"
               className="studio-result-trace-artifact"
               data-studio-result-trace-artifact={artifact.id}
-              style={linkStyle}
               onClick={() => onDrill?.('artifact', artifact.id)}
             >
               {t.artifact}: {artifact.title} · v{artifact.version}
-            </button>
+            </EGButton>
             <ul style={{ listStyle: 'none', margin: '2px 0 2px 16px', padding: 0 }}>
-              {artifact.evidenceIds.length === 0 ? (
-                <li className="studio-result-muted" style={{ opacity: 0.7 }}>— {t.evidence}: {artifact.evidenceIds.length}</li>
-              ) : (
+              {artifact.evidenceIds.length > 0 && (
                 artifact.evidenceIds.map((evidenceId) => {
                   const evidence = evidenceById.get(evidenceId)
                   return (
                     <li key={evidenceId}>
-                      <button
+                      <EGButton variant="text" size="sm"
                         type="button"
                         className="studio-result-trace-evidence"
                         data-studio-result-trace-evidence={evidenceId}
-                        style={linkStyle}
                         onClick={() => onDrill?.('evidence', evidenceId)}
                       >
                         {t.evidence}: {evidence?.title ?? t.unknownEvidence}
                         {evidence ? ` · ${evidence.kind ?? evidence.origin}${evidence.source ? ` / ${evidence.source}` : ''}` : ''}
-                      </button>
+                      </EGButton>
                     </li>
                   )
                 })
@@ -91,16 +89,15 @@ export function TraceabilityView({
                 const acceptance = acceptanceById.get(acceptanceId)
                 return (
                   <li key={acceptanceId}>
-                    <button
+                    <EGButton variant="text" size="sm"
                       type="button"
                       className="studio-result-trace-acceptance"
                       data-studio-result-trace-acceptance={acceptanceId}
-                      style={linkStyle}
                       onClick={() => onDrill?.('acceptance', acceptanceId)}
                     >
-                      {t.acceptance}: {acceptance?.status ?? t.unknownAcceptance}
+                      {t.acceptance}: {acceptance ? resultStatusLabel(acceptance.status, language) : t.unknownAcceptance}
                       {acceptance ? ` · ${acceptance.criteria.length} ${t.criteria}` : ''}
-                    </button>
+                    </EGButton>
                     {acceptance?.criteria.length ? (
                       <ul style={{ listStyle: 'none', margin: '2px 0 2px 16px', padding: 0 }}>
                         {acceptance.criteria.map((criterion, index) => (
@@ -119,14 +116,4 @@ export function TraceabilityView({
       </ul>
     </div>
   )
-}
-
-const linkStyle: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  padding: 0,
-  color: '#3b82f6',
-  cursor: 'pointer',
-  font: 'inherit',
-  textAlign: 'left'
 }

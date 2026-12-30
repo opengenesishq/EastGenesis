@@ -1,14 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, FlaskConical, LoaderCircle, Play, RotateCcw, XCircle } from 'lucide-react'
+import { PanelClose, PanelHeader, PanelRefresh } from './PanelHeader'
+import { EGActionIcon, EGButton, EGCheck, EGTextarea } from '../../design-system'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { CheckCircle2, FlaskConical, RotateCcw, XCircle } from 'lucide-react'
 import { useStore } from '../../store'
 import { useT } from '../../i18n'
+import { desktopShortcutPlatform, matchesDesktopShortcut } from '../../desktop-keyboard'
+import { formatShortcut, shortcutFor } from '../../../../shared/desktop-shortcuts'
 import type { GitFileStatus, WorkspaceDiffFile, WorkspaceDiffHunk, WorkspaceDiffLine } from '../../../../shared/types'
 import { useProjectTests } from './useProjectTests'
+import { DisclosureChevron } from '../DisclosureChevron'
 import { expandGitTextTemplate, normalizeDesktopGitPreferences } from '../../../../shared/desktop-git-preferences'
+import './file-workspace-controls.css'
 
 function fileLabel(file: WorkspaceDiffFile): string {
   if (file.status === 'renamed') return `${file.oldPath} -> ${file.newPath}`
-  return file.newPath || file.oldPath
+  return file.newPath && file.newPath !== '/dev/null' ? file.newPath : file.oldPath
 }
 
 function Line({ line }: { line: WorkspaceDiffLine }): React.JSX.Element {
@@ -31,45 +37,59 @@ function Line({ line }: { line: WorkspaceDiffLine }): React.JSX.Element {
   )
 }
 
-function statusLabel(file: GitFileStatus): string {
-  if (file.untracked) return 'untracked'
+function statusLabel(file: GitFileStatus, zh: boolean): string {
+  if (file.untracked) return zh ? '未跟踪' : 'untracked'
   const flags = []
-  if (file.staged) flags.push('staged')
-  if (file.unstaged) flags.push('unstaged')
+  if (file.staged) flags.push(zh ? '已暂存' : 'staged')
+  if (file.unstaged) flags.push(zh ? '未暂存' : 'unstaged')
   return flags.join(' + ') || file.kind
 }
 
 type ProjectTests = ReturnType<typeof useProjectTests>
 
 function gitTestState(tests: ProjectTests): string {
-  const required = tests.commands.length > 0
+  if (!tests.runningHere && (tests.otherOutcome === 'cancelled' || tests.result?.status === 'cancelled')) return 'cancelled'
   if (tests.loading || tests.runningHere) return 'loading'
+  if (tests.error) return 'failed'
+  if (gitTestCommandChanged(tests)) return 'stale'
+  if (!tests.commands.length) return 'not-required'
   if (tests.stale) return 'stale'
   if (gitTestEvidenceFailed(tests)) return 'evidence-failed'
-  if (!required) return 'not-required'
   if (gitTestPassed(tests)) return 'passed'
   return tests.result ? 'failed' : 'required'
 }
 
 function gitTestLabel(tests: ProjectTests, t: (key: string) => string): string {
+  if (tests.finalizing) return t('projectTestsFinalizing')
+  if (tests.runningHere) return tests.cancelPending ? t('projectTestsStopping') : t('projectTestsRunning')
+  if (tests.error) return tests.error
+  if (tests.otherOutcome === 'cancelled' || tests.result?.status === 'cancelled') return t('projectTestStatus_cancelled')
+  if (tests.otherOutcome) return t('projectTestsCheckOrigin')
+  if (gitTestCommandChanged(tests)) return t('projectReviewCommandChanged')
+  if (!tests.commands.length) return t('projectReviewNoTests')
   if (tests.stale) return t('projectReviewTestsStale')
   if (gitTestEvidenceFailed(tests)) return t('projectReviewTestEvidenceFailed')
-  if (tests.commands.length === 0) return t('projectReviewNoTests')
   if (gitTestPassed(tests)) return t('projectReviewTestsPassed')
   return tests.result ? t('projectReviewTestsFailed') : t('projectReviewNeedsTest')
 }
 
+function gitTestCommandChanged(tests: ProjectTests): boolean {
+  return Boolean(tests.result && !tests.commands.some(command => command.id === tests.result?.commandId))
+}
+
 function gitTestPassed(tests: ProjectTests): boolean {
-  return tests.result?.status === 'passed' && Boolean(tests.result.evidenceId) && !tests.result.evidenceError && !tests.stale
+  return tests.result?.status === 'passed' && tests.result.exitCode === 0 && !gitTestEvidenceFailed(tests) &&
+    !gitTestCommandChanged(tests) && !tests.stale
 }
 
 function gitTestEvidenceFailed(tests: ProjectTests): boolean {
-  return Boolean(tests.result?.evidenceError || (tests.result?.status === 'passed' && !tests.result.evidenceId))
+  return Boolean(tests.result?.evidenceError || (tests.result?.status === 'passed' &&
+    (!tests.result.evidenceId || tests.result.evidenceId !== tests.result.runId)))
 }
 
 function GitTestIcon({ tests }: { tests: ProjectTests }): React.JSX.Element {
-  if (tests.loading || tests.runningHere) return <LoaderCircle className="test-spin" size={14} />
-  if (gitTestEvidenceFailed(tests)) return <XCircle size={14} />
+  if (tests.loading || tests.runningHere) return <EGActionIcon name="loading" />
+  if (tests.error || gitTestCommandChanged(tests) || gitTestEvidenceFailed(tests)) return <XCircle size={14} />
   if (gitTestPassed(tests) || tests.commands.length === 0) return <CheckCircle2 size={14} />
   if (tests.result && !tests.stale) return <XCircle size={14} />
   return <FlaskConical size={14} />
@@ -95,16 +115,27 @@ function GitTestReview({
         </span>
         <span>{gitTestLabel(tests, t)}</span>
         {pendingChanges > 0 && <span className="project-review-pending">{pendingChanges} {t('projectReviewPendingChanges')}</span>}
+        {pendingChanges > 0 && tests.commands.length > 0 && gitTestPassed(tests) &&
+          <span role="status" className="text-muted" data-project-review-scope>{t('projectReviewScopeMismatch')}</span>}
       </div>
       <div className="project-review-actions">
-        <button type="button" className="btn btn-ghost btn-sm" disabled={!defaultTest || tests.loading || Boolean(tests.runningCommandId)} onClick={() => defaultTest && void tests.run(defaultTest)}>
-          {tests.runningHere ? <LoaderCircle className="test-spin" size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+        {tests.finalizing ? null : tests.runningHere ? <EGButton variant="ghost" size="sm" type="button" data-project-review-stop
+          icon={<EGActionIcon name="stop" />} disabled={!tests.canCancel} aria-busy={tests.cancelPending}
+          onClick={() => void tests.cancel()}>
+          {tests.cancelPending ? t('projectTestsStopping') : t('projectTestsCancel')}
+        </EGButton> :
+        <EGButton
+          variant="ghost" size="sm" type="button"
+          icon={<EGActionIcon name={tests.runningHere ? 'loading' : 'run'} />}
+          aria-busy={tests.runningHere}
+          disabled={!defaultTest || tests.loading || Boolean(tests.runningCommandId)}
+          onClick={() => defaultTest && void tests.run(defaultTest)}
+        >
           {t('projectReviewRunDefault')}
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openLatestRewindPanel('button')}>
-          <RotateCcw size={14} aria-hidden="true" />
+        </EGButton>}
+        <EGButton variant="ghost" size="sm" type="button" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={() => openLatestRewindPanel('button')}>
           {t('projectReviewUndo')}
-        </button>
+        </EGButton>
       </div>
     </div>
   )
@@ -123,19 +154,20 @@ function GitFileSelection({
   onToggleAll: () => void
   onToggle: (path: string) => void
 }): React.JSX.Element {
-  if (files.length === 0) return <div className="git-file-empty">No Git changes</div>
+  const zh = useStore(s => s.settings.language === 'zh')
+  if (files.length === 0) return <div className="git-file-empty">{zh ? '没有 Git 改动' : 'No Git changes'}</div>
   return (
     <div className="git-file-list">
       <label className="git-file-row git-file-row-all">
-        <input type="checkbox" checked={allSelected} onChange={onToggleAll} />
-        <span>选择全部文件</span>
+        <EGCheck bare checked={allSelected} onChange={onToggleAll} />
+        <span>{zh ? '全选' : 'Select all'}</span>
         <b>{files.length}</b>
       </label>
       {files.map((file) => (
         <label key={`${file.path}-${file.indexStatus}-${file.worktreeStatus}`} className="git-file-row">
-          <input type="checkbox" checked={selected.has(file.path)} onChange={() => onToggle(file.path)} />
+          <EGCheck bare checked={selected.has(file.path)} onChange={() => onToggle(file.path)} />
           <span className="git-file-path" title={file.path}>{file.oldPath ? `${file.oldPath} -> ${file.path}` : file.path}</span>
-          <span className="git-file-state">{statusLabel(file)}</span>
+          <span className="git-file-state">{statusLabel(file, zh)}</span>
         </label>
       ))}
     </div>
@@ -157,10 +189,11 @@ function GitCommitActions({
   onStageAll: () => void
   onUnstage: () => void
 }): React.JSX.Element {
+  const zh = useStore(s => s.settings.language === 'zh')
   return <div className="git-commit-actions">
-    <button className="btn btn-ghost btn-sm" disabled={gitBusy || selectedCount === 0} onClick={onStage}>Stage selected</button>
-    <button className="btn btn-ghost btn-sm" disabled={gitBusy || filesLength === 0} onClick={onStageAll}>Stage all</button>
-    <button className="btn btn-ghost btn-sm" disabled={gitBusy || selectedCount === 0} onClick={onUnstage}>Unstage selected</button>
+    <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={gitBusy || selectedCount === 0} onClick={onStage}>{zh ? '暂存所选' : 'Stage selected'}</EGButton>
+    <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={gitBusy || filesLength === 0} onClick={onStageAll}>{zh ? '全部暂存' : 'Stage all'}</EGButton>
+    <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={gitBusy || selectedCount === 0} onClick={onUnstage}>{zh ? '取消暂存所选' : 'Unstage selected'}</EGButton>
   </div>
 }
 
@@ -175,21 +208,31 @@ function GitCommitForm({
   onMessageChange: (message: string) => void
   onCommit: () => void
 }): React.JSX.Element {
+  const zh = useStore(s => s.settings.language === 'zh')
+  const label = zh ? '提交说明' : 'Commit message'
+  const shortcuts = useStore(s => s.settings.desktopShortcuts)
+  const binding = shortcutFor('submitMultiline', shortcuts)
+  const placeholder = binding ? `${label} · ${formatShortcut(binding, desktopShortcutPlatform())}` : label
   return <div className="git-commit-form">
-    <textarea className="git-commit-input" rows={3} aria-label="Commit message" value={message} placeholder="Commit message · ⌘/Ctrl Enter" onChange={(event) => onMessageChange(event.target.value)} onKeyDown={(event) => {
-      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && canCommit) { event.preventDefault(); onCommit() }
+    <EGTextarea className="git-commit-input" rows={2} aria-label={label} value={message} placeholder={placeholder} onChange={(event) => onMessageChange(event.target.value)} onKeyDown={(event) => {
+      if (!canCommit || event.defaultPrevented || !matchesDesktopShortcut(event.nativeEvent, 'submitMultiline', shortcuts)) return
+      event.preventDefault()
+      onCommit()
     }} />
-    <button className="btn btn-primary btn-sm" disabled={!canCommit} onClick={onCommit}>Commit</button>
+    <EGButton variant="primary" size="sm" className="btn btn-primary btn-sm" disabled={!canCommit} onClick={onCommit}>{zh ? '提交' : 'Commit'}</EGButton>
   </div>
 }
 
-function commitAllowed(message: string, staged: number | undefined, busy: boolean, tests: ProjectTests): boolean {
-  if (!message.trim() || !staged || busy || tests.loading || tests.runningHere || tests.error || gitTestEvidenceFailed(tests)) return false
-  return tests.commands.length === 0 || gitTestPassed(tests)
+function commitAllowed(message: string, staged: number | undefined, busy: boolean, tests: ProjectTests, pending: number): boolean {
+  if (!message.trim() || !staged || busy) return false
+  const state = gitTestState(tests)
+  return state === 'not-required' || (state === 'passed' && pending === 0)
 }
 
 function GitCommitBox(): React.JSX.Element {
   const t = useT()
+  const controlsId = useId()
+  const [expanded, setExpanded] = useState(false)
   const {
     gitBusy,
     gitError,
@@ -211,6 +254,10 @@ function GitCommitBox(): React.JSX.Element {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const draftKey = `${activeId ?? ''}:${meta?.cwd ?? ''}:${gitStatus?.branch ?? ''}`
+  const ownsStatus = (): boolean => {
+    const state = useStore.getState()
+    return Boolean(activeId && !state.showNewSession && state.activeId === activeId && state.workbench.gitStatus === gitStatus)
+  }
   const message = drafts[draftKey] ?? ''
   const setMessage = (text: string): void => setDrafts(current => ({ ...current, [draftKey]: text }))
   const defaultMessage = expandGitTextTemplate(normalizeDesktopGitPreferences(preferences).commitTemplate, {
@@ -228,8 +275,8 @@ function GitCommitBox(): React.JSX.Element {
     [files, selected]
   )
   const allSelected = files.length > 0 && selectedPaths.length === files.length
-  const canCommit = commitAllowed(message, gitStatus?.staged, gitBusy, tests)
   const pendingChanges = (gitStatus?.unstaged ?? 0) + (gitStatus?.untracked ?? 0)
+  const canCommit = commitAllowed(message, gitStatus?.staged, gitBusy || gitLoading, tests, pendingChanges)
 
   useEffect(() => {
     setSelected((current) => {
@@ -254,33 +301,49 @@ function GitCommitBox(): React.JSX.Element {
   }
 
   const selectedCount = selectedPaths.length
+  const refreshGitLabel = zh ? '刷新 Git' : 'Refresh Git'
 
   return (
     <section className="git-commit-box">
       <div className="git-commit-head">
-        <div>
-          <div className="git-commit-title">{t('projectReviewTitle')}</div>
-          <div className="git-commit-sub">
-            {gitStatus?.branch || 'detached'} · {gitStatus?.staged ?? 0} staged · {gitStatus?.unstaged ?? 0} unstaged · {gitStatus?.untracked ?? 0} untracked
-          </div>
-        </div>
-        <button className="btn btn-ghost btn-sm" disabled={gitLoading || gitBusy} onClick={() => void refreshGitStatus()}>
-          {gitLoading ? 'Loading' : 'Refresh Git'}
-        </button>
+        <EGButton bare className="git-review-toggle" aria-expanded={expanded} aria-controls={controlsId}
+          onClick={() => setExpanded(value => !value)}>
+          <DisclosureChevron expanded={expanded} />
+          <span className="git-commit-title">{t('projectReviewTitle')}</span>
+          {gitStatus && <span className="git-commit-sub" title={gitStatus.branch || 'detached'}>
+            <span>{gitStatus.branch || 'detached'}</span>
+            <span>{gitStatus.staged ?? 0} {zh ? '已暂存' : 'staged'}</span>
+            <span>{gitStatus.unstaged ?? 0} {zh ? '未暂存' : 'unstaged'}</span>
+            <span>{gitStatus.untracked ?? 0} {zh ? '未跟踪' : 'untracked'}</span>
+          </span>}
+        </EGButton>
+        <EGButton
+          variant="ghost" size="sm"
+          icon={<EGActionIcon name={gitLoading ? 'loading' : 'refresh'} />}
+          aria-label={refreshGitLabel} title={gitLoading ? t('loadingDiff') : refreshGitLabel}
+          aria-busy={Boolean(gitLoading)} disabled={gitLoading || gitBusy}
+          onClick={() => { void refreshGitStatus(); void tests.refresh() }}
+        />
       </div>
 
       {gitError && <div className="notice notice-error git-commit-notice">{gitError}</div>}
       {gitMessage && <div className="notice notice-info git-commit-notice">{gitMessage}</div>}
 
-      <GitTestReview tests={tests} pendingChanges={pendingChanges} openLatestRewindPanel={openLatestRewindPanel} t={t} />
-
-      <GitFileSelection files={files} selected={selected} allSelected={allSelected} onToggleAll={toggleAll} onToggle={togglePath} />
-      <GitCommitActions gitBusy={gitBusy} selectedCount={selectedCount} filesLength={files.length}
-        onStage={() => void stageGitFiles(selectedPaths)} onStageAll={() => void stageAllGitFiles()} onUnstage={() => void unstageGitFiles(selectedPaths)} />
-      {Boolean(defaultMessage) && <button className="btn btn-ghost btn-sm" disabled={gitBusy || Boolean(message.trim())} onClick={() => setMessage(defaultMessage)}>{zh ? '填入提交模板' : 'Fill commit template'}</button>}
-      <GitCommitForm message={message} canCommit={canCommit} onMessageChange={setMessage} onCommit={() => {
-        void commitGit(message).then((result) => { if (result?.ok) { setMessage(''); tests.invalidate() } })
-      }} />
+      <div id={controlsId} hidden={!expanded}>
+        <GitTestReview tests={tests} pendingChanges={pendingChanges} openLatestRewindPanel={openLatestRewindPanel} t={t} />
+        <GitFileSelection files={files} selected={selected} allSelected={allSelected} onToggleAll={toggleAll} onToggle={togglePath} />
+        <GitCommitActions gitBusy={gitBusy} selectedCount={selectedCount} filesLength={files.length}
+          onStage={() => { if (ownsStatus()) void stageGitFiles(selectedPaths) }}
+          onStageAll={() => { if (ownsStatus()) void stageAllGitFiles() }}
+          onUnstage={() => { if (ownsStatus()) void unstageGitFiles(selectedPaths) }} />
+        {Boolean(defaultMessage) && <EGButton variant="ghost" size="sm" className="btn btn-ghost btn-sm" disabled={gitBusy || Boolean(message.trim())} onClick={() => setMessage(defaultMessage)}>{zh ? '填入提交模板' : 'Fill commit template'}</EGButton>}
+        <GitCommitForm message={message} canCommit={canCommit} onMessageChange={setMessage} onCommit={() => {
+          if (!ownsStatus()) return
+          void commitGit(message).then((result) => {
+            if (result?.ok && useStore.getState().activeId === activeId) { setMessage(''); tests.invalidate() }
+          })
+        }} />
+      </div>
     </section>
   )
 }
@@ -295,55 +358,103 @@ function HunkHeader({
   hunkKey: string
 }): React.JSX.Element {
   const hunkBusyKey = useStore((s) => s.workbench.hunkBusyKey)
+  const pending = useStore(s => s.workbench.gitBusy || s.workbench.diffLoading)
+  const [confirming, setConfirming] = useState<WorkspaceDiffHunk>()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const noticeId = useId()
+  const activeId = useStore((s) => s.activeId)
+  const ownsHunk = (): boolean => {
+    const state = useStore.getState()
+    return Boolean(activeId && state.activeId === activeId && !state.showNewSession &&
+      state.workbench.diff?.files.includes(file) && file.hunks.includes(hunk))
+  }
+  const zh = useStore(s => s.settings.language === 'zh')
   const applyWorkspaceHunk = useStore((s) => s.applyWorkspaceHunk)
   const discardWorkspaceHunk = useStore((s) => s.discardWorkspaceHunk)
-  const filePath = file.newPath || file.oldPath
+  const filePath = fileLabel(file)
   const busy = hunkBusyKey === hunkKey
-  const canOperate = Boolean(hunk.patch) && !file.binary && !busy
+  const canOperate = Boolean(file.reviewDigest && hunk.patch) && !file.binary && !hunkBusyKey && !pending
+  const reviewing = confirming === hunk && canOperate
+  useEffect(() => {
+    if (reviewing) cancel.current?.focus()
+    else setConfirming(undefined)
+  }, [reviewing])
+  const dismiss = () => {
+    setConfirming(undefined)
+    trigger.current?.focus()
+  }
+  const start = file.status === 'deleted' ? hunk.oldStart : hunk.newStart
+  const label = zh ? filePath + ' 第 ' + start + ' 行' : filePath + ', line ' + start
 
   return (
-    <div className="workspace-diff-hunk-head">
+    <div className="workspace-diff-hunk-head" data-review-hunk={filePath}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && reviewing) {
+          event.preventDefault()
+          event.stopPropagation()
+          dismiss()
+        }
+      }}>
       <span>{hunk.header}</span>
       {hunk.patch && !file.binary && (
         <span className="workspace-diff-hunk-actions">
-          <button
+          <EGButton variant="ghost" size="sm"
+            className="btn btn-ghost btn-xs"
+            disabled={!canOperate || reviewing}
+            title={zh ? '暂存这段改动' : 'Stage this hunk'}
+            aria-label={(zh ? '暂存这段改动 ' : 'Stage this hunk ') + label}
+            data-hunk-stage
+            onClick={() => { if (ownsHunk()) void applyWorkspaceHunk(filePath, hunk.patch ?? '', hunkKey, file.reviewDigest) }}
+            icon={<EGActionIcon name={busy ? 'loading' : 'check'} />}
+          />
+          <EGButton variant="ghost" size="sm"
             className="btn btn-ghost btn-xs"
             disabled={!canOperate}
-            title="Stage this hunk"
-            onClick={() => void applyWorkspaceHunk(filePath, hunk.patch ?? '', hunkKey)}
-          >
-            {busy ? '...' : '✓'}
-          </button>
-          <button
-            className="btn btn-ghost btn-xs"
-            disabled={!canOperate}
-            title="Discard this hunk"
-            onClick={() => {
-              if (!window.confirm(`丢弃 ${filePath} 的这个 hunk?`)) return
-              void discardWorkspaceHunk(filePath, hunk.patch ?? '', hunkKey)
-            }}
-          >
-            ×
-          </button>
+            ref={trigger} data-hunk-revert
+            title={zh ? '撤回这段改动' : 'Revert this hunk'}
+            aria-label={(zh ? '撤回这段改动 ' : 'Revert this hunk ') + label}
+            aria-expanded={reviewing}
+            aria-controls={reviewing ? noticeId : undefined}
+            onClick={() => { if (ownsHunk()) setConfirming(reviewing ? undefined : hunk) }}
+            icon={<EGActionIcon name="remove" />}
+          />
         </span>
       )}
+      {reviewing && <div className="workspace-hunk-confirm" role="group" aria-labelledby={noticeId} data-hunk-confirmation>
+        <span id={noticeId}>
+          {file.status === 'added' ? (zh ? '将移除整个新增文件 ' : 'Remove the entire new file ') :
+            file.status === 'deleted' ? (zh ? '将恢复已删除的文件 ' : 'Restore the deleted file ') :
+            (zh ? '只撤回此处的修改 ' : 'Revert only this change ')}
+          <bdi>{label}</bdi>{zh ? '。其他改动保留。' : '. Other changes stay intact.'}
+        </span>
+        <EGButton ref={cancel} type="button" variant="ghost" size="sm" data-hunk-cancel onClick={dismiss}>
+          {zh ? '取消' : 'Cancel'}
+        </EGButton>
+        <EGButton type="button" variant="danger" size="sm" data-hunk-confirm onClick={() => {
+          setConfirming(undefined)
+          if (ownsHunk()) void discardWorkspaceHunk(filePath, hunk.patch ?? '', hunkKey, file.reviewDigest)
+        }}>{zh ? '确认撤回' : 'Confirm revert'}</EGButton>
+      </div>}
     </div>
   )
 }
 
 function FileDiff({ file }: { file: WorkspaceDiffFile }): React.JSX.Element {
+  const zh = useStore(s => s.settings.language === 'zh')
+  const statuses: Record<string, string> = { modified: '修改', added: '新增', deleted: '删除', renamed: '重命名' }
   return (
     <article className="workspace-diff-file">
       <header className="workspace-diff-file-head">
         <span className={`workspace-diff-status workspace-diff-status-${file.status}`}>
-          {file.status}
+          {zh ? statuses[file.status] ?? file.status : file.status}
         </span>
-        <span className="workspace-diff-path">{fileLabel(file)}</span>
+        <span className="workspace-diff-path" title={fileLabel(file)}>{fileLabel(file)}</span>
       </header>
       {file.binary ? (
-        <div className="workspace-diff-empty">Binary file changed</div>
+        <div className="workspace-diff-empty">{zh ? '二进制文件已变更' : 'Binary file changed'}</div>
       ) : file.hunks.length === 0 ? (
-        <div className="workspace-diff-empty">No textual hunks</div>
+        <div className="workspace-diff-empty">{zh ? '没有文本差异' : 'No textual hunks'}</div>
       ) : (
         file.hunks.map((hunk, idx) => {
           const hunkKey = `${fileLabel(file)}-${idx}-${hunk.header}`
@@ -370,35 +481,29 @@ export default function DiffPanel(): React.JSX.Element {
   const close = useStore((s) => s.closeDiffPanel)
 
   useEffect(() => {
-    if (activeId) void Promise.all([refresh(), refreshGitStatus()])
+    // openPanel loads on explicit activation. Only reload a visible panel
+    // after a switch, when the previous workspace's results were cleared.
+    const state = useStore.getState()
+    const view = state.workbench
+    if (!activeId || state.activeId !== activeId || state.showNewSession || view.activePanelId !== 'diff') return
+    if (!view.diff && !view.diffLoading && !view.diffError) void refresh()
+    if (!view.gitStatus && !view.gitLoading && !view.gitError) void refreshGitStatus()
   }, [activeId, refresh, refreshGitStatus])
 
   const files = diff?.files ?? []
 
   return (
     <div className="workspace-diff">
-      <header className="workspace-diff-top">
-        <div>
-          <div className="workspace-diff-title">{t('workspaceDiff')}</div>
-          <div className="workspace-diff-sub">
-            {diff?.cwd ?? ''}
-            {diff?.truncated ? ` · ${t('diffTruncated')}` : ''}
-          </div>
-        </div>
-        <div className="workspace-diff-actions">
-          <button className="btn btn-ghost btn-sm" disabled={diffLoading} onClick={() => void Promise.all([refresh(), refreshGitStatus()])}>
-            {diffLoading ? t('loadingDiff') : t('refresh')}
-          </button>
-          <button className="btn btn-ghost btn-sm" onClick={close}>
-            {t('close')}
-          </button>
-        </div>
-      </header>
+      <PanelHeader title={t('workspaceDiff')} subtitle={diff?.cwd} notice={diff?.truncated ? t('diffTruncated') : undefined}>
+        <PanelRefresh label={t('refresh')} loading={diffLoading} loadingLabel={t('loadingDiff')}
+          onClick={() => void Promise.all([refresh(), refreshGitStatus()])} />
+        <PanelClose label={t('close')} onClick={close} />
+      </PanelHeader>
 
       <GitCommitBox />
 
-      {diffError && <div className="notice notice-error workspace-diff-notice">{diffError}</div>}
-      {diffMessage && <div className="notice notice-info workspace-diff-notice">{diffMessage}</div>}
+      {diffError && <div role="alert" className="notice notice-error workspace-diff-notice">{diffError}</div>}
+      {diffMessage && <div role="status" className="notice notice-info workspace-diff-notice">{diffMessage}</div>}
       {diffLoading && !diff && <div className="workspace-diff-empty">{t('loadingDiff')}</div>}
       {!diffLoading && diff && diff.ok && files.length === 0 && (
         <div className="workspace-diff-empty">{t('noWorkspaceChanges')}</div>
