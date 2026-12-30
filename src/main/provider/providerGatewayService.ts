@@ -306,6 +306,7 @@ interface GatewayAttemptChainInput {
 }
 
 interface GatewayAttemptRuntimeState {
+  admitted?: boolean
   deadline?: ProviderRequestDeadline
   upstreamStatus?: number
   usage?: ProviderGatewayUsageRecord['usage']
@@ -343,7 +344,7 @@ async function executeGatewayAttempts(input: GatewayAttemptChainInput): Promise<
       previousFailure = publicGatewayFailureLabel(error, input.abort.signal)
     } finally {
       state.deadline?.finish()
-      releaseProviderRequest(route.provider.id)
+      if (state.admitted) releaseProviderRequest(route.provider.id, state)
     }
   }
 }
@@ -361,9 +362,10 @@ async function executeGatewayUpstreamAttempt(
     getSettings().routingExpertPolicy
   )
   configureProviderReliabilityPolicy(route.provider)
-  if (!acquireProviderRequest(route.provider.id)) {
+  if (!acquireProviderRequest(route.provider.id, undefined, state)) {
     throw gatewayHttpError(503, 'provider_circuit_open', 'Provider circuit is open')
   }
+  state.admitted = true
   const scope = {
     providerId: route.provider.id,
     projectId: 'gateway:local',
@@ -412,7 +414,7 @@ async function executeGatewayUpstreamAttempt(
   input.response.statusCode = upstream.status
   copySafeResponseHeaders(upstream.headers, input.response)
   state.usage = await forwardGatewaySuccess(input, upstream)
-  recordSuccess(route.provider.id, Math.max(0, Date.now() - startedAt))
+  recordSuccess(route.provider.id, Math.max(0, Date.now() - startedAt), state)
   state.healthRecorded = true
   if (state.credentialKeyId) recordProviderKeySuccess(route.provider.id, state.credentialKeyId)
 }
@@ -458,8 +460,8 @@ function recordGatewayAttemptFailure(
   error: unknown,
   signal: AbortSignal
 ): void {
-  if (state.healthRecorded || gatewayClientDisconnected(signal)) return
-  recordFailure(route.provider.id, boundedGatewayProviderFailure(error, signal, state.upstreamStatus))
+  if (!state.admitted || state.healthRecorded || gatewayClientDisconnected(signal)) return
+  recordFailure(route.provider.id, boundedGatewayProviderFailure(error, signal, state.upstreamStatus), state)
   state.healthRecorded = true
 }
 

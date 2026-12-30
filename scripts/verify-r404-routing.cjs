@@ -208,7 +208,11 @@ async function exercise(protocol, mode) {
   }
 }
 
-;(async () => {
+if (require.main !== module) module.exports = {
+  root, create, metaFor, task, usage, NativeProviderHttpError, AnthropicEngine, OpenAIEngine, updateSettings,
+  getSettings, prepareSessionTurnRoute, resolveRuntimeSessionRoute, queryPersistedModelAttempts
+}
+else (async () => {
   for (const scope of ['fixed', 'global']) await check('no available connection ' + scope, async () => {
     const meta = metaFor('missing')
     if (scope === 'fixed') Object.assign(meta, { model: 'gpt-4o', routingScope: scope })

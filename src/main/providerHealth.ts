@@ -6,6 +6,7 @@ import type {
   ProviderCircuitState
 } from '../shared/types'
 import { redactProviderErrorText } from './provider/openai-provider-utils'
+import { admitRequest, advanceCircuit, settleRequest } from './provider/circuit-ownership'
 
 export type FailureKind =
   | 'quota'
@@ -78,7 +79,6 @@ let baseDir = ''
 let cache: ProviderHealthFile | null = null
 let circuitConfig = { ...DEFAULT_PROVIDER_CIRCUIT_BREAKER }
 const providerCircuitConfigs = new Map<string, ProviderCircuitBreakerSettings>()
-const halfOpenInFlight = new Set<string>()
 
 export function configureProviderHealthDir(
   dir: string,
@@ -86,7 +86,6 @@ export function configureProviderHealthDir(
 ): void {
   baseDir = dir
   cache = null
-  halfOpenInFlight.clear()
   providerCircuitConfigs.clear()
   configureProviderCircuitBreaker(config)
 }
@@ -113,19 +112,20 @@ export function configureProviderReliabilityPolicy(
   else providerCircuitConfigs.delete(key(provider.id))
 }
 
-export function recordSuccess(providerId: string, latencyMs?: number): void {
+export function recordSuccess(providerId: string, latencyMs?: number, owner?: object): void {
   const health = ensure(providerId)
+  const receipt = settleRequest(health, owner)
+  if (receipt === 'invalid') return
+  health.successes += 1
+  if (receipt === 'late') return persist()
   const config = circuitConfigFor(health.providerId)
   const now = Date.now()
   refreshCircuitState(health, now)
-  halfOpenInFlight.delete(health.providerId)
-  health.successes += 1
   health.consecutiveFailures = 0
   health.lastSuccessAt = now
   health.lastUsedAt = now
   delete health.lastError
   health.circuitTotalRequests += 1
-  if (health.circuitState === 'open') transitionToHalfOpen(health)
   if (health.circuitState === 'half_open') {
     health.halfOpenSuccesses += 1
     if (health.halfOpenSuccesses >= config.successThreshold) transitionToClosed(health)
@@ -141,15 +141,17 @@ export function recordSuccess(providerId: string, latencyMs?: number): void {
   persist()
 }
 
-export function recordFailure(providerId: string, error?: string): void {
+export function recordFailure(providerId: string, error?: string, owner?: object): void {
   const health = ensure(providerId)
+  const receipt = settleRequest(health, owner)
+  if (receipt === 'invalid') return
+  health.failures += 1
+  if (receipt === 'late') return persist()
   const config = circuitConfigFor(health.providerId)
   const now = Date.now()
   const message = sanitizeFailureMessage(error)
   const failure = classifyFailure(message)
   refreshCircuitState(health, now)
-  halfOpenInFlight.delete(health.providerId)
-  health.failures += 1
   health.lastError = message
   health.lastFailureAt = now
   health.lastUsedAt = now
@@ -218,18 +220,15 @@ export function isProviderAvailable(providerId: string, now = Date.now()): boole
   return health.circuitState !== 'open'
 }
 
-export function acquireProviderRequest(providerId: string, now = Date.now()): boolean {
+export function acquireProviderRequest(providerId: string, now = Date.now(), owner?: object): boolean {
   const health = ensure(providerId)
   if (refreshCircuitState(health, now)) persist()
-  if (health.circuitState === 'open') return false
-  if (health.circuitState !== 'half_open') return true
-  if (halfOpenInFlight.has(health.providerId)) return false
-  halfOpenInFlight.add(health.providerId)
-  return true
+  return admitRequest(health, owner)
 }
 
-export function releaseProviderRequest(providerId: string): void {
-  halfOpenInFlight.delete(key(providerId))
+export function releaseProviderRequest(providerId: string, owner?: object): void {
+  const health = cache?.providers[key(providerId)]
+  if (health) settleRequest(health, owner)
 }
 
 export function classifyFailure(text: string | undefined): FailureClass {
@@ -271,7 +270,6 @@ function isResponsesProtocolUnavailable(value: string): boolean {
 
 export function _resetProviderHealthCacheForTest(): void {
   cache = null
-  halfOpenInFlight.clear()
 }
 
 function key(providerId: string): string {
@@ -394,14 +392,14 @@ function transitionToOpen(health: ProviderHealth, now: number): void {
   health.consecutiveFailures = 0
   health.halfOpenSuccesses = 0
   health.healthy = false
-  halfOpenInFlight.delete(health.providerId)
+  advanceCircuit(health)
 }
 
 function transitionToHalfOpen(health: ProviderHealth): void {
   health.circuitState = 'half_open'
   health.halfOpenSuccesses = 0
   health.healthy = true
-  halfOpenInFlight.delete(health.providerId)
+  advanceCircuit(health)
 }
 
 function transitionToClosed(health: ProviderHealth): void {
@@ -412,7 +410,7 @@ function transitionToClosed(health: ProviderHealth): void {
   health.circuitTotalRequests = 0
   health.circuitFailedRequests = 0
   health.healthy = true
-  halfOpenInFlight.delete(health.providerId)
+  advanceCircuit(health)
 }
 
 function normalizeCircuitState(

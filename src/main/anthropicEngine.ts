@@ -501,7 +501,8 @@ export class AnthropicEngine implements Engine {
     let lineage: AnthropicAttemptLineage | undefined
     while (true) {
       controller.signal.throwIfAborted()
-      if (!this.dependencies.acquireProviderRequest(activeTarget.providerId)) {
+      const admission = {}
+      if (!this.dependencies.acquireProviderRequest(activeTarget.providerId, undefined, admission)) {
         const recovery = this.recoverTarget(activeTarget, 'Provider circuit is open')
         if (!recovery) throw new Error('Provider circuit is open')
         activeTarget = recovery.target
@@ -520,19 +521,20 @@ export class AnthropicEngine implements Engine {
         // usage once, but never append a late answer or dispatch its tools.
         this.recordUsage(result)
         controller.signal.throwIfAborted()
-        this.recordAttemptSuccess(activeTarget, Date.now() - attemptStartedAt)
+        this.recordAttemptSuccess(activeTarget, Date.now() - attemptStartedAt, admission)
         this.appendUnstreamedResult(result, textOffset, thinkingOffset)
         return { result, offered, target: activeTarget }
       } catch (error) {
         if (controller.signal.aborted || !isModelAttemptOperationError(error)) {
-          this.dependencies.releaseProviderRequest(activeTarget.providerId)
+          this.dependencies.releaseProviderRequest(activeTarget.providerId, admission)
           throw error
         }
         const operationError = error.operationError
         const failureText = anthropicErrorText(operationError)
         this.dependencies.recordFailure(
           activeTarget.providerId,
-          redactProviderCredentials(failureText)
+          redactProviderCredentials(failureText),
+          admission
         )
         if (!this.logicalRequestCanReplay(controller, textOffset, thinkingOffset)) throw error
         const recovery = this.recoverTarget(activeTarget, failureText, nativeHttpRefusalEvidence(operationError)?.outcome)
@@ -788,9 +790,9 @@ export class AnthropicEngine implements Engine {
     return { target: recovery.target, routeReason: recovery.routeReason }
   }
 
-  private recordAttemptSuccess(target: AnthropicMessagesTarget, latencyMs: number): void {
+  private recordAttemptSuccess(target: AnthropicMessagesTarget, latencyMs: number, admission: object): void {
     if (target.keyId) this.dependencies.recordProviderKeySuccess(target.providerId, target.keyId)
-    this.dependencies.recordSuccess(target.providerId, latencyMs)
+    this.dependencies.recordSuccess(target.providerId, latencyMs, admission)
   }
 
   private async handleMessageResult(
