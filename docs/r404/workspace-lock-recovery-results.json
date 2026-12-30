@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "dateUtc": "2026-12-30",
+  "system": "Windows x64, Node 24.21.0",
+  "baseline": "e63123769252205390f6ccc761be9a0ab8e9c292",
+  "productSha256": {
+    "baseline": "61d8c74d495c4c3f755ae023dcceb0dd30b1e360cf2a7afd78325a29a96d2fe6",
+    "intermediate1": "32576fa2357def3f7df58de28e3a30546bd6eeb21b7de606757d289e38607fd0",
+    "intermediate2": "0730083bfb722e7312b9360a77a4c54c55cdf949eb617e472778a79e6b762f07",
+    "final": "e9d5a0d93490da0cf377b6919379c366dff04e105b3659cc2702a4e0da224a57"
+  },
+  "verifiedSha256": {
+    "src/main/project-workspace/ledger-shadow-lock.ts": "e9d5a0d93490da0cf377b6919379c366dff04e105b3659cc2702a4e0da224a57",
+    "scripts/verify-r404-workspace-lock.cjs": "5293f20d334071cbe09f6869a061806253de515eba87b4aee0a62108b1228a1e",
+    "scripts/verify-r404-workspace-lock-live.cjs": "306f5ef03faf7b2c6368eb5c4559c57fd03905f27e07633cc03f583b95e660d6",
+    "docs/r404/workspace-lock-protocol.md": "7e3cb2cce7d50f18f524be75f46a27a00c8d01a2ae47600421541d7d562fdceb",
+    "scripts/verify-r404-workspace-lock-handover.cjs": "bc0f15ebb5f912a526e28b474eb91d68efc39062e06989ee54ae46af867ba904",
+    "scripts/verify-r404-workspace-lock-publication.cjs": "d57a95168fe292d357dbc75c734c8e2f41a9d56328f617ea2069230c839420c1",
+    "scripts/project-workspace-shadow-lock-required.cjs": "0fe6a9407b81a91a7410a53b3809fd7592e73e62eecc03ec2970d94e19db056a",
+    "scripts/project-workspace-shadow-lock-contention.cjs": "fd1a17de118fe429c52dbba5aa609b5d8921776d624e50eb83479206733fa2ae"
+  },
+  "setupFailure": {
+    "revision": "72de2e47",
+    "deterministic": "ReferenceError: exports is not defined",
+    "score": null,
+    "live": {
+      "platform": "win32",
+      "passed": 2,
+      "total": 3,
+      "cases": [
+        {"mode":"local","pass":false,"paired":true,"entered":["local-1","local-2","local-0","local-3"],"left":0,"stats":[{"role":"local","attempts":13,"collisions":9,"denials":0,"whileActive":3,"calls":4,"secondary":1,"failures":1,"errors":[]}]},
+        {"mode":"reader","pass":true,"paired":true,"entered":["reader-0","reader-1"],"left":0,"stats":[{"role":"reader","attempts":2,"collisions":0,"denials":0,"whileActive":0,"calls":2,"secondary":0,"failures":0,"errors":[]}]},
+        {"mode":"pair","pass":true,"paired":true,"entered":["left-0","left-1","left-2","right-0","right-1","right-2"],"left":0,"stats":[{"role":"left","attempts":4,"collisions":1,"denials":0,"whileActive":0,"calls":3,"secondary":0,"failures":1,"errors":[]},{"role":"right","attempts":7,"collisions":4,"denials":0,"whileActive":0,"calls":3,"secondary":0,"failures":1,"errors":[]}]}
+      ]
+    }
+  },
+  "deterministic": {
+    "baseline": {
+      "passed": 13,
+      "total": 32,
+      "rows": [
+        {"name":"clean","pass":true,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"open-twice","pass":true,"outcomes":["ok"],"callbacks":1,"opens":3,"denials":2,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"no-file","pass":true,"outcomes":["EPERM"],"callbacks":0,"opens":3,"denials":3,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"no-right","pass":true,"outcomes":["EACCES"],"callbacks":0,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"posix","pass":true,"outcomes":["EPERM"],"callbacks":0,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"held-open","pass":false,"outcomes":["EPERM"],"callbacks":0,"opens":3,"denials":3,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"held-forever","pass":false,"outcomes":["EPERM"],"callbacks":0,"opens":3,"denials":3,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"held-same-pid","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"pid-unknown","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"read-denied","pass":false,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":2,"overlap":1,"removals":1,"remaining":"other"},
+        {"name":"read-io","pass":false,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":2,"overlap":1,"removals":1,"remaining":"other"},
+        {"name":"read-recovers","pass":false,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":1,"overlap":1,"removals":1,"remaining":"none"},
+        {"name":"unknown-format","pass":false,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":0,"overlap":1,"removals":1,"remaining":"none"},
+        {"name":"new-empty","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"old-empty","pass":true,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":0,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"dead","pass":true,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":0,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"empty-replaced","pass":false,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":0,"overlap":1,"removals":1,"remaining":"none"},
+        {"name":"dead-replaced","pass":false,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":0,"overlap":1,"removals":1,"remaining":"none"},
+        {"name":"publication-replaced","pass":false,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":1,"removals":0,"remaining":"protected"},
+        {"name":"owner-time-changed","pass":false,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":0,"removals":1,"remaining":"none"},
+        {"name":"owner-inode-changed","pass":false,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":0,"removals":1,"remaining":"none"},
+        {"name":"release-read-swap","pass":false,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":0,"removals":1,"remaining":"none"},
+        {"name":"release-read-once","pass":false,"outcomes":["ok","ledger_shadow_lock_timeout"],"callbacks":1,"opens":127,"denials":1,"overlap":0,"removals":0,"remaining":"other"},
+        {"name":"release-unlink-once","pass":false,"outcomes":["ok","ledger_shadow_lock_timeout"],"callbacks":1,"opens":127,"denials":1,"overlap":0,"removals":0,"remaining":"other"},
+        {"name":"release-busy-once","pass":false,"outcomes":["ok","ledger_shadow_lock_timeout"],"callbacks":1,"opens":127,"denials":1,"overlap":0,"removals":0,"remaining":"other"},
+        {"name":"release-then-swap","pass":true,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"release-unlink-blocked","pass":false,"outcomes":["ok","ledger_shadow_lock_timeout"],"callbacks":1,"opens":127,"denials":1,"overlap":0,"removals":0,"remaining":"other"},
+        {"name":"release-blocked-swap","pass":true,"outcomes":["ok","ledger_shadow_lock_timeout"],"callbacks":1,"opens":127,"denials":1,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"sync-interrupted","pass":false,"outcomes":["EPERM","ledger_shadow_lock_timeout"],"callbacks":0,"opens":127,"denials":1,"overlap":0,"removals":0,"remaining":"other"},
+        {"name":"close-interrupted","pass":false,"outcomes":["EPERM","ledger_shadow_lock_timeout"],"callbacks":0,"opens":127,"denials":1,"overlap":0,"removals":0,"remaining":"other"},
+        {"name":"callback-interrupted","pass":false,"outcomes":["callback","ledger_shadow_lock_timeout"],"callbacks":1,"opens":127,"denials":1,"overlap":0,"removals":0,"remaining":"other"},
+        {"name":"write-interrupted","pass":true,"outcomes":["EPERM"],"callbacks":0,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"other"}
+      ]
+    },
+    "final": {
+      "passed": 32,
+      "total": 32,
+      "rows": [
+        {"name":"clean","pass":true,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"open-twice","pass":true,"outcomes":["ok"],"callbacks":1,"opens":3,"denials":2,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"no-file","pass":true,"outcomes":["EPERM"],"callbacks":0,"opens":3,"denials":3,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"no-right","pass":true,"outcomes":["EACCES"],"callbacks":0,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"posix","pass":true,"outcomes":["EPERM"],"callbacks":0,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"held-open","pass":true,"outcomes":["ok"],"callbacks":1,"opens":6,"denials":5,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"held-forever","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":126,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"held-same-pid","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"pid-unknown","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"read-denied","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":126,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"read-io","pass":true,"outcomes":["EIO"],"callbacks":0,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"read-recovers","pass":true,"outcomes":["ok"],"callbacks":1,"opens":6,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"unknown-format","pass":true,"outcomes":["ledger_shadow_lock_invalid"],"callbacks":0,"opens":1,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"new-empty","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"old-empty","pass":true,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":0,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"dead","pass":true,"outcomes":["ok"],"callbacks":1,"opens":2,"denials":0,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"empty-replaced","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"dead-replaced","pass":true,"outcomes":["ledger_shadow_lock_timeout"],"callbacks":0,"opens":126,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"publication-replaced","pass":true,"outcomes":["ledger_shadow_lock_changed"],"callbacks":0,"opens":1,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"owner-time-changed","pass":true,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"owner-inode-changed","pass":true,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"release-read-swap","pass":true,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":0,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"release-read-once","pass":true,"outcomes":["ok","ok"],"callbacks":2,"opens":2,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"release-unlink-once","pass":true,"outcomes":["ok","ok"],"callbacks":2,"opens":2,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"release-busy-once","pass":true,"outcomes":["ok","ok"],"callbacks":2,"opens":2,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"release-then-swap","pass":true,"outcomes":["ok"],"callbacks":1,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"release-unlink-blocked","pass":true,"outcomes":["ok","ok"],"callbacks":2,"opens":2,"denials":6,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"release-blocked-swap","pass":true,"outcomes":["ok","ledger_shadow_lock_timeout"],"callbacks":1,"opens":111,"denials":6,"overlap":0,"removals":0,"remaining":"protected"},
+        {"name":"sync-interrupted","pass":true,"outcomes":["EPERM","ok"],"callbacks":1,"opens":2,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"close-interrupted","pass":true,"outcomes":["EPERM","ok"],"callbacks":1,"opens":2,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"callback-interrupted","pass":true,"outcomes":["callback","ok"],"callbacks":2,"opens":2,"denials":1,"overlap":0,"removals":0,"remaining":"none"},
+        {"name":"write-interrupted","pass":true,"outcomes":["EPERM"],"callbacks":0,"opens":1,"denials":1,"overlap":0,"removals":0,"remaining":"other"}
+      ]
+    }
+  },
+  "windowsReal": {
+    "baseline": {
+      "platform": "win32",
+      "passed": 2,
+      "total": 3,
+      "cases": [
+        {"mode":"local","pass":false,"paired":true,"entered":["local-0","local-3","local-2","local-1"],"left":0,"stats":[{"role":"local","attempts":16,"collisions":12,"denials":0,"whileActive":6,"calls":4,"secondary":1,"failures":1,"errors":[]}]},
+        {"mode":"reader","pass":true,"paired":true,"entered":["reader-0","reader-1"],"left":0,"stats":[{"role":"reader","attempts":2,"collisions":0,"denials":0,"whileActive":0,"calls":2,"secondary":0,"failures":0,"errors":[]}]},
+        {"mode":"pair","pass":true,"paired":true,"entered":["left-0","left-1","left-2","right-0","right-1","right-2"],"left":0,"stats":[{"role":"left","attempts":4,"collisions":1,"denials":0,"whileActive":0,"calls":3,"secondary":0,"failures":1,"errors":[]},{"role":"right","attempts":7,"collisions":4,"denials":0,"whileActive":0,"calls":3,"secondary":0,"failures":1,"errors":[]}]}
+      ]
+    },
+    "final": {
+      "platform": "win32",
+      "passed": 3,
+      "total": 3,
+      "cases": [
+        {"mode":"local","pass":true,"paired":true,"entered":["local-0","local-1","local-2","local-3"],"left":0,"stats":[{"role":"local","attempts":4,"collisions":0,"denials":0,"whileActive":0,"calls":4,"secondary":1,"failures":1,"errors":[]}]},
+        {"mode":"reader","pass":true,"paired":true,"entered":["reader-0","reader-1"],"left":0,"stats":[{"role":"reader","attempts":2,"collisions":0,"denials":0,"whileActive":0,"calls":2,"secondary":0,"failures":0,"errors":[]}]},
+        {"mode":"pair","pass":true,"paired":true,"entered":["left-0","left-1","left-2","right-0","right-1","right-2"],"left":0,"stats":[{"role":"left","attempts":4,"collisions":1,"denials":0,"whileActive":0,"calls":3,"secondary":0,"failures":1,"errors":[]},{"role":"right","attempts":7,"collisions":4,"denials":0,"whileActive":0,"calls":3,"secondary":0,"failures":1,"errors":[]}]}
+      ]
+    }
+  },
+  "handover": {
+    "intermediate1": {
+      "passed": 6,
+      "total": 11,
+      "rows": [
+        {"name":"old-then-new","pass":true,"requests":4,"events":["a","A","b"]},
+        {"name":"new-then-old","pass":true,"requests":4,"events":["a","A","b"]},
+        {"name":"same-path-alias","pass":true,"requests":1,"events":["a","A","b"]},
+        {"name":"refreshed-empty","pass":false,"calls":1,"denied":0,"swaps":1,"results":["ok"]},
+        {"name":"reaper-exited","pass":true,"calls":1,"denied":0,"swaps":0,"results":["ok"]},
+        {"name":"reaper-occupied","pass":true,"calls":0,"denied":0,"swaps":0,"results":["ledger_shadow_lock_timeout"]},
+        {"name":"reaper-replaced","pass":false,"calls":1,"denied":0,"swaps":1,"results":["ok"]},
+        {"name":"delayed-unlink","pass":false,"calls":1,"denied":6,"swaps":0,"results":["ok","ledger_shadow_lock_timeout"]},
+        {"name":"delayed-read","pass":false,"calls":1,"denied":11,"swaps":0,"results":["ok","ledger_shadow_lock_timeout"]},
+        {"name":"retired-copy","pass":true,"calls":1,"denied":3,"swaps":1,"results":["ok","ledger_shadow_lock_timeout"]},
+        {"name":"queued-release","pass":false,"calls":1,"denied":3,"swaps":0,"results":["ok","EPERM"]}
+      ]
+    },
+    "final": {
+      "passed": 11,
+      "total": 11,
+      "rows": [
+        {"name":"old-then-new","pass":true,"requests":4,"events":["a","A","b"]},
+        {"name":"new-then-old","pass":true,"requests":4,"events":["a","A","b"]},
+        {"name":"same-path-alias","pass":true,"requests":1,"events":["a","A","b"]},
+        {"name":"refreshed-empty","pass":true,"calls":0,"denied":0,"swaps":1,"results":["ledger_shadow_lock_timeout"]},
+        {"name":"reaper-exited","pass":true,"calls":1,"denied":0,"swaps":0,"results":["ok"]},
+        {"name":"reaper-occupied","pass":true,"calls":0,"denied":0,"swaps":0,"results":["ledger_shadow_lock_timeout"]},
+        {"name":"reaper-replaced","pass":true,"calls":0,"denied":0,"swaps":1,"results":["ledger_shadow_lock_timeout"]},
+        {"name":"delayed-unlink","pass":true,"calls":2,"denied":5,"swaps":0,"results":["ok","ok"]},
+        {"name":"delayed-read","pass":true,"calls":2,"denied":5,"swaps":0,"results":["ok","ok"]},
+        {"name":"retired-copy","pass":true,"calls":1,"denied":6,"swaps":1,"results":["ok","ledger_shadow_lock_timeout"]},
+        {"name":"queued-release","pass":true,"calls":2,"denied":4,"swaps":0,"results":["ok","ok"]}
+      ]
+    }
+  },
+  "publication": {
+    "intermediate2": {
+      "passed": 3,
+      "total": 8,
+      "platform": "win32",
+      "rows": [
+        {"name":"canonical-shadow","events":["a","A","b"],"opens":2,"pass":true},
+        {"name":"shadow-canonical","events":["a","A","b"],"opens":2,"pass":true},
+        {"name":"read-short","pass":false,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"EPERM","preserved":true},
+        {"name":"inspect-short","pass":false,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"EBUSY","preserved":true},
+        {"name":"read-permanent","pass":false,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"EPERM","preserved":true},
+        {"name":"read-access","pass":true,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"EACCES","preserved":true},
+        {"name":"inspect-replaced","pass":false,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"EPERM","preserved":true},
+        {"name":"read-replaced","pass":false,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"EBUSY","preserved":true}
+      ]
+    },
+    "final": {
+      "passed": 8,
+      "total": 8,
+      "platform": "win32",
+      "rows": [
+        {"name":"canonical-shadow","events":["a","A","b"],"opens":2,"pass":true},
+        {"name":"shadow-canonical","events":["a","A","b"],"opens":2,"pass":true},
+        {"name":"read-short","pass":true,"firstCalls":1,"firstOpens":1,"denied":2,"outcome":"entered","preserved":true},
+        {"name":"inspect-short","pass":true,"firstCalls":1,"firstOpens":1,"denied":1,"outcome":"entered","preserved":true},
+        {"name":"read-permanent","pass":true,"firstCalls":0,"firstOpens":1,"denied":6,"outcome":"EPERM","preserved":true},
+        {"name":"read-access","pass":true,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"EACCES","preserved":true},
+        {"name":"inspect-replaced","pass":true,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"ledger_shadow_lock_changed","preserved":true},
+        {"name":"read-replaced","pass":true,"firstCalls":0,"firstOpens":1,"denied":1,"outcome":"ledger_shadow_lock_changed","preserved":true}
+      ]
+    }
+  },
+  "original": {
+    "required": {
+      "passed": 20,
+      "total": 20,
+      "rows": [
+        {"name":"clean","ok":true,"counters":{"opens":1,"writes":1,"callbacks":1,"waits":0,"inspections":0,"removals":1,"error":null}},
+        {"name":"one transient open","ok":true,"counters":{"opens":2,"writes":1,"callbacks":1,"waits":1,"inspections":0,"removals":1,"error":null}},
+        {"name":"two transient opens","ok":true,"counters":{"opens":3,"writes":1,"callbacks":1,"waits":2,"inspections":0,"removals":1,"error":null}},
+        {"name":"persistent denial","ok":true,"counters":{"opens":3,"writes":0,"callbacks":0,"waits":2,"inspections":0,"removals":0,"error":"EPERM"}},
+        {"name":"deadline too close","ok":true,"counters":{"opens":1,"writes":0,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EPERM"}},
+        {"name":"deadline crossed asleep","ok":true,"counters":{"opens":1,"writes":0,"callbacks":0,"waits":1,"inspections":0,"removals":0,"error":"ledger_shadow_lock_timeout"}},
+        {"name":"wrong syscall","ok":true,"counters":{"opens":1,"writes":0,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EPERM"}},
+        {"name":"Linux","ok":true,"counters":{"opens":1,"writes":0,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EPERM"}},
+        {"name":"access denied","ok":true,"counters":{"opens":1,"writes":0,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EACCES"}},
+        {"name":"missing directory","ok":true,"counters":{"opens":1,"writes":0,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"ENOENT"}},
+        {"name":"existing owner","ok":true,"counters":{"opens":1,"writes":0,"callbacks":0,"waits":1,"inspections":1,"removals":0,"error":"ledger_shadow_lock_timeout"}},
+        {"name":"existing owner after retry","ok":true,"counters":{"opens":2,"writes":0,"callbacks":0,"waits":2,"inspections":1,"removals":0,"error":"ledger_shadow_lock_timeout"}},
+        {"name":"EEXIST in write","ok":true,"counters":{"opens":1,"writes":1,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EEXIST"}},
+        {"name":"EEXIST in sync","ok":true,"counters":{"opens":1,"writes":1,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EEXIST"}},
+        {"name":"EEXIST in close","ok":true,"counters":{"opens":1,"writes":1,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EEXIST"}},
+        {"name":"EEXIST in callback","ok":true,"counters":{"opens":1,"writes":1,"callbacks":1,"waits":0,"inspections":0,"removals":1,"error":"EEXIST"}},
+        {"name":"EPERM in write","ok":true,"counters":{"opens":1,"writes":1,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EPERM"}},
+        {"name":"EPERM in sync","ok":true,"counters":{"opens":1,"writes":1,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EPERM"}},
+        {"name":"EPERM in close","ok":true,"counters":{"opens":1,"writes":1,"callbacks":0,"waits":0,"inspections":0,"removals":0,"error":"EPERM"}},
+        {"name":"EPERM in callback","ok":true,"counters":{"opens":1,"writes":1,"callbacks":1,"waits":0,"inspections":0,"removals":1,"error":"EPERM"}}
+      ]
+    },
+    "contention": "PASS 4 processes, 16 serialized callbacks including 4 failures, no replay or leftover lock"
+  },
+  "limitations": {
+    "desktopRun": false,
+    "naturalEpermObserved": false,
+    "injectedAndLiveSeparated": true,
+    "unchangedDesktopScore": true
+  }
+}

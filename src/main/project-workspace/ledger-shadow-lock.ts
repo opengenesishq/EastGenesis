@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { constants } from 'node:fs'
-import { type FileHandle, lstat, mkdir, open, readFile, unlink } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { type BigIntStats, constants } from 'node:fs'
+import { type FileHandle, lstat, mkdir, open, readFile, stat, unlink } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import { ProjectWorkspaceError } from './errors'
 
 const LOCK_WAIT_MS = 20
 const LOCK_TIMEOUT_MS = 60_000
 const MALFORMED_LOCK_STALE_MS = 120_000
+const EXCLUSIVE = constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY
+const TURNOVER_DELAYS = [20, 20, 40, 80, 160]
 
 interface LockOwner {
   schemaVersion: 1
@@ -15,112 +17,266 @@ interface LockOwner {
   createdAt: number
 }
 
+type Claim = { bytes: string; file?: BigIntStats }
+type Wake = (releasedPath?: string) => void
+const queues = new Map<string, Set<Wake>>()
+// Only interrupted publications or completed callbacks in this process.
+// Eviction loses a recovery opportunity, never the on-disk exclusion.
+const retired = new Map<string, Claim>()
+
+function localKey(path: string): string {
+  const absolute = resolve(path)
+  return process.platform === 'win32' ? absolute.toLowerCase() : absolute
+}
+
+function timeout(): ProjectWorkspaceError {
+  return new ProjectWorkspaceError('ledger_shadow_lock_timeout', 'timed out waiting for Ledger shadow command lock')
+}
+
+// Serialize callers sharing this module without polling our own active file.
+// Every caller still needs a fresh exclusive file, including the next waiter.
+async function enter(key: string): Promise<string | undefined> {
+  const waiters = queues.get(key)
+  if (!waiters) {
+    queues.set(key, new Set())
+    return
+  }
+  return new Promise((ready, reject) => {
+    const next: Wake = releasedPath => { clearTimeout(timer); ready(releasedPath) }
+    const timer = setTimeout(() => { waiters.delete(next); reject(timeout()) }, LOCK_TIMEOUT_MS)
+    waiters.add(next)
+  })
+}
+
+function leave(key: string, releasedPath?: string): void {
+  const waiters = queues.get(key)
+  if (!waiters) return
+  const next = waiters.values().next().value
+  if (!next) queues.delete(key)
+  else {
+    waiters.delete(next)
+    next(releasedPath)
+  }
+}
+
 export async function withProjectWorkspaceLedgerShadowLock<T>(
   lockPath: string,
   now: () => number,
   callback: () => Promise<T>
 ): Promise<T> {
-  const owner = await acquireLock(lockPath, now)
+  const path = resolve(lockPath)
+  const key = localKey(path)
+  const deadline = Date.now() + LOCK_TIMEOUT_MS
+  const predecessor = await enter(key)
+  let released: string | undefined
   try {
-    return await callback()
+    const claim = await acquireLock(lockPath, now, deadline, predecessor === path)
+    try {
+      return await callback()
+    } finally {
+      if (await finish(lockPath, claim)) released = path
+    }
   } finally {
-    await releaseLock(lockPath, owner).catch(() => undefined)
+    leave(key, released)
   }
 }
 
-async function acquireLock(lockPath: string, now: () => number): Promise<LockOwner> {
-  await mkdir(dirname(lockPath), { recursive: true, mode: 0o700 })
-  const startedAt = Date.now()
+async function acquireLock(path: string, now: () => number, deadline: number, turnover: boolean): Promise<Claim> {
+  if (Date.now() >= deadline) throw timeout()
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 })
+  await retryRetired(path)
   let transientOpens = 0
-  while (Date.now() - startedAt < LOCK_TIMEOUT_MS) {
-    const owner = newLockOwner(now)
+  while (Date.now() < deadline) {
     let handle: FileHandle
     try {
-      handle = await open(lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600)
+      handle = await open(path, EXCLUSIVE, 0o600)
     } catch (error) {
       const { code, syscall } = error as NodeJS.ErrnoException
+      let delay = LOCK_WAIT_MS
       if (code === 'EEXIST') {
-        if (await reapAbandonedLock(lockPath)) continue
-      } else if (process.platform === 'win32' && code === 'EPERM' && syscall === 'open' &&
-                 transientOpens < 2 && Date.now() - startedAt + LOCK_WAIT_MS < LOCK_TIMEOUT_MS) {
-        // Retry only an exclusive create that did not return a handle.
-        transientOpens++
-      } else {
-        throw error
-      }
-      await sleep(LOCK_WAIT_MS)
+        turnover = false
+        transientOpens = 0
+        if (await reapAbandonedLock(path)) continue
+      } else if (process.platform === 'win32' && code === 'EPERM' && syscall === 'open') {
+        // Extra delays require a queued transfer immediately after a
+        // verified unlink on this exact path. Never extend a bare denial.
+        if (transientOpens >= (turnover ? TURNOVER_DELAYS.length : 2)) {
+          if (!await hasLiveHolder(path)) throw error
+          turnover = false
+          transientOpens = 0
+        } else delay = TURNOVER_DELAYS[transientOpens++]
+        if (Date.now() + delay >= deadline) throw error
+      } else throw error
+      await sleep(delay)
       continue
     }
-    await persistLockOwner(lockPath, owner, handle)
-    return owner
+    const claim = await publish(path, handle, now)
+    if (Date.now() < deadline) return claim
+    await finish(path, claim)
+    throw timeout()
   }
-  throw new ProjectWorkspaceError('ledger_shadow_lock_timeout', 'timed out waiting for Ledger shadow command lock')
+  throw timeout()
 }
 
-function newLockOwner(now: () => number): LockOwner {
-  return { schemaVersion: 1, pid: process.pid, token: randomUUID(), createdAt: now() }
+function regular(file: BigIntStats): boolean {
+  return file.isFile() && !file.isSymbolicLink() && file.nlink === 1n && file.ino !== 0n && file.size <= 4096n
 }
 
-async function persistLockOwner(lockPath: string, owner: LockOwner, handle: FileHandle): Promise<void> {
+function sameFile(a: BigIntStats, b: BigIntStats): boolean {
+  return regular(a) && regular(b) && a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs
+}
+
+function sameVersion(a: BigIntStats, b: BigIntStats): boolean {
+  return sameFile(a, b) && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs
+}
+
+async function matches(path: string, claim: Claim): Promise<boolean> {
+  const before = claim.file && await lstat(path, { bigint: true })
+  if (before && claim.file && !sameFile(claim.file, before)) return false
+  if (await readFile(path, 'utf8') !== claim.bytes) return false
+  if (!before) return true
+  const after = await lstat(path, { bigint: true })
+  return sameVersion(before, after)
+}
+
+async function hasLiveHolder(path: string): Promise<boolean> {
   try {
-    await handle.writeFile(`${JSON.stringify(owner)}\n`, 'utf8')
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
-  await syncDirectory(dirname(lockPath))
+    const target = await stat(path, { bigint: true })
+    if (!sameFile(target, await lstat(path, { bigint: true }))) return false
+    const bytes = await readFile(path, 'utf8')
+    const owner = parseOwner(bytes)
+    return !!owner && processIsAlive(owner.pid) && await matches(path, { file: target, bytes })
+  } catch { return false }
 }
 
-async function releaseLock(lockPath: string, owner: LockOwner): Promise<void> {
-  const current = await readLockOwner(lockPath).catch(() => undefined)
-  if (!current || current.token !== owner.token || current.pid !== owner.pid) return
-  await unlinkIfPresent(lockPath)
-  await syncDirectory(dirname(lockPath))
+function remember(path: string, claim: Claim): void {
+  if (!claim.file || !regular(claim.file)) return
+  if (retired.size >= 128) retired.delete(retired.keys().next().value!)
+  retired.set(localKey(path), claim)
 }
 
-async function reapAbandonedLock(lockPath: string): Promise<boolean> {
-  const info = await lstat(lockPath).catch((error) => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+async function publish(path: string, handle: FileHandle, now: () => number): Promise<Claim> {
+  const claim: Claim = { bytes: '' }
+  try {
+    try {
+      const owner: LockOwner = { schemaVersion: 1, pid: process.pid, token: randomUUID(), createdAt: now() }
+      claim.bytes = JSON.stringify(owner) + '\n'
+      await handle.writeFile(claim.bytes, 'utf8')
+      claim.file = await handle.stat?.({ bigint: true })
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+    await syncDirectory(dirname(path))
+    if (!await verifyClaim(path, claim, 'publish')) {
+      throw new ProjectWorkspaceError('ledger_shadow_lock_changed', 'Ledger shadow command lock changed during publication')
+    }
+    return claim
+  } catch (error) {
+    remember(path, claim)
     throw error
-  })
-  if (!info) return true
-  if (!info.isFile() || info.isSymbolicLink()) {
-    throw new ProjectWorkspaceError('ledger_shadow_lock_invalid', `shadow lock is not a regular file: ${lockPath}`)
   }
-  const owner = await readLockOwner(lockPath).catch(() => undefined)
-  const abandoned = owner ? !processIsAlive(owner.pid) : Date.now() - info.mtimeMs > MALFORMED_LOCK_STALE_MS
-  if (!abandoned || owner && !(await sameLockOwner(lockPath, owner))) return false
-  await unlinkIfPresent(lockPath)
-  await syncDirectory(dirname(lockPath))
-  return true
 }
 
-async function sameLockOwner(lockPath: string, expected: LockOwner): Promise<boolean> {
-  const current = await readLockOwner(lockPath).catch(() => undefined)
-  return Boolean(current && current.token === expected.token && current.pid === expected.pid)
+async function retryRetired(path: string): Promise<void> {
+  const key = localKey(path)
+  const previous = retired.get(key)
+  if (!previous) return
+  retired.delete(key)
+  await finish(path, previous)
 }
 
-async function readLockOwner(lockPath: string): Promise<LockOwner> {
-  const value: unknown = JSON.parse(await readFile(lockPath, 'utf8'))
-  if (!isLockOwner(value)) {
-    throw new ProjectWorkspaceError('ledger_shadow_lock_invalid', `invalid shadow lock owner: ${lockPath}`)
+// Once the handle is closed, a Windows sharing violation may temporarily
+// block even read-only verification. Never reopen for writing, and check
+// the exact generation again before each attempted removal.
+async function verifyClaim(path: string, claim: Claim, phase: 'publish' | 'release'): Promise<boolean> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      if (!await matches(path, claim)) return false
+      if (phase === 'release') await unlink(path)
+      return true
+    } catch (error) {
+      const { code, syscall } = error as NodeJS.ErrnoException
+      const readOnly = syscall === 'open' || syscall === 'read' || syscall === 'lstat'
+      if (process.platform !== 'win32' || !claim.file || attempt >= TURNOVER_DELAYS.length ||
+          (code !== 'EPERM' && code !== 'EBUSY') ||
+          !(readOnly || (phase === 'release' && syscall === 'unlink'))) throw error
+      await sleep(TURNOVER_DELAYS[attempt])
+    }
   }
-  return value
 }
 
-function isLockOwner(value: unknown): value is LockOwner {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  const item = value as Partial<LockOwner>
-  return hasLockIdentity(item) && hasLockTimestamp(item.createdAt)
+// A cleanup failure must not turn a completed command into a retryable
+// command failure. Keep ownership evidence for the next independent request.
+async function finish(path: string, claim: Claim): Promise<boolean> {
+  try {
+    if (!await verifyClaim(path, claim, 'release')) return false
+    await syncDirectory(dirname(path))
+    return !!claim.file
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') remember(path, claim)
+    return false
+  }
 }
 
-function hasLockIdentity(item: Partial<LockOwner>): boolean {
-  return item.schemaVersion === 1 && Number.isSafeInteger(item.pid) && (item.pid ?? 0) > 0 &&
-    typeof item.token === 'string' && item.token.length > 0
+async function reapAbandonedLock(path: string, depth = 0): Promise<boolean> {
+  let file: BigIntStats, bytes: string
+  try {
+    file = await lstat(path, { bigint: true })
+    if (!file.isFile() || file.isSymbolicLink() || file.size > 4096n) {
+      throw new ProjectWorkspaceError('ledger_shadow_lock_invalid', 'Ledger shadow command lock is not a regular owner record')
+    }
+    bytes = await readFile(path, 'utf8')
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException
+    if (code === 'ENOENT') return true
+    if (process.platform === 'win32' && (code === 'EPERM' || code === 'EBUSY')) return false
+    throw error
+  }
+  const owner = parseOwner(bytes)
+  if (owner ? processIsAlive(owner.pid) : Date.now() - Number(file.mtimeMs) <= MALFORMED_LOCK_STALE_MS) return false
+  // A failed read or an unknown record format does not prove abandonment.
+  // A stable empty file can remain after a crash before the first write.
+  if ((!owner && bytes !== '') || !regular(file)) {
+    throw new ProjectWorkspaceError('ledger_shadow_lock_invalid', 'Unrecognized Ledger shadow command lock owner')
+  }
+  if (depth >= 3) return false
+  // Two processes may observe the same dead owner. Elect one reaper before
+  // checking again. An interrupted reaper can itself be recovered, bounded
+  // so a directory of unverifiable records cannot cause unbounded recursion.
+  const guardPath = path + '.reap'
+  await retryRetired(guardPath)
+  let handle: FileHandle
+  try {
+    handle = await open(guardPath, EXCLUSIVE, 0o600)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return reapAbandonedLock(guardPath, depth + 1)
+    throw error
+  }
+  const guard = await publish(guardPath, handle, Date.now)
+  try {
+    if (!await matches(path, { file, bytes })) return false
+    if (!await matches(guardPath, guard)) return false
+    if (owner && processIsAlive(owner.pid)) return false
+    if (!sameVersion(file, await lstat(path, { bigint: true }))) return false
+    await unlink(path)
+    await syncDirectory(dirname(path))
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true
+    throw error
+  } finally {
+    await finish(guardPath, guard)
+  }
 }
 
-function hasLockTimestamp(value: unknown): boolean {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+function parseOwner(bytes: string): LockOwner | undefined {
+  try {
+    const item = JSON.parse(bytes) as Partial<LockOwner>
+    if (item?.schemaVersion === 1 && Number.isSafeInteger(item.pid) && (item.pid ?? 0) > 0 &&
+        typeof item.token === 'string' && item.token.length > 0 &&
+        typeof item.createdAt === 'number' && Number.isFinite(item.createdAt) && item.createdAt >= 0) return item as LockOwner
+  } catch { /* An incomplete publication is not a dead process. */ }
 }
 
 function processIsAlive(pid: number): boolean {
@@ -130,12 +286,6 @@ function processIsAlive(pid: number): boolean {
   } catch (error) {
     return (error as NodeJS.ErrnoException).code !== 'ESRCH'
   }
-}
-
-async function unlinkIfPresent(path: string): Promise<void> {
-  await unlink(path).catch((error) => {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-  })
 }
 
 async function syncDirectory(path: string): Promise<void> {
