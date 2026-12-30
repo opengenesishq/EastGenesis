@@ -2217,7 +2217,7 @@ export class OpenAIEngine implements Engine {
       resultText = guiFailureText
     }
 
-    const text = fileProblem ? '' : this.assistantText.trim()
+    const text = fileProblem && this.nativeToolRuntime.unverifiedFileReply() ? '' : this.assistantText.trim()
     if (isError && (subtype === 'interrupted' || text || this.turnHadToolEvents)) {
       const hadCursor = Boolean(this.meta.responsesContext)
       this.clearResponsesContext(true)

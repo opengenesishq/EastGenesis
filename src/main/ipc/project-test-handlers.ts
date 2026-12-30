@@ -19,6 +19,7 @@ import { withSessionOperationQueue } from '../session-operation-queue'
 import { beginProjectTest, cancelPendingProjectTest, projectTestActivity } from '../task/project-test-lifetime'
 import { assertTaskExecutionEnvironment } from '../wsl/binding'
 import { clearProjectTestReview, projectTestRevision, rememberProjectTest } from '../projectTestReviewGate'
+import { captureProjectTest } from '../agent/project-test-feedback'
 
 type ProjectTestAction = 'discover' | 'run' | 'cancel' | 'activity'
 
@@ -62,23 +63,26 @@ export async function handleProjectTestIpc(
   const gate = getTaskHostExecutionGate(app.getPath('userData'))
   const subject = taskHostSubject(source), claim = gate.claim(subject)
   const authority = sessionManager.projectTestAuthority(sessionId)
+  const feedback = captureProjectTest(session.meta)
   const request = beginProjectTest(sessionId, commandId, authority, () => {
     cancelProjectTest(sessionId)
     notifyTest(projectTestActivity(sessionId))
   })
   let outcome: ProjectTestActivity['outcome']
+  let exitCode: number | null | undefined
   const authorize = () => authorizeProjectTest(source, request.signal, authority.fingerprint)
   try {
     notifyTest(projectTestActivity(sessionId))
     return await withSessionOperationQueue(sessionId, () => gate.withPermit(subject, async () => {
       await authorize()
+      feedback?.start()
       clearProjectTestReview(sessionId)
       const before = await projectTestRevision(source.cwd)
       const execute = async (run?: TaskRunRecord) => {
         await authorize()
         return executeProjectTest(source, commandId, authorize, () => {
           if (request.finalize()) notifyTest(projectTestActivity(sessionId))
-        }, before?.digest, run)
+        }, before?.digest, run, feedback?.revision)
       }
       const result = source.workspaceId && source.workItemId
         ? await withProjectTestRun(source, execute)
@@ -88,12 +92,14 @@ export async function handleProjectTestIpc(
         result.evidenceError = '测试结束时许可已变化，请重新确认后再测试。'
       }
       outcome = result.status === 'passed' && result.evidenceError ? 'unverified' : result.status
+      exitCode = result.exitCode
       return { ...result, requestId: request.requestId }
     }, claim))
   } finally {
+    const final = outcome ?? (request.signal.aborted ? 'cancelled' : 'unverified')
+    feedback?.finish(final, exitCode)
     request.release()
-    notifyTest({sessionId, commandId, requestId: request.requestId, phase: 'finished',
-      outcome: outcome ?? (request.signal.aborted ? 'cancelled' : 'unverified')})
+    notifyTest({sessionId, commandId, requestId: request.requestId, phase: 'finished', outcome: final})
   }
 }
 
@@ -111,13 +117,18 @@ async function authorizeProjectTest(source: SessionMeta, signal: AbortSignal, fi
   assertTaskExecutionEnvironment(current)
 }
 
-async function executeProjectTest(source: SessionMeta, commandId: string, authorize: () => Promise<void>, finalize: () => void, testedDigest?: string, creatingRun?: TaskRunRecord) {
+async function executeProjectTest(source: SessionMeta, commandId: string, authorize: () => Promise<void>, finalize: () => void,
+  testedDigest?: string, creatingRun?: TaskRunRecord, revision?: (state: 'matched' | 'changed' | 'unknown') => void) {
   const sessionId = source.id
   const projectId = source.workspaceId ?? source.projectId
   const result = await runProjectTest(source.cwd, sessionId, commandId, projectId, testedDigest)
   finalize()
-  if (testedDigest && (await projectTestRevision(source.cwd))?.digest !== testedDigest) {
-    result.evidenceError = appendEvidenceError(result.evidenceError, '测试期间项目内容已变化，请核对改动后重新测试。')
+  if (testedDigest) {
+    const after = await projectTestRevision(source.cwd)
+    revision?.(!after ? 'unknown' : after.digest === testedDigest ? 'matched' : 'changed')
+    if (after?.digest !== testedDigest) {
+      result.evidenceError = appendEvidenceError(result.evidenceError, '测试期间项目内容已变化，请核对改动后重新测试。')
+    }
   }
   if (result.status === 'passed') {
     try { await authorize() }
