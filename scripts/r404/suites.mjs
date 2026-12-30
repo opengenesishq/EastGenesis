@@ -1,0 +1,87 @@
+// Deliberate allowlist. Many other "required" checks start a real desktop,
+// use a provider, or require signing material. Never glob those into this run.
+const tsx = ['--import', 'tsx']
+const list = []
+function add(group, file, options = {}) {
+  const { extended = false, loader = [], extra = [], timeout = 180, id = file.replace(/\.[^.]+$/, '') } = options
+  list.push({ group, id, extended, timeout, args: [...loader, 'scripts/' + file, ...extra] })
+}
+function current(group, names, loader) {
+  for (const name of names) add(group, 'verify-r404-' + name + '.cjs', { loader })
+}
+function inherited(group, names, extension = 'cjs', loader = tsx) {
+  for (const name of names) add(group, name + '-required.' + extension, { extended: true, loader })
+}
+
+current('context', ['context', 'continuity', 'continuity-limits'])
+inherited('context', ['source-revisions', 'review-boundaries', 'revision-language', 'decision-sources',
+  'choice-scope', 'local-decision', 'refusal-identity', 'deferred-choice'].map(x => 'context-' + x))
+inherited('context', ['session-model-handoff', 'completed-tool-handoff', 'context-source-projection'], 'mjs', [])
+
+current('memory', ['memory'])
+inherited('memory', ['memory-management', 'memory-preferences', 'legacy-memory-import', 'memory-retention',
+  'layered-memory-portability', 'session-memory-purge'], 'ts')
+inherited('memory', ['memory-management-bridge'], 'mjs', [])
+
+current('coding', ['coding', 'coding-selectors', 'coding-protocol', 'coding-ui', 'coding-turns'], tsx)
+inherited('coding', ['code-edit-review', 'return-expression-review', 'return-parameter-review',
+  'file-turn-receipt', 'provider-context-boundary', 'file-continuation', 'permission-snapshot'])
+inherited('coding', ['limited-file-execution', 'task-effect-recovery', 'preparation-permission',
+  'preparation-permission-lifecycle'], 'ts')
+inherited('coding', ['effect-entry-inventory'], 'mjs', [])
+
+current('knowledge', ['knowledge', 'knowledge-labels', 'knowledge-evidence'])
+for (const name of ['corpus', 'merge', 'qa', 'rerank']) {
+  add('knowledge', 'knowledge-' + name + '.spec.ts', { extended: true,
+    loader: ['--require', './scripts/verify-r404-knowledge-offline.cjs', '--import', './scripts/run-spec.mjs'] })
+}
+
+current('desktop', ['desktop', 'desktop-chrome', 'desktop-panel'])
+add('desktop', 'verify-r404-browser-lifecycle.mjs')
+inherited('desktop', ['desktop-takeover', 'desktop-practice-handoff', 'desktop-checklist',
+  'desktop-practice-plan', 'desktop-practice-frames', 'desktop-assist-evidence'])
+inherited('desktop', ['desktop-control-inventory'], 'mjs', [])
+
+current('routing', ['routing-wait', 'routing'], tsx)
+inherited('routing', ['session-routing-recovery', 'model-attempt-usage'], 'mjs', [])
+current('budget', ['budget-index', 'charges'])
+inherited('budget', ['request-budget-reconciliation', 'concurrent-agent-budget', 'canonical-request-budget',
+  'session-model-change', 'task-budget-ipc'], 'mjs', [])
+inherited('budget', ['monthly-request-usage'])
+inherited('budget', ['task-budget-projection'], 'ts')
+inherited('budget', ['task-charge-review'], 'cjs', [])
+
+for (const name of ['project-workspace-shadow-lock-required', 'project-workspace-shadow-lock-contention']) {
+  add('parallel', name + '.cjs')
+}
+for (const name of ['team-capacity', 'team-dag']) add('parallel', name + '-required.cjs', { loader: tsx })
+
+add('update', 'verify-r404-update-manifest.mjs')
+for (const mode of ['', '--windows-release', '--windows-preview']) {
+  add('update', 'release-workflow-contract-required.mjs', { extended: true,
+    id: 'release-workflow-contract' + mode, extra: mode ? [mode] : [] })
+}
+
+export const groups = [...new Set(list.map(job => job.group))]
+export function suites({ group, extended, browser, benchmark, build }) {
+  for (const name of group) {
+    if (!groups.includes(name)) throw new Error('Unknown group: ' + name)
+  }
+  const selected = list.filter(item => (!item.extended || extended) && (!group.length || group.includes(item.group)))
+  if (build) {
+    for (const config of ['node', 'web']) {
+      selected.push({ id: 'typecheck-' + config, group: 'build', timeout: 360,
+        args: ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'tsconfig.' + config + '.json'] })
+    }
+    selected.push({ id: 'build', group: 'build', timeout: 600, args: ['node_modules/electron-vite/bin/electron-vite.js', 'build'] })
+  }
+  if (benchmark) selected.push({ id: 'capacity-benchmark', group: 'benchmark', timeout: 1200, args: ['scripts/r404-capacity-benchmark.cjs'] })
+  if (browser) {
+    for (const name of ['expiry', 'keyboard', 'rotate', 'transitions', 'knowledge', 'charges']) {
+      selected.push({ id: 'browser-' + name, group: 'browser', timeout: 210, args: ['scripts/verify-r404-browser.mjs', name] })
+    }
+    selected.push({ id: 'board', group: 'browser', timeout: 210, args: ['scripts/r403/check-board.cjs'] })
+  }
+  if (!selected.length || new Set(selected.map(test => test.id)).size !== selected.length) throw new Error('Empty or duplicate test plan')
+  return selected
+}
