@@ -46,14 +46,14 @@ export default function ProviderProfileManager({ providers, onAdd, onEdit, child
       <div className="settings-section-head">
         <h3 className="settings-h3">{t('tabProviders')}</h3>
         <div className="provider-profile-actions">
-          <EGSelect native selectRef={nativeClientRef} className="select" aria-label={t('providerNativeClient')} data-provider-native-client value={profile.nativeClient} disabled={Boolean(profile.busy)} onChange={(event) => profile.setNativeClient(event.target.value as ProviderNativeClient)}>
+          <EGSelect native selectRef={nativeClientRef} aria-label={t('providerNativeClient')} data-provider-native-client value={profile.nativeClient} disabled={Boolean(profile.busy)} onChange={(event) => profile.setNativeClient(event.target.value as ProviderNativeClient)}>
             <option value="codex">Codex</option><option value="claude">Claude Code</option>
             <option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option><option value="cc-switch">CC Switch</option>
           </EGSelect>
-          <EGButton variant="ghost" size="sm" data-provider-native-scan icon={<EGActionIcon name="scan" />} loading={profile.busy === 'native-scan'} disabled={Boolean(profile.busy)} onClick={() => void profile.scanNative()}>
+          <EGButton ref={profile.scanButton} variant="ghost" size="sm" data-provider-native-scan icon={<EGActionIcon name="scan" />} loading={profile.busy === 'native-scan'} disabled={Boolean(profile.busy)} onClick={() => void profile.scanNative()}>
             {t('providerNativeScan')}
           </EGButton>
-          <EGButton variant="ghost" size="sm" loading={profile.busy === 'import'} disabled={Boolean(profile.busy)} onClick={() => void profile.chooseImport()}>
+          <EGButton ref={profile.importButton} variant="ghost" size="sm" loading={profile.busy === 'import'} disabled={Boolean(profile.busy)} onClick={() => void profile.chooseImport()}>
             {t('providerProfileImport')}
           </EGButton>
           <EGButton variant="ghost" size="sm"
@@ -84,6 +84,7 @@ export default function ProviderProfileManager({ providers, onAdd, onEdit, child
 
 function useProviderProfileManager(providers: ProviderView[]) {
   const t = useT()
+  const importButton = useRef<HTMLButtonElement>(null)
   const applyProviderProfileImport = useStore((state) => state.applyProviderProfileImport)
   const refreshProviders = useStore((state) => state.refreshProviders)
   const [preview, setPreview] = useState<ProviderProfileImportPreview | null>(null)
@@ -203,6 +204,7 @@ function useProviderProfileManager(providers: ProviderView[]) {
   function closePreview(): void {
     setPreview(null)
     setDecisions({})
+    importButton.current?.focus()
   }
 
   function closeBackupPreview(): void {
@@ -210,7 +212,7 @@ function useProviderProfileManager(providers: ProviderView[]) {
   }
 
   return {
-    preview, decisions, backups, backupPreview, busy, message, error, selectedCounts,
+    preview, decisions, backups, backupPreview, busy, message, error, selectedCounts, importButton,
     setDecisions, exportProfile, chooseImport, applyImport, previewBackup, rollback, deleteBackup, closePreview, closeBackupPreview,
     ...native
   }
@@ -227,6 +229,7 @@ type NativeProfileArgs = {
 }
 
 function useNativeProviderImports({ providers, refreshProviders, t, setBusy, setMessage, setError, clearProfilePreview }: NativeProfileArgs) {
+  const scanButton = useRef<HTMLButtonElement>(null)
   const [nativeClient, setNativeClient] = useState<ProviderNativeClient>('codex')
   const [nativeCandidates, setNativeCandidates] = useState<ProviderNativeImportPreview[]>([])
   const [nativePreview, setNativePreview] = useState<ProviderNativeImportPreview | null>(null)
@@ -278,12 +281,17 @@ function useNativeProviderImports({ providers, refreshProviders, t, setBusy, set
       setBusy('')
     }
   }
-  const closeNativePreview = (): void => { setNativeCandidates([]); setNativePreview(null); setNativeAction('skip') }
+  const closeNativePreview = (): void => {
+    setNativeCandidates([])
+    setNativePreview(null)
+    setNativeAction('skip')
+    scanButton.current?.focus()
+  }
   const selectNativeCandidate = (id: string): void => {
     const next = nativeCandidates.find((candidate) => candidate.previewId === id)
     if (next) { setNativePreview(next); setNativeAction(next.defaultAction) }
   }
-  return { nativePreview, nativeCandidates, nativeClient, setNativeClient, selectNativeCandidate, nativeAction, nativeBackups, setNativeAction, scanNative, applyNativeImport, rollbackNativeImport, closeNativePreview }
+  return { nativePreview, nativeCandidates, nativeClient, setNativeClient, selectNativeCandidate, nativeAction, nativeBackups, setNativeAction, scanButton, scanNative, applyNativeImport, rollbackNativeImport, closeNativePreview }
 }
 
 type ProfileController = ReturnType<typeof useProviderProfileManager>
@@ -297,7 +305,7 @@ function ProviderNativeCodexPreview({ profile }: { profile: ProfileController })
       <div className="provider-native-preview-head">
         <div>
           <h4>{t('providerNativePreviewTitle', { client: nativeClientLabel(preview.client) })}</h4>
-          {profile.nativeCandidates.length > 1 && <EGSelect native className="select" aria-label={t('providerNativeSelectProvider')} value={preview.previewId} onChange={(event) => profile.selectNativeCandidate(event.target.value)}>
+          {profile.nativeCandidates.length > 1 && <EGSelect native aria-label={t('providerNativeSelectProvider')} value={preview.previewId} onChange={(event) => profile.selectNativeCandidate(event.target.value)}>
             {profile.nativeCandidates.map((candidate) => <option key={candidate.previewId} value={candidate.previewId}>{candidate.providerName} · {candidate.sourceLabel}</option>)}
           </EGSelect>}
           <p>{t('providerNativeCodexSource', {
@@ -342,7 +350,7 @@ function ProviderNativeCodexPreview({ profile }: { profile: ProfileController })
       <div className="provider-profile-preview-footer">
         <span>{t('providerNativeCodexSafety')}</span>
         <div className="provider-native-apply-actions">
-          <EGSelect native className="select" aria-label={t('providerProfileActionFor', { name: preview.providerName })} value={profile.nativeAction} disabled={profile.busy === 'native-apply'} onChange={(event) => profile.setNativeAction(event.target.value as ProviderProfileImportAction)}>
+          <EGSelect native aria-label={t('providerProfileActionFor', { name: preview.providerName })} value={profile.nativeAction} disabled={profile.busy === 'native-apply'} onChange={(event) => profile.setNativeAction(event.target.value as ProviderProfileImportAction)}>
             {preview.allowedActions.map((action) => <option key={action} value={action}>{t(`providerProfileAction_${action}`)}</option>)}
           </EGSelect>
           <EGButton variant="primary" size="sm" data-provider-native-apply loading={profile.busy === 'native-apply'} disabled={Boolean(profile.busy) || profile.nativeAction === 'skip'} onClick={() => void profile.applyNativeImport()}>
@@ -426,7 +434,7 @@ function ProviderProfilePreviewPanel({ profile }: { profile: ProfileController }
               )}
             </div>
             <EGSelect native
-              className="select provider-profile-action-select"
+              className="provider-profile-action-select"
               aria-label={t('providerProfileActionFor', { name: item.name })}
               value={profile.decisions[item.id] ?? item.defaultAction}
               disabled={profile.busy === 'apply'}

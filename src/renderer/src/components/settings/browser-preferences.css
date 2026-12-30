@@ -2,6 +2,7 @@
 .browser-management-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
 .browser-management-row > input { flex: 1; min-width: 120px; }
 .browser-management-row > select { width: auto; }
+.browser-preferences form.browser-management-row > select { flex: 1; }
 .browser-preferences label.browser-management-row { justify-content: space-between; font-size: var(--eg-fs-md); }
 .browser-preferences label.browser-management-row > select { flex: none; width: min(48%, 304px); }
 .browser-management-record { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }

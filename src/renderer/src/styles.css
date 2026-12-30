@@ -10726,7 +10726,7 @@ textarea {
     width: 100%;
   }
 
-  .provider-native-apply-actions .select {
+  .provider-native-apply-actions > .eg-select-native {
     flex: 1;
   }
 

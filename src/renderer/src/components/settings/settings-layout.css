@@ -62,6 +62,7 @@
 }
 .desktop-settings .settings-save-error { max-height: 25vh; overflow-y: auto; }
 .desktop-settings .provider-list .provider-row { gap: var(--eg-s3); }
+.desktop-settings .provider-native-preview-head > div { min-width: 0; }
 .desktop-settings :is(.provider-row-body, .provider-row-name, .provider-name, .provider-profile-actions, .provider-usage-views) {
   min-width: 0;
   max-width: 100%;
