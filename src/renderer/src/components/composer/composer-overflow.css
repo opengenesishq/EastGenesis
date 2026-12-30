@@ -37,6 +37,26 @@
   border-radius: var(--eg-r-sm);
 }
 .composer-overflow-actions .eg-btn__label { white-space: normal; }
+.composer .composer-recovery-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--eg-s1) var(--eg-s2);
+  width: min(var(--eg-conversation-width), 100%);
+  margin-inline: auto;
+  font-size: var(--eg-fs-sm);
+  line-height: 1.4;
+}
+.composer-recovery-copy > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.composer-recovery-copy .eg-btn {
+  margin-inline-start: auto;
+  min-height: var(--eg-h-sm);
+}
 @media (pointer: coarse) {
-  .composer-overflow-actions .eg-btn { min-width: var(--eg-touch-target); min-height: var(--eg-touch-target); }
+  .composer-overflow-actions .eg-btn,
+  .composer-recovery-copy .eg-btn { min-width: var(--eg-touch-target); min-height: var(--eg-touch-target); }
 }

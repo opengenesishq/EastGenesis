@@ -1,0 +1,621 @@
+{
+  "fixture": "1680162a",
+  "script": "scripts/verify-r404-window-retry.cjs",
+  "realModel": false,
+  "synthetic": true,
+  "order": [
+    "early.accepted",
+    "early.refused",
+    "early.return",
+    "early.copy",
+    "early.switch",
+    "early.manual",
+    "early.record",
+    "early.restart",
+    "late.accepted",
+    "late.refused",
+    "late.return",
+    "late.copy",
+    "late.switch",
+    "late.manual",
+    "late.record",
+    "late.restart",
+    "race.accepted",
+    "race.refused",
+    "race.return",
+    "race.copy",
+    "race.switch",
+    "race.manual",
+    "race.record",
+    "race.restart",
+    "edited.accepted",
+    "edited.refused",
+    "edited.return",
+    "edited.copy",
+    "edited.switch",
+    "edited.manual",
+    "edited.record",
+    "edited.restart",
+    "guard.oversized",
+    "guard.invalid-unicode",
+    "guard.wrong-window",
+    "guard.changed-owner",
+    "guard.unverified",
+    "guard.resolved"
+  ],
+  "states": "p=passed, f=failed, i=indeterminate. SHA-256 covers the original temporary results.json. Detail rows contain body hashes and byte lengths, never host paths.",
+  "runs": [
+    {
+      "label": "setup",
+      "archive": "cIo0TX",
+      "sha256": "b9b073571104d39a858a70b3a839949809e0bfd65c70f864ba83412da37b2732",
+      "states": "fppppffffppfpffffpfffiiifppppfffpppppp",
+      "passed": 18,
+      "total": 38,
+      "failed": 17,
+      "indeterminate": 3,
+      "network": [
+        0,
+        0
+      ]
+    },
+    {
+      "label": "initial",
+      "archive": "6kJY7E",
+      "sha256": "f4e0432c27010d0cddc5f28f2b23ef2ec3cd6e4c7a955957fba6ab9eb0734f85",
+      "states": "pppppppppppfppppppfffiiipppppppppppppp",
+      "passed": 31,
+      "total": 38,
+      "failed": 4,
+      "indeterminate": 3,
+      "network": [
+        0,
+        0
+      ]
+    },
+    {
+      "label": "fixedBeforeLayout",
+      "archive": "hs1fxn",
+      "sha256": "6b5abaf3f54ae404ae08db0a1ca2f87994e178dc778634c733a221af42234de1",
+      "states": "pppppppppppppppppppppppppppppppppppppp",
+      "passed": 38,
+      "total": 38,
+      "failed": 0,
+      "indeterminate": 0,
+      "network": [
+        0,
+        0
+      ]
+    },
+    {
+      "label": "baselineRepeat",
+      "archive": "rynUud",
+      "sha256": "3e9ed0085ed9855fbc63cc9c9848188f340872a60a4002e790a8f88e7d40a2f7",
+      "states": "pppppppppppfppppppfffiiipppppppppppppp",
+      "passed": 31,
+      "total": 38,
+      "failed": 4,
+      "indeterminate": 3,
+      "network": [
+        0,
+        0
+      ]
+    },
+    {
+      "label": "final",
+      "archive": "ek3V6H",
+      "sha256": "a4b6514e725097d1503fa7d612927845882159fb3507c4ce8d67c4e84a3b6dfb",
+      "states": "pppppppppppppppppppppppppppppppppppppp",
+      "passed": 38,
+      "total": 38,
+      "failed": 0,
+      "indeterminate": 0,
+      "network": [
+        0,
+        0
+      ]
+    },
+    {
+      "label": "frozenBaseline",
+      "archive": "FBFAoo",
+      "sha256": "c9f22cebb34242957c39bdf8f721128669c4eecedc5a1a154936cf188112b860",
+      "states": "pppppppppppfppppppfffiiipppppppppppppp",
+      "passed": 31,
+      "total": 38,
+      "failed": 4,
+      "indeterminate": 3,
+      "network": [
+        0,
+        0
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "label": "simulationSetup",
+      "archive": "b2rud0",
+      "sha256": "dee56e2df24670e43fb11b68e57145e58fa0a0ff1537190401c63d199ec5e090",
+      "states": "ffffffpfp",
+      "passed": 2,
+      "total": 9,
+      "failed": 7,
+      "indeterminate": 0
+    },
+    {
+      "label": "initial",
+      "archive": "Fjr3QC",
+      "sha256": "ea3e771f4dac600715bdb4702aa464885f612805f6b6d12346b23e5693b5e6db",
+      "states": "ffpfffppp",
+      "passed": 4,
+      "total": 9,
+      "failed": 5,
+      "indeterminate": 0
+    },
+    {
+      "label": "identityOnly",
+      "archive": "R1tqWK",
+      "sha256": "c4bd2f2f8fb6355cf63f52b7217e2a664a7a4c2bbd837d2e9f778a7405cdfdae",
+      "states": "pppfffppp",
+      "passed": 6,
+      "total": 9,
+      "failed": 3,
+      "indeterminate": 0
+    },
+    {
+      "label": "withCopy",
+      "archive": "a15B5Q",
+      "sha256": "3ef8e4bc395db6571cd5778ab6b8f9803da7bb84ff497e4f6a474ae5f4a4e613",
+      "states": "ppppppppp",
+      "passed": 9,
+      "total": 9,
+      "failed": 0,
+      "indeterminate": 0
+    },
+    {
+      "label": "separateRow",
+      "archive": "zjaUZi",
+      "sha256": "48ebc63e96c6d1689b5fe04f88ca87c3c690f05b568258919c0223acd827ad1d",
+      "states": "ppppppppp",
+      "passed": 9,
+      "total": 9,
+      "failed": 0,
+      "indeterminate": 0
+    },
+    {
+      "label": "structural",
+      "archive": "WeX84X",
+      "sha256": "7cc25904bb16d66a390bac5e75fb7d68b8fc60bd42ba7c5eda480cec54b4e2f1",
+      "states": "ppppppppp",
+      "passed": 9,
+      "total": 9,
+      "failed": 0,
+      "indeterminate": 0
+    },
+    {
+      "label": "final",
+      "archive": "P565RQ",
+      "sha256": "af0b70ca1e6b9a034b836c97b2df177e508fcbb0e0d5b5e5ea4a6e369623a074",
+      "states": "ppppppppp",
+      "passed": 9,
+      "total": 9,
+      "failed": 0,
+      "indeterminate": 0
+    },
+    {
+      "label": "frozenBaseline",
+      "archive": "G7Kqj1",
+      "sha256": "2c7221a4e6931e7c84bf6f5ee6be046c967a37d3e635b19402d0ed2c5e0d1922",
+      "states": "ffpfffppp",
+      "passed": 4,
+      "total": 9,
+      "failed": 5,
+      "indeterminate": 0
+    }
+  ],
+  "samples": {
+    "setup": [
+      {
+        "order": "early",
+        "initialRequests": 0,
+        "initialSize": 14708,
+        "refusals": [
+          [
+            "request",
+            25504,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [],
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 38213,
+        "manualSha256": "1a881d8c9dafc0d76ee73850cb67e16fe2487e3057767d40de14ea9d84983346",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      },
+      {
+        "order": "late",
+        "initialRequests": 0,
+        "initialSize": 14707,
+        "refusals": [
+          [
+            "request",
+            25503,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [],
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 34992,
+        "manualSha256": "0d091548ca51f62975270b1817bd465498fed0d8f3070c4413a237c600344d99",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      },
+      {
+        "order": "race",
+        "initialRequests": 0,
+        "initialSize": 14708,
+        "refusals": [
+          [
+            "request",
+            25503,
+            8192,
+            0,
+            0
+          ],
+          [
+            "request",
+            25503,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          0,
+          0,
+          0
+        ],
+        "copies": [],
+        "staleRejected": true,
+        "switchRequests": 0
+      },
+      {
+        "order": "edited",
+        "initialRequests": 0,
+        "initialSize": 14707,
+        "refusals": [
+          [
+            "request",
+            25505,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          48,
+          0,
+          0
+        ],
+        "staged": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [
+          "cancelled",
+          "exists",
+          "failed",
+          "saved"
+        ],
+        "savedBytes": 10566,
+        "savedExact": true,
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 35048,
+        "manualSha256": "1cedf52aa05a907fe1b7b6baf1c2a780b4214f9183a9d4e9d4353476d115a573",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      }
+    ],
+    "initial": [
+      {
+        "order": "early",
+        "initialRequests": 1,
+        "refusals": [
+          [
+            "message",
+            13516,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [],
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 53507,
+        "manualSha256": "f4b69231613d9feec3da12a0e98ca99f10ac30e2f25787763006d15fd69bd84f",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      },
+      {
+        "order": "late",
+        "initialRequests": 1,
+        "refusals": [
+          [
+            "message",
+            13507,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [],
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 53497,
+        "manualSha256": "e43f757cfcb3ca16c31188b26bcf445c5a2cfadfe2694c1a503f9322568fc1b3",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      },
+      {
+        "order": "race",
+        "initialRequests": 1,
+        "refusals": [
+          [
+            "message",
+            13514,
+            8192,
+            0,
+            0
+          ],
+          [
+            "message",
+            13514,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          0,
+          0,
+          0
+        ],
+        "copies": [],
+        "staleRejected": true,
+        "switchRequests": 0
+      },
+      {
+        "order": "edited",
+        "initialRequests": 1,
+        "refusals": [
+          [
+            "message",
+            13511,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          48,
+          0,
+          0
+        ],
+        "staged": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [
+          "cancelled",
+          "exists",
+          "failed",
+          "saved"
+        ],
+        "savedBytes": 10566,
+        "savedExact": true,
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 53555,
+        "manualSha256": "c932b2f0f5445bb8d2d54ff868deb45157ccdfd4eaced008878386e2ed4fb1cc",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      }
+    ],
+    "final": [
+      {
+        "order": "early",
+        "initialRequests": 1,
+        "refusals": [
+          [
+            "message",
+            13516,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [],
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 53507,
+        "manualSha256": "0a7c61dea792c232abc64f499d72962197a06c54c54eeb96fcccb8ca262c7012",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      },
+      {
+        "order": "late",
+        "initialRequests": 1,
+        "refusals": [
+          [
+            "message",
+            13507,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [
+          "cancelled",
+          "exists",
+          "failed",
+          "saved"
+        ],
+        "savedBytes": 10566,
+        "savedExact": true,
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 53497,
+        "manualSha256": "c5798d0aa91945c33a09eb3e99eecfa1a34a4a83c463dd9888eb2119e9e0b41b",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      },
+      {
+        "order": "race",
+        "initialRequests": 1,
+        "refusals": [
+          [
+            "message",
+            13514,
+            8192,
+            0,
+            0
+          ],
+          [
+            "message",
+            13514,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [
+          "cancelled",
+          "exists",
+          "failed",
+          "saved"
+        ],
+        "savedBytes": 10566,
+        "savedExact": true,
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 53504,
+        "manualSha256": "1f94be44ee947dafc0d5bf20bed64535ab53041c8a0c311b0674c899c269941a",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      },
+      {
+        "order": "edited",
+        "initialRequests": 1,
+        "refusals": [
+          [
+            "message",
+            13511,
+            8192,
+            0,
+            0
+          ]
+        ],
+        "returned": [
+          48,
+          0,
+          0
+        ],
+        "staged": [
+          10566,
+          1,
+          1
+        ],
+        "copies": [
+          "cancelled",
+          "exists",
+          "failed",
+          "saved"
+        ],
+        "savedBytes": 10566,
+        "savedExact": true,
+        "staleRejected": true,
+        "switchRequests": 0,
+        "clickSends": 1,
+        "manualRequests": 1,
+        "manualBytes": 53555,
+        "manualSha256": "847311ac2979a510483e7fcb1c961375e6dbddcdf043e0da0c71e3e05f9492e4",
+        "automaticAfterRestart": 0,
+        "postRestartRequests": 1
+      }
+    ]
+  },
+  "identityOrder": [
+    "same text with replacement image and document",
+    "rapid switch while receipt is pending",
+    "new text and additional files survive",
+    "a stale copy action cannot select equal text in a new draft",
+    "late copy result does not label another version",
+    "dismissing the refusal retains window-only save",
+    "unrelated edits never revive the recovered version",
+    "successful retry clears exactly once",
+    "silent receipt from another task cannot clear this draft"
+  ]
+}

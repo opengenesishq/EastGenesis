@@ -34,7 +34,7 @@ import PreparationPermission from './composer/PreparationPermission'
 import TaskExecutionAuthority from './composer/TaskExecutionAuthority'
 import './composer/session-inputs.css'
 import { useAutosizeTextarea } from './useAutosizeTextarea'
-import { COMPOSER_DRAFTS_DELETED_EVENT, draftWriteFailed, exceedsComposerStorageLimit, isDeletedComposerDraft, subscribeDraftPersistence } from '../store/composer-draft-persistence'
+import { COMPOSER_DRAFTS_DELETED_EVENT, draftWriteFailed, exceedsComposerStorageLimit, isDeletedComposerDraft, recoveredComposerDraft, subscribeDraftPersistence } from '../store/composer-draft-persistence'
 import VoiceDraftInput from './VoiceDraftInput'
 import { PendingChargeTasks } from './workbench/PendingChargeTasks'
 import { DesktopAssistButton } from './desktop-assist/DesktopAssist'
@@ -161,6 +161,7 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
   const zh = useStore((s) => s.settings.language === 'zh')
   const activeId = useStore((s) => s.activeId)
   const [text, setText, clearSubmitted] = useSessionComposerDraft(activeId)
+  const recovery = recoveredComposerDraft(activeId)
   const overflow = useSyncExternalStore(subscribeComposerOverflow, () => composerOverflow(activeId))
   const overflowNoticeId = useId()
   const unsaved = useSyncExternalStore(subscribeDraftPersistence, () => !!activeId && draftWriteFailed(activeId))
@@ -403,14 +404,15 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
   // it or switching from send to save must not authorize a different action.
   const submission = useMemo(() => ({}), [
     outbound.request, text, running, hasPendingInputs, manualOnly, sessionInputs.behavior, sessionInputs.preferenceRevision,
-    localSubmission, uploadingAttachment, overflow
+    localSubmission, uploadingAttachment, overflow, recovery
   ])
   const activeSubmission = useRef<object | undefined>(submission)
   useLayoutEffect(() => {
     activeSubmission.current = submission
     return () => { activeSubmission.current = undefined }
   }, [submission])
-  const stillCurrent = (): boolean => activeSubmission.current === submission
+  const stillCurrent = (): boolean => activeSubmission.current === submission &&
+    recoveredComposerDraft(activeId) === recovery && (!recovery || recovery.text === text)
   const [pendingSubmission, setPendingSubmission] = useState<object>()
   const checking = pendingSubmission === submission
   useKeyLayer({ active: checking, onEsc: () => setPendingSubmission(undefined) })
@@ -441,6 +443,11 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
       return true
     },
     onAccepted: () => {
+      // The live refusal can arrive after acceptance but before this callback.
+      // Keep the restored text and both attachment trays together, even when
+      // a retry used the exact same words as the previous submission.
+      const latest = recoveredComposerDraft(activeId)
+      if (latest && (latest !== recovery || latest.text !== text)) return
       // This setter is bound to the submitted Session, including after navigation.
       clearSubmitted(text)
       clearAttachments()
@@ -824,7 +831,7 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
         />
         <EGTextarea
           ref={textareaRef}
-          aria-describedby={overflow || unsaved || exceedsComposerStorageLimit(text) ? overflowNoticeId : undefined}
+          aria-describedby={overflow || unsaved || exceedsComposerStorageLimit(text) || (text && recovery?.text === text) ? overflowNoticeId : undefined}
           aria-label={running ? t('composerSaveAddition') : zh ? '追问' : 'Follow up'}
           className="composer-input"
           placeholder={running ? sessionInputs.behavior === 'queue'

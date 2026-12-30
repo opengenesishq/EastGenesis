@@ -10,12 +10,18 @@ const MAX_TEXT_LENGTH = 200_000
 const oversizedDrafts = new Map<string, string>()
 // The original text from a rejected send belongs to this window alone.
 // A delivery from a different panel must neither persist it nor replace it.
-const recoveredDrafts = new Map<string, string>()
-export function recoveredComposerText(sessionId: string | null): string | undefined {
+// A second rejection can restore identical text and different attachments
+// before the first receipt finishes clearing its draft. Every restoration
+// has its own identity, even when the user did not change any characters.
+const recoveredDrafts = new Map<string, Readonly<{ text: string }>>()
+export function recoveredComposerDraft(sessionId: string | null) {
   return sessionId ? recoveredDrafts.get(sessionId) : undefined
 }
+export function recoveredComposerText(sessionId: string | null): string | undefined {
+  return recoveredComposerDraft(sessionId)?.text
+}
 export function rememberRecoveredText(sessionId: string, text: string): void {
-  if (!isDeletedComposerDraft(sessionId)) recoveredDrafts.set(sessionId, text)
+  if (!isDeletedComposerDraft(sessionId)) recoveredDrafts.set(sessionId, Object.freeze({ text }))
 }
 export function forgetRecoveredText(sessionId: string | null): void {
   if (sessionId) recoveredDrafts.delete(sessionId)
@@ -221,7 +227,7 @@ export function appendPersistentComposerDraft(
     return { text: document.drafts[sessionId]?.text ?? '', duplicate: true }
   }
   if (oversizedDrafts.has(sessionId)) throw new Error('请先缩短当前草稿，再加入交付文字。')
-  if (recoveredDrafts.get(sessionId)) throw new Error('当前任务有仅保留在本窗口的恢复稿，请先编辑或清空，再加入交付文字。')
+  if (recoveredComposerText(sessionId)) throw new Error('当前任务有仅保留在本窗口的恢复稿，请先编辑或清空，再加入交付文字。')
   const current = document.drafts[sessionId]?.text ?? ''
   const next = current ? `${current}\n\n${text}` : text
   if (next.length > MAX_TEXT_LENGTH) throw new Error('加入后草稿超过 200,000 字符上限。')

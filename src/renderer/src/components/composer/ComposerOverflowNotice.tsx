@@ -3,8 +3,8 @@ import { useEffect, useState, type RefObject } from 'react'
 import type { DocumentAttachmentView, ImageAttachmentView } from '../../../../shared/types'
 import type { DraftCopyResult } from '../../../../shared/composer-review-types'
 import { EGActionIcon, EGButton, EGNotice } from '../../design-system'
-import { exceedsComposerStorageLimit } from '../../store/composer-draft-persistence'
-import { appendOverflowDraft, clearComposerOverflow, type ComposerOverflow } from '../../store/composer-send-recovery'
+import { exceedsComposerStorageLimit, recoveredComposerDraft } from '../../store/composer-draft-persistence'
+import { appendOverflowDraft, clearComposerOverflow, composerOverflow, type ComposerOverflow } from '../../store/composer-send-recovery'
 import './composer-overflow.css'
 
 const headings = {
@@ -42,14 +42,20 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
   id: string
 }): React.JSX.Element | null {
   const oversized = exceedsComposerStorageLimit(text)
+  const recovery = recoveredComposerDraft(sessionId)
+  const windowOnly = !!text && recovery?.text === text
+  const canSave = !!text && (oversized || unsaved || windowOnly)
+  const copyOnly = !notice && !oversized && !unsaved
   const [review, setReview] = useState<ComposerOverflow>()
   const [saving, setSaving] = useState(false)
-  const [copy, setCopy] = useState<{ text: string; result: DraftCopyResult; source?: ComposerOverflow }>()
+  const [copy, setCopy] = useState<{
+    text: string; result: DraftCopyResult; source?: ComposerOverflow; recovery?: typeof recovery
+  }>()
   useEffect(() => { setReview(undefined) }, [notice])
   useEffect(() => {
-    if (copy && (copy.source ? copy.source !== notice : copy.text !== text)) setCopy(undefined)
-  }, [copy, text, notice])
-  if (!notice && !oversized && !unsaved) return null
+    if (copy && (copy.source ? copy.source !== notice : copy.text !== text || copy.recovery !== recovery)) setCopy(undefined)
+  }, [copy, text, notice, recovery])
+  if (copyOnly && !windowOnly) return null
   const staged = notice?.staged
   // The attachment store is keyed by ID. Never silently keep a different revision.
   const conflict = staged && (staged.images.some(file => images.some(item => item.id === file.id &&
@@ -62,10 +68,12 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
   const save = async (source?: ComposerOverflow): Promise<void> => {
     const value = source ? original : text
     if (saving || !value) return
+    if (source ? composerOverflow(sessionId) !== source :
+        recoveredComposerDraft(sessionId) !== recovery || (recovery && recovery.text !== value)) return
     setCopy(undefined)
     setSaving(true)
-    try { setCopy({ text: value, source, result: await window.agentDesk.saveDraftCopy(sessionId, value) }) }
-    catch { setCopy({ text: value, source, result: 'failed' }) }
+    try { setCopy({ text: value, source, recovery, result: await window.agentDesk.saveDraftCopy(sessionId, value) }) }
+    catch { setCopy({ text: value, source, recovery, result: 'failed' }) }
     finally { setSaving(false) }
   }
   const copyLabel = {
@@ -78,7 +86,24 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
   const language = zh ? 'zh' : 'en'
   const close = verifying ? (zh ? '放弃本次候选原稿，保留当前输入' : 'Discard this candidate and keep current input')
     : remote ? (zh ? '收起核对提示，保留当前输入' : 'Dismiss review and keep current input') : zh ? '收起超限提示，保留草稿' : 'Dismiss warning and keep draft'
-  return <EGNotice variant="warning" className="composer-overflow" data-composer-overflow={remote ? undefined : detail?.source ?? 'storage'}
+  const separateCopy = windowOnly && !oversized && !unsaved
+  const copyStatus = copy && (copy.source ? copy.source === notice && original === copy.text :
+    canSave && copy.text === text && copy.recovery === recovery) && <div role="status">{copyLabel[copy.result]}</div>
+  const copyButton = canSave && <EGButton variant="secondary" size="sm" disabled={busy || saving}
+    aria-describedby={separateCopy ? id + '-copy' : undefined}
+    data-overflow-action="save" onClick={() => void save()}>{zh ? '另存文字' : 'Save text copy'}</EGButton>
+  // Saving the window-local text stays available after dismissing the
+  // refusal. Keep it outside the bounded warning and its recovery controls.
+  const recoveryCopy = separateCopy ? <div className="composer-recovery-copy" id={copyOnly ? id : undefined}>
+    <div>
+      <span id={id + '-copy'}>{zh ? '恢复稿仅在本窗口。关闭前请另存文字，附件需单独保留。'
+        : 'Save this draft before closing the window. Keep attachments separately.'}</span>
+      {!copy?.source && copyStatus}
+    </div>
+    {copyButton}
+  </div> : null
+  if (copyOnly) return recoveryCopy
+  const warning = <EGNotice variant="warning" className="composer-overflow" data-composer-overflow={remote ? undefined : detail?.source ?? 'storage'}
     data-unverified-submission={remote || undefined}
     icon={<TriangleAlert size={16} aria-hidden="true" />}>
     <div role="alert" id={id}>
@@ -115,14 +140,12 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
         : 'Draft kept in this window. No automatic resend.'}</div>}
       {unsaved && <div>{zh ? '本地草稿写入失败。请在关闭窗口前另存，重开时可能只看到旧稿。'
         : 'Local draft save failed. Save a copy before closing. An older draft may appear after restart.'}</div>}
-      {copy && (copy.source ? copy.source === notice && original === copy.text : (oversized || unsaved) && copy.text === text) &&
-        <div role="status">{copyLabel[copy.result]}</div>}
+      {(!separateCopy || copy?.source) && copyStatus}
       {oversized && <div>{zh ? '完整草稿仅保留在此窗口，关闭前请缩短或另存。'
         : 'The full draft is only in this window. Shorten it or save a copy before closing.'}</div>}
     </div>
     <div className="composer-overflow-actions">
-      {(oversized || unsaved) && !!text && <EGButton variant="secondary" size="sm" disabled={busy || saving}
-        data-overflow-action="save" onClick={() => void save()}>{zh ? '另存文字' : 'Save text copy'}</EGButton>}
+      {!separateCopy && copyButton}
       {verifying && <EGButton variant="secondary" size="sm" disabled={busy} data-overflow-action="review"
         aria-expanded={review === notice} onClick={() => setReview(review === notice ? undefined : notice)}>
         {review === notice ? (zh ? '收起原稿' : 'Hide original') : (zh ? '核对原稿' : 'Review original')}
@@ -147,4 +170,5 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
         onClick={() => clearComposerOverflow(sessionId, notice)}>{verifying ? (zh ? '放弃此原稿' : 'Discard this draft') : undefined}</EGButton>}
     </div>
   </EGNotice>
+  return <>{warning}{recoveryCopy}</>
 }
