@@ -106,8 +106,8 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
         </li>)}
       </ol>}
       {r.outputs.length<r.confirmed && <p>{zh?'仅列前 32 次写入。':'Showing the first 32 writes.'}</p>}
-      {progress && <p>{zh?'读回仅核对文件内容与写入结果是否一致。本轮未运行项目测试。':
-        'Readbacks compare saved contents with the writes. No project tests ran in this turn.'}</p>}
+      {progress && <p>{zh?'读回仅核对文件内容与写入结果是否一致。文件工具本轮未运行项目测试。单独运行的结果请查看项目测试记录。':
+        'Readbacks compare saved contents with the writes. No project tests ran as part of these file operations. See the project test history for separate runs.'}</p>}
       <p>{zh?'仅记录本轮工具操作。文件现状、内容准确性和正式验收需另行核对。':
         'Historical tool actions only. Check current files, accuracy and acceptance separately.'}</p>
       {canReview && r.confirmed>0 && <EGButton variant="ghost" size="sm" type="button" data-review-current-diff

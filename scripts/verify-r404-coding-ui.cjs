@@ -57,6 +57,8 @@ for (const language of ['zh', 'en']) {
   assert.match(partial, /<summary>.+data-review-progress="1\/3".+<\/summary>/)
   assert.match(partial, zh ? /部分文件未核实/ : /Some files unverified/)
   assert.match(partial, zh ? /本轮未运行项目测试/ : /No project tests ran/)
+  assert.match(partial, zh ? /文件工具本轮未运行项目测试.*项目测试记录/ : /No project tests ran as part of these file operations.*project test history/)
+  assert.doesNotMatch(partial, zh ? /。本轮未运行项目测试。/ : /No project tests ran in this turn\./)
   assert.match(partial, /data-review-current-diff/)
   assert.match(partial, /&lt;input&gt;\.js/)
   const completed = { confirmed: 2, codeReview: { verified: 2, total: 2 },
