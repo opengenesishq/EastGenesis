@@ -1,0 +1,98 @@
+{
+  "node": "v24.21.0",
+  "scriptSha256": "32f1606d8653f2443b4bba1c9b17e7d96242548107254e73d1d6d173c98a4b6b",
+  "baseline": {
+    "commit": "835da48d52e74460a4cf34906aaf2f5d667e807d",
+    "stage": "recover",
+    "exit": 1,
+    "dispatches": [
+      "delta",
+      "alpha"
+    ],
+    "unknown": 2,
+    "error": "Error: recover failed AssertionError [ERR_ASSERTION]: An unreconciled sibling must stop alpha"
+  },
+  "candidate": {
+    "commit": "2efb0a21357536165949557daa0705b81b881379",
+    "exit": 0,
+    "stdoutSha256": "e46504f99f7bb95a146cb9ba8ec81f159a80a5eb4b8a56d08daf5dae738d3352",
+    "result": {
+      "processes": 4,
+      "network": 0,
+      "pass": true,
+      "phases": [
+        {
+          "stage": "seed",
+          "recovered": 0,
+          "dispatches": [
+            "delta"
+          ],
+          "turns": [
+            0,
+            0,
+            1
+          ],
+          "network": 0,
+          "workflowVerified": null,
+          "unknown": 0,
+          "lastMonthUsd": 0,
+          "currentMonthUsd": 0
+        },
+        {
+          "stage": "recover",
+          "recovered": 2,
+          "dispatches": [
+            "delta"
+          ],
+          "turns": [
+            0,
+            0,
+            1
+          ],
+          "network": 0,
+          "workflowVerified": null,
+          "unknown": 2,
+          "lastMonthUsd": 0,
+          "currentMonthUsd": 0
+        },
+        {
+          "stage": "approve",
+          "recovered": 0,
+          "dispatches": [
+            "delta",
+            "gamma"
+          ],
+          "turns": [
+            0,
+            1,
+            1
+          ],
+          "network": 0,
+          "workflowVerified": true,
+          "unknown": 1,
+          "lastMonthUsd": 0.375,
+          "currentMonthUsd": 0.25
+        },
+        {
+          "stage": "verify",
+          "recovered": 0,
+          "dispatches": [
+            "delta",
+            "gamma"
+          ],
+          "turns": [
+            0,
+            1,
+            1
+          ],
+          "network": 0,
+          "workflowVerified": true,
+          "unknown": 1,
+          "lastMonthUsd": 0.375,
+          "currentMonthUsd": 0.25
+        }
+      ]
+    },
+    "isolatedStdoutSha256": "e46504f99f7bb95a146cb9ba8ec81f159a80a5eb4b8a56d08daf5dae738d3352"
+  }
+}
