@@ -1994,11 +1994,19 @@ export class OpenAIEngine implements Engine {
         const usage = messageUsage(json?.usage)
         if (usage) recordUsage(usageTotals(usage), usage)
         const choices = Array.isArray(json?.choices) ? (json.choices as Array<Record<string, unknown>>) : []
-        const message = choices[0]?.message as Record<string, unknown> | undefined
+        const choice = choices[0]
+        const message = choice?.message as Record<string, unknown> | undefined
+        // Compatible gateways can omit both fields on a completed non-stream
+        // response. An explicit unfinished choice or a non-assistant payload
+        // cannot supply a summary, even when it happens to contain text.
+        if (message && Object.hasOwn(message, 'role') && message.role !== 'assistant') {
+          progress.stage = 'json'
+          throw new Error('上下文摘要响应角色无效')
+        }
         const text = typeof message?.content === 'string' ? message.content.trim() : ''
-        const finish = choices[0]?.finish_reason
         const calls = message?.tool_calls
-        if ((finish != null && finish !== 'stop') || (Array.isArray(calls) ? calls.length : calls) || message?.refusal) {
+        if ((choice && Object.hasOwn(choice, 'finish_reason') && choice.finish_reason !== 'stop') ||
+            (Array.isArray(calls) ? calls.length : calls != null) || message?.function_call != null || message?.refusal) {
           progress.stage = 'interrupted'
           throw new Error('上下文摘要未完整生成')
         }

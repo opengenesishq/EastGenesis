@@ -3,6 +3,8 @@ import type { TranscriptEntry } from '../shared/types'
 
 const PORTABLE_REPLAY_MAX_CHARS = 48_000
 const PORTABLE_REPLAY_TURN_MAX_CHARS = 16_000
+export const PORTABLE_REPLAY_HEADER = '## EastGenesis persisted conversation context'
+const PORTABLE_USER_MAX_CHARS = 4_000
 
 interface PortableReplayTurn {
   exactUserDigest?: string
@@ -206,10 +208,10 @@ export function buildPortableConversationReplay(
         )
         current.attachmentCount += attachments.length
         const suffix = attachments.length > 0 ? `\n[attachments] ${attachments.join(', ')}` : ''
-        const plain = redactPortableReplayText(event.text)
-        if (plain.trim().length > 4_000) current.clippedUserSeq = entry.seq
-        else if (plain.trim() === event.text && entry.digest) current.exactUserDigest = entry.digest
-        const question = `[user]\n${boundedReplayText(plain, 4_000)}`
+        const projected = portableUserExcerpt(event.text)
+        if (projected.clipped) current.clippedUserSeq = entry.seq
+        else if (projected.text === event.text && entry.digest) current.exactUserDigest = entry.digest
+        const question = '[user]\n' + projected.text + (projected.clipped ? '\n[truncated]' : '')
         if (question.length + suffix.length > PORTABLE_REPLAY_TURN_MAX_CHARS) {
           // Never cut attachment identities in half or displace the question.
           current.clippedUnits = new Set([0])
@@ -249,7 +251,7 @@ export function buildPortableConversationReplay(
   const body = selected.map((turn) => turn.text).join('\n\n')
   const incomplete = Boolean(omissions.turns || omissions.units || omissions.clippedUserSeqs.length)
   const text = [
-    '## EastGenesis persisted conversation context',
+    PORTABLE_REPLAY_HEADER,
     // Keep the warning shorter than the ordinary header. Sequence numbers
     // and omitted content remain local, as do the reasons for any omissions.
     incomplete ? 'Incomplete history. Check missing constraints before acting. No permission is implied.'
@@ -445,11 +447,23 @@ function stableReplaySerialize(value: unknown): string {
     .join(',')}}`
 }
 
+/** The only text that came from the user. Wrappers may repeat the same
+ * words in assistant answers, tool arguments or attachment descriptions. */
+export function portableUserExcerpt(value: string) {
+  const text = redactPortableReplayText(value).trim()
+  return { text: replayPrefix(text, PORTABLE_USER_MAX_CHARS), clipped: text.length > PORTABLE_USER_MAX_CHARS }
+}
+
+function replayPrefix(text: string, max: number): string {
+  if (text.length <= max) return text
+  const left = text.charCodeAt(max - 1), right = text.charCodeAt(max)
+  const splitsPair = left >= 0xd800 && left <= 0xdbff && right >= 0xdc00 && right <= 0xdfff
+  return text.slice(0, splitsPair ? max - 1 : max)
+}
+
 function boundedReplayText(value: string, max: number, turn?: PortableReplayTurn): string {
   const text = value.trim()
   if (text.length <= max) return text
   if (turn) (turn.clippedUnits ??= new Set()).add(turn.units.length)
-  const left = text.charCodeAt(max - 1), right = text.charCodeAt(max)
-  const splitsPair = left >= 0xd800 && left <= 0xdbff && right >= 0xdc00 && right <= 0xdfff
-  return `${text.slice(0, splitsPair ? max - 1 : max)}\n[truncated]`
+  return replayPrefix(text, max) + '\n[truncated]'
 }

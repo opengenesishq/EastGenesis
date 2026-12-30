@@ -2,8 +2,8 @@ import { pendingChoice } from './context-choice-state'
 import { selectSourceSentences, type SourceSentence, type Vocabulary } from './context-revisions'
 import type { TranscriptEntry } from '../../shared/types'
 import type { ChatMessage } from '../openAiEngineTypes'
-import { rejectedDraftSequences } from '../conversation-ledger-replay'
-import { isSummaryMessage } from '../openai-text-history'
+import { PORTABLE_REPLAY_HEADER, rejectedDraftSequences } from '../conversation-ledger-replay'
+import { isSummaryMessage, retainedReplayExcerpt } from '../openai-text-history'
 import { redactSensitiveText } from '../security/secret-redaction'
 
 // The source is user text in the ledger, never the enriched model prompt,
@@ -107,25 +107,44 @@ export function historyQuoteSuffix(prefix: TranscriptEntry[], older: ChatMessage
   const lines: string[] = []
   const revisions: string[] = []
   let remaining = users.length
+  let turnEnd = prefix.length
   for (let i = prefix.length - 1; i >= 0 && (remaining || prior.size); i--) {
     const { event, seq } = prefix[i]
-    if (event.kind !== 'user-message' || event.localOnly || rejected.has(seq)) continue
-    const visible = remaining > 0 ? users[--remaining] : undefined
+    if (event.kind !== 'user-message') continue
+    const end = turnEnd
+    turnEnd = i
+    if (event.localOnly || rejected.has(seq)) continue
+    let visible = remaining > 0 ? users[--remaining] : undefined
     const messageId = event.messageId && /^[\w.:-]{1,128}$/.test(event.messageId) &&
       redactSensitiveText(event.messageId) === event.messageId ? event.messageId : undefined
     const source = { seq, messageId }
     if (visible === undefined && !prior.has(seq)) continue
+    let text = event.text, partial = false
+    // Live messages can add material around the user's complete input. If
+    // that input is absent, only an exact ledger replay can supply a subset.
+    if (visible === undefined ? prior.get(seq)?.endsWith(',"partial":true}')
+      : visible !== event.text && (visible.startsWith(PORTABLE_REPLAY_HEADER) || !visible.includes(event.text))) {
+      const excerpt = retainedReplayExcerpt(prefix.slice(i, end), visible)
+      if (!excerpt) continue
+      partial = excerpt.clipped
+      text = excerpt.text
+      if (visible !== undefined) visible = text
+    }
     // Never treat a prior model summary or the current user turn as support
     // for an inferred count. Only the selected original text can supply it.
-    if (visibleSources && visible?.includes(event.text)) visibleSources.push(event.text)
-    const sentences = sourceSentences(event.text)
-    const serialize = (selected: SourceSentence[]) => JSON.stringify({ ...source, quotes: selected.map(s => s.text) })
+    if (visibleSources && !partial && visible?.includes(event.text)) visibleSources.push(event.text)
+    const sentences = sourceSentences(text)
+    // Full-record status and decision checks require their exact canonical
+    // row. A clipped excerpt must never satisfy those checks.
+    const serialize = (selected: SourceSentence[]) => JSON.stringify({
+      ...source, quotes: selected.map(s => s.text), ...(partial ? { partial: true } : {})
+    })
     let chosen = sentences
     let mayCarryIndex = true
     if (visible === undefined && prior.get(seq) !== serialize(chosen)) {
       mayCarryIndex = false
       for (const vocabulary of ['beforeTransferIntent', 'beforeEvidence', 'beforePlural', 'beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
-        chosen = sourceSentences(event.text, vocabulary)
+        chosen = sourceSentences(text, vocabulary)
         if (prior.get(seq) === serialize(chosen)) { mayCarryIndex = true; break }
       }
       if (!mayCarryIndex) chosen = chosen.filter(s => s.legacy)

@@ -3,7 +3,8 @@ import { projectGeneratedStatus } from './agent/context-summary-status'
 import type { TranscriptEntry } from '../shared/types'
 import type { ChatMessage } from './openAiEngineTypes'
 import type { PersistedContextPack } from './agent/context-pack-persistence'
-import { buildPortableConversationReplay, rejectedDraftSequences, replayableTurnEntries } from './conversation-ledger-replay'
+import { buildPortableConversationReplay, portableUserExcerpt, PORTABLE_REPLAY_HEADER,
+  rejectedDraftSequences, replayableTurnEntries } from './conversation-ledger-replay'
 
 /** Legacy chat restoration projection; cross-protocol transfers validate their full ledger separately. */
 export function rebuildOpenAiTextHistory(entries: TranscriptEntry[]): ChatMessage[] {
@@ -54,6 +55,27 @@ export function projectRetainedTurns(entries: TranscriptEntry[]): ChatMessage[] 
     i = end
   }
   return history
+}
+
+/** A restored tool turn is a single user-role envelope with several authors.
+ * Match the complete envelope to the ledger; never search it for a substring
+ * that may have come from an assistant, an attachment or a tool argument. */
+export function retainedReplayExcerpt(turn: TranscriptEntry[], wire?: string) {
+  const event = turn[0]?.event
+  if (event?.kind !== 'user-message' || event.localOnly) return
+  const projected = projectRetainedTurns(turn)
+  const content = projected[0]?.content
+  if (projected.length !== 1 || projected[0].role !== 'user' || typeof content !== 'string' ||
+      !content.startsWith(PORTABLE_REPLAY_HEADER) || content === event.text ||
+      (wire !== undefined && content !== wire)) return
+  const excerpt = portableUserExcerpt(event.text)
+  if (!event.text.trim().startsWith(excerpt.text)) return
+  if (!excerpt.clipped) return wire === undefined ? undefined : excerpt
+  // A split amount, name or instruction has no defensible literal meaning.
+  // Restrict extraction to sentences whose boundary was actually visible.
+  let end = 0
+  for (const match of excerpt.text.matchAll(/[。！？；;\n]|[.!?](?=\s)/gu)) end = match.index + 1
+  return { text: excerpt.text.slice(0, end), clipped: true }
 }
 
 export function historyFromContextPack(entries: TranscriptEntry[], pack: PersistedContextPack): ChatMessage[] | undefined {
