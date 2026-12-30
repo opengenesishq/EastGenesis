@@ -267,7 +267,7 @@ export class OpenAIEngine implements Engine {
           (!pack.model || pack.model === this.effectiveModel())) {
         const history = historyFromContextPack(entries, pack)
         if (history) {
-          if (hasLegacyMemorySummary(entries, pack)) {
+          if (hasLegacyMemorySummary(entries, pack, { requireAudit: true })) {
             // Do not re-summarize the untrusted text even as a source. Keep
             // the existing recovery bound and start at a complete user turn.
             const { history: recent, omittedPrefix } = selectOpenAiHistory(entries)
@@ -844,7 +844,7 @@ export class OpenAIEngine implements Engine {
    * 恢复前一轮 Responses 链时做严格身份校验。
    * AUTO 模型会把已落盘的实际模型带回本轮，避免重启后错误地从 Provider 首模型续链。
    */
-  private restoreResponsesContext(entries: TranscriptEntry[]): void {
+  private restoreResponsesContext(entries = this.meta.runtimeContinuation ? this.transcript.readAll() : this.transcript.read()): void {
     const context = this.meta.responsesContext
     if (isResponsesConversationContext(context)) {
       if (this.meta.model === AUTO_MODEL && context.providerId === this.meta.providerId) this.routedModel = context.model
@@ -858,7 +858,7 @@ export class OpenAIEngine implements Engine {
       const needsLocalHistory = this.meta.runtimeContinuation && rejectedDraftSequences(entries).size > 0
       if (!needsLocalHistory && context.userMessageId && user?.event.kind === 'user-message' && context.userMessageId === user.event.messageId &&
           result?.event.kind === 'turn-result' && result.seq > user.seq && !result.event.isError &&
-          memoryFreeResponseChain(entries, context, user.seq, result.seq) &&
+          memoryFreeResponseChain(entries, context, user.seq, result.seq, { requireAudit: true, sessionId: this.meta.id }) &&
           !entries.some(entry => entry.seq > result.seq && entry.event.kind === 'checkpoint-restore' && entry.event.mode === 'chat') &&
           this.protocol() === 'responses' && this.matchesResponsesTarget(context, this.authConfig(), this.effectiveModel())) {
         this.lastResponseId = context.responseId
@@ -930,6 +930,8 @@ export class OpenAIEngine implements Engine {
     }
     this.restoredChatTarget = undefined
     const previous = this.meta.responsesContext
+    const workflow = previous?.memoryProjection === 'excluded-v2' ||
+      this.activeOutboundContext?.items.some(item => item.kind === 'workflow_context' && item.decision === 'included')
     // The selected credential may have changed while the stream was open.
     // Use the original request snapshot, never a fresh selection.
     const context: ResponsesConversationContext = {
@@ -937,7 +939,7 @@ export class OpenAIEngine implements Engine {
       providerId: auth.providerId,
       model,
       protocol: 'responses',
-      memoryProjection: memory ? 'transient-v1' : 'excluded-v1',
+      memoryProjection: memory ? 'transient-v1' : workflow ? 'excluded-v2' : 'excluded-v1',
       connectionIdentity: { generationId: identity.generationId, revision: identity.revision },
       ...(this.activeMessageId ? { userMessageId: this.activeMessageId } : {}),
       ...(auth.keyId ? { keyId: auth.keyId } : {}),
@@ -1886,7 +1888,7 @@ export class OpenAIEngine implements Engine {
     persistContextPack(app.getPath('userData'), this.meta.id, {
       sourceMessageCount: older.length, boundarySeq: anchor.seq, boundaryDigest: anchor.digest,
       recentFromSeq: entries[retained].seq, providerId: this.meta.providerId, model: this.effectiveModel(),
-      targetDigest: chatPackTarget(auth), memoryProjection: 'excluded-v1', summary, recent: projectRetainedTurns(entries.slice(retained))
+      targetDigest: chatPackTarget(auth), memoryProjection: 'excluded-v2', summary, recent: projectRetainedTurns(entries.slice(retained))
     })
 
     this.chatHistory = compacted

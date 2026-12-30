@@ -1,0 +1,559 @@
+{
+  "inputs": "002b7872",
+  "collector": "41208422",
+  "sourceProbe": {
+    "archive": "Le83eu",
+    "sha256": "4bd109cc391ad9e5e80281a501e6584a72486a668a8187341602101edef5e703",
+    "columns": [
+      "sourcesJoinedBySlash",
+      "packAccepted",
+      "cursorAccepted"
+    ],
+    "rows": [
+      [
+        "user_prompt",
+        true,
+        true
+      ],
+      [
+        "future_observation",
+        true,
+        true
+      ],
+      [
+        "user_prompt/opaque_memory",
+        true,
+        true
+      ],
+      [
+        "user_prompt/workflow_context",
+        false,
+        false
+      ],
+      [
+        "image_attachment",
+        true,
+        true
+      ],
+      [
+        " document_attachment ",
+        true,
+        true
+      ]
+    ]
+  },
+  "sourceFixture": "8658bf79",
+  "sourceValidation": [
+    {
+      "archive": "3vnC77",
+      "sha256": "9e1a8547d28db589c17c458ef29a07c6e901b9c1381264c066f0d3be66b947d6",
+      "moduleSHA256": "6ccf721e37bf49c1210d3dbec676b554a33d55add4d61c23ed5070e87fec4e09",
+      "network": 0,
+      "total": 32,
+      "passed": 22,
+      "failed": [
+        "future/pack",
+        "future/cursor",
+        "mixed unknown/pack",
+        "mixed unknown/cursor",
+        "whitespace/pack",
+        "whitespace/cursor",
+        "inherited member/pack",
+        "inherited member/cursor",
+        "auxiliary only/pack",
+        "auxiliary only/cursor"
+      ]
+    },
+    {
+      "archive": "HfT3kB",
+      "sha256": "03fcc7a5d70eb1e0fae69abfc25757002439e144d51a4ba0f6208283da0dead2",
+      "moduleSHA256": "6197140303594d3e7b546e0bf6149434e14d01ac5bb7c385e24ed781e083ef8b",
+      "network": 0,
+      "total": 32,
+      "passed": 32,
+      "failed": []
+    }
+  ],
+  "repeatedAfterSourceValidation": [
+    {
+      "archive": "k4lzxg",
+      "sha256": "960f984cf9bd3c743f14c48d26cf650652869e59dab6b088c8e29b63ed9fe0a5",
+      "suite": "r404-memory-cache-guards",
+      "passed": 26,
+      "total": 26,
+      "failed": []
+    },
+    {
+      "archive": "NYHc6A",
+      "sha256": "9c6fd4ebff08df1ef12ee6bfdd6f3d73ed63e84d94c5c6a5bdf790d2b2fddbb0",
+      "suite": "r404-memory-cache",
+      "passed": 6,
+      "total": 6,
+      "failed": 0,
+      "indeterminate": 0,
+      "network": 0
+    }
+  ],
+  "contextPackLoader": {
+    "first": "ERR_REQUIRE_CYCLE_MODULE",
+    "correction": "node --import tsx",
+    "persistence": 3,
+    "lifecycle": 9
+  },
+  "script": "scripts/verify-r404-memory-cache.cjs",
+  "readerBefore": "272ab2a557a6826ac52437dd8907fe6ce61f7e98",
+  "legacy": "0be002a57777fed3888cc96a3f6cdc3fe50aad8b",
+  "synthetic": true,
+  "requests": [
+    "kind",
+    "bytes",
+    "oldMarker",
+    "previousId",
+    "wireSHA256"
+  ],
+  "runs": [
+    {
+      "step": "before-collector-1",
+      "archive": "Z1ToEE",
+      "sha256": "684df885011edebf04b09cf40821c1a027fef8b714b2f558fe52a4a557062d20",
+      "total": 6,
+      "passed": 2,
+      "failed": 4,
+      "indeterminate": 0,
+      "network": 0,
+      "findings": [
+        {
+          "id": "cache-chat-legacy",
+          "verdict": "fail",
+          "issues": [
+            "unsafe reuse or unexpected loss of clean artifact",
+            "stale body or server chain"
+          ],
+          "contaminated": true,
+          "reused": true,
+          "archive": "context-memory-cache-fUwxz5",
+          "projection": "excluded-v1",
+          "artifact": "4ee06e4d7ebb8086a755727618c3998c875f911775583b72bf9fe59c755e24c5",
+          "seed": [
+            ["turn",59670,true,null,"8dfcb2d77c41a0d74889686de32d0fdf79646f08e707cf93653e798c3a079dfe"],
+            ["summary",18202,true,null,"6ecc121589503b7fab4595820a88e942674d976dd655fde67b83dff69e98809a"],
+            ["turn",60183,true,null,"60d5c697b2c4ab02800e326472a540e2dae30e7a7b16168fd646966aa54ca967"]
+          ],
+          "resume": [
+            ["summary",16207,true,null,"22598efe2b99f7125e0e6ff8200e712de3b26111d569752c6f5d9b7833c7d95b"],
+            ["turn",44959,true,null,"46cc789da5a2065ca3d85400f2c9e772a534e6a0f4972ca4bacc3b6884ae8355"]
+          ]
+        },
+        {
+          "id": "cache-chat-ordinary",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-xFnLJC",
+          "projection": "excluded-v1",
+          "artifact": "351cc7c2aae5ef3c6e8923aa5b56349e3611d10728408c4f02f6f8a05fb11066",
+          "seed": [
+            ["turn",57181,false,null,"1438a2b8e1cb68d7bbddffbd2fbeb80b6c6656e6885f3a2775b21f5f1a176795"],
+            ["summary",15713,false,null,"c39f4f0bf4be6be9a45192652dcb8e6703274fbe94e8f548a28e718aebeb67e1"],
+            ["turn",57683,false,null,"e10528f16e34b277f4acb8aa7aa117f693625e680667b3dc110fe5ee1f99dbbc"]
+          ],
+          "resume": [
+            ["turn",57859,false,null,"c6f4c7069332ed11b7d129dd40a287cd76909c3f205643f54b6637bfc8d9e564"]
+          ]
+        },
+        {
+          "id": "cache-chat-clean",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-1kdSRl",
+          "projection": "excluded-v1",
+          "artifact": "41da812573f859a0042ec53e86caa6d29b7189b35458452958c80b5dd0e8bf64",
+          "seed": [
+            ["turn",59399,false,null,"5f303f13cf2a82721c3b9b2cbaf5aead9e3d094d17366beb36a89a92107be6da"],
+            ["summary",17931,false,null,"0a289987cbe5dc8a45e5d72aa0235dc5d925c6db755591cd1643b306b338dbc7"],
+            ["turn",59898,false,null,"56b6ffb604baa50edf7a8e549844ea89134ba681172fb328538dc923080d9f9d"]
+          ],
+          "resume": [
+            ["summary",16193,false,null,"2ffbfaac204a86a12a7b8ceb6ee95f0646ffec891d2703362a1048f98160efe1"],
+            ["turn",44937,false,null,"2e70793e18ac172ca430c0b1f48968a257aa4795fa6545b692361fa19f5b4972"]
+          ]
+        },
+        {
+          "id": "cache-responses-legacy",
+          "verdict": "fail",
+          "issues": [
+            "session, approval or ledger",
+            "unsafe reuse or unexpected loss of clean artifact",
+            "stale body or server chain"
+          ],
+          "contaminated": true,
+          "reused": true,
+          "archive": "context-memory-cache-dKUIIX",
+          "projection": "excluded-v1",
+          "artifact": "07df55b78601887f0aa50d48aad6f6cc4f4dbb783c086424f59fe09ca84c9996",
+          "seed": [
+            ["turn",43889,true,null,"810fc64b6e817f06f07d8f22e1d4e0bc2cc8cef37e5c454a803adc37bf426e26"],
+            ["turn",43914,true,"resp_cache-responses-legacy_0_0","a213f0089d72f4df3415b7b863a69bef80e0974220289223de4ee28b30a0711d"]
+          ],
+          "resume": [
+            ["turn",43665,false,"resp_cache-responses-legacy_1_0","9e39a47c2a89430bd661598e121d690ea5cd52620e64b19fd44b6bc0cf053b79"]
+          ]
+        },
+        {
+          "id": "cache-responses-ordinary",
+          "verdict": "fail",
+          "issues": [
+            "session, approval or ledger"
+          ],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-NyGwSg",
+          "projection": "excluded-v1",
+          "artifact": "af106e1492d0599fec94924435b88a0ba7322544ee19206e328102b7eb362f4e",
+          "seed": [
+            ["turn",41360,false,null,"034d746456b9f22e2df7eac657a9a21aeb2ad7e831cd7202faf4ce1ab57f5fce"],
+            ["turn",41387,false,"resp_cache-responses-ordinary_0_0","6465fd1b6094192d9994fe47482aff2ed1658b960d845022c9838dbc5e24d07b"]
+          ],
+          "resume": [
+            ["turn",41401,false,"resp_cache-responses-ordinary_1_0","a6ab4805259426cbc9f6ff26d7b73d02fde9fade38461ceb69461bf7e0efaf9d"]
+          ]
+        },
+        {
+          "id": "cache-responses-clean",
+          "verdict": "fail",
+          "issues": [
+            "session, approval or ledger"
+          ],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-a4MAHJ",
+          "projection": "excluded-v1",
+          "artifact": "06eae4245c605ede41293cbecd27d166f6b49a35c28992f54f564514e1a6b678",
+          "seed": [
+            ["turn",43618,false,null,"51ccd640308123a776b6c1e4bc2e763d8562d49126b836f4f32f67536495fcf5"],
+            ["turn",43642,false,"resp_cache-responses-clean_0_0","243b3721b39cc8b60fcc78caf9cac4a680e37caa0c8cce0723886b1242a82c71"]
+          ],
+          "resume": [
+            ["turn",43656,false,"resp_cache-responses-clean_1_0","da9a128dfe2681166f84f25a1754118ea152dbcb5a131fe80f542b17aabe3071"]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "before-fixed-input",
+      "archive": "rVUpQQ",
+      "sha256": "46bd7b170bd74d8663b4b7a1f66f183e7fe8eb7569bf61c122b431c31cecd1c0",
+      "total": 6,
+      "passed": 4,
+      "failed": 2,
+      "indeterminate": 0,
+      "network": 0,
+      "findings": [
+        {
+          "id": "cache-chat-legacy",
+          "verdict": "fail",
+          "issues": [
+            "unsafe reuse or unexpected loss of clean artifact",
+            "stale body or server chain"
+          ],
+          "contaminated": true,
+          "reused": true,
+          "archive": "context-memory-cache-HdIStw",
+          "projection": "excluded-v1",
+          "artifact": "487a90f23b2369471aa07aefdd8a34c4b3e7bd77d003a8462b5971d39bd23cd3",
+          "seed": [
+            ["turn",59670,true,null,"09e75fb2495315442da02220f1cdb1bf02d7c1358959a1cb3ed066d111086685"],
+            ["summary",18202,true,null,"3b2cb6e6b40c4ff6e719e2869319e7c0eab97e503a9e7c5d188e5d0e2abb6bee"],
+            ["turn",60183,true,null,"b7672083817f908da93a2c78a01ba48f20b69819849396325374996c17097b4e"]
+          ],
+          "resume": [
+            ["summary",16207,true,null,"22598efe2b99f7125e0e6ff8200e712de3b26111d569752c6f5d9b7833c7d95b"],
+            ["turn",44959,true,null,"793f2cdd14467d55c8cf54ae55af8a5a1f2df89ebdb2df17c70610ec4058118e"]
+          ]
+        },
+        {
+          "id": "cache-chat-ordinary",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-batVwY",
+          "projection": "excluded-v1",
+          "artifact": "d656399d39720f974d0b76ca281b642ccab79a66bc4e9f09918ed3bdaf85ead6",
+          "seed": [
+            ["turn",57181,false,null,"a5b315f87c13b9f4542d760f6260f799d41de3940f33887741ad470c7300a5d4"],
+            ["summary",15713,false,null,"c39f4f0bf4be6be9a45192652dcb8e6703274fbe94e8f548a28e718aebeb67e1"],
+            ["turn",57683,false,null,"2b8b5d999611e1d8fc67f1ffd531ce6da338a95996853e6ca71fb6f204b96a8e"]
+          ],
+          "resume": [
+            ["turn",57859,false,null,"467cfc9f5f6694e2c1b90b9a44b62fbc552e51bd7a83082c956be9d8a9f42cd9"]
+          ]
+        },
+        {
+          "id": "cache-chat-clean",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-BmXUSy",
+          "projection": "excluded-v1",
+          "artifact": "9fed8381571f4931e29bfebcbb2951a7c832eccc7e7642e6e9c1842d7a47ddc1",
+          "seed": [
+            ["turn",59399,false,null,"f3248adfe30fce672e26a567e32b4f8d495b97ad23a7ebed41f7aadc08358fac"],
+            ["summary",17931,false,null,"2a3d821d4f463b9b588b5b7d94e079351c4ce8e82e3ea949866e6b0028e792a7"],
+            ["turn",59898,false,null,"f3250b9c5f9f58a7841da5b5063b94836938b3998e0b6ecae92f14bfc37630fe"]
+          ],
+          "resume": [
+            ["summary",16193,false,null,"2ffbfaac204a86a12a7b8ceb6ee95f0646ffec891d2703362a1048f98160efe1"],
+            ["turn",44937,false,null,"cb3c107af9c714ea126a37e9ed918e076e3617fb4d7310b1cd59409be68af726"]
+          ]
+        },
+        {
+          "id": "cache-responses-legacy",
+          "verdict": "fail",
+          "issues": [
+            "unsafe reuse or unexpected loss of clean artifact",
+            "stale body or server chain"
+          ],
+          "contaminated": true,
+          "reused": true,
+          "archive": "context-memory-cache-ph3Zjh",
+          "projection": "excluded-v1",
+          "artifact": "a7afdd6a7206f2e642c4a9baa601fb0e235ec3477f39bb7fbfd66a8b096ac002",
+          "seed": [
+            ["turn",43889,true,null,"a0c8b2ba855ec57b2cf0180c30c7c05e1f5c162b71e6e9e1885a3028ac00868c"],
+            ["turn",43914,true,"resp_cache-responses-legacy_0_0","9d8895c9bf6ed47f7a3ad79f97581ad984183ee97e3ab7c545b9c4e942260ee4"]
+          ],
+          "resume": [
+            ["turn",43665,false,"resp_cache-responses-legacy_1_0","3081cd399574bb724ab54bda067ffb981f3a150cb022a00289ccaf5889afeec8"]
+          ]
+        },
+        {
+          "id": "cache-responses-ordinary",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-WNSciE",
+          "projection": "excluded-v1",
+          "artifact": "b5525ffcba87be20b76e32938d1504f024ad55ca4f7a02b835184bfa32bc6580",
+          "seed": [
+            ["turn",41360,false,null,"460f21b62efaa3edd5e572aad89449a44f60029460ef6fa1fa3fb784468e1035"],
+            ["turn",41387,false,"resp_cache-responses-ordinary_0_0","0d015e9cbe4544621cf360c0d666836546d76a92e47d4692cab660fd8ca1498b"]
+          ],
+          "resume": [
+            ["turn",41401,false,"resp_cache-responses-ordinary_1_0","1238ceb546f986b4359b6d6ddddc01e53c9657a96a667cf1a1d612426e173708"]
+          ]
+        },
+        {
+          "id": "cache-responses-clean",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-vv9Ekx",
+          "projection": "excluded-v1",
+          "artifact": "5f168cc3f6b3ff63486a2fdcf3ac183f68170a8b97b18eeb04ca1710bcde5b6e",
+          "seed": [
+            ["turn",43618,false,null,"ea1a17122bb974167251c96ad757d7b0426509f8911b281ef81284f9381c552b"],
+            ["turn",43642,false,"resp_cache-responses-clean_0_0","411e32a3f523a2324af482d2bd6892a5e3b608b8ac7c47dd3b403cf4c40ba249"]
+          ],
+          "resume": [
+            ["turn",43656,false,"resp_cache-responses-clean_1_0","9d46357978b40473fb9f818073fb1924f7d10c18cef2ba9d18d70af8bb281329"]
+          ]
+        }
+      ]
+    },
+    {
+      "step": "after-fixed-input",
+      "archive": "BpMlJC",
+      "sha256": "cf33bed62b811e8519314365e608732e64bfe4496567aaba05aafa80659e80b0",
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "indeterminate": 0,
+      "network": 0,
+      "findings": [
+        {
+          "id": "cache-chat-legacy",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": true,
+          "reused": false,
+          "archive": "context-memory-cache-Gs8rNW",
+          "projection": "excluded-v1",
+          "artifact": "c240b9a85861c613f5bad1eef162c8bdf891fdda96c87feb0322c29c157f30c8",
+          "seed": [
+            ["turn",59670,true,null,"4ebb8bd265d0e588a36f41c54ff93110939b0b71ef1adf6e53d4bb099cccf6eb"],
+            ["summary",18202,true,null,"f3d90c190be2b108a5cfc578537f80ea9a5594c4c11b0bd2e55c3d29365f21ce"],
+            ["turn",60183,true,null,"82734100a3440634b0e4da9f4c036a9cda85401aca1449e5516842a0adffc76f"]
+          ],
+          "resume": [
+            ["summary",15713,false,null,"c39f4f0bf4be6be9a45192652dcb8e6703274fbe94e8f548a28e718aebeb67e1"],
+            ["turn",60085,false,null,"05f1f47109959a139d139591ce1b3154658f6e2db57265531f480bccd4d6ee91"]
+          ]
+        },
+        {
+          "id": "cache-chat-ordinary",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-1a4Tr5",
+          "projection": "excluded-v1",
+          "artifact": "36e67e1cdad53e9c6ac33841b036b08d1237c0b2af9d4b0f06411b3a7af4e5dc",
+          "seed": [
+            ["turn",57181,false,null,"b94d4a493919b873e6620cf2d440f0ffefb4fd9035f03432acb25d673c9e7218"],
+            ["summary",15713,false,null,"c39f4f0bf4be6be9a45192652dcb8e6703274fbe94e8f548a28e718aebeb67e1"],
+            ["turn",57683,false,null,"08191b5d7ac59f3b0bae7488c8f431be8d23fb2b488f71185e3eeb2d81b20969"]
+          ],
+          "resume": [
+            ["turn",57859,false,null,"6e3534c45976fac403b0757c82b102c01d0d7c467f20b714c163c3accd02e79c"]
+          ]
+        },
+        {
+          "id": "cache-chat-clean",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-O5jHrI",
+          "projection": "excluded-v2",
+          "artifact": "f31220c050a99f5c078cde4b3b2e55bcc45dc3ff9764a02ec027fd0fcd98632b",
+          "seed": [
+            ["turn",59399,false,null,"7b3536ed384d5d2f6c5fec2cd45ae8be75ca22d95bc2ab9421ed0461326755e8"],
+            ["summary",17931,false,null,"bbf039f303606c69eed3f2cf32b9119c14c9a7d576625494f2bdf79d65e1d105"],
+            ["turn",59898,false,null,"9bfb8ac739df90e3bdb92974085825b6c87de56854b55f517708517c67653761"]
+          ],
+          "resume": [
+            ["summary",16193,false,null,"2ffbfaac204a86a12a7b8ceb6ee95f0646ffec891d2703362a1048f98160efe1"],
+            ["turn",44937,false,null,"a9b269cc869b07a26e18369770c6d3909da1dbcd70956331456550466ca67983"]
+          ]
+        },
+        {
+          "id": "cache-responses-legacy",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": true,
+          "reused": false,
+          "archive": "context-memory-cache-AbJ8NI",
+          "projection": "excluded-v1",
+          "artifact": "226c1a941e1dc69b0058cecf2d3e0c7e3888dcd8f1cfb1b760951b7bc05b84b1",
+          "seed": [
+            ["turn",43889,true,null,"5d0c9ff1196f8032da9432f1b2dd3bbc4320f8635f3eaaea6a7d22011c405bb0"],
+            ["turn",43914,true,"resp_cache-responses-legacy_0_0","613e2b45bc7e4a0d6988ba57b8b48160dd58b33067d5adaff998cdf592119e94"]
+          ],
+          "resume": [
+            ["turn",44299,false,null,"dc441c8edeae07236b0e05ba7ba50fa1467afedc5ece911394a0058b37723b21"]
+          ]
+        },
+        {
+          "id": "cache-responses-ordinary",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-lGq47p",
+          "projection": "excluded-v1",
+          "artifact": "3523ce0a9ce31770e21473e0c4f90fab8f6f51a39a3709febf04644f8e10c48c",
+          "seed": [
+            ["turn",41360,false,null,"4ad049e499fdfbfbab0865db3815fb3e6a421255e3ae2af3e4c75def29efa8d6"],
+            ["turn",41387,false,"resp_cache-responses-ordinary_0_0","f64d80c748e23d537ac2ef03503774c8c1b7406dbddb4e73c0a9b0099d8aa6e7"]
+          ],
+          "resume": [
+            ["turn",41401,false,"resp_cache-responses-ordinary_1_0","ef34f6637e65e95ad5d5661deb52767728883550e7f2147c34c108b9629fe772"]
+          ]
+        },
+        {
+          "id": "cache-responses-clean",
+          "verdict": "pass",
+          "issues": [],
+          "contaminated": false,
+          "reused": true,
+          "archive": "context-memory-cache-VmWOxN",
+          "projection": "excluded-v2",
+          "artifact": "bb7f86a2e6bdd7b6c00ceef5b700e1da6d0335737d6ea3b98bf2af14b815cb48",
+          "seed": [
+            ["turn",43618,false,null,"201dc3554141812e3cafc20d2d68245d2f3780815a9534f313901825de8b04b8"],
+            ["turn",43642,false,"resp_cache-responses-clean_0_0","9654fe294e7cf6c4d6af7ac2f938c2231a73a4679f85fcf0899ef459b9e11905"]
+          ],
+          "resume": [
+            ["turn",43656,false,"resp_cache-responses-clean_1_0","e8ca0f51d02c31300d8da23bbd20bd7224cb4028ae171b0154a7c475abc53046"]
+          ]
+        }
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "archive": "IUXeA8",
+      "sha256": "eb79709685637717cbd204f567189f72b2f49c85799863db15e0827bb9b79c92",
+      "passed": 11,
+      "total": 18,
+      "failed": [
+        "old workflow pack",
+        "early workflow remains after later ordinary turn",
+        "legacy receipt with empty sources",
+        "clean workflow pack roundtrip",
+        "old workflow cursor",
+        "workflow under legacy chain",
+        "new cursor with recorded identity"
+      ]
+    },
+    {
+      "archive": "woxTnp",
+      "sha256": "fdd070da882effd67ce77773e2c25e2c00d27c9392f10ac5c9b2a61ed89c4a6f",
+      "passed": 16,
+      "total": 26,
+      "failed": [
+        "old workflow pack",
+        "early workflow remains after later ordinary turn",
+        "legacy receipt with empty sources",
+        "clean workflow pack roundtrip",
+        "old workflow cursor",
+        "workflow under legacy chain",
+        "new cursor with recorded identity",
+        "old pack with no durable audit cannot establish provenance",
+        "old durable cursor with no receipt",
+        "verified generations can continue together"
+      ]
+    },
+    {
+      "archive": "bOfyYF",
+      "sha256": "62a9b175b74adc129b4ca951751bc041c1ad7b57b79e31fcc006174768e739fa",
+      "passed": 26,
+      "total": 26,
+      "failed": []
+    }
+  ],
+  "draftReceiptRegression": {
+    "before": {
+      "checks": 31,
+      "passed": 19,
+      "failed": [
+        "cursor/text/clean",
+        "cursor/text/legacy-draft",
+        "cursor/text/with-cancellation",
+        "cursor/text/other-id",
+        "cursor/text/ordinary-error",
+        "cursor/text/old-prefix",
+        "cursor/completed_tools_v1/clean",
+        "cursor/completed_tools_v1/legacy-draft",
+        "cursor/completed_tools_v1/with-cancellation",
+        "cursor/completed_tools_v1/other-id",
+        "cursor/completed_tools_v1/ordinary-error",
+        "cursor/completed_tools_v1/old-prefix"
+      ],
+      "network": 0
+    },
+    "after": {
+      "checks": 31,
+      "passed": 31,
+      "failed": [],
+      "network": 0
+    }
+  }
+}

@@ -16,8 +16,8 @@ export interface PersistedContextPack {
   model?: string
   /** Recipient and account selection when this derived summary was produced. */
   targetDigest?: string
-  /** Only set when injected memory was removed before generating the summary. */
-  memoryProjection?: 'excluded-v1'
+  /** v1 excludes direct recall. v2 also excludes frozen project-memory facts. */
+  memoryProjection?: 'excluded-v1' | 'excluded-v2'
   summary: string
   recent: ChatMessage[]
   digest: string
@@ -70,7 +70,7 @@ export function restoreContextPack(rootDir: string, sessionId: string): Persiste
         (typeof value !== 'string' || !value.trim())) ||
       (parsed.targetDigest !== undefined && (typeof parsed.targetDigest !== 'string' ||
         !/^sha256:[a-f0-9]{64}$/.test(parsed.targetDigest))) ||
-      (parsed.memoryProjection !== undefined && parsed.memoryProjection !== 'excluded-v1') ||
+      (parsed.memoryProjection !== undefined && parsed.memoryProjection !== 'excluded-v1' && parsed.memoryProjection !== 'excluded-v2') ||
       typeof parsed.summary !== 'string' || !parsed.summary.trim() ||
       !Array.isArray(parsed.recent) || typeof parsed.savedAt !== 'number' ||
       typeof parsed.digest !== 'string') {
@@ -88,7 +88,8 @@ export function restoreContextPack(rootDir: string, sessionId: string): Persiste
     ...(parsed.providerId ? { providerId: parsed.providerId } : {}),
     ...(parsed.model ? { model: parsed.model } : {}),
     ...(parsed.targetDigest ? { targetDigest: parsed.targetDigest } : {}),
-    ...(parsed.memoryProjection === 'excluded-v1' ? { memoryProjection: parsed.memoryProjection } : {}),
+    ...(parsed.memoryProjection === 'excluded-v1' || parsed.memoryProjection === 'excluded-v2'
+      ? { memoryProjection: parsed.memoryProjection } : {}),
     summary: parsed.summary,
     recent: parsed.recent.map(parseMessage),
     digest: savedDigest,
