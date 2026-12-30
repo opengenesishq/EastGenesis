@@ -26,10 +26,19 @@ export function assertPortableTextBoundary(entries: TranscriptEntry[], payload?:
   if (lastTurn?.event.kind !== 'turn-result' || lastTurn.event.isError) blocked('上一文本回合尚未成功结束')
   const replay = buildPortableConversationReplay(entries, undefined, { providerNeutral: true })
   const semanticCount = messages.length + entries.filter(({ event }) => event.kind === 'checkpoint').length
-  if (!replay || replay.attachmentCount || replay.eventCount !== semanticCount || replay.characters > 40_000) {
+  if (!replay || replay.attachmentCount || replay.omissions || replay.eventCount !== semanticCount || replay.characters > 40_000) {
     blocked('上下文无法完整无损重放')
   }
-  if (messages.some(({ event }) => !replay.text.includes(messageText(event)))) blocked('重放改变了原始文本')
+  // Search neither the combined transcript nor its visible role markers.
+  // Another message can quote an entire indented line, including a marker.
+  // Only this ledger event's own projection can vouch for its original text.
+  for (const entry of messages) {
+    const own = buildPortableConversationReplay([entry], undefined, { providerNeutral: true })
+    const role = entry.event.kind === 'user-message' ? 'user' : 'assistant'
+    if (!own || own.eventCount !== 1 || own.omissions || !own.text.endsWith(`\n\n[${role}]\n${messageText(entry.event)}`)) {
+      blocked('重放改变了原始文本')
+    }
+  }
   return replay
 }
 
@@ -78,15 +87,26 @@ function validContinuationRecord(record: NonNullable<SessionMeta['runtimeContinu
 export function runtimeConversationReplay(meta: SessionMeta, entries: TranscriptEntry[], currentMessageId?: string,
   onExactUser?: (digest: string) => void) {
   validateRuntimeContinuationContext(meta, entries)
+  let currentMessageSeq: number | undefined
+  if (meta.runtimeContinuation && currentMessageId) {
+    // A cursor retry may already have sliced off the active user turn.
+    // A matching ID in the completed prefix is still historical evidence.
+    const last = entries.findLast(({ event }) => event.kind === 'user-message' || event.kind === 'turn-result')
+    if (last?.event.kind !== 'user-message' || last.event.messageId !== currentMessageId ||
+        last.seq <= meta.runtimeContinuation.boundarySeq) currentMessageId = undefined
+    else currentMessageSeq = last.seq
+  }
   if (meta.runtimeContinuation?.contextMode === 'completed_tools_v1') {
     const boundary = completedReplayBoundary(meta, entries)
     const source = completedToolReplay(entries.filter(entry => entry.seq <= boundary))
-    const later = buildPortableConversationReplay(entries.filter(entry => entry.seq > boundary), currentMessageId, { providerNeutral: true })
+    const later = buildPortableConversationReplay(entries.filter(entry => entry.seq > boundary), currentMessageId,
+      { providerNeutral: true, currentMessageSeq })
     if (!later) return source
     const text = `${source.text}\n\n${later.text}`
     return { text, characters: text.length, attachmentCount: later.attachmentCount, eventCount: source.eventCount + later.eventCount, toolResultsIncluded: true }
   }
-  return buildPortableConversationReplay(entries, currentMessageId, { providerNeutral: Boolean(meta.runtimeContinuation), onExactUser })
+  return buildPortableConversationReplay(entries, currentMessageId,
+    { providerNeutral: Boolean(meta.runtimeContinuation), currentMessageSeq, onExactUser })
 }
 
 /** Register the additional historical tool data in the same outbound gate used

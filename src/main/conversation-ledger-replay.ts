@@ -27,6 +27,9 @@ export interface PortableConversationReplay {
 }
 
 export interface PortableConversationReplayOptions {
+  /** A continuation may reuse an ID from a completed turn. When available,
+   * omit only the current message's exact ledger position. */
+  currentMessageSeq?: number
   /** In-process provenance only. Never count hidden, clipped or altered text. */
   onExactUser?: (digest: string) => void
   /** Exclude Provider routing identity so the same semantic ledger hashes equally across adapters. */
@@ -201,7 +204,8 @@ export function buildPortableConversationReplay(
     if (event.kind === 'user-message') {
       current = { units: [], toolUnits: new Map(), eventCount: 0, attachmentCount: 0 }
       turns.push(current)
-      const isCurrent = Boolean(currentMessageId && event.messageId === currentMessageId)
+      const isCurrent = Boolean(currentMessageId && event.messageId === currentMessageId &&
+        (options.currentMessageSeq === undefined || entry.seq === options.currentMessageSeq))
       if (!isCurrent && !rejected.has(entry.seq)) {
         const attachments = (event.attachments ?? []).map((attachment) =>
           `${attachment.hash ?? attachment.id}:${attachment.mime}:${attachment.bytes}`
