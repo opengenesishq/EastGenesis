@@ -11,6 +11,11 @@ const {Module} = require('node:module')
 const sandbox=join(process.cwd(),'tmp','r404')
 fs.mkdirSync(sandbox,{recursive:true})
 const scratch=fs.mkdtempSync(join(sandbox,'assertions-'))
+// Install the three local settings at repository creation. Each project
+// still has its own real index and commit. No global Git settings or hooks.
+const template=fs.mkdtempSync(join(scratch,'git-template-'))
+const settings='[core]\n\tautocrlf = false\n[user]\n\tname = Fixture\n\temail = local@example.invalid\n'
+fs.writeFileSync(join(template,'config'),settings,{flag:'wx'})
 for (const key of ['HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TEMP','TMP','TMPDIR']) process.env[key]=scratch
 const {fixture}=require('../code-edit-review-required.cjs')
 const {catalog,resolve:known,trial}=require('../fixtures/r404-assertion-projects.cjs')
@@ -72,10 +77,9 @@ async function open(id,label) {
   assert.ok(resolve(cwd).startsWith(resolve(scratch)))
   for (const [name,bytes] of Object.entries(sample.assets)) fs.writeFileSync(join(cwd,name),bytes,{flag:'wx'})
   known(id,disk())
-  git('init','--quiet','-b','fixture')
-  git('config','core.autocrlf','false')
-  git('config','user.name','Fixture')
-  git('config','user.email','local@example.invalid')
+  git('init','--quiet','--template='+template,'-b','fixture')
+  const local=fs.readFileSync(join(cwd,'.git','config'),'utf8').replace(/\r\n/g,'\n')
+  for(const line of settings.split('\n').filter(Boolean)) assert.ok(local.split('\n').includes(line))
   git('add','--','.')
   git('commit','--quiet','-m','Generated fixture')
   const head=git('rev-parse','HEAD')
