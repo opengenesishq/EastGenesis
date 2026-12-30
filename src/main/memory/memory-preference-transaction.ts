@@ -170,7 +170,16 @@ export async function persistMemoryPreferences(
       } catch { /* Never overwrite a replacement session or a later request. */ }
       const reason = unreadable ? '无法核对待处理记录。'
         : restored < 3 ? '部分恢复记录未写入。' : '已恢复受限设置。'
-      const durability = !transaction && restored < 3 ? '请勿依赖重启后的状态。' : ''
+      // Obtaining the writer lease does not prove that a failed replacement
+      // published every new restriction. An older record may only deny reads.
+      let covered = restored === 3
+      if (!covered) {
+        try {
+          const persisted = transaction?.verify()
+          covered = !!persisted && (persisted.marker.denied & denied) === denied
+        } catch { /* Unknown ownership or version cannot establish durability. */ }
+      }
+      const durability = covered ? '' : '请勿依赖重启后的状态。'
       throw new Error('记忆设置未保存。' + reason + durability + '请检查存储和当前任务后重试。', { cause: error })
     } finally {
       guard.writing = false

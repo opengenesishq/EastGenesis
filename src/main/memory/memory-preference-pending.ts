@@ -120,11 +120,12 @@ export function beginPendingPreference(
       project: project(meta.workspaceId), sequence: (previous?.marker.sequence ?? 0) + 1, operation: randomUUID(), denied
     }
     if (!Number.isSafeInteger(marker.sequence)) conflict()
-    const check = (expected?: PendingPreferenceFile, released = false): void => {
+    const check = (expected?: PendingPreferenceFile, released = false): PendingPreferenceFile | undefined => {
       current()
       if (!released) lease.verify()
       const file = readPendingPreference(root, meta)
       if (file?.identity !== expected?.identity) conflict()
+      return file
     }
     check(previous)
     admitted()
@@ -153,7 +154,7 @@ export function beginPendingPreference(
         }
         check(staged)
       },
-      verify() { check(staged ?? previous) },
+      verify() { return check(staged ?? previous) },
       // The caller holds the lifecycle lock through release and final unlink.
       finish() { if (!staged) conflict(); check(staged); lease.close(); check(staged, true); unlinkSync(path) }
     }
