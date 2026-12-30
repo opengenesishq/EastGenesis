@@ -83,6 +83,7 @@ async function fixture(language,seed='composer text'){
     },
     useId(){return 'fake-id'}
   }
+  react.useLayoutEffect=react.useEffect
   const simulatedWindow=Object.assign(new EventTarget(),{
     agentDesk:api,
     setTimeout(callback,ms){timers.set(++serial,{callback,at:steady+ms});return serial},
@@ -93,6 +94,7 @@ async function fixture(language,seed='composer text'){
   })
   const dependencies={'react/jsx-runtime':jsx,'react':react,
     '../../store':{useStore:Object.assign(pick=>pick(state),{getState:()=>state})},
+    '../../hooks/use-focus-trap':{isTopFocusLayer:()=>false},
     '../../../../shared/desktop-assist-types':shared,'../../../../shared/types':{AUTO_MODEL:'AUTO'},
     './local-voice':{localVoiceAdapter:()=>undefined},'./LocalChecklist':labels,'./PracticeReviewCard':labels,
     './SharedControls':labels,'../VoiceDraftInput':labels,'lucide-react':labels,'../../design-system':labels}

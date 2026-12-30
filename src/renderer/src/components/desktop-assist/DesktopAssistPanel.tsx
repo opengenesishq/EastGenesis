@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, Crosshair, Eye, ListChecks, Monitor, MousePointer2, RefreshCw, Search, ShieldCheck } from 'lucide-react'
 import type { DesktopAssistMode, DesktopControl, DesktopObservation, DesktopTarget } from '../../../../shared/desktop-assist-types'
 import { desktopVoicePhrases, previewRemaining } from '../../../../shared/desktop-assist-types'
@@ -6,6 +6,7 @@ import { localVoiceAdapter } from './local-voice'
 import { AUTO_MODEL } from '../../../../shared/types'
 import { EGButton, EGCheck, EGInput, EGModal, EGSelect, EGTextarea } from '../../design-system'
 import { useStore } from '../../store'
+import { isTopFocusLayer } from '../../hooks/use-focus-trap'
 import type { PracticeHandoff, PracticeReview } from '../../../../shared/desktop-assist-types'
 import { SharedControls } from './SharedControls'
 import { PracticeReviewCard } from './PracticeReviewCard'
@@ -16,6 +17,16 @@ interface Props { previousSessionId?:string; seed: string; providerId?: string; 
 
 function displayOrigin(raw: string): string {
   try { return new URL(raw).host } catch { return '' }
+}
+
+// A disabled control in a newer dialog can leave body focused temporarily.
+// Only the top layer may recover focus, and only if the user has not moved it.
+function recoverFocus(candidate?: HTMLElement | null): void {
+  if (!candidate || !document.hasFocus() || document.activeElement !== document.body) return
+  const dialog = candidate.closest<HTMLElement>('[role="dialog"]')
+  if (!isTopFocusLayer(dialog)) return
+  const next = candidate.matches(':disabled') ? dialog?.querySelector<HTMLElement>('[data-assist-cancel]') : candidate
+  next?.focus()
 }
 
 function Preview({view, selected, onSelect, zh, disabled}: {
@@ -68,6 +79,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
   const receiver=models.find(option=>option.key===modelKey)
   const [targets,setTargets]=useState<DesktopTarget[]>([])
   const [refreshNeeded,setRefreshNeeded]=useState(false)
+  const [accessLost,setAccessLost]=useState(false)
   const [view,setView]=useState<DesktopObservation>()
   const [local,setLocal]=useState(false)
   const [single,setSingle]=useState<PracticeReview>()
@@ -121,11 +133,9 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     const key=keyboardTarget.current
     if(busy || key===null)return
     keyboardTarget.current=null
-    if(!document.hasFocus() || document.activeElement!==document.body)return
     const previous=Array.from(windowList.current?.querySelectorAll<HTMLButtonElement>('[data-desktop-target]') ?? [])
       .find(button=>button.dataset.desktopTarget===key)
-    const next=previous ?? search.current
-    next?.focus()
+    recoverFocus(previous ?? search.current ?? expiryAction.current?.querySelector('button'))
   },[busy,view,targets])
   const [warning,setWarning]=useState('')
   const [notice,setNotice]=useState('')
@@ -156,6 +166,24 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
   }
   const selected=view?.controls.find(c=>c.ref===point)
   const policyBlocked=settings.sandboxMode==='disabled' || settings.driveMode==='spark' || settings.limitedFileExecutionEnabled
+  const access=useRef({blocked:policyBlocked,enabled:settings.guiAutomationEnabled})
+  useLayoutEffect(()=>{
+    const previous=access.current
+    access.current={blocked:policyBlocked,enabled:settings.guiAutomationEnabled}
+    // The main process discards pending pickers on revocation. Retire their
+    // renderer state before paint, including reads already crossing IPC.
+    if (!(policyBlocked && !previous.blocked) && !(previous.enabled && !settings.guiAutomationEnabled)) return
+    generation.current++
+    held.current=false
+    setBusy('');setPolling(false);setFollow(false);setVoice(false)
+    setReviewed(false);setWarning('');setNotice('')
+    if (submitted.current) return
+    keyboardTarget.current=''
+    setView(undefined);setTargets([]);setRefreshNeeded(true);setAccessLost(true)
+    setConsumed(false);setSingle(undefined);setMode('guide');setLocal(false)
+    setChanges(0);setOnlyChanges(false);setQuery('');resetPins()
+    void api.releaseDesktopTarget(view?.target.key).catch(()=>undefined)
+  },[settings.guiAutomationEnabled,policyBlocked])
   const providerLabel=receiver ? receiver.p.name + ' · ' + receiver.name : ''
   const failed=t('无法读取，请刷新窗口列表后重试。','Could not read the window. Refresh the list and try again.')
   const run=async (label:string,operation:(current:()=>boolean)=>Promise<void>):Promise<void>=>{
@@ -177,7 +205,10 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
       }
     } finally {if(current()){held.current=false;setBusy('')}}
   }
-  const list=():void=>{void run('list',async current=>{
+  const list=(event?:{detail:number}):void=>{void run('list',async current=>{
+    if(policyBlocked)return
+    if(event?.detail===0)keyboardTarget.current=view?.target.key ?? ''
+    setAccessLost(false)
     if(single){setSingle(undefined);setMode('guide')}
     setConsumed(false);setLocal(false)
     setFollow(false);setChanges(0);setOnlyChanges(false)
@@ -186,7 +217,9 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     const choices=await api.listDesktopTargets()
     if (current()) {setTargets(choices);setRefreshNeeded(false)}
   })}
-  const observe=(key:string):void=>{void run('observe',async current=>{
+  const observe=(key:string,detail?:number):void=>{void run('observe',async current=>{
+    if(policyBlocked)return
+    if(detail===0)keyboardTarget.current=key
     setReviewed(false);resetPins();setOnlyChanges(false)
     if(view)setQuery('')
     try {
@@ -209,7 +242,8 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
   })}
   useEffect(()=>{
     live.current=true
-    if (previousSessionId) {
+    if (policyBlocked) setRefreshNeeded(true)
+    else if (previousSessionId) {
       void run('observe',async current=>{
         const observation=await api.reopenDesktopTarget(previousSessionId)
         if (!current())return
@@ -248,12 +282,14 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     if(!expired || !view)return
     setInvalid(view.revision)
     setFollow(false);setReviewed(false);setVoice(false);setNotice('')
-    if(document.hasFocus() && document.activeElement===document.body)expiryAction.current?.querySelector('button')?.focus()
+    recoverFocus(expiryAction.current?.querySelector('button'))
   },[expired,view])
   // Opt-in local observation. Never queue another read while one is pending,
   // and never make a consent decision or trigger a send in response to a change.
   useEffect(()=>{
-    if(!follow || !view || local || expired)return
+    if(!follow || !view || local || expired || policyBlocked)return
+    const seq=generation.current
+    const current=()=>live.current && generation.current===seq
     let stopped=false
     let timer:number|undefined
     const stop=():void=>{
@@ -264,7 +300,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     }
     const pauseWhenHidden=():void=>{ if(document.hidden) stop() }
     const poll=async ():Promise<void>=>{
-      if(stopped || !live.current)return
+      if(stopped || !current())return
       if(document.hidden || remaining()<=5000 || policyBlocked){
         stop();setNotice(t('本地跟随已暂停，请刷新后核对。','Local updates paused. Refresh before reviewing.'))
         return
@@ -272,7 +308,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
       setPolling(true)
       try {
         const next=await api.pollDesktopTarget(view.target.key,view.revision)
-        if(!live.current)return
+        if(!current())return
         // If a change arrived just after pause, display the actual new view.
         if(next) {
           setView(next);setReviewed(false);resetPins();setChanges(n=>n+1);setQuery('')
@@ -280,12 +316,12 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
           setNotice(t('控件有变化，已清空选择。','Controls changed. Selection cleared.'))
         } else if(!stopped) timer=window.setTimeout(poll,1350)
       } catch {
-        if(live.current) {
+        if(current()) {
           stop();setPoint('');setPins([]);setView(undefined);setTargets([]);setRefreshNeeded(true);setQuery('')
           setWarning(t('已停止跟随。窗口或权限已变化，请重新选择。','Stopped following. Refresh the list and choose a window again.'))
           void api.releaseDesktopTarget(view.target.key).catch(()=>undefined)
         }
-      } finally {if(live.current)setPolling(false)}
+      } finally {if(current())setPolling(false)}
     }
     document.addEventListener('visibilitychange',pauseWhenHidden)
     timer=window.setTimeout(poll,1350)
@@ -348,8 +384,8 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
       }
       throw error
     }
-    submitted.current=true
     if(!current()) {void api.takeOverDesktop(id).catch(()=>undefined);return}
+    submitted.current=true
     setReviewed(false);setView(undefined);setSingle(undefined)
     try {
       if(await useStore.getState().syncSession(id) && current()) {
@@ -405,27 +441,27 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
         <p>{busy?t('正在载入任务…','Loading the task…'):t('请从最近任务中核对进度和执行结果。','Check Recent tasks for progress and results.')}</p>
       </div> : !view ? <div className="da-choose">
         <h3>{t('选择一个应用窗口','Choose one application window')}</h3>
-        {refreshNeeded ? <p role="status" data-assist-recover>
-          {t('请保持此面板在前台，刷新列表后重新选择窗口。','Keep this panel in front, refresh the list and choose the window again.')}
+        {policyBlocked ? <p role="alert" data-assist-recover>
+          {t('当前执行范围不允许读取窗口。恢复权限后，请手动刷新列表。','Window access is blocked. Refresh the list after access is restored.')}
+        </p> : refreshNeeded ? <p role="status" data-assist-recover>
+          {accessLost ? t('权限已撤销，旧预览已清除。请刷新列表后重新选择窗口。','Access revoked. The preview was cleared. Refresh the list and choose a window again.') :
+            t('请保持此面板在前台，刷新列表后重新选择窗口。','Keep this panel in front, refresh the list and choose the window again.')}
           {text.trim() && t(' 你的要求已保留。',' Your instructions are still here.')}
         </p> : <p>{t('选中后会读取控件并在本机预览。不会操作鼠标，也不会自动发送。','Preview controls locally. No pointer movement or automatic sharing.')}</p>}
         <div className="da-line">
-          <EGInput ref={search} type="search" prefix={<Search size={15}/>} value={query} onChange={event=>setQuery(event.target.value)}
+          <EGInput ref={search} type="search" prefix={<Search size={15}/>} value={query} disabled={policyBlocked} onChange={event=>setQuery(event.target.value)}
             aria-label={t('查找应用或窗口','Find an app or window')} placeholder={t('查找应用或窗口','Find an app or window')}/>
-          <EGButton type="button" data-assist-list icon={<RefreshCw size={15}/>} disabled={disabled} onClick={list}
+          <EGButton type="button" data-assist-list icon={<RefreshCw size={15}/>} disabled={disabled || policyBlocked} onClick={list}
             variant={refreshNeeded?'primary':'secondary'}>{refreshNeeded?t('刷新列表','Refresh list'):refresh}</EGButton>
         </div>
         <div ref={windowList} className="da-windows">
           {windows.map(w=><EGButton key={w.key} bare className="da-window" data-desktop-target={w.key}
-            onClick={event=>{
-              if(event.detail===0)keyboardTarget.current=w.key
-              observe(w.key)
-            }} disabled={disabled}>
+            onClick={event=>observe(w.key,event.detail)} disabled={disabled}>
             <Monitor size={17}/><span><strong>{w.title}</strong><small>{w.app}</small></span>
           </EGButton>)}
           {!busy && !refreshNeeded && !windows.length && <p>{t('没有可用窗口。展开应用窗口后刷新。','No matching windows. Restore a window and refresh.')}</p>}
         </div>
-      </div> : stale ? <div className="da-choose" data-assist-expired>
+      </div> : stale ? <div key="expired" className="da-choose" data-assist-expired>
         <h3 className="da-title" role="status"><ShieldCheck size={18}/>
           {reselect===view.revision?t('请重新选择窗口','Choose the window again'):t('预览已过期','Preview expired')}
         </h3>
@@ -435,7 +471,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
           {text.trim() && t(' 你的要求已保留。',' Your instructions are still here.')}</p>
         <div className="da-line" ref={expiryAction}>
           {!chooseAgain && <EGButton type="button" variant="primary" icon={<RefreshCw size={15}/>} data-assist-refresh
-            disabled={disabled} onClick={()=>observe(view.target.key)}>{t('刷新预览','Refresh preview')}</EGButton>}
+            disabled={disabled} onClick={event=>observe(view.target.key,event.detail)}>{t('刷新预览','Refresh preview')}</EGButton>}
           <EGButton type="button" variant={chooseAgain?'primary':'secondary'} data-assist-back disabled={disabled}
             onClick={list}>{t('重新选择窗口','Choose another window')}</EGButton>
         </div>
@@ -444,13 +480,10 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
         <div className="da-review">
           <div className="da-line">
             <EGButton variant="ghost" size="sm" data-assist-back aria-label={t('重新选择','Choose another window')}
-              icon={<ArrowLeft size={16}/>} disabled={disabled} onClick={event=>{
-                if(event.detail===0)keyboardTarget.current=view.target.key
-                list()
-              }}/>
+              icon={<ArrowLeft size={16}/>} disabled={disabled} onClick={list}/>
             <strong title={view.target.title}>{view.target.app} · {view.target.title}</strong>
             <EGButton variant="ghost" size="sm" title={refresh} aria-label={refresh} icon={<RefreshCw size={15}/>}
-              data-assist-refresh disabled={disabled} onClick={()=>observe(view.target.key)}/>
+              data-assist-refresh disabled={disabled} onClick={event=>observe(view.target.key,event.detail)}/>
           </div>
           {!local && <div className="da-follow" data-follow-state={follow?'on':'off'}>
             <label><EGCheck bare data-assist-follow checked={follow} disabled={!!busy || voice || !follow && polling || policyBlocked}

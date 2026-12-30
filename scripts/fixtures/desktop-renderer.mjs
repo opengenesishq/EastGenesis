@@ -5,6 +5,7 @@ import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import puppeteer from 'puppeteer-core'
+import { closeRendererFixture } from './desktop-renderer-lifecycle.mjs'
 
 /** Bundle real renderer modules in-memory. Every example supplies its own
  * isolated data source. No Electron profile, saved configuration or network. */
@@ -27,9 +28,11 @@ export async function checkRenderer(fixture, run, plugins = []) {
       '--disable-background-networking', '--disable-default-apps', '--disable-sync',
       '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND']
   })
+  let page
+  let checksPassed = false
   try {
     report.browser = await browser.version()
-    const page = await browser.newPage()
+    page = await browser.newPage()
     page.setDefaultTimeout(5000)
     await page.setOfflineMode(true)
     await page.setRequestInterception(true)
@@ -68,10 +71,16 @@ export async function checkRenderer(fixture, run, plugins = []) {
     assert.deepEqual(report.forbidden, [])
     assert.deepEqual(report.errors, [])
     assert.deepEqual(report.requests, [])
-    report.passed = true
-    console.log(name, 'passed', report.checks.length, 'checks at', output)
+    checksPassed = true
   } finally {
+    // Startup, checks and shutdown share the runner's original 180 s deadline.
+    // Reserve a short window for the exit receipt and a failed child's cleanup.
+    const deadline = Number(process.env.EG_RENDERER_DEADLINE_MS)
+    const remaining = Number.isFinite(deadline) ? Math.max(1, Math.min(175_000, deadline - Date.now() - 5000)) : undefined
+    report.shutdown = await closeRendererFixture(browser, page, process.env.EG_CHROME, remaining)
+    report.passed = checksPassed && report.shutdown.ok
     writeFileSync(join(output, 'results.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' })
-    await browser.close()
   }
+  assert.ok(report.shutdown.ok, 'Fixture did not close normally: ' + JSON.stringify(report.shutdown))
+  console.log(name, 'passed', report.checks.length, 'checks at', output)
 }
