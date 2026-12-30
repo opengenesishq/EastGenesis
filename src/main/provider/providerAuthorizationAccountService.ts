@@ -20,8 +20,6 @@ import {
   type ProviderAuthorizationRoutingDecision
 } from './providerAuthorizationRouting'
 
-const quotaCache = new Map<string, ProviderAuthorizationQuotaView>()
-
 export function listProviderAuthorizationAccounts(providerId: string): ProviderAuthorizationAccountView[] {
   const provider = getProvider(providerId.trim())
   if (!provider || provider.engine !== 'openai') throw new Error('Provider was not found')
@@ -30,7 +28,7 @@ export function listProviderAuthorizationAccounts(providerId: string): ProviderA
   const decision = authorizationAccountDecision(provider, accounts)
   return accounts.map((account) => ({
     ...account,
-    quota: quotaCache.get(quotaCacheKey(providerId, account.service, account.id)) ?? account.lastQuota,
+    quota: account.lastQuota,
     routingState: decision.account?.id === account.id
       ? 'selected'
       : decision.blocked.has(account.id) ? 'blocked' : 'available',
@@ -102,14 +100,7 @@ export function markProviderAuthorizationAccountFailure(
 }
 
 export function recordProviderAuthorizationQuota(quota: ProviderAuthorizationQuotaView, service: ProviderAuthorizationService): void {
-  quotaCache.set(quotaCacheKey(quota.providerId, service, quota.accountId), quota)
   recordStoredProviderAuthorizationQuota(quota, service)
-}
-
-export function removeProviderAuthorizationRoutingState(providerId: string): void {
-  for (const key of quotaCache.keys()) {
-    if (key.startsWith(`${providerId}:`)) quotaCache.delete(key)
-  }
 }
 
 export function markProviderAuthorizationError(
@@ -139,10 +130,11 @@ function authorizationAccountDecision(
   excludedAccountIds?: ReadonlySet<string>,
   now = Date.now()
 ): ProviderAuthorizationRoutingDecision {
+  // Read the persisted observation from the same account snapshot. A cache
+  // keyed only by subject outlives revocation and can block the next login.
   const quotas = new Map<string, ProviderAuthorizationQuotaView>()
   for (const account of accounts) {
-    const quota = quotaCache.get(quotaCacheKey(provider.id, account.service, account.id))
-    if (quota) quotas.set(account.id, quota)
+    if (account.lastQuota) quotas.set(account.id, account.lastQuota)
   }
   return selectProviderAuthorizationAccount(accounts, {
     activeAccountId: provider.authorization?.accountId,
@@ -173,8 +165,4 @@ function requireService(provider: Provider): ProviderAuthorizationService {
   const service = provider.authorization?.provider
   if (!service) throw new Error('Provider authorization service is not configured')
   return service
-}
-
-function quotaCacheKey(providerId: string, service: ProviderAuthorizationService, accountId: string): string {
-  return `${providerId}:${service}:${accountId}`
 }

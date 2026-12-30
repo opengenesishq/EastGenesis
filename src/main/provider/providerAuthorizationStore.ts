@@ -52,6 +52,47 @@ interface StoredProviderAuthorizationAccount {
 const MAX_STORE_BYTES = 2 * 1024 * 1024
 let cache: StoredProviderAuthorizationAccount[] | null = null
 
+// Object identity distinguishes a new login from an automatic rotation, even
+// when subject, pool policy and authenticatedAt are exactly the same. Neither
+// credentials nor an identifier for this process-local grant go into views.
+export interface ProviderAuthorizationGrant {
+  readonly providerId: string
+  readonly accountId: string
+  readonly service: ProviderAuthorizationService
+}
+
+const grants = new Map<string, ProviderAuthorizationGrant>()
+
+function grantKey(providerId: string, accountId: string, service: ProviderAuthorizationService): string {
+  return JSON.stringify([providerId, service, accountId])
+}
+
+export function currentProviderAuthorizationGrant(
+  providerId: string,
+  accountId: string,
+  service: ProviderAuthorizationService
+): ProviderAuthorizationGrant | undefined {
+  const accounts = load()
+  const account = accounts.find(item =>
+    item.providerId === providerId && item.id === accountId && item.service === service)
+  if (!account || account.policy?.enabled === false) return
+  assertCurrentStore(accounts, readAuthorizationPoolDocument(app.getPath('userData')))
+  const key = grantKey(providerId, accountId, service)
+  const existing = grants.get(key)
+  if (existing) return existing
+  const grant = Object.freeze({ providerId, accountId, service })
+  grants.set(key, grant)
+  return grant
+}
+
+function assertCurrentStore(accounts: StoredProviderAuthorizationAccount[], disk: unknown): void {
+  // Pool revisions cover membership and policy, not a concurrent login or a
+  // token rotation by another process. Never overwrite such a change.
+  if (JSON.stringify(accounts) !== JSON.stringify(disk)) {
+    throw new Error('Provider authorization store changed. Reload before continuing.')
+  }
+}
+
 export function listProviderAuthorizationAccountsFromStore(
   providerId: string,
   boundAccountId?: string,
@@ -63,14 +104,35 @@ export function listProviderAuthorizationAccountsFromStore(
     .sort((left, right) => Number(right.bound) - Number(left.bound) || right.updatedAt - left.updatedAt)
 }
 
-export function storeProviderAuthorizationAccount(input: {
+interface AuthorizationAccountInput {
   id: string
   providerId: string
   service?: ProviderAuthorizationService
   label: string
   refreshToken: string
   authenticatedAt: number
-}): ProviderAuthorizationAccountView {
+}
+
+export function storeProviderAuthorizationAccount(input: AuthorizationAccountInput): ProviderAuthorizationAccountView {
+  return writeAuthorizationAccount(input)
+}
+
+export function rotateProviderAuthorizationAccount(grant: ProviderAuthorizationGrant, refreshToken: string): void {
+  const { providerId, accountId, service } = grant
+  if (currentProviderAuthorizationGrant(providerId, accountId, service) !== grant) {
+    throw new Error('Provider authorization changed during refresh')
+  }
+  const previous = load().find(item =>
+    item.providerId === providerId && item.id === accountId && item.service === service)
+  if (!previous) throw new Error('Provider authorization account was not found')
+  writeAuthorizationAccount({ providerId, id: accountId, service, label: previous.label,
+    authenticatedAt: previous.authenticatedAt, refreshToken }, grant)
+}
+
+function writeAuthorizationAccount(
+  input: AuthorizationAccountInput,
+  rotation?: ProviderAuthorizationGrant
+): ProviderAuthorizationAccountView {
   const current = clone(load())
   const service = input.service ?? 'xai-oauth'
   const previous = current.find((account) =>
@@ -96,6 +158,7 @@ export function storeProviderAuthorizationAccount(input: {
     if (index >= 0) current[index] = next
     else current.push(next)
     persist(current)
+    if (!rotation) grants.delete(grantKey(input.providerId, input.id, service))
     return toView(next, input.id)
   } catch (error) {
     restoreProviderCredentials(ref.providerId, snapshot)
@@ -134,6 +197,7 @@ export function markStoredProviderAuthorizationAccountFailure(
   if (index < 0) return
   current[index] = { ...current[index], lastFailureAt: validTimestamp(failedAt), updatedAt: failedAt }
   persist(current)
+  grants.delete(grantKey(providerId, accountId, service))
 }
 
 export function recordStoredProviderAuthorizationQuota(
@@ -176,7 +240,10 @@ export function removeProviderAuthorizationAccount(
   const next = current.filter((account) => !removed.includes(account))
   if (next.length === current.length) return false
   persist(next)
-  for (const account of removed) forgetProviderCredential(credentialRef(providerId, accountId, account.service))
+  for (const account of removed) {
+    grants.delete(grantKey(providerId, account.id, account.service))
+    forgetProviderCredential(credentialRef(providerId, account.id, account.service))
+  }
   return true
 }
 
@@ -185,7 +252,10 @@ export function removeAllProviderAuthorizationAccounts(providerId: string): void
   const removed = current.filter((account) => account.providerId === providerId)
   if (removed.length === 0) return
   persist(current.filter((account) => account.providerId !== providerId))
-  for (const account of removed) forgetProviderCredential(credentialRef(providerId, account.id, account.service))
+  for (const account of removed) {
+    grants.delete(grantKey(providerId, account.id, account.service))
+    forgetProviderCredential(credentialRef(providerId, account.id, account.service))
+  }
 }
 
 function load(): StoredProviderAuthorizationAccount[] {
@@ -216,7 +286,9 @@ function persist(accounts: StoredProviderAuthorizationAccount[]): void {
   // fails, the staged revision intentionally remains conservative and execution
   // stays blocked until the same desired pool is retried or reconciled.
   withProviderStoreMutationLock(app.getPath('userData'), () => {
-    const changes = changedAuthorizationPools(readAuthorizationPoolDocument(app.getPath('userData')), accounts)
+    const disk = readAuthorizationPoolDocument(app.getPath('userData'))
+    if (cache) assertCurrentStore(cache, disk)
+    const changes = changedAuthorizationPools(disk, accounts)
     for (const change of changes) stageProviderAuthorizationPoolDigest(change.providerId, change.digest)
     const file = storeFile()
     const temp = `${file}.tmp-${process.pid}-${randomUUID()}`

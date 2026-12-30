@@ -29,15 +29,17 @@ import {
   removeAllProviderAuthorizationAccounts,
   removeProviderAuthorizationAccount,
   resolveProviderAuthorizationRefreshToken,
-  storeProviderAuthorizationAccount
+  rotateProviderAuthorizationAccount,
+  storeProviderAuthorizationAccount,
+  type ProviderAuthorizationGrant
 } from './providerAuthorizationStore'
 import {
   markProviderAuthorizationAccountFailure,
   markProviderAuthorizationError,
   recordProviderAuthorizationQuota,
-  removeProviderAuthorizationRoutingState,
   resolveProviderAuthorizationAccountSelection
 } from './providerAuthorizationAccountService'
+import { beginAuthorizationOperation, type AuthorizationOperation } from './providerAuthorizationOperation'
 import type { ProviderAuthorizationRoutingDecision } from './providerAuthorizationRouting'
 import { providerAuthorizationAccountFetch, providerCredentialFetch } from './providerAuthorizationCredentialFetch'
 
@@ -61,8 +63,14 @@ interface PendingAuthorization {
 type AuthorizationTokens = { service: 'xai-oauth'; tokens: XaiOAuthTokens }
 
 const pending = new Map<string, PendingAuthorization>()
-const refreshes = new Map<string, Promise<ProviderView>>()
-const runtimeAccountTokens = new Map<string, AuthorizationTokens>()
+interface AuthorizedValue<T> {
+  operation: AuthorizationOperation
+  value: T
+}
+
+const refreshes = new Map<string, AuthorizedValue<Promise<ProviderView>>>()
+const tokenRefreshes = new WeakMap<ProviderAuthorizationGrant, AuthorizedValue<Promise<AuthorizationTokens>>>()
+const runtimeAccountTokens = new WeakMap<ProviderAuthorizationGrant, AuthorizedValue<AuthorizationTokens>>()
 
 export interface ProviderAuthorizationAccountLease {
   accountId: string
@@ -194,20 +202,29 @@ export async function bindProviderAuthorizationAccount(
 ): Promise<ProviderView> {
   const provider = requireOpenAiProvider(providerId)
   const service = requireAuthorizationService(provider)
-  const tokens = await refreshAccountTokens(providerId, accountId, service, fetchImpl, now)
-  return configureProvider(providerId, accountId, accountLabel(providerId, accountId, service), tokens, fetchImpl, now)
+  const operation = beginAuthorizationOperation(provider, accountId, service)
+  const tokens = await refreshAccountTokens(operation, fetchImpl, now)
+  return configureProvider(operation, accountLabel(provider.id, accountId, service), tokens, fetchImpl, now)
 }
 
-export function refreshProviderAuthorization(
+export async function refreshProviderAuthorization(
   providerId: string,
   fetchImpl: typeof fetch = fetch,
   now = Date.now()
 ): Promise<ProviderView> {
-  const existing = refreshes.get(providerId)
-  if (existing) return existing
-  const task = refreshBoundProvider(providerId, fetchImpl, now).finally(() => refreshes.delete(providerId))
-  refreshes.set(providerId, task)
-  return task
+  const provider = requireOpenAiProvider(providerId)
+  const { id, authorization } = provider
+  const service = requireAuthorizationService(provider)
+  const accountId = authorization?.accountId
+  if (!accountId) throw new Error('Provider is not bound to an authorization account')
+  const existing = refreshes.get(id)
+  if (existing?.operation.current()) return existing.value
+  const operation = beginAuthorizationOperation(provider, accountId, service)
+  const value = refreshBoundProvider(operation, fetchImpl, now).finally(() => {
+    if (refreshes.get(id)?.operation === operation) refreshes.delete(id)
+  })
+  refreshes.set(id, { operation, value })
+  return value
 }
 
 export async function ensureProviderAuthorizationFresh(
@@ -237,18 +254,12 @@ export async function issueProviderAuthorizationAccountLease(
   const service = requireAuthorizationService(provider)
   const normalizedAccountId = accountId.trim()
   if (!normalizedAccountId) throw new Error('Provider authorization account was not found')
-  // Revalidate the exact, already-selected account. A parallel revocation,
-  // policy edit or connection replacement must not authorize a refresh/send.
-  const stillAllowed = (): boolean => {
-    const current = getProvider(provider.id)
-    if (!current || current.authorization?.status !== 'authorized' || current.authorization.provider !== service ||
-      current.connectionIdentity?.generationId !== provider.connectionIdentity?.generationId ||
-      current.connectionIdentity?.revision !== provider.connectionIdentity?.revision) return false
-    return resolveProviderAuthorizationAccountSelection(current, normalizedAccountId).account?.id === normalizedAccountId
-  }
-  if (!stillAllowed()) throw new Error('绑定账号的授权或策略已变化，请重新确认连接。')
-  const credentials = await runtimeAccountCredentials(provider.id, normalizedAccountId, service, fetchImpl, now)
-  if (!stillAllowed()) throw new Error('绑定账号的授权或策略已变化，请重新确认连接。')
+  if (provider.authorization?.status !== 'authorized') throw new Error('Provider does not have an active authorization')
+  const operation = beginAuthorizationOperation(provider, normalizedAccountId, service, current =>
+    resolveProviderAuthorizationAccountSelection(current, normalizedAccountId).account?.id === normalizedAccountId)
+  const credentials = await runtimeAccountCredentials(operation, fetchImpl, now)
+  operation.requireCurrent()
+  const stillAllowed = operation.current
   const token = runtimeAccessToken(credentials)
   const keyId = runtimeAccountKeyId(provider.id, service, normalizedAccountId)
   const selection = issueDirectProviderCredentialLease(provider.id, keyId, token, scope, { stillAllowed })
@@ -274,10 +285,7 @@ export function recordProviderAuthorizationAccountFailure(
   failedAt = Date.now()
 ): ProviderAuthorizationRoutingDecision {
   const provider = requireOpenAiProvider(providerId)
-  const service = requireAuthorizationService(provider)
-  const decision = markProviderAuthorizationAccountFailure(provider, accountId, failedAt)
-  clearRuntimeAccountToken(providerId, accountId, service)
-  return decision
+  return markProviderAuthorizationAccountFailure(provider, accountId, failedAt)
 }
 
 export function revokeProviderAuthorization(providerId: string, accountId?: string): ProviderView {
@@ -285,7 +293,6 @@ export function revokeProviderAuthorization(providerId: string, accountId?: stri
   const service = requireAuthorizationService(provider)
   const targetId = accountId?.trim() || provider.authorization?.accountId
   if (!targetId) throw new Error('Provider authorization account was not found')
-  clearRuntimeAccountToken(providerId, targetId, service)
   removeProviderAuthorizationAccount(providerId, targetId, service)
   const bound = provider.authorization?.accountId === targetId
   if (!bound) return toView(provider)
@@ -324,19 +331,22 @@ export async function queryProviderAuthorizationQuota(
   if (provider.authorization?.status !== 'authorized' || !accountId) {
     throw new Error('Provider does not have an active authorization')
   }
-  const credentialFetch = accountId === provider.authorization?.accountId
-    ? providerCredentialFetch(provider, fetchImpl)
-    : await accountCredentialFetch(provider, accountId, service, fetchImpl, now)
+  const operation = beginAuthorizationOperation(provider, accountId, service)
+  const transport = operation.transport(fetchImpl)
+  const credentialFetch = accountId === provider.authorization.accountId
+    ? providerCredentialFetch(provider, transport)
+    : await accountCredentialFetch(operation, fetchImpl, now)
   const quota = await fetchXaiOAuthQuota(provider.id, accountId, 'lease-managed', credentialFetch, now)
-  recordProviderAuthorizationQuota(quota, service)
-  if (quota.status === 'expired') {
-    const next = markProviderAuthorizationAccountFailure(provider, accountId, now)
-    if (provider.authorization?.accountId === accountId
-      && !next.account) {
-      markProviderAuthorizationError(provider.id, service, 'expired', 'quota_authorization_expired')
+  return operation.commit(current => {
+    recordProviderAuthorizationQuota(quota, service)
+    if (quota.status === 'expired') {
+      const next = markProviderAuthorizationAccountFailure(current, accountId, now)
+      if (current.authorization?.accountId === accountId && !next.account) {
+        markProviderAuthorizationError(current.id, service, 'expired', 'quota_authorization_expired')
+      }
     }
-  }
-  return quota
+    return quota
+  })
 }
 
 export function removeProviderAuthorizations(providerId: string): void {
@@ -344,10 +354,6 @@ export function removeProviderAuthorizations(providerId: string): void {
     if (flow.providerId === providerId) pending.delete(flowId)
   }
   removeAllProviderAuthorizationAccounts(providerId)
-  for (const key of runtimeAccountTokens.keys()) {
-    if (key.startsWith(`${providerId}:`)) runtimeAccountTokens.delete(key)
-  }
-  removeProviderAuthorizationRoutingState(providerId)
 }
 
 async function createPendingFlow(
@@ -400,14 +406,8 @@ async function completeAuthorization(
     refreshToken: authorizationStoredCredential(credentials),
     authenticatedAt: now
   })
-  const provider = await configureProvider(
-    providerId,
-    identity.accountId,
-    identity.label,
-    credentials,
-    fetchImpl,
-    now
-  )
+  const operation = beginAuthorizationOperation(requireOpenAiProvider(providerId), identity.accountId, credentials.service)
+  const provider = await configureProvider(operation, identity.label, credentials, fetchImpl, now)
   const account = listProviderAuthorizationAccountsFromStore(
     providerId,
     identity.accountId,
@@ -418,71 +418,72 @@ async function completeAuthorization(
 }
 
 async function refreshBoundProvider(
-  providerId: string,
+  operation: AuthorizationOperation,
   fetchImpl: typeof fetch,
   now: number
 ): Promise<ProviderView> {
-  const provider = requireOpenAiProvider(providerId)
-  const service = requireAuthorizationService(provider)
-  const accountId = provider.authorization?.accountId
-  if (!accountId) throw new Error('Provider is not bound to an authorization account')
+  const { providerId, accountId, service } = operation.grant
   try {
-    const tokens = await refreshAccountTokens(providerId, accountId, service, fetchImpl, now)
-    return configureProvider(
-      providerId,
-      accountId,
-      provider.authorization?.accountLabel ?? accountLabel(providerId, accountId, service),
-      tokens,
-      fetchImpl,
-      now
-    )
+    const tokens = await refreshAccountTokens(operation, fetchImpl, now)
+    const provider = operation.requireCurrent()
+    const label = provider.authorization?.accountLabel ?? accountLabel(providerId, accountId, service)
+    return await configureProvider(operation, label, tokens, fetchImpl, now)
   } catch (error) {
-    markProviderAuthorizationError(
-      providerId,
-      service,
-      authorizationErrorCode(error) === 'refresh_rejected' ? 'expired' : 'error',
-      authorizationErrorCode(error) ?? 'refresh_failed'
-    )
+    if (operation.current()) {
+      operation.commit(() => markProviderAuthorizationError(
+        providerId,
+        service,
+        authorizationErrorCode(error) === 'refresh_rejected' ? 'expired' : 'error',
+        authorizationErrorCode(error) ?? 'refresh_failed'
+      ))
+    }
     throw error
   }
 }
 
-async function refreshAccountTokens(
-  providerId: string,
-  accountId: string,
-  service: ProviderAuthorizationService,
+function refreshAccountTokens(
+  operation: AuthorizationOperation,
   fetchImpl: typeof fetch,
   now: number
 ): Promise<AuthorizationTokens> {
-  const stored = resolveProviderAuthorizationRefreshToken(providerId, accountId, service)
-  const credentials: AuthorizationTokens = {
-    service,
-    tokens: await refreshXaiOAuthTokens(stored, fetchImpl, now)
-  }
-  storeProviderAuthorizationAccount({
-    id: accountId,
-    providerId,
-    service,
-    label: accountLabel(providerId, accountId, service),
-    refreshToken: authorizationStoredCredential(credentials),
-    authenticatedAt: authorizationAuthenticatedAt(providerId, accountId, service) ?? now
+  const { grant } = operation
+  const existing = tokenRefreshes.get(grant)
+  if (existing?.operation.current()) return existing.value
+  const value = rotateAccountTokens(operation, fetchImpl, now).finally(() => {
+    if (tokenRefreshes.get(grant)?.operation === operation) tokenRefreshes.delete(grant)
   })
-  return credentials
+  tokenRefreshes.set(grant, { operation, value })
+  return value
+}
+
+async function rotateAccountTokens(
+  operation: AuthorizationOperation,
+  fetchImpl: typeof fetch,
+  now: number
+): Promise<AuthorizationTokens> {
+  const { grant } = operation
+  const { providerId, accountId, service } = grant
+  const stored = resolveProviderAuthorizationRefreshToken(providerId, accountId, service)
+  const tokens = await refreshXaiOAuthTokens(stored, operation.transport(fetchImpl), now)
+  if (tokens.accountId !== accountId) throw new Error('OAuth refresh returned a different authorization principal')
+  const credentials = { service, tokens }
+  return operation.commit(() => {
+    rotateProviderAuthorizationAccount(grant, authorizationStoredCredential(credentials))
+    runtimeAccountTokens.set(grant, { operation, value: credentials })
+    return credentials
+  })
 }
 
 async function runtimeAccountCredentials(
-  providerId: string,
-  accountId: string,
-  service: ProviderAuthorizationService,
+  operation: AuthorizationOperation,
   fetchImpl: typeof fetch,
   now: number
 ): Promise<AuthorizationTokens> {
-  const cacheKey = `${providerId}:${service}:${accountId}`
-  const cached = runtimeAccountTokens.get(cacheKey)
-  if (cached && authorizationExpiresAt(cached) - now > REFRESH_BUFFER_MS) return cached
-  const credentials = await refreshAccountTokens(providerId, accountId, service, fetchImpl, now)
-  runtimeAccountTokens.set(cacheKey, credentials)
-  return credentials
+  const cached = runtimeAccountTokens.get(operation.grant)
+  if (cached && authorizationExpiresAt(cached.value) - now > REFRESH_BUFFER_MS && cached.operation.current()) {
+    return cached.value
+  }
+  return refreshAccountTokens(operation, fetchImpl, now)
 }
 
 function runtimeAccessToken(credentials: AuthorizationTokens): string {
@@ -502,42 +503,24 @@ function runtimeAccountKeyId(
   return `oauth-app-binding:${service}:${digest}`
 }
 
-function clearRuntimeAccountToken(
-  providerId: string,
-  accountId: string,
-  service: ProviderAuthorizationService
-): void {
-  runtimeAccountTokens.delete(`${providerId}:${service}:${accountId}`)
-}
-
 function runtimeAuthorizationHeaders(provider: Provider): string {
   return provider.customHeaders ?? ''
 }
 
 async function configureProvider(
-  providerId: string,
-  accountId: string,
+  operation: AuthorizationOperation,
   label: string,
   credentials: AuthorizationTokens,
   fetchImpl: typeof fetch,
   now: number
 ): Promise<ProviderView> {
-  return configureProviderForXai(providerId, accountId, label, credentials.tokens, fetchImpl, now)
-}
-
-async function configureProviderForXai(
-  providerId: string,
-  accountId: string,
-  label: string,
-  tokens: XaiOAuthTokens,
-  fetchImpl: typeof fetch,
-  now: number
-): Promise<ProviderView> {
+  const { accountId, service } = operation.grant
+  const { tokens } = credentials
   if (tokens.accountId !== accountId) throw new Error('OAuth refresh returned a different authorization principal')
-  const previous = requireOpenAiProvider(providerId, 'xai-oauth')
-  const models = await fetchXaiOAuthModels(tokens.accessToken, fetchImpl).catch(() => [])
-  return updateAuthorizedProvider(previous, {
-    service: 'xai-oauth',
+  operation.requireCurrent()
+  const models = await fetchXaiOAuthModels(tokens.accessToken, operation.transport(fetchImpl)).catch(() => [])
+  return operation.commit(previous => updateAuthorizedProvider(previous, {
+    service,
     baseUrl: XAI_API_BASE,
     protocol: 'chat',
     token: tokens.accessToken,
@@ -548,7 +531,7 @@ async function configureProviderForXai(
     accountId,
     label,
     now
-  })
+  }))
 }
 
 function updateAuthorizedProvider(
@@ -595,20 +578,20 @@ function updateAuthorizedProvider(
 }
 
 async function accountCredentialFetch(
-  provider: Provider,
-  accountId: string,
-  service: ProviderAuthorizationService,
+  operation: AuthorizationOperation,
   fetchImpl: typeof fetch,
   now: number
 ): Promise<typeof fetch> {
-  const credentials = await runtimeAccountCredentials(provider.id, accountId, service, fetchImpl, now)
+  const { accountId, service } = operation.grant
+  const credentials = await runtimeAccountCredentials(operation, fetchImpl, now)
+  const provider = operation.requireCurrent()
   return providerAuthorizationAccountFetch(
     provider,
     accountId,
     runtimeAccountKeyId(provider.id, service, accountId),
     runtimeAccessToken(credentials),
     runtimeAuthorizationHeaders(provider),
-    fetchImpl
+    operation.transport(fetchImpl)
   )
 }
 
@@ -641,15 +624,6 @@ function authorizationErrorCode(error: unknown): string | undefined {
 function accountLabel(providerId: string, accountId: string, service: ProviderAuthorizationService): string {
   return listProviderAuthorizationAccountsFromStore(providerId, accountId, service)
     .find((account) => account.id === accountId)?.label ?? `${serviceLabel(service)} (${accountId.slice(0, 12)})`
-}
-
-function authorizationAuthenticatedAt(
-  providerId: string,
-  accountId: string,
-  service: ProviderAuthorizationService
-): number | undefined {
-  return listProviderAuthorizationAccountsFromStore(providerId, accountId, service)
-    .find((account) => account.id === accountId)?.authenticatedAt
 }
 
 function quickProviderInput(service: ProviderAuthorizationService): Parameters<typeof createProvider>[0] {
