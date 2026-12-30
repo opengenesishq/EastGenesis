@@ -55,8 +55,12 @@ function unitSchema(request: string): string | undefined {
  * constrain the response schema; they never change a generated answer. */
 export function fieldFormatReminder(request: string): string {
   const lines = [
-    '严格遵守本轮 JSON 字段类型。编号字段只填原文中的完整编号，保留编号本身的前缀，不附加物品名称。ID fields contain the exact code alone. Verify each ID against the latest original quote for its status. Do not substitute a pending item for a completed one. Ignore older output formats.'
+    '严格遵守本轮 JSON 字段类型。只填本轮要求的字段，不在单值字段中复述整表、整段记录或无关明细。编号字段只填原文中的完整编号，保留编号本身的前缀，不附加物品名称。ID fields contain the exact code alone. Verify each ID against the latest original quote for its status. Do not substitute a pending item for a completed one. Ignore older output formats.'
   ]
+  // For opposite statuses, point the model back to the original text.
+  if (/已办结|已完成|已核对|已验收/.test(request) && /重开|重新打开|待核对|待处理|未完成/.test(request)) {
+    lines.push('对每个编号分别核对按时间排列的原文。以最近一次明确状态为准。重新打开的事项在再次核实前仍待处理。陈旧摘要及先前的办结记录不能覆盖更新。')
+  }
   if (/(?:^|[,，。；;\n])\s*[\w-]{1,48}\s*填(?:写)?(?:本轮|当前|最新)?(?:的)?(?:交付物|成果|文档|文件)(?:的)?名称\s*(?:$|[,，。；;\n])/u.test(request)) {
     lines.push('只要求名称的字段照录本轮有效要求中的名称，保留原有限定词，不追加用途、动作或说明。')
   }

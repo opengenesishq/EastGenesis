@@ -1,4 +1,5 @@
 import { projectGeneratedDirectives, type SummaryRevisionSource } from './agent/context-summary-directives'
+import { projectGeneratedStatus } from './agent/context-summary-status'
 import type { TranscriptEntry } from '../shared/types'
 import type { ChatMessage } from './openAiEngineTypes'
 import type { PersistedContextPack } from './agent/context-pack-persistence'
@@ -94,7 +95,7 @@ export function isSummaryMessage(message: ChatMessage): boolean {
  * summaries have no trustworthy boundary and must not be spliced by guessing.
  * Never parse generated newlines as a user quote or rewrite the quote suffix. */
 export function projectedSummaryHistory(history: ChatMessage[], source?: SummaryRevisionSource): ChatMessage[] {
-  if (!source || !history.some(isSummaryMessage)) return history
+  if (!history.some(isSummaryMessage)) return history
   return history.map(message => {
     if (!isSummaryMessage(message) || typeof message.content !== 'string') return message
     const pack = message.content.slice(SUMMARY_PREFIX.length)
@@ -104,7 +105,7 @@ export function projectedSummaryHistory(history: ChatMessage[], source?: Summary
     try {
       const text = JSON.parse(first)?.unverifiedHistory
       if (typeof text !== 'string' || packHistorySummary(text, '') !== first) return message
-      const view = projectGeneratedDirectives(text, source)
+      const view = projectGeneratedStatus(projectGeneratedDirectives(text, source))
       if (view !== text) {
         const projected = summaryMessage(packHistorySummary(view, pack.slice(first.length)))
         // Counts include JSON escaping, the whole quote suffix and all metadata.

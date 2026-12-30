@@ -120,7 +120,7 @@ export function historyQuoteSuffix(prefix: TranscriptEntry[], older: ChatMessage
     let mayCarryIndex = true
     if (visible === undefined && prior.get(seq) !== serialize(chosen)) {
       mayCarryIndex = false
-      for (const vocabulary of ['beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
+      for (const vocabulary of ['beforeEvidence', 'beforePlural', 'beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
         chosen = sourceSentences(event.text, vocabulary)
         if (prior.get(seq) === serialize(chosen)) { mayCarryIndex = true; break }
       }

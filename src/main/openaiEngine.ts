@@ -51,6 +51,7 @@ import { guardSummaryFigures } from './agent/context-summary-figures'
 import { persistContextPack, restoreContextPack } from './agent/context-pack-persistence'
 import { recordOutboundResponse } from './agent/outbound-response'
 import { projectGeneratedDirectives, type SummaryRevisionSource } from './agent/context-summary-directives'
+import { projectGeneratedStatus } from './agent/context-summary-status'
 import { objectiveNameReference } from './agent/context-objective-name'
 import { reviewQuotedStatus } from './agent/context-id-status'
 import { fieldFormatReminder, formatQuotedIds, receiptFormatReminder, requestedIds } from './agent/context-field-format'
@@ -1458,21 +1459,22 @@ export class OpenAIEngine implements Engine {
         const textBefore = this.assistantText
         const limit = contextLimit(this.effectiveModel(), auth.provider?.advancedConfig?.modelProfiles)
         const system = this.systemMessage(limit.windowTokens <= 12_000)
-        if (idFields.size && this.chatHistory.some(isSummaryMessage)) {
-          system.content = String(system.content) + '\n' + fieldFormatReminder(originalText)
-        } else if (receiptFormat) {
-          system.content = String(system.content) + '\n' + receiptFormat
-        }
+        // The first compression can also happen during this very request.
+        // Budget the same field instructions that the final wire will use.
+        const packedSystem = idFields.size
+          ? { ...system, content: String(system.content) + '\n' + fieldFormatReminder(originalText) }
+          : system
+        if (receiptFormat) system.content = String(system.content) + '\n' + receiptFormat
         // For a single explicit reread, select the read from the current request
         // only. Keep all prior messages intact for reasoning after the tool result.
         const selectRead = iteration===0 && this.nativeToolRuntime.selectingSource() && !this.meta.runtimeContinuation
         const wireHistory = ():ChatMessage[] => selectRead ? [userMessage] : projectedSummaryHistory(this.chatHistory, revision)
         const history = wireHistory()
         const packed = isSummaryMessage(history[0]) && history[1] === userMessage
-        let prepared = this.prepareChatRequest(auth, system, history, limit, { packed })
+        let prepared = this.prepareChatRequest(auth, history.some(isSummaryMessage) ? packedSystem : system, history, limit, { packed })
         const previous = this.chatHistory
-        if (!selectRead) await this.compressHistoryIfNeeded(auth, system, prepared.size, limit, boundRequirements, revision)
-        if (previous !== this.chatHistory) prepared = this.prepareChatRequest(auth, system, wireHistory(), limit, { packed: true })
+        if (!selectRead) await this.compressHistoryIfNeeded(auth, packedSystem, prepared.size, limit, boundRequirements, revision)
+        if (previous !== this.chatHistory) prepared = this.prepareChatRequest(auth, packedSystem, wireHistory(), limit, { packed: true })
         if (controller.signal.aborted || this.disposed) throw new Error('已中断')
         if (prepared.size.total > limit.windowTokens) {
           throw new NativeContextOverflowError(prepared.overflowSource, prepared.size.total, limit.windowTokens,
@@ -1643,7 +1645,7 @@ export class OpenAIEngine implements Engine {
 
   private prepareChatRequest(
     auth: OpenAIAuthConfig, system: ChatMessage, history: ChatMessage[], limit: ReturnType<typeof contextLimit>,
-    { packed }: { packed?: boolean } = {}
+    { packed, withoutTools }: { packed?: boolean; withoutTools?: boolean } = {}
   ) {
     const prepare = (tools: typeof OPENAI_CODING_TOOLS, messages: ChatMessage[]) => {
       const adaptation = adaptChatCompletionRequest({
@@ -1665,11 +1667,14 @@ export class OpenAIEngine implements Engine {
       )
       return { ...request, tools, body, warnings: adaptation.warnings, size: measureNativeRequest(body, limit.declared) }
     }
+    // Boundary probes need the mandatory wire envelope. Optional tools must
+    // not make a complete user turn look too large to keep.
+    let overflowSource: ContextOverflow['source'] = 'request'
+    if (withoutTools) return { ...prepare([], history), overflowSource }
     const user = history.findLast(message=>message.role==='user')?.content
     const instruction = Array.isArray(user) ? user.map(part=>part.text).join(' ') : String(user??'')
     const catalogue = this.nativeToolRuntime.choiceTools(desktopTools(this.meta.id) ?? scopedFileTools(getSettings(),this.meta,OPENAI_CODING_TOOLS,instruction,this.nativeToolRuntime.hasReadCsv(),this.nativeToolRuntime.pendingSourcePages(),this.nativeToolRuntime.hasRepeatedCode(),this.nativeToolRuntime.pendingReview(),this.nativeToolRuntime.decisionCounts()) ?? OPENAI_CODING_TOOLS)
     const full = prepare(catalogue, history)
-    let overflowSource: ContextOverflow['source'] = 'request'
     if (full.size.total <= limit.windowTokens) return { ...full, overflowSource }
     // Base the catalogue on the ongoing turn, not on old history that can be
     // compressed. Retain every tool if reclaiming history is sufficient.
@@ -1677,16 +1682,19 @@ export class OpenAIEngine implements Engine {
     // After compaction the summary and exact quotes are fixed overhead too.
     // Reprice the optional tool catalogue on that final envelope. Otherwise
     // a short follow-up offers more tools and crowds its own summary out.
-    const fittedHistory = packed && catalogue === OPENAI_CODING_TOOLS
-    const room = limit.windowTokens - prepare([], fittedHistory ? history : active).size.total
+    // Scope filters return new arrays. Reprice just the allowed subset even
+    // for a pending choice or a limited-file turn, never the global list.
+    const room = limit.windowTokens - prepare([], packed ? history : active).size.total
     const all = JSON.stringify(catalogue)
-    const reserve = fittedHistory ? 0 : Math.min(1500, Math.floor(limit.windowTokens / 8))
+    const reserve = packed ? 0 : Math.min(1500, Math.floor(limit.windowTokens / 8))
     // Reuse the tool-free active size instead of serializing large attachments
     // again. If even an empty request cannot fit, shortening the draft won't help.
-    if (room >= 0 && active.length < history.length) overflowSource = 'history'
-    if (room < 0 && fittedHistory) overflowSource = 'history'
-    else if (room < 0 && !this.turnHadToolEvents && prepare([], []).size.total <= limit.windowTokens) overflowSource = 'message'
-    if (!full.tools.length || room >= (limit.declared ? Buffer.byteLength(all) : Math.ceil(all.length / 3)) + reserve) {
+    const activeFits = room >= 0 || (packed && active.length < history.length && prepare([], active).size.total <= limit.windowTokens)
+    if (activeFits && active.length < history.length) overflowSource = 'history'
+    else if (!activeFits && !this.turnHadToolEvents && prepare([], []).size.total <= limit.windowTokens) overflowSource = 'message'
+    // The array alone excludes tool_choice and adapter fields. When the full
+    // packed request already overflowed, its measured size is authoritative.
+    if (!full.tools.length || (!packed && room >= (limit.declared ? Buffer.byteLength(all) : Math.ceil(all.length / 3)) + reserve)) {
       return { ...full, overflowSource }
     }
     const tools = fitChatTools(catalogue, active, this.meta.taskStrategy, room - reserve - 64, limit.declared)
@@ -1720,51 +1728,64 @@ export class OpenAIEngine implements Engine {
       const next = this.chatHistory.findIndex((m, i) => i > 1 && m.role === 'user')
       if (next >= 0) boundary = planCompressionBoundary(this.chatHistory, this.chatHistory.length - next)
     }
-    if (wire && boundary.canCompress) {
-      // When recent turns alone exceed the limit, retain fewer complete turns.
-      // Never spend a summary request on an oversized current message.
-      const reserve = Math.min(800, Math.floor(limit.windowTokens / 8))
-      const fitsTail = (index: number) =>
-        this.prepareChatRequest(auth, systemMessage, this.chatHistory.slice(index), limit).size.total + reserve <= limit.windowTokens
-      while (!fitsTail(boundary.keepFrom)) {
-        const next = this.chatHistory.findIndex((m, i) => i > boundary.keepFrom && m.role === 'user')
-        if (next < 0) {
-          skipped('当前轮次占用过大，无法安全缩短历史。')
-          return
-        }
-        boundary = planCompressionBoundary(this.chatHistory, this.chatHistory.length - next)
-      }
-    }
     if (!boundary.canCompress) {
       skipped('暂无可独立压缩的早期对话。')
       return
     }
-    const older = projectedSummaryHistory(this.chatHistory.slice(0, boundary.keepFrom), revision)
-    const recent = this.chatHistory.slice(boundary.keepFrom)
     const entries = this.transcript.readAll()
-    const retained = retainedTurnIndex(entries, recent)
     const anchor = entries.at(-1)
-    if (!anchor?.digest || retained < 0) {
+    if (!anchor?.digest) {
       skipped('暂时无法核对历史边界，已保留原始对话。')
       return
     }
 
-    const sources = boundRequirements ? older.flatMap(m =>
-      m.role === 'tool' && typeof m.content === 'string' ? [m.content] : []) : undefined
-    const quotes = historyQuoteSuffix(entries.slice(0, retained), older, sources)
-    const packText = (text: string) => packHistorySummary(sources ? guardSummaryFigures(text, sources) : text, quotes)
+    const mandatorySize = (history: ChatMessage[]) =>
+      this.prepareChatRequest(auth, systemMessage, history, limit, { withoutTools: true }).size.total
+    const reserve = Math.min(800, Math.floor(limit.windowTokens / 8))
+    const plan = (keepFrom: number) => {
+      const recent = this.chatHistory.slice(keepFrom)
+      // Never spend a summary call on a turn that cannot fit on its own.
+      if (wire && mandatorySize(recent) + reserve > limit.windowTokens) return
+      const retained = retainedTurnIndex(entries, recent)
+      if (retained < 0) return null
+      const older = projectedSummaryHistory(this.chatHistory.slice(0, keepFrom), revision)
+      const sources = boundRequirements ? older.flatMap(m =>
+        m.role === 'tool' && typeof m.content === 'string' ? [m.content] : []) : undefined
+      const quotes = historyQuoteSuffix(entries.slice(0, retained), older, sources)
+      const packText = (text: string) => packHistorySummary(sources ? guardSummaryFigures(text, sources) : text, quotes)
+      // Include the serialized wrapper, quotes, record index and configured
+      // output limit. A byte in a JSON string can occupy more than one byte
+      // on the wire. No summarizer runs until a complete boundary is chosen.
+      const room = wire ? Math.min(limit.windowTokens, wire.total - 1) -
+        mandatorySize([summaryMessage(packText('')), ...recent]) : Infinity
+      return { older, recent, retained, packText, room }
+    }
+    // A later boundary can either free space or add more mandatory quotes.
+    // Prefer the longest tail with the normal allowance. For a tight window
+    // retain the best viable envelope and remeasure the actual result below.
+    let selected: NonNullable<ReturnType<typeof plan>> | undefined
+    for (let i = boundary.keepFrom; i < this.chatHistory.length; i++) {
+      if (this.chatHistory[i].role !== 'user') continue
+      const candidate = plan(i)
+      if (candidate === null) {
+        skipped('暂时无法核对历史边界，已保留原始对话。')
+        return
+      }
+      if (candidate && (!selected || candidate.room > selected.room)) selected = candidate
+      if (selected && selected.room >= reserve) break
+    }
+    if (!selected || selected.room < 1) {
+      skipped(selected ? '保留可核对的历史原文后空间不足。请缩短输入或选择更大的模型窗口。'
+        : '无法安全保留当前轮次和历史边界，已保留原始对话。')
+      return
+    }
+    const { older, recent, retained, packText } = selected
     const fitsSummary = (text: string) => {
       if (!wire) return true
-      // Preserve the tool allowance for multi-part summaries when a merge can
-      // still help. Only the fixed source quotes and the final envelope may
-      // borrow room from optional tools.
-      const size = this.prepareChatRequest(auth, systemMessage, projectedSummaryHistory([summaryMessage(packText(text)), ...recent], revision), limit,
-        { packed: !text }).size
+      // During a multi-part merge prefer to retain the existing tool budget.
+      // The final envelope can still give up optional tools if necessary.
+      const size = this.prepareChatRequest(auth, systemMessage, projectedSummaryHistory([summaryMessage(packText(text)), ...recent], revision), limit).size
       return size.total <= limit.windowTokens && size.total < wire.total
-    }
-    if (quotes && !fitsSummary('')) {
-      skipped('保留可核对的历史原文后空间不足。请缩短输入或选择更大的模型窗口。')
-      return
     }
     const progress: SummaryProgress = { depth: 0, segment: 0, stage: 'split' }
     const generated = await this.summarize(older, auth, fitsSummary, progress, boundRequirements, revision).catch((error) => {
@@ -1880,7 +1901,9 @@ export class OpenAIEngine implements Engine {
       progress.status = undefined
       const joined = parts.join('\n\n')
       if (fits(joined) || Buffer.byteLength(joined) > chunkBytes * parts.length / 2) break
-      const merged = await reduce(parts.map(content => ({ role: 'assistant', content: projectGeneratedDirectives(content, revision) })), depth + 1)
+      const merged = await reduce(parts.map(content => ({
+        role: 'assistant', content: projectGeneratedStatus(projectGeneratedDirectives(content, revision))
+      })), depth + 1)
       if (Buffer.byteLength(merged.join('\n\n')) >= Buffer.byteLength(joined)) break
       parts = merged
     }
@@ -1917,6 +1940,7 @@ export class OpenAIEngine implements Engine {
     // The provider's normal reply ceiling may be much larger than the output
     // reserved by summarySegments. Keep a smaller user limit when configured.
     request.body.max_tokens = Math.min(body.max_tokens, request.body.max_tokens)
+    if ('parallel_tool_calls' in request.body) delete request.body.parallel_tool_calls
     const { total } = measureNativeRequest(request.body, limit.declared)
     if (total > limit.windowTokens) {
       throw new NativeContextOverflowError('history', total, limit.windowTokens, '摘要请求超出模型容量，已保留原始对话。')

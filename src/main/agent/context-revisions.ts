@@ -22,7 +22,7 @@ export interface SourceSentence { text: string; topics: RevisionTopic[]; legacy:
 
 // Additional forms only affect newly selected messages. When validating an
 // older quote, reproduce its earlier vocabulary exactly, never add context.
-export type Vocabulary = 'current' | 'beforePending' | 'beforeRecords' | 'beforeDisputes' | 'previous'
+export type Vocabulary = 'current' | 'beforeEvidence' | 'beforePlural' | 'beforePending' | 'beforeRecords' | 'beforeDisputes' | 'previous'
 const HANDOFF = /由[^，。；\n]{1,24}(?:接棒|接办|接任)|\b(?:owns|will own|takes responsibility for|is responsible for) (?:the |our |this |that )?(?:[\w'-]+ ){0,4}(?:handoff|register|checklist|invoice|report|project|delivery|task|case|review|schedule|shipment)\b/i
 const DEADLINE_QUALIFIER = /最迟|最晚|不迟于|不晚于|最早|\b(?:no later than|at the latest|before close of business)\b/i
 const PROTECT = /(?:别|勿|不准|不许|请勿|不要|不)(?:再)?(?:往外传|向外传|往外发|向外发|外传|外泄|转发|外送|公开|提交)|只许(?:看|读)|\b(?:leave|keep) [^.!?;\n]{1,70} (?:untouched|unaltered|unmodified|unchanged|as is)\b/i
@@ -33,6 +33,17 @@ const CHANGE_OWNER = /^(?:please )?(?:switch|change|replace) (?:the |our )?(?:as
 const DELIVERY_DATE = /\b(?:delivery|filing|shipment|handoff|submission|due|arrival|dispatch) (?:date|is|was)\b|\b(?:relative to|from) (?:the )?(?:filing|submission|dispatch|order)(?: date)?\b/i
 const REOPEN = /恢复待(?:办|核|查|审)|重新(?:打开|核对|审查)|\bre[- ]?open(?:ed|ing|s)?\b/i
 const CLOSED_RECORD = /(?:维持|保持)办结|\b(?:stay[s]?|remain[s]?|(?:is|are|was|were) (?:both|all|still)) (?:closed|completed|done)\b/i
+// A pair of numbered items, neither a question nor a conditional example.
+const CLOSED_PAIR = /^(?:both )?(?:(?:the )?(?:[\w-]+ ){0,3}(?:tickets?|records?|cases?|issues?|orders?|requests?) )?[a-z]{1,12}-\d{1,12} and (?:(?:the )?(?:[\w-]+ ){0,3}(?:ticket|record|case|issue|order|request) )?[a-z]{1,12}-\d{1,12} were closed[.!]?$/i
+// Quote a complete factual statement. These patterns only select source
+// lines for review. They cannot issue a command or replace a generated value.
+const VERIFIED_RECORD = /^(?:[\p{Script=Han}]{1,12} +)?[A-Z]{1,12}-\d{1,12}\s*(?:已|已经)?(?:核对|复核|核验|确认|审核|验收|检查|校验|审查|清点)(?:工作)?(?:已|已经)?完成[。.!！]?$/u
+const ROLE_HANDOFF = /^[A-Z][a-z'-]{1,30}(?: [A-Z][a-z'-]{1,30})? (?:replaces|succeeds) [A-Z][a-z'-]{1,30}(?: [A-Z][a-z'-]{1,30})? as (?:the )?(?:(?:project|team|shift|acting|technical) )?(?:lead|coordinator|owner|manager|assignee|supervisor|technician)[.!]?$/
+const DURATION = /^(?:(?:the |our |this )?(?:[a-z-]{1,24} ){0,5}(?:lasts?|takes?|runs for|duration is) \d{1,6}(?:\.\d{1,4})? (?:seconds?|minutes?|hours?|days?)|[\p{Script=Han}]{1,18}(?:时长|用时|耗时|持续)(?:为|是|共)?\s*\d{1,6}(?:\.\d{1,4})?\s*秒(?:钟)?)[.!。！]?$/iu
+const NEGATED_STATUS = /\bno longer (?:signed off|closed|approved|complete|completed|done|finished|resolved)\b|不再(?:视为|认定为|算作|属于|是)?(?:已(?:经)?)?(?:完成|办结|签核|通过|核准|批准|验收|解决)/i
+const DENIED_STATUS = /\b(?:not|(?:isn|aren|wasn|weren|hasn|haven|hadn)['’]t) (?:been |yet )?(?:signed off|closed|approved|complete|completed|done|finished|resolved)\b|(?:并未|尚未|还未|没有|未)(?:签核|核准|批准|办结|通过验收)/i
+const NEGATED_REOPEN = /(?:别|不再|未|没有)(?:再)?重新(?:打开|核对|审查)|\b(?:no longer|cannot|(?:isn|aren|wasn|weren|hasn|haven|hadn|don|didn|can)['’]t) (?:been |yet )?re[- ]?open(?:ed|ing|s)?\b/i
+const UNCERTAIN_STATUS = /[?？]|如果|假如|假设|可能|示例|样例|举例|示范|模板|草稿|是否|尚不确定|不要重新|禁止重新|\b(?:if|whether|example|might|unless|suppose|assume|hypothetical|maybe|possibly|could|would|should)\b/i
 const EXTERNAL_HOLD = /对外(?:则|仍|也)?不(?:行|可以|准)|\b(?:external|outside) (?:partners|contacts|recipients|parties|users) (?:may not|cannot|must not)\b/i
 
 // A description of a field or glossary term is not itself an instruction.
@@ -52,26 +63,38 @@ function explanatory(sentence: string): boolean {
 export function revisionTopics(sentence: string, vocabulary: Vocabulary = 'current'): RevisionTopic[] {
   const updated = vocabulary !== 'previous'
   const topics: RevisionTopic[] = []
-  if (OWNER.test(sentence) || (updated && HANDOFF.test(sentence))) topics.push('owner')
+  const current = vocabulary === 'current'
+  const uncertain = current && UNCERTAIN_STATUS.test(sentence)
+  const negatedStatus = current && NEGATED_STATUS.test(sentence)
+  const withdrawnStatus = negatedStatus && !uncertain && !/\b(?:not|never)\b/i.test(sentence)
+  const canComplete = !uncertain && !negatedStatus && !(current && DENIED_STATUS.test(sentence))
+  const handoff = vocabulary === 'current' && ROLE_HANDOFF.test(sentence)
+  if (handoff || OWNER.test(sentence) || (updated && HANDOFF.test(sentence))) topics.push('owner')
   if (DUE.test(sentence) || ((TIME.test(sentence) || (updated && DEADLINE_QUALIFIER.test(sentence))) && DELIVERY.test(sentence))) topics.push('deadline')
   if (AMOUNT.test(sentence)) topics.push('amount')
   if (RESTRICT.test(sentence) || (updated && PROTECT.test(sentence))) topics.push('restriction')
   if (PENDING.test(sentence)) topics.push('pending')
-  else if ((DONE.test(sentence) || (updated && COMPLETE.test(sentence))) && !/未|没|并非|不是|\b(?:not|never|hasn['’]t)\b|[?？]/i.test(sentence)) topics.push('completed')
-  if (REVOKE.test(sentence)) topics.push('revoked')
+  else if (canComplete && (DONE.test(sentence) || (updated && COMPLETE.test(sentence))) && !/未|没|并非|不是|\b(?:not|never|hasn['’]t)\b|[?？]/i.test(sentence)) topics.push('completed')
+  if (withdrawnStatus || REVOKE.test(sentence)) topics.push('revoked')
   if (RESUME.test(sentence)) topics.push('reinstated')
-  if (CHANGE.test(sentence) || (updated && CHANGE_OWNER.test(sentence))) topics.push('changed')
-  if (vocabulary === 'current') {
+  if (handoff || CHANGE.test(sentence) || (updated && CHANGE_OWNER.test(sentence))) topics.push('changed')
+  if (current && canComplete && VERIFIED_RECORD.test(sentence) && !/未|没|不|若/.test(sentence) &&
+      !topics.includes('pending') && !topics.includes('completed')) topics.push('completed')
+  if ((current || vocabulary === 'beforeEvidence') && canComplete && CLOSED_PAIR.test(sentence) &&
+      !/\b(?:if|not|never|no|nor|neither|unless|whether|why|when|example|suppose|assume|hypothetical|before|after|until)\b/i.test(sentence) &&
+      !topics.includes('pending') && !topics.includes('completed')) topics.push('completed')
+  if (vocabulary === 'current' || vocabulary === 'beforeEvidence' || vocabulary === 'beforePlural') {
     if (!topics.includes('deadline') && DELIVERY_DATE.test(sentence) &&
         (TIME.test(sentence) || /\b(?:day|days|week|weeks|\d{4})\b/i.test(sentence))) topics.push('deadline')
     if (!topics.includes('restriction') && EXTERNAL_HOLD.test(sentence)) topics.push('restriction')
-    if (REOPEN.test(sentence) && !/不要|不得|禁止|不必|无需|\b(?:not|never|don't|no need)\b|[?？]/i.test(sentence)) {
+    if (!uncertain && !(current && NEGATED_REOPEN.test(sentence)) && REOPEN.test(sentence) &&
+        !/不要|不得|禁止|不必|无需|\b(?:not|never|don't|no need)\b|[?？]/i.test(sentence)) {
       if (!topics.includes('pending')) topics.push('pending')
       if (!topics.includes('reinstated')) topics.push('reinstated')
     }
     // The same original sentence can reopen one item while keeping another
     // named item closed. Never split the quoted evidence or its qualifiers.
-    if (!topics.includes('completed') && CLOSED_RECORD.test(sentence) && !/[?？]/.test(sentence)) {
+    if (canComplete && !topics.includes('completed') && CLOSED_RECORD.test(sentence) && !/[?？]/.test(sentence)) {
       const closed = sentence.split(/[，,]/).some(clause => CLOSED_RECORD.test(clause) &&
         !/未|没|并非|不是|不再|\b(?:not|never|no longer)\b/i.test(clause) &&
         (!topics.includes('pending') || /^\s*(?:and |while )?[A-Z]{1,12}-\d{1,12}\s*(?:维持|保持|stays?|remains?)/i.test(clause)))
@@ -128,7 +151,7 @@ export function selectSourceSentences(text: string, legacyMatch: (sentence: stri
   let previous: SourceSentence | undefined
   const sentences = safe.split(/(?<=[。！？；;\n])|(?<=[.!?])(?=\s)/u).map(raw => raw.trim()).filter(Boolean)
   const contested = new Set<number>()
-  const updated = vocabulary === 'current'
+  const updated = vocabulary === 'current' || vocabulary === 'beforeEvidence' || vocabulary === 'beforePlural'
   const supportsDisputes = updated || vocabulary === 'beforePending' || vocabulary === 'beforeRecords'
   const wait = (sentence: string) => waitChoice.test(sentence) || (updated && needsChoice.test(sentence))
   if (supportsDisputes) {
@@ -153,7 +176,14 @@ export function selectSourceSentences(text: string, legacyMatch: (sentence: stri
     if (linked && !topics.includes(linked)) topics.unshift(linked)
     const legacy = legacyMatch(sentence)
     previous = { text: sentence, topics, legacy }
-    if (legacy || topics.length) selected.push(previous)
+    // Duration is not a budget or a deadline. Preserve the literal units,
+    // with no invented topic and no implicit conversion.
+    const duration = vocabulary === 'current' && DURATION.test(sentence) && !UNCERTAIN_STATUS.test(sentence) && !/未|不|没|若/.test(sentence) &&
+      !/\b(?:if|not|never|no|unless|whether|why|when|example|suppose|assume|hypothetical|might|may|could|should|would|perhaps)\b/i.test(sentence)
+    // A denial alone does not prove whether an item is pending or withdrawn.
+    // Keep the user's wording without making that choice in the topic index.
+    const denial = vocabulary === 'current' && (DENIED_STATUS.test(sentence) || NEGATED_REOPEN.test(sentence)) && !UNCERTAIN_STATUS.test(sentence)
+    if (legacy || topics.length || duration || denial) selected.push(previous)
   }
   return selected
 }

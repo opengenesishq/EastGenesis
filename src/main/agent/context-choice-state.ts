@@ -19,8 +19,21 @@ const example = /(?:(?:只是举例|举例说明|例子是)(?:说明)?(?:如何|
 // any later verb independently, including a command after the question.
 const permissionField = /(?:是否|能否)(?:允许|准许|可以)?\s*$|\bwhether (?:I |you |we )?(?:may |can |(?:am |are )?allowed to )$/i
 
-function asksForAction(text: string): boolean {
+// An acknowledgement can mention an update. A response schema can name
+// an operation without asking to perform it. Only exempt complete noun
+// phrases when the user also explicitly disallows all tools this turn.
+const keepNote = /^(?:please )?(?:retain|note|remember|acknowledge) (?:this|the|that) (?:status |latest )?update[.!]?$/i
+const booleanField = /^(upload|export|email|update|change|delete|send|publish|submit|save|write) is a boolean (?:for |indicating )?whether (?:a |an |the )?(?:[a-z-]+ ){0,4}\1 is (?:allowed|permitted|authorized)[.!]?$/i
+function describesValue(clause: string): boolean {
+  const value = clause.trim()
+  if (keepNote.test(value)) return true
+  // The noun phrase must contain exactly the field and its repeated name.
+  return booleanField.test(value) && value.match(effect)?.length === 2 && !/\b(?:or|and|then|but|now|please|also|instead)\b/i.test(value)
+}
+
+function asksForAction(text: string, noToolRequest = forbidsTools(text)): boolean {
   for (const clause of text.split(/[。！\n;；,，]|(?<=[.!])\s+/)) {
+    if (noToolRequest && describesValue(clause)) continue
     let end = 0
     let prohibited = false
     for (const match of clause.matchAll(effect)) {
@@ -41,6 +54,16 @@ function asksForAction(text: string): boolean {
 export type ChoiceToolScope = 'review' | 'inspect' | 'none' | undefined
 const localReads = new Set(['read_file', 'search_code', 'list_dir', 'find_file', 'search_symbol', 'git_status', 'git_diff'])
 const noTools = /(?:^|[\n。；;，,！!？?]|[.]\s+)\s*(?:(?:请|本轮|此次|这次|先)*(?:不要|不|禁止|不得|请勿|无需|别)(?:调用|使用|用|运行)(?:任何)?工具|(?:please )?(?:no tools?|(?:do not|don['’]t|never) (?:call|use|invoke|run) (?:any )?tools?))\s*(?=$|[.。!！\n；;])/i
+
+// A direct reply instruction can end with a ban. Restrict the response
+// phrase to formats, so a description of someone working without tools or
+// a question about missing tools does not disable a separate requested read.
+const replyBan = /^(?:please )?(?:just |only )?(?:respond|reply|answer|return|acknowledge)(?: with)?(?: (?:exactly|only|just) [a-z0-9_-]{1,32}|(?: (?:exactly|only|just))?(?: (?:a |one )?(?:json(?: object)?|plain text|single word|short answer|yes|no|ok))?)(?: only)?(?: without (?:using )?(?:any )?tools?|,\s*no (?:commentary|explanation|prose|preamble|extra text) (?:or|and) tools?)$/i
+
+function forbidsTools(request: string): boolean {
+  if (noTools.test(request) || joinedToolBan(request)) return true
+  return /\btools?\b/i.test(request) && request.split(/[。！\n;；]|[.!](?=\s|$)/).some(s => replyBan.test(s.trim().replace(/[ \t]+/g,' ')))
+}
 
 // A second imperative can be joined to the first without punctuation.
 // Only split a request to the assistant. Statements about what other people
@@ -73,8 +96,9 @@ function chatConfirmationOnly(text: string): boolean {
 
 export function choiceToolScope(text: string, pending: boolean): ChoiceToolScope {
   const request = plain(text)
-  if (pending && (asksForAction(request) || (requestsChoice.test(request) && question.test(request)))) return 'review'
-  if (noTools.test(request) || joinedToolBan(request) || chatConfirmationOnly(request)) return 'none'
+  const noToolRequest = forbidsTools(request)
+  if (pending && (asksForAction(request, noToolRequest) || (requestsChoice.test(request) && question.test(request)))) return 'review'
+  if (noToolRequest || chatConfirmationOnly(request)) return 'none'
   return pending ? 'inspect' : undefined
 }
 
