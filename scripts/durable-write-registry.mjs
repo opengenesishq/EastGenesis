@@ -635,7 +635,7 @@ export const DURABLE_WRITE_REGISTRY = [
     'Publishes cross-process Provider Store lock ownership and bounded crash-recovery tombstones.'
   ),
   domain(
-    'src/main/providerHealth.ts',
+    'src/main/provider/health-history.ts',
     'ProviderHealthFile', '1', 'atomic_fsync_rename', 'implemented_unverified',
     'Persists bounded Provider health and failure history for routing decisions.'
   ),

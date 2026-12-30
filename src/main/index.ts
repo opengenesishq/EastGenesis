@@ -53,6 +53,7 @@ import {
 } from './provider/providerProfileS3Sync'
 import { refreshProviderCredentialMetrics } from './provider/providerCredentialMetrics'
 import { initializeProviderGateway, stopProviderGateway } from './provider/providerGatewayService'
+import { flushProviderHealth } from './providerHealth'
 import { buildRendererCrashDiagnostic } from './security/crash-diagnostic'
 import { recoverProducedArtifactStageAttachments } from './task/workflow-stage-handoff'
 import {
@@ -73,7 +74,7 @@ import { registerDesktopShortcutCapture } from './desktop-shortcut-capture'
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
-let quitCleanupStarted = false
+let quitCleanupState: 'idle' | 'running' | 'done' = 'idle'
 let trayRunningCount: number | null = null
 let unsubscribeTraySessionEvents: (() => void) | null = null
 let unsubscribeDesktopSettings: (() => void) | null = null
@@ -497,36 +498,42 @@ app.on('will-quit', () => {
 app.on('before-quit', (event) => {
   if (!singleInstanceOwner) return
   quitting = true
-  if (quitCleanupStarted) return
-  quitCleanupStarted = true
+  if (quitCleanupState === 'done') return
   event.preventDefault()
-  unsubscribeTraySessionEvents?.()
+  if (quitCleanupState === 'running') return
+  quitCleanupState = 'running'
+  const failed = (error: unknown): void => console.error('[caogen] quit cleanup failed:', error)
+  // Start all synchronous stops before yielding to any timer or provider callback.
+  for (const stop of [
+    unsubscribeTraySessionEvents, unsubscribeDesktopSettings, stopRoutineScheduler,
+    stopProjectConnectorAutoRefreshScheduler, stopDataRetentionExpiryScheduler,
+    stopProviderProfileWebDavAutoSync, stopProviderProfileS3AutoSync, disposeOfficeVisualPreviews,
+    disposeProjectTestRuns, disposeProjectDebuggers
+  ]) {
+    try { stop?.() } catch (error) { failed(error) }
+  }
   unsubscribeTraySessionEvents = null
-  unsubscribeDesktopSettings?.()
   unsubscribeDesktopSettings = null
-  stopRoutineScheduler()
-  stopProjectConnectorAutoRefreshScheduler()
-  stopDataRetentionExpiryScheduler()
-  stopProviderProfileWebDavAutoSync()
-  stopProviderProfileS3AutoSync()
-  disposeOfficeVisualPreviews()
-  disposeProjectTestRuns()
-  disposeProjectDebuggers()
-  // 退出前等待任务快照落盘,再释放项目索引 watcher/SQLite 句柄。
+
+  // A failed close cannot skip unrelated receipts. A repeated quit must still
+  // wait for the gateway, including when an earlier sibling fails first.
+  const finish = async (work: () => Promise<unknown>): Promise<void> => {
+    try { await work() } catch (error) { failed(error) }
+  }
   void (async () => {
-    await finishTemporaryTaskChildren()
+    await finish(finishTemporaryTaskChildren)
     // Engine disposal emits "closed" while the original task is retained for
     // restart. Finish pending receipts and detach before that transient status.
-    await disposeRoutineSessionLifecycle()
-    await sessionManager.disposeAll()
+    await finish(disposeRoutineSessionLifecycle)
+    try { await sessionManager.disposeAll() } catch (error) { failed(error) }
     await Promise.all([
-      disposeProjectIndexers(),
-      disposeTypeScriptLanguageServers(),
-      stopProviderGateway()
+      finish(disposeProjectIndexers),
+      finish(disposeTypeScriptLanguageServers),
+      finish(stopProviderGateway)
     ])
-  })()
-    .catch((error) => {
-      console.error('[caogen] quit cleanup failed:', error)
-    })
-    .finally(() => app.quit())
+    await finish(flushProviderHealth)
+  })().finally(() => {
+    quitCleanupState = 'done'
+    app.quit()
+  })
 })

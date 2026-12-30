@@ -2564,7 +2564,7 @@ class SessionManager {
     fixPathForGuiLaunch()
     configureModelStatsDir(app.getPath('userData'))
     configureAcceptanceQualityFeedback(app.getPath('userData'))
-    configureProviderHealthDir(app.getPath('userData'), getSettings().providerCircuitBreaker)
+    configureProviderHealthDir(app.getPath('userData'), getSettings().providerCircuitBreaker, 'background')
     registerBuiltinEngines()
     await resumeProjectPermanentDeletionEffects(app.getPath('userData'))
     await resumeSessionDeletions(app.getPath('userData'))

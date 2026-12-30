@@ -23,6 +23,7 @@ const cases = {
 const marks = ['FIRST-599', 'TRACE-599', 'ASK-431', 'REPLY-431']
 const hash = text => createHash('sha256').update(text).digest('hex')
 const [phase, name, directory] = process.argv.slice(2)
+const persistence = process.argv.includes('--sync') ? 'synchronous' : 'background'
 async function capture() {
   assert(['first', 'next'].includes(phase) && Object.hasOwn(cases, name))
   const root = fs.realpathSync(directory)
@@ -60,8 +61,12 @@ async function capture() {
   const { taskRuntimeRegistry } = require('../src/main/task/task-runtime-registry.ts')
   const { buildTaskSnapshot, saveTaskSnapshot, getTaskSnapshot } = require('../src/main/task/task-snapshot.ts')
   const { queryPersistedModelAttempts } = require('../src/main/task/model-attempt-api.ts')
-  const { configureProviderHealthDir } = require('../src/main/providerHealth.ts')
-  configureProviderHealthDir(root)
+  const { configureProviderHealthDir, flushProviderHealth, listHealth } = require('../src/main/providerHealth.ts')
+  configureProviderHealthDir(root, undefined, persistence)
+  const totals = () => listHealth().filter(r => r.successes + r.failures)
+    .map(r => [r.providerId, r.successes, r.failures, r.circuitState, r.circuitOpenedAt ?? null])
+    .sort(([a], [b]) => a.localeCompare(b))
+  const priorTotals = totals()
   const base = { A: 'http://127.0.0.1:16001/v1', B: 'http://127.0.0.1:16002/v1' }
   function add(code, models) {
     return p.createProvider({ name: code, engine: 'openai', openaiProtocol: 'chat', baseUrl: base[code], models,
@@ -156,8 +161,17 @@ async function capture() {
     replies: entries.filter(e => e.event.kind === 'assistant-message' && /TRACE-599|REPLY-431/.test(JSON.stringify(e.event))).length,
     scope: meta.routingScope, unchanged: payload.text === marks[first ? 0 : 2],
     redacted: ![...tokens.values()].some(token => JSON.stringify({ events, entries, attempts, meta }).includes(token)) }
-  if (first) fs.writeFileSync(metadata, JSON.stringify({ meta, providers: [a.id, b.id], lastSeq: entries.at(-1).seq }), { flag: 'wx' })
   await engine.dispose()
+  await flushProviderHealth()
+  const saved = totals()
+  await flushProviderHealth()
+  assert(listHealth().every(r => !r.storageIssue))
+  if (first) fs.writeFileSync(metadata, JSON.stringify({ meta, providers: [a.id, b.id],
+    lastSeq: entries.at(-1).seq, saved }), { flag: 'wx' })
+  else assert.deepEqual(priorTotals, JSON.parse(fs.readFileSync(metadata, 'utf8')).saved)
+  assert(saved.length > 0)
+  result.history = persistence
+  result.providersWithResults = saved.length
   console.log(JSON.stringify(result))
 }
 function verify(row, spec, first) {
@@ -170,6 +184,8 @@ function verify(row, spec, first) {
   assert.equal(row.attempts, spec.first.length + (first ? 0 : spec.next.length))
   assert.equal(row.responses, expected.length)
   assert(row.audit)
+  assert.equal(row.history, persistence)
+  assert(row.providersWithResults > 0)
   const blocked = !spec.next.length
   assert.equal(Boolean(row.error), blocked)
   assert.equal(row.subtype, blocked ? first ? 'error' : 'routing-blocked' : 'success')
@@ -193,7 +209,8 @@ function main() {
   for (const key of names) {
     const root = fs.mkdtempSync(join(os.tmpdir(), 'eg-route-stage-'))
     for (const stage of ['first', 'next']) {
-      const result = spawnSync(process.execPath, ['--import', 'tsx', __filename, stage, key, root],
+      const result = spawnSync(process.execPath, ['--import', 'tsx', __filename, stage, key, root,
+        ...(persistence === 'synchronous' ? ['--sync'] : [])],
         { windowsHide: true, encoding: 'utf8', timeout: 90000 })
       try {
         assert.equal(result.status, 0, result.stderr?.slice(-600))
