@@ -9,6 +9,7 @@ import { buildDigitalWorkerExecutionPrompt } from './digital-worker/worker-execu
 import { getSettings } from './settings'
 import { buildSkillInvocationPrompt } from './skill/skill-invocation'
 import { currentTaskMemoryPreferences } from './memory/memory-preferences'
+import { bindMemoryOwner } from './memory/memory-session-lifecycle'
 
 export interface LayeredPayloadResult {
   payload: StableMessagePayload
@@ -29,7 +30,7 @@ export async function augmentNativePayloadWithLayeredMemory(
     ? `执行环境固定为 WSL2 / ${meta.executionEnvironment.distribution}。命令和 Git 在 Linux 目录 ${meta.executionEnvironment.guestCwd} 执行；文件工具访问同一 Linux 目录，请使用项目内相对路径。不要使用 Windows cmd/PowerShell 命令，不得自行切换发行版或宿主环境。` : ''
   const workerRoot = workerRootDir ?? process.env.CAOGEN_USER_DATA_DIR ?? ''
   const projectRoot = meta.sourceCwd ?? meta.cwd
-  const projectId = meta.workspaceId
+  const currentOwner = bindMemoryOwner(meta)
   const workerExecution = meta.digitalWorkerBinding?.kind === 'assigned'
     ? buildDigitalWorkerExecutionPrompt(workerRoot, meta)
     : ''
@@ -58,9 +59,9 @@ export async function augmentNativePayloadWithLayeredMemory(
   } catch (error) {
     console.error('[caogen] layered memory retrieval failed:', error)
   }
-  if (projectId !== meta.workspaceId || projectRoot !== (meta.sourceCwd ?? meta.cwd)) {
-    throw new Error('任务所属项目在准备记忆上下文时变化，请重试')
-  }
+  // taskMemoryScope verifies the caller while resolving ownership. The stores
+  // can still be waiting on a lifecycle lock when the task is rebound or closed.
+  currentOwner()
   // Retrieval awaits other stores. A reassignment, role update or permission
   // change during that work must not publish context from the earlier Worker.
   const currentWorkerExecution = meta.digitalWorkerBinding?.kind === 'assigned'

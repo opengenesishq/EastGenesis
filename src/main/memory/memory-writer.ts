@@ -2,6 +2,8 @@ import type { MemoryLayer } from './memory-manager'
 import { proposeMemoryDraft, type ProjectMemoryDraft } from '../memoryStore'
 import type { SessionMeta } from '../../shared/types'
 import { currentTaskMemoryPreferences, withTaskMemoryPreferences } from './memory-preferences'
+import { bindMemoryOwner } from './memory-session-lifecycle'
+import { declinesAutomaticMemory } from './memory-intent'
 
 export interface MemoryExtractionInput {
   rootDir: string
@@ -21,7 +23,7 @@ const MEMORY_PATTERNS = [
 
 export function shouldExtractMemory(text: string): boolean {
   const trimmed = text.trim()
-  return trimmed.length >= 12 && MEMORY_PATTERNS.some((pattern) => pattern.test(trimmed))
+  return trimmed.length >= 12 && MEMORY_PATTERNS.some((pattern) => pattern.test(trimmed)) && !declinesAutomaticMemory(trimmed)
 }
 
 export function summarizeMemoryTitle(text: string): string {
@@ -46,7 +48,10 @@ export async function writeExtractedMemory(input: MemoryExtractionInput): Promis
     confidence: 0.8,
     actor: { type: 'runtime', id: 'memory-auto-extract', source: input.source }
   })
-  return input.sessionMeta ? withTaskMemoryPreferences(input.sessionMeta, write) : write()
+  const owner = input.sessionMeta
+  if (!owner) return write()
+  if (owner.workspaceId !== input.projectId || (owner.sourceCwd ?? owner.cwd) !== projectRoot) return null
+  return withTaskMemoryPreferences(bindMemoryOwner(owner), write)
 }
 
 function inferTags(text: string): string[] {

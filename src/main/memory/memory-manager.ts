@@ -77,6 +77,7 @@ interface MemoryFile {
 }
 
 const STORE_FILE = 'memory-index.json'
+const MAX_TAGS = 20
 export interface MemoryScope {
   projectRoot?: string
   projectId?: string
@@ -113,20 +114,23 @@ export async function addMemory(rootDir: string, input: MemoryWriteInput): Promi
     const file = await readStore(rootDir)
     if (!isTaskOwnedMemory(input)) assertSharedMemoryContributionAllowed()
     const now = new Date().toISOString()
+    const title = requireText(input.title, 'title')
+    const body = requireText(input.body, 'body')
+    const tags = [...new Set((input.tags ?? []).map((tag) => tag.trim()).filter(Boolean))].slice(0, MAX_TAGS)
     const entry: LayeredMemoryEntry = {
       id: randomUUID(),
       layer: input.layer,
       ...(input.layer !== 'user' ? { projectHash } : {}),
       ...(sessionId ? { sessionId } : {}),
       ...(workItemId ? { workItemId } : {}),
-      title: requireText(input.title, 'title'),
-      body: requireText(input.body, 'body'),
+      title,
+      body,
       source: requireText(input.source, 'source'),
-      tags: [...new Set((input.tags ?? []).map((tag) => tag.trim()).filter(Boolean))].slice(0, 20),
+      tags,
       createdAt: now,
       updatedAt: now,
       lastUsedAt: now,
-      vector: vectorize(`${input.title}\n${input.body}\n${(input.tags ?? []).join(' ')}`)
+      vector: vectorize(`${title}\n${body}\n${tags.join(' ')}`)
     }
     file.entries.push(entry)
     await writeStore(rootDir, file.entries)
@@ -147,7 +151,7 @@ export async function searchMemories(rootDir: string, input: MemorySearchInput):
       .filter((entry) => input.includeArchived || !entry.archivedAt)
       .filter((entry) => inScope(entry, input))
       .filter((entry) => input.sharedMemoryAllowed?.() !== false || isTaskOwnedMemory(entry))
-      .map((entry) => ({ entry, score: cosine(queryVector, entry.vector) }))
+      .map((entry) => ({ entry, score: memoryScore(queryVector, entry) }))
       .filter((hit) => hit.score > 0)
       .sort((a, b) => b.score - a.score || b.entry.updatedAt.localeCompare(a.entry.updatedAt))
       .slice(0, limit)
@@ -345,7 +349,15 @@ export function vectorize(text: string): Record<string, number> {
 
 function normalizeTags(value: string[]): string[] {
   if (!Array.isArray(value)) throw new Error('tags 必须是字符串数组')
-  return [...new Set(value.map((tag) => requireText(tag, 'tag')).filter(Boolean))].slice(0, 20)
+  return [...new Set(value.map((tag) => requireText(tag, 'tag')).filter(Boolean))].slice(0, MAX_TAGS)
+}
+
+function memoryScore(query: Record<string, number>, entry: LayeredMemoryEntry): number {
+  const score = cosine(query, entry.vector)
+  // Old indexes could include discarded tags. Re-score only matching rows at
+  // the cap, using the retained fields without rewriting the archived index.
+  if (score <= 0 || entry.tags.length < MAX_TAGS) return score
+  return cosine(query, vectorize(`${entry.title}\n${entry.body}\n${entry.tags.join(' ')}`))
 }
 
 export function cosine(left: Record<string, number>, right: Record<string, number>): number {

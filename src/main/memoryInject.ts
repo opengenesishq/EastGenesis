@@ -1,4 +1,5 @@
 import { readProjectMemory, type ProjectMemoryEntry, type ProjectMemoryTargetInput } from './memoryStore'
+import { declinesAutomaticMemory } from './memory/memory-intent'
 
 /**
  * 记忆注入器(纯逻辑)。
@@ -66,7 +67,7 @@ export function shouldProposeMemory(text: string): boolean {
   if (typeof text !== 'string') return false
   const normalized = text.trim()
   if (!normalized) return false
-  return PROPOSE_KEYWORDS.some((keyword) => normalized.includes(keyword))
+  return PROPOSE_KEYWORDS.some((keyword) => normalized.includes(keyword)) && !declinesAutomaticMemory(normalized)
 }
 
 function isNonEmpty(value: unknown): value is string {

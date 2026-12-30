@@ -99,19 +99,28 @@ export async function readProjectMemory(
   const target = resolveProjectMemoryTarget(project)
   const projectDir = projectMemoryDir(root, target.legacyProjectHash)
   const learningRoot = learningRootForMemoryRoot(root)
-  const [learningProjects, legacyEntries, legacyDrafts] = await Promise.all([
-    Promise.all(memoryLearningRoots(target).map((projectRoot) => listLearningProject(projectRoot, learningRoot))),
-    target.includeLegacyPathMemory ? readBucket<ProjectMemoryEntry>(path.join(projectDir, 'confirmed'), 'confirmed') : [],
-    target.includeLegacyPathMemory ? readBucket<ProjectMemoryDraft>(path.join(projectDir, 'drafts'), 'drafts') : []
+  const learningProjects = await Promise.all(memoryLearningRoots(target).map(projectRoot => listLearningProject(projectRoot, learningRoot)))
+  // The canonical namespace precedes any explicitly requested legacy view.
+  // Even a draft, superseded version or tombstone owns its identity. Neither
+  // legacy bucket can change its status or resurrect an old body.
+  const ownedIds = new Set<string>()
+  const active: ProjectMemoryEntry[] = []
+  const pending: ProjectMemoryDraft[] = []
+  for (const { records } of learningProjects) {
+    for (const record of records) {
+      if (!isMemoryRecord(record) || ownedIds.has(record.id)) continue
+      ownedIds.add(record.id)
+      if (!isProjectMemoryRecord(record)) continue
+      if (record.status === 'active') active.push(memoryEntryFromRecord(record))
+      if (record.status === 'draft') pending.push(memoryDraftFromRecord(record))
+    }
+  }
+  const [legacyEntries, legacyDrafts] = await Promise.all([
+    target.includeLegacyPathMemory ? readBucket<ProjectMemoryEntry>(path.join(projectDir, 'confirmed'), 'confirmed', true, ownedIds) : [],
+    target.includeLegacyPathMemory ? readBucket<ProjectMemoryDraft>(path.join(projectDir, 'drafts'), 'drafts', true, ownedIds) : []
   ])
-  const entries = mergeById(
-    learningProjects.flatMap((learning) => learning.active.filter(isProjectMemoryRecord).map(memoryEntryFromRecord)),
-    legacyEntries
-  )
-  const drafts = mergeById(
-    learningProjects.flatMap((learning) => learning.drafts.filter(isProjectMemoryRecord).map(memoryDraftFromRecord)),
-    legacyDrafts
-  )
+  const entries = mergeById(active, legacyEntries)
+  const drafts = mergeById(pending, legacyDrafts)
 
   return {
     projectHash: target.projectHash,
@@ -342,7 +351,8 @@ async function writeEntry(
 async function readBucket<T extends ProjectMemoryEntry | ProjectMemoryDraft>(
   bucketDir: string,
   bucket: MemoryBucket,
-  upgradeLegacy = true
+  upgradeLegacy = true,
+  ownedIds?: ReadonlySet<string>
 ): Promise<T[]> {
   const names = await readdir(bucketDir).catch((err: NodeJS.ErrnoException) => {
     if (err.code === 'ENOENT') return []
@@ -353,6 +363,8 @@ async function readBucket<T extends ProjectMemoryEntry | ProjectMemoryDraft>(
 
   for (const name of jsonNames) {
     const id = safeEntryId(name.slice(0, -'.json'.length))
+    if (name !== id + '.json') throw new Error('记忆文件名无效，已保留原文件')
+    if (ownedIds?.has(id)) continue
     const filePath = path.join(bucketDir, `${id}.json`)
     const raw = await readFile(filePath, 'utf8')
     const parsed = bucket === 'drafts' ? parseDraft(raw, filePath) : parseConfirmed(raw, filePath)
@@ -379,7 +391,9 @@ function parseConfirmed(raw: string, filePath: string): { entry: ProjectMemoryEn
     createdAt: readString(record, 'createdAt', filePath),
     updatedAt: readString(record, 'updatedAt', filePath)
   }
-  safeEntryId(entry.id)
+  if (entry.id !== safeEntryId(entry.id) || path.basename(filePath) !== entry.id + '.json') {
+    throw new Error(`记忆文件名与条目标识不一致，已保留原文件: ${filePath}`)
+  }
   return { entry, legacy }
 }
 
