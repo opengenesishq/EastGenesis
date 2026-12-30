@@ -31,6 +31,22 @@ function parallelClauses(query: string, focus: string): KnowledgeFocus['parallel
 export function knowledgeFocus(query: string): KnowledgeFocus | undefined {
   const text = query.trim().replace(/[?？。]+$/u, '')
   if (!text || /[《》「」“”"'‘’]/u.test(text)) return
+  // Preserve the role in both clauses of a two-location question with a
+  // repeated head noun. Do not treat the second location as a second role.
+  const sites = /^(?:may|can)\s+(\w+)\s+at\s+(\w+\s+(\w+))\s+and\s+(\w+\s+\3)\s+(.+)$/iu.exec(text)
+  if (sites && !/\b(?:and|or)\b/iu.test(sites[5])) {
+    const [, role, first, , second, action] = sites
+    return {
+      terms: knowledgeTerms([role, first, second, action].join(' ')),
+      parallel: {
+        clauses: [first, second].map(site => knowledgeTerms([role, site, action].join(' '))),
+        nested: false, original: knowledgeTerms(query)
+      }
+    }
+  }
+  if (/^who\s+/iu.test(text) && /\b(?:must not|may not|forbidden|prohibited)\b/iu.test(text)) {
+    return { terms: knowledgeTerms(text.replace(/^who\s+/iu, '').replace(/\bat\b/giu, ' ')) }
+  }
   const yesNo = text.endsWith('吗')
   const statement = yesNo ? text.slice(0, -1) : text
   const question = modalQuestion.exec(statement) ?? (yesNo ? modalStatement.exec(statement) : null)

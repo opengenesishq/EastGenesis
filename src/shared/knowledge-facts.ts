@@ -18,6 +18,7 @@ const requested: Record<Kind, RegExp> = {
 
 export function knowledgeFact(query: string): KnowledgeFact | undefined {
   const text = query.trim().replace(/[？?。]+$/u, '').replace(/(?:是|为)?(?:多少|什么)$/u, '')
+  if (/(?:多久|何时|什么时候|几天|怎样|如何|哪里|为何|为什么)|\b(?:how long|when|where|why|who)\b/iu.test(text)) return
   if (/[《》「」“”"'‘’与和、或及]|(?:比较|对比|是否|能否|可否)|\b(?:and|or|compare|versus|vs)\b/iu.test(text)) return
   for (const kind of Object.keys(requested) as Kind[]) {
     const match = requested[kind].exec(text)

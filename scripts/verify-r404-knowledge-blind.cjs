@@ -11,14 +11,15 @@ const { compileFunction } = require('node:vm')
 const { execFileSync } = require('node:child_process')
 const { join, resolve } = path
 const repo = resolve(__dirname, '..')
-const focus = process.argv.includes('--focus')
-const absence = process.argv.includes('--absence')
-assert.ok(!focus || !absence, 'Choose only one independent library per process')
-const group = absence ? 'D' : focus ? 'C' : 'B'
+const groups = { '--focus': 'C', '--absence': 'D', '--relations': 'E' }
+const flags = process.argv.slice(2).filter(flag => Object.hasOwn(groups, flag))
+assert.ok(flags.length <= 1, 'Choose only one independent library per process')
+const group = groups[flags[0]] ?? 'B'
 const [name, base] = {
   B: ['blind', '77e9d92c87a137770c23765306b787395fcc3e1f'],
   C: ['focus', 'e106ef00a9ec304fd009387dcfaebe4a9b12161f'],
-  D: ['absence', '3ca905483ccb1f7031ff23181842d01e13a8d4e8']
+  D: ['absence', '3ca905483ccb1f7031ff23181842d01e13a8d4e8'],
+  E: ['relations', '5d4c1188218ea1b74a042ffd16b9c2f38354c2a7']
 }[group]
 const before = process.argv.includes('--before')
 const temp = join(repo, 'tmp', 'r404')
@@ -45,25 +46,33 @@ global.fetch = require('node:net').Socket.prototype.connect = () => {
 const original = join(__dirname, 'fixtures', 'r404-knowledge-blind')
 const fixtures = join(__dirname, 'fixtures', 'r404-knowledge-' + name)
 const sha = text => createHash('sha256').update(text).digest('hex')
-const pins = absence ? {
-  'library.json': '4659c9960cbc08a4b54d64bbfbc41fe0e0469d5b8ef4dfcfeb0427a48c9a494a',
-  'questions.json': 'baec278358a857f7ee0b4e9dc4923a99921a68a077bfe6f35da24be59bd6b06e',
-  'protocol.md': 'e684c502dd705f923f83776061ef0cd52375433700c72df0c1bcfcf5e937a0c2',
-  'gold.json': '95796da59ec6c502930d4a7a072012a68cb4a9b20c599d58e4249d93df5fe58e',
-  'score.cjs': 'c997989323669225a99feaa80bdced615e0f7605d97b0fc47d333562a551ab62'
-} : focus ? {
-  'library.json': 'd17b95fe763792c0bd5c0389e70e7b5ae43ed34ab60230534e98ab61b5726ef5',
-  'questions.json': 'db62f6bc589bc292cf62e93b402f4a56b6b1d22e3b625c64df39ad68cd396ec5',
-  'protocol.md': '8521973c3a094f6b1e7da3f6480299e73c3231ca5aada871bf795f94603d4212',
-  'gold.json': '725b0fd1149ce40af09508bb3acd895026cae256fa618a723eb190edb642af81',
-  'score.cjs': 'c997989323669225a99feaa80bdced615e0f7605d97b0fc47d333562a551ab62'
-} : {
-  'library.json': '54cdac458316af6c3c222e1bedf9f8fa42c521378e35b6504e9952413d80ff60',
-  'questions.json': '7a3abf41ef484a0778a50120e879f56067db861b42bc99ee5a78343469a689c0',
-  'protocol.md': 'c1aa855a4d79454abea74f62d003297cec3bbfe95613a097c33f1374f9aebdb9',
-  'gold.json': '9ca7ac520f18e89b70be4cab6cde4d9cfa16bb0d1dc79cd928db2629e444170e',
-  'score.cjs': 'c997989323669225a99feaa80bdced615e0f7605d97b0fc47d333562a551ab62'
+const hashes = {
+  B: {
+    'library.json': '54cdac458316af6c3c222e1bedf9f8fa42c521378e35b6504e9952413d80ff60',
+    'questions.json': '7a3abf41ef484a0778a50120e879f56067db861b42bc99ee5a78343469a689c0',
+    'protocol.md': 'c1aa855a4d79454abea74f62d003297cec3bbfe95613a097c33f1374f9aebdb9',
+    'gold.json': '9ca7ac520f18e89b70be4cab6cde4d9cfa16bb0d1dc79cd928db2629e444170e'
+  },
+  C: {
+    'library.json': 'd17b95fe763792c0bd5c0389e70e7b5ae43ed34ab60230534e98ab61b5726ef5',
+    'questions.json': 'db62f6bc589bc292cf62e93b402f4a56b6b1d22e3b625c64df39ad68cd396ec5',
+    'protocol.md': '8521973c3a094f6b1e7da3f6480299e73c3231ca5aada871bf795f94603d4212',
+    'gold.json': '725b0fd1149ce40af09508bb3acd895026cae256fa618a723eb190edb642af81'
+  },
+  D: {
+    'library.json': '4659c9960cbc08a4b54d64bbfbc41fe0e0469d5b8ef4dfcfeb0427a48c9a494a',
+    'questions.json': 'baec278358a857f7ee0b4e9dc4923a99921a68a077bfe6f35da24be59bd6b06e',
+    'protocol.md': 'e684c502dd705f923f83776061ef0cd52375433700c72df0c1bcfcf5e937a0c2',
+    'gold.json': '95796da59ec6c502930d4a7a072012a68cb4a9b20c599d58e4249d93df5fe58e'
+  },
+  E: {
+    'library.json': '523334f2c8a9cc3d80672ace646abad498d788189cb3f84452ebf0277fc1edae',
+    'questions.json': '7aaa09caf8ccba29469c58e3c0b83d5da5698178bdb382d83d4c1c0ef05b8462',
+    'protocol.md': '1504b27936e04829674f69f6649d0e213231134fd07762ba5cac192befc3bc7a',
+    'gold.json': '7a121c100aabcebfaaa4423f9ce8a5a4f765bd488b8a9df44391f051f2186e1d'
+  }
 }
+const pins = { ...hashes[group], 'score.cjs': 'c997989323669225a99feaa80bdced615e0f7605d97b0fc47d333562a551ab62' }
 function verify(name) {
   const file = join(name === 'score.cjs' ? original : fixtures, name)
   assert.equal(sha(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')), pins[name], name)
@@ -82,11 +91,12 @@ const forbidden = new Set(isolated.map(pathFor))
 const modules = new Set(['src/shared/knowledge-passages.ts', 'src/shared/knowledge-corpus.ts',
   'src/main/project-workspace/project-knowledge-search.ts'])
 if (!before || group !== 'B') modules.add('src/shared/knowledge-selectors.ts')
-if (!before || group === 'D') modules.add('src/shared/knowledge-focus.ts')
-if (!before) {
+if (!before || group === 'D' || group === 'E') modules.add('src/shared/knowledge-focus.ts')
+if (!before || group === 'E') {
   modules.add('src/shared/knowledge-facts.ts')
   modules.add('src/shared/knowledge-query.ts')
 }
+if (!before) modules.add('src/shared/knowledge-relations.ts')
 const seen = {}
 const ts = Module._extensions['.ts']
 Module._extensions['.ts'] = (mod, file) => {
@@ -211,7 +221,7 @@ async function run() {
   save('raw.json', { pins, seen, rows, ledger })
   verify('gold.json')
   const scorer = verify('score.cjs')
-  // C and D use the unmodified B evaluator. Only relative fixture paths differ.
+  // Every set uses the unmodified B evaluator. Only relative fixture paths differ.
   const binding = {}
   if (group !== 'B') compileFunction(fs.readFileSync(scorer, 'utf8'), ['require', 'module'], { filename: scorer })(
     createRequire(join(fixtures, 'questions.json')), binding)
