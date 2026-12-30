@@ -662,7 +662,7 @@ export class OpenAIEngine implements Engine {
       }
       if (auth.keyId) {
         this.recoveryState.keys.add(auth.keyId)
-        markProviderKeyUsed(this.meta.providerId, auth.keyId)
+        markProviderKeyUsed(admission.providerId, auth.keyId, undefined, admission)
       }
 
       if (protocol === 'chat') {
@@ -672,7 +672,7 @@ export class OpenAIEngine implements Engine {
       }
       controller.signal.throwIfAborted()
       const latency = Date.now() - this.turnStartedAt
-      if (auth.keyId) recordProviderKeySuccess(admission.providerId, auth.keyId)
+      if (auth.keyId) recordProviderKeySuccess(admission.providerId, auth.keyId, undefined, admission)
       recordSuccess(admission.providerId, latency, admission)
       recordModelSuccess(this.effectiveModel(), latency)
       this.finishTurn(false)

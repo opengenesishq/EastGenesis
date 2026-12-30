@@ -377,7 +377,7 @@ async function executeGatewayUpstreamAttempt(
     throw gatewayHttpError(503, 'provider_credential_unavailable', 'Provider credential is unavailable')
   }
   state.credentialKeyId = selection.keyId
-  if (state.credentialKeyId) markProviderKeyUsed(route.provider.id, state.credentialKeyId)
+  if (state.credentialKeyId) markProviderKeyUsed(route.provider.id, state.credentialKeyId, undefined, state)
   const body = input.google ? input.sourceBody : { ...input.sourceBody, model: route.target.model }
   const bodyText = JSON.stringify(body)
   const streaming = input.google?.method === 'streamGenerateContent' || providerRequestIsStreaming(bodyText)
@@ -416,7 +416,7 @@ async function executeGatewayUpstreamAttempt(
   state.usage = await forwardGatewaySuccess(input, upstream)
   recordSuccess(route.provider.id, Math.max(0, Date.now() - startedAt), state)
   state.healthRecorded = true
-  if (state.credentialKeyId) recordProviderKeySuccess(route.provider.id, state.credentialKeyId)
+  if (state.credentialKeyId) recordProviderKeySuccess(route.provider.id, state.credentialKeyId, undefined, state)
 }
 
 function gatewayUpstreamEndpoint(

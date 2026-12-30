@@ -93,6 +93,7 @@ import { writeAutomaticProviderProfileBackup } from './provider/providerProfileA
 import { persistedProviders } from './provider/providerPersistenceProjection'
 import { resolveProviderEngine } from './provider/providerEngine'
 import { assignProviderConnectionIdentity, type ProviderConnectionTransitionOptions } from './provider/providerConnectionIdentity'
+import { beginKeyUse, completeKeyUse } from './provider/key-completion'
 import { EMPTY_AUTHORIZATION_POOL_DIGEST } from './provider/providerAuthorizationPoolIdentity'
 import { migrateLegacyEngineRecord } from './native-engine-migration'
 import { assertPreparedProviderConnections, migrateProviderConnectionIdentity, prepareProviderConnectionSet, providerConnectionStore } from './provider/providerConnectionStore'
@@ -497,12 +498,16 @@ export function resolveProviderToken(provider: Provider | undefined): ProviderTo
   }
 }
 
-export function markProviderKeyUsed(providerId: string, keyId: string | undefined, now = Date.now()): void {
-  updateProviderKeyRuntime(providerId, keyId, (key) => ({ ...key, lastUsedAt: now }))
+export function markProviderKeyUsed(providerId: string, keyId: string | undefined, now = Date.now(), owner?: object): void {
+  updateProviderKeyRuntime(providerId, keyId, (key, provider) => {
+    if (owner) beginKeyUse(owner, provider, key, now)
+    return { ...key, lastUsedAt: now }
+  })
 }
 
-export function recordProviderKeySuccess(providerId: string, keyId: string | undefined, now = Date.now()): void {
-  updateProviderKeyRuntime(providerId, keyId, (key) => {
+export function recordProviderKeySuccess(providerId: string, keyId: string | undefined, now = Date.now(), owner?: object): void {
+  updateProviderKeyRuntime(providerId, keyId, (key, provider) => {
+    if (owner && !completeKeyUse(owner, provider, key)) return undefined
     const next = { ...key, lastUsedAt: now }
     delete next.lastFailureAt
     delete next.lastFailureReason
@@ -667,7 +672,7 @@ function aggregateCredentialStorage(
 function updateProviderKeyRuntime(
   providerId: string,
   keyId: string | undefined,
-  update: (key: ProviderApiKey) => ProviderApiKey
+  update: (key: ProviderApiKey, provider: Provider) => ProviderApiKey | undefined
 ): void {
   if (!keyId) return
   const list = load()
@@ -675,8 +680,11 @@ function updateProviderKeyRuntime(
   if (index < 0) return
   const provider = list[index]
   const keys = normalizedProviderKeys(provider)
-  if (!keys.some((key) => key.id === keyId)) return
-  const apiKeys = keys.map((key) => key.id === keyId ? update(key) : key)
+  const current = keys.find(key => key.id === keyId)
+  if (!current) return
+  const updated = update(current, provider)
+  if (!updated) return
+  const apiKeys = keys.map(key => key === current ? updated : key)
   const active = activeProviderKey({ ...provider, apiKeys }, apiKeys)
   const next = {
     ...provider,

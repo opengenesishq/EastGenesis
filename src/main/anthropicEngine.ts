@@ -520,7 +520,8 @@ export class AnthropicEngine implements Engine {
           activeTarget,
           turnMessages,
           controller,
-          lineage
+          lineage,
+          admission
         )
         // A provider may finish after cancellation. Account for reported
         // usage once, but never append a late answer or dispatch its tools.
@@ -558,7 +559,8 @@ export class AnthropicEngine implements Engine {
     target: AnthropicMessagesTarget,
     turnMessages: AnthropicMessagesMessage[],
     controller: AbortController,
-    lineage?: AnthropicAttemptLineage
+    lineage?: AnthropicAttemptLineage,
+    admission?: object
   ): Promise<Pick<AnthropicMessageResponse,'result'|'offered'>> {
     // Refresh each request, including tool-loop successors after a successful failover.
     const recoveryHandoff = await nativeRecoveryHandoffPrompt(
@@ -603,7 +605,7 @@ export class AnthropicEngine implements Engine {
         : 'Full history and output limit retained. File tools offered this turn: '+count+'.' })
     }
     rememberAnthropicRecoveryTarget(this.recoveryState, target)
-    if (target.keyId) this.dependencies.markProviderKeyUsed(target.providerId, target.keyId)
+    if (target.keyId) this.dependencies.markProviderKeyUsed(target.providerId, target.keyId, undefined, admission)
     const body = boundedSideChatBody(this.meta,
       boundedCouncilBody(this.meta, this.dependencies.buildWireBody(request), target.providerId, target.model, 'anthropic.messages'),
       app.getPath('userData')) as Record<string, unknown>
@@ -796,7 +798,7 @@ export class AnthropicEngine implements Engine {
   }
 
   private recordAttemptSuccess(target: AnthropicMessagesTarget, latencyMs: number, admission: object): void {
-    if (target.keyId) this.dependencies.recordProviderKeySuccess(target.providerId, target.keyId)
+    if (target.keyId) this.dependencies.recordProviderKeySuccess(target.providerId, target.keyId, undefined, admission)
     this.dependencies.recordSuccess(target.providerId, latencyMs, admission)
   }
 
