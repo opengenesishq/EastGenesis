@@ -1,4 +1,6 @@
 import type { OpenAIProtocol, Provider } from '../../shared/types'
+import { ModelRouteError } from '../model/model-route-error'
+import { beginAuthorizationOperation, type AuthorizationOperation } from './providerAuthorizationOperation'
 import { providerAuthMode, selectProviderCredential, type ProviderCredentialLeaseSelection } from '../providers'
 import { configureProviderReliabilityPolicy } from '../providerHealth'
 import { parseProviderHeaders } from './openai-provider-utils'
@@ -25,11 +27,27 @@ export interface OpenAIAuthConfig {
   available: boolean
   provider?: Provider
   environmentCredential: boolean
+  authorizationOperation?: AuthorizationOperation
   keyId?: string
   keyLabel?: string
   authorizationAccountId?: string
   authorizationAccountExplicit?: boolean
   authorizationRouteReason?: string
+}
+
+/** Bind a real turn once, before the attempt and its budget reservation.
+ * Read-only model previews and history alignment don't start a login operation. */
+export function pinOpenAiAuthorization(auth: OpenAIAuthConfig): OpenAIAuthConfig {
+  const { provider, authorizationAccountId } = auth
+  if (!authorizationAccountId) return auth
+  const service = provider?.authorization?.provider
+  if (provider && service && provider.authorization?.status === 'authorized') {
+    try {
+      const authorizationOperation = beginAuthorizationOperation(provider, authorizationAccountId, service)
+      return { ...auth, authorizationOperation }
+    } catch { /* route failure below, without exposing storage details */ }
+  }
+  throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', '账号授权已变化，未发送本次请求，请核对连接。')
 }
 
 export function resolveOpenAiAuthConfig(input: {

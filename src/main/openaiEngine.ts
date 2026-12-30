@@ -27,7 +27,7 @@ import {
   issueProviderAuthorizationAccountLease,
   recordProviderAuthorizationAccountFailure,
 } from './provider/providerAuthorizationService'
-import { resolveOpenAiAuthConfig, type OpenAIAuthConfig } from './provider/openAiAuthorizationRouting'
+import { pinOpenAiAuthorization, resolveOpenAiAuthConfig, type OpenAIAuthConfig } from './provider/openAiAuthorizationRouting'
 import {
   acquireProviderRequest,
   classifyFailure,
@@ -644,6 +644,7 @@ export class OpenAIEngine implements Engine {
       controller.signal.throwIfAborted()
       this.activeOutboundContext = prepared.manifest
       auth = this.authConfig()
+      if (auth.authorizationAccountId) auth = pinOpenAiAuthorization(auth)
       const protocol = this.protocol()
       this.alignConversationTarget(auth, protocol)
       assertNativeSessionRecoveryTarget(this.meta, { providerId: auth.providerId, model: this.effectiveModel(), baseUrl: auth.baseUrl })
@@ -670,10 +671,12 @@ export class OpenAIEngine implements Engine {
         await this.runResponsesLoop(prepared.payload, controller, auth)
       }
       controller.signal.throwIfAborted()
-      const latency = Date.now() - this.turnStartedAt
-      if (auth.keyId) recordProviderKeySuccess(admission.providerId, auth.keyId, undefined, admission)
-      recordSuccess(admission.providerId, latency, admission)
-      recordModelSuccess(this.effectiveModel(), latency)
+      if (!auth.authorizationOperation || auth.authorizationOperation.current()) {
+        const latency = Date.now() - this.turnStartedAt
+        if (auth.keyId) recordProviderKeySuccess(admission.providerId, auth.keyId, undefined, admission)
+        recordSuccess(admission.providerId, latency, admission)
+        recordModelSuccess(this.effectiveModel(), latency)
+      }
       this.finishTurn(false)
     } catch (err) {
       if (err instanceof ChoiceToolBlocked || err instanceof DesktopTurnStopped) {
@@ -701,6 +704,12 @@ export class OpenAIEngine implements Engine {
         return
       }
       await withNativeRecoveryBoundary(async () => {
+        // The original HTTP result is already in the attempt ledger. A
+        // later login must neither inherit this failure nor receive a retry.
+        if (auth?.authorizationOperation && !auth.authorizationOperation.current()) {
+          this.finishTurn(true, '原账号授权或连接已变化，已停止自动重试。请核对连接后再试。', 'error')
+          return
+        }
         const operationError = unwrapModelAttemptOperationError(err)
         const refusal = nativeHttpRefusalEvidence(operationError)
         const nativeRetryReason = refusal?.outcome
@@ -1384,8 +1393,10 @@ export class OpenAIEngine implements Engine {
     if (!mayRetry && !nativeRetryReason) return false
     if (auth.authorizationAccountId) {
       if (!mayRetry || auth.authorizationAccountExplicit) return false
-      const next = recordProviderAuthorizationAccountFailure(this.meta.providerId, auth.authorizationAccountId)
-      if (!next.account) return false
+      const accountId = auth.authorizationAccountId
+      const next = auth.authorizationOperation?.commit(provider =>
+        recordProviderAuthorizationAccountFailure(provider.id, accountId))
+      if (!next?.account) return false
       this.refreshConfirmedToolReplay(payload.messageId)
       this.recoveryState.recordRecovery()
       this.clearResponsesContext(this.protocol() === 'responses')
@@ -2374,6 +2385,9 @@ export class OpenAIEngine implements Engine {
         throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', '原连接已变化，未发送本次请求，请重新确认连接。')
       }
       if (currentProvider && auth.authorizationAccountId) {
+        if (!auth.authorizationOperation?.current()) {
+          throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', '原账号授权已变化，未发送本次请求，请核对连接。')
+        }
         const account = await issueProviderAuthorizationAccountLease(
           { ...currentProvider, baseUrl: auth.baseUrl },
           auth.authorizationAccountId,

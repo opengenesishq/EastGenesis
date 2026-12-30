@@ -1,0 +1,43 @@
+{
+  "before": {
+    "passed": 298,
+    "checks": 320,
+    "requests": 28,
+    "extra": 4,
+    "staleWrites": 10,
+    "network": 0,
+    "failures": [
+      "chat/reserved/replace/destination",
+      "chat/reserved/replace/login",
+      "chat/reserved/replace/turn",
+      "chat/reserved/replace/ledger",
+      "chat/refused/replace/login",
+      "chat/refused/disable/login",
+      "chat/refused/switch/destination",
+      "chat/refused/switch/login",
+      "chat/refused/switch/turn",
+      "chat/refused/switch/ledger",
+      "chat/refused/endpoint/login",
+      "responses/reserved/replace/destination",
+      "responses/reserved/replace/login",
+      "responses/reserved/replace/turn",
+      "responses/reserved/replace/ledger",
+      "responses/refused/replace/login",
+      "responses/refused/disable/login",
+      "responses/refused/switch/destination",
+      "responses/refused/switch/login",
+      "responses/refused/switch/turn",
+      "responses/refused/switch/ledger",
+      "responses/refused/endpoint/login"
+    ]
+  },
+  "after": {
+    "passed": 320,
+    "checks": 320,
+    "requests": 24,
+    "extra": 0,
+    "staleWrites": 0,
+    "network": 0,
+    "failures": []
+  }
+}
