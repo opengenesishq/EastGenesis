@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>EastGenesis · R403 证据核对</title>
+<style>
+:root{color-scheme:light;--ink:#162e36;--green:#006a59;--red:#a72924;--line:#d5dfdd;--muted:#475f66}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f6;color:var(--ink);font:15px/1.64 system-ui,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+main,header>div{max-width:1160px;margin:auto;padding:24px clamp(14px,4vw,48px)}
+header{background:#112f37;color:white;border-top:5px solid #57d5af}
+header div{display:grid;grid-template-columns:1fr auto;gap:4px 24px;align-items:center}
+small{font-size:13px;letter-spacing:.04em;color:#b0dbd2}
+h1{font-size:clamp(23px,3vw,35px);margin:2px 0 5px;line-height:1.35}
+header p{margin:0;max-width:710px;color:#d6e8e4}
+header strong{justify-self:end;grid-column:2;grid-row:1/4;padding:7px 13px;color:#ffd5ba;border:1px solid #c98866;border-radius:5px}
+nav,form,.tags,.links{display:flex;align-items:center;flex-wrap:wrap;gap:9px 18px}
+a{color:var(--green);text-underline-offset:3px}
+nav{font-size:14px;font-weight:600}
+main>p{color:var(--muted);margin:14px 0}
+aside{padding:15px 18px;background:#ecf3f0;border-left:4px solid #72a797;margin:18px 0}
+aside p{margin:4px 0}
+form{margin:22px 0 12px;gap:9px}
+input,select,button{font:inherit;color:inherit;border:1px solid #a5b7b5;border-radius:6px;background:white;padding:8px 12px;min-height:44px;min-width:0;max-width:100%}
+input{flex:1 1 245px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #168576;outline-offset:3px}
+output{display:block;color:var(--muted);font-size:14px;margin-bottom:12px}
+article{padding:17px 20px;margin:0 0 12px;background:white;border:1px solid var(--line);border-radius:8px;scroll-margin:18px}
+article:target{border-color:var(--green);box-shadow:0 0 0 2px #acdbce}
+h2{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 12px;font-size:17px;line-height:1.45;margin:7px 0 5px}
+h2 a{font:600 15px ui-monospace,monospace;text-decoration:none}
+h2 a:hover{text-decoration:underline}
+article p{margin:6px 0 10px}
+.tags{font-size:13px;color:var(--muted);gap:5px 15px}
+.tags b{font-size:13px;border-radius:4px;color:#365667;background:#edf2f6;padding:2px 7px}
+.tags .bad{color:var(--red);background:#fff0ea}
+.tags .good{color:#00604d;background:#e5f5ef}
+details{border-top:1px solid #e7edeb;padding-top:9px}
+summary{cursor:pointer;font-size:14px;color:var(--green);font-weight:600}
+dl{margin:12px 0 0}
+dt{font-weight:600;margin:10px 0 1px}
+dd{margin:0;color:#304d56}
+ul{margin:2px 0;padding-left:21px}
+li{margin:4px 0}
+code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.hash{color:var(--muted);margin-left:7px;font-size:12px}
+.gaps{font-size:13px;color:#6b5337}
+@media(max-width:600px){header div{display:block}header strong{display:inline-block;margin-top:13px}article{padding:14px}input{flex-basis:100%}select{flex:auto}form button{flex:auto}}
+@media print{form,nav,summary{display:none}article{break-inside:avoid}body,header,header p,header strong,small{color:#172e37;background:white}header div,main{padding:10px}article{box-shadow:none}}
+</style>
+</head>
+<body>
+<header><div><small>EASTGENESIS　/　0.1.9　/　WINDOWS X64</small>
+<h1>R403 验收证据核对</h1>
+<p>交接提交 35bf3d6　·　43 项原条件　·　本期 35 项，后续 4 项，待定 4 项</p>
+<strong>暂缓发布</strong></div></header>
+<main>
+<nav><a href="README.md">R404 研发进度</a><a href="patches.md">39 份补丁</a>
+<a href="@BASE@current.csv">原验收表</a><a href="@BASE@board-map.csv">原映射</a>
+<a href="@BASE@history/r403/verified/manifest.json">构建清单</a>
+<a href="@BASE@history/r403/verified/index.json">证据索引</a><a href="@BASE@field-kit/README.md">真人验收</a></nav>
+<aside>
+<b>先看未通过的部分</b>
+<p><a href="#PACK-02">新对话 1/4</a>　<a href="#E2E-02">桌面首轮 86/87，冷启动首读 0/3</a>　<a href="#GOAL-02">父任务发送错误</a>　<a href="#NEXT-01">多文件语义</a></p>
+<p>真人记录 0/25。签名、安装升级和性能验收仍由 <a href="#REL-02">REL-02</a>、<a href="#QA-02">QA-02</a>、<a href="#E2E-05">E2E-05</a> 阻断。</p>
+</aside>
+<p>43 项均已关联仓库可查资料。原机索引的 526 份记录中，25 份原件可复核，501 份只保留摘要。另附的专项报告单列。汇总记录不能替代原件，单项记录也不代表整机通过。后续修复和模拟试验不计入 R403。</p>
+<form role="search">
+<input id="q" type="search" placeholder="搜索编号、目标或验收条件" aria-label="搜索条目">
+<select id="scope" aria-label="验收范围"><option value="">全部范围</option><option>本期</option><option>后续</option><option>待定</option></select>
+<select id="grade" aria-label="证据状态"><option value="">全部状态</option><option>发现失败</option><option>发布阻断</option><option>部分证据</option><option>汇总记录</option><option>专项记录</option></select>
+<button type="reset">重置</button><button type="button" id="all" aria-expanded="false">展开详情</button>
+</form>
+<output aria-live="polite"></output>
+<section aria-label="43 项验收明细">@ROWS@</section>
+<p><a href="#top">回到顶部</a>　原始归档与研发结果分开保存。此页为离线历史核对，未改写原始验收表。</p>
+</main>
+<script>
+const find = s => document.querySelector(s)
+const rows = [...document.querySelectorAll('article')]
+const form = find('form'), all = find('#all')
+function filter() {
+  const q = find('#q').value.toLowerCase().trim()
+  const counts = new Map()
+  for (const row of rows) {
+    row.hidden = ['scope','grade'].some(k => find('#'+k).value && row.dataset[k] !== find('#'+k).value)
+      || !row.textContent.toLowerCase().includes(q)
+    if (!row.hidden) counts.set(row.dataset.grade, (counts.get(row.dataset.grade)||0)+1)
+  }
+  const shown = rows.filter(r => !r.hidden)
+  find('output').textContent = '显示 '+shown.length+' / '+rows.length+' 项　'+[...counts].map(([k,n]) => k+' '+n).join('　')
+  const expanded = shown.length > 0 && shown.every(r => r.querySelector('details').open)
+  all.disabled = shown.length === 0
+  all.setAttribute('aria-expanded', String(expanded))
+  all.textContent = expanded ? '收起详情' : '展开详情'
+}
+form.addEventListener('submit', e => e.preventDefault())
+form.addEventListener('input',filter)
+form.addEventListener('reset',()=>queueMicrotask(filter))
+all.onclick=()=>{
+  const expand = all.getAttribute('aria-expanded') !== 'true'
+  for (const r of rows) if (!r.hidden) r.querySelector('details').open = expand
+  filter()
+}
+document.addEventListener('toggle',filter,true)
+function locate() {
+  const row = document.getElementById(location.hash.slice(1))
+  if (row?.tagName !== 'ARTICLE') return
+  if (row.hidden) form.reset()
+  filter()
+  row.querySelector('details').open = true
+  row.scrollIntoView()
+}
+addEventListener('hashchange',locate)
+filter()
+locate()
+</script>
+</body></html>
