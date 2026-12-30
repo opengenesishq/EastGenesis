@@ -1,5 +1,15 @@
 export type DecisionKind = 'met' | 'below_threshold' | 'incomplete' | 'failed_check' | 'missing_data' | 'conflict' | 'unknown'
 
+/** Main-process projection of a confirmed ordered edit. The source is the
+ * redacted relative target from the user's list, never a local backup path. */
+export interface CodeEditReceipt {
+  source: string
+  line: number
+  bytes: number
+  fingerprint: string
+  unchangedSelection?: true
+}
+
 /** Derived from the exact, already authorized historical record. No paths,
  * access tokens, question contents, source text or live file handles. */
 export interface DecisionProof {
@@ -19,6 +29,8 @@ export interface FileTurnReceipt {
   version: 1
   reads: number
   citedSources?: { complete: number; total: number }
+  /** Latest confirmed writes with a matching full readback, by requested file. */
+  codeReview?: { verified: number; total: number }
   confirmed: number
   failed: number
   pending: number
@@ -29,6 +41,8 @@ export interface FileTurnReceipt {
     readback?: 'same' | 'different'
     readbackRequired?: true
     laterError?: true
+    /** A static comparison of a pure selector, never a project test result. */
+    unchangedSelection?: true
     decision?: DecisionProof
   }>
 }

@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import { createHash } from 'node:crypto'
 import { planSearchReplace, searchReplacementArgs } from './tools/search-replace'
+import { mixedNullishOperators, sameReturnSelection } from './return-selector-review'
 
 // A small glossary for common no-argument calls, conditional on the receiver
 // being an ordinary string. Method names alone do not prove runtime types.
@@ -28,13 +29,26 @@ function localFacts(statement: ts.ReturnStatement) {
   }
   // An identifier with the same spelling is not sufficient. A local block or
   // catch can shadow the argument, and earlier statements (or a default
-  // initializer) can overwrite its value. Keep just the signature in doubt.
+  // initializer) can overwrite its value. A primitive literal default has
+  // no side effects. Never include the literal in the derived facts.
   const block = statement.parent
   if (!ts.isBlock(block) || block.parent !== owner || block.statements.length !== 1 ||
-      block.statements[0] !== statement || owner.parameters.some(p => p.initializer || p.dotDotDotToken)) {
+      block.statements[0] !== statement || owner.parameters.some(p => p.dotDotDotToken ||
+        p.initializer && !ts.isStringLiteral(p.initializer) && !ts.isNumericLiteral(p.initializer) &&
+        p.initializer.kind !== ts.SyntaxKind.TrueKeyword && p.initializer.kind !== ts.SyntaxKind.FalseKeyword &&
+        p.initializer.kind !== ts.SyntaxKind.NullKeyword)) {
     return { parameters }
   }
   let node = statement.expression
+  if (node && ts.isBinaryExpression(node) && ts.isIdentifier(node.left) && ts.isIdentifier(node.right) &&
+      node.left.text !== node.right.text && node.left.text === node.left.getText() && node.right.text === node.right.getText() &&
+      parameters.includes(node.left.text) && parameters.includes(node.right.text)) {
+    const op = node.operatorToken.kind
+    const condition = op === ts.SyntaxKind.BarBarToken ? 'falsy, including false, zero and empty text'
+      : op === ts.SyntaxKind.AmpersandAmpersandToken ? 'truthy'
+      : op === ts.SyntaxKind.QuestionQuestionToken ? 'null or undefined' : undefined
+    if (condition) return { parameters, originalCondition: node.right.text + ' is selected when ' + node.left.text + ' is ' + condition }
+  }
   const methods: string[] = []
   let hasCaseMapping = false
   while (node && ts.isCallExpression(node) && !node.questionDotToken && node.arguments.length === 0 &&
@@ -115,7 +129,7 @@ function expressionRange(file: string, content: string, offset: number) {
   return locate(ast)
 }
 
-function changedExpression(file: string, original: string, updated: string): ts.Expression | false {
+function changedExpression(file: string, original: string, updated: string) {
   if (original === updated) return false
   const before = original.split('\n'), after = updated.split('\n')
   if (before.length !== after.length) return false
@@ -134,7 +148,7 @@ function changedExpression(file: string, original: string, updated: string): ts.
   const left = expressionRange(file, original, originalOffset)
   const right = expressionRange(file, updated, updatedOffset)
   return !!left && !!right && original.slice(0, left.getStart()) === updated.slice(0, right.getStart()) &&
-    original.slice(left.end) === updated.slice(right.end) && right
+    original.slice(left.end) === updated.slice(right.end) && { before: left, after: right }
 }
 
 export function onlyReturnExpressionChanged(file: string, original: string, updated: string): boolean {
@@ -144,11 +158,11 @@ export function onlyReturnExpressionChanged(file: string, original: string, upda
 /** Resolve value references in just the edited expression. Only the verified
  * source is available to the compiler, with no library, imports or file I/O.
  * A nested callback can bind its own locals and capture the input parameters. */
-function usesForeignInput(expression: ts.Expression): boolean {
+function expressionProblem(expression: ts.Expression, parametersOnly: boolean): ReturnReview | undefined {
   const source = expression.getSourceFile()
   const owner = ts.findAncestor(expression.parent, ts.isFunctionLike)
-  if (!owner || !ts.isFunctionLike(owner)) return true
-  const parameters = owner.parameters
+  if (parametersOnly && (!owner || !ts.isFunctionLike(owner))) return { kind: 'scope', position: 1 }
+  const parameters = owner && ts.isFunctionLike(owner) ? owner.parameters : []
   const file = source.fileName
   const host: ts.CompilerHost = {
     getSourceFile: name => name === file ? source : undefined, fileExists: name => name === file,
@@ -156,19 +170,33 @@ function usesForeignInput(expression: ts.Expression): boolean {
     getDefaultLibFileName: () => '', getCurrentDirectory: () => '', getDirectories: () => [],
     getCanonicalFileName: name => name, useCaseSensitiveFileNames: () => true, getNewLine: () => '\n'
   }
-  const checker = ts.createProgram([file], {
+  const program = ts.createProgram([file], {
     noEmit: true, noLib: true, noResolve: true, types: [], allowJs: true, checkJs: true
-  }, host).getTypeChecker()
-  function foreign(node: ts.Node): boolean | undefined {
+  }, host)
+  // A TypeScript assertion can parse in a .js file but still be illegal there.
+  // Do not fail a repair because of diagnostics elsewhere in the same file.
+  if (program.getSyntacticDiagnostics(source).some(d => d.start !== undefined &&
+      d.start >= expression.getStart() && d.start < expression.end)) return { kind: 'syntax' }
+  function invalidMix(node: ts.Node): boolean {
+    return ts.isBinaryExpression(node) && mixedNullishOperators(node) || !!ts.forEachChild(node, invalidMix)
+  }
+  if (invalidMix(expression)) return { kind: 'syntax' }
+  if (!parametersOnly) return
+  const checker = program.getTypeChecker()
+  function foreign(node: ts.Node): ts.Node | undefined {
     if (ts.isTypeNode(node)) return
-    if (node.kind === ts.SyntaxKind.SuperKeyword) return true
-    if (node.kind === ts.SyntaxKind.ThisKeyword)
-      return !parameters.some(p => ts.isIdentifier(p.name) && p.name.text === 'this')
+    if (node.kind === ts.SyntaxKind.SuperKeyword || node.kind === ts.SyntaxKind.ImportKeyword || ts.isMetaProperty(node)) return node
+    if (node.kind === ts.SyntaxKind.ThisKeyword) {
+      // Nested arrows retain the receiver, ordinary functions and classes do not.
+      const receiver = ts.findAncestor(node.parent, ancestor =>
+        ts.isClassLike(ancestor) || (ts.isFunctionLike(ancestor) && !ts.isArrowFunction(ancestor)))
+      return receiver === owner && parameters.some(p => ts.isIdentifier(p.name) && p.name.text === 'this') ? undefined : node
+    }
     if (ts.isPrivateIdentifier(node)) {
       // Private names must exist in a lexically enclosing class even when
       // the receiver is untyped and symbol lookup has no member information.
-      return !ts.findAncestor(node.parent, parent => ts.isClassLike(parent) &&
-        parent.members.some(m => m.name && ts.isPrivateIdentifier(m.name) && m.name.text === node.text))
+      return ts.findAncestor(node.parent, parent => ts.isClassLike(parent) &&
+        parent.members.some(m => m.name && ts.isPrivateIdentifier(m.name) && m.name.text === node.text)) ? undefined : node
     }
     if (!ts.isIdentifier(node)) return ts.forEachChild(node, foreign)
     const parent = node.parent
@@ -179,34 +207,100 @@ function usesForeignInput(expression: ts.Expression): boolean {
         ((ts.isJsxOpeningLikeElement(parent) || ts.isJsxClosingElement(parent)) && /^[a-z]/.test(node.text))) return
     const binding = ts.isShorthandPropertyAssignment(parent) && parent.name === node
       ? checker.getShorthandAssignmentValueSymbol(parent) : checker.getSymbolAtLocation(node)
-    return !binding?.declarations?.some(decl =>
+    const local = binding?.declarations?.some(decl =>
       (decl.pos >= expression.pos && decl.end <= expression.end) ||
       parameters.some(param => decl === param || (decl.pos >= param.name.pos && decl.end <= param.name.end)))
+    return local ? undefined : node
   }
-  return !!foreign(expression)
+  const outside = foreign(expression)
+  if (outside) return { kind: 'scope', position: outside.getStart() - expression.getStart() + 1 }
+}
+
+type ReturnReview =
+  | { kind: 'valid'; line: number; sameSelection?: boolean }
+  | { kind: 'shape' | 'syntax' | 'unverified' }
+  | { kind: 'scope'; position: number }
+
+/** No identifier, source text or model-supplied path is copied into the
+ * rejection, which is also recorded in the local permission audit. */
+export function returnReviewProblem(result: ReturnReview, zh: boolean, retry: boolean): string | undefined {
+  switch (result.kind) {
+    case 'valid':
+      if (!result.sameSelection || !retry) return
+      return zh
+        ? '本次未写入。静态核对未发现新旧表达式的返回选择有变化。请逐项检查空值、布尔值、零和空字符串，' +
+          '按用户要求在同一文件重试一次。若确实需要保持行为不变，可保留原提案。未执行代码或测试。'
+        : 'No write. Static comparison found the same value selection. Check null, undefined, booleans, zero and empty text. ' +
+          'Retry once on this file. Repeat the proposal if keeping that behavior is intentional. No code or tests ran.'
+    case 'unverified':
+      return zh ? '无法核对当前版本的替换范围，未写入。请核对原文和文件版本。'
+        : 'No write. The target could not be verified against the current file. Check the original lines and file version.'
+    case 'syntax':
+      if (!retry) return zh ? '新表达式仍有语法问题，未写入，本轮停止。' : 'Syntax is still invalid. Stopped without writing.'
+      return zh ? '未写入。新表达式不符合当前文件的语法。请核对文件语言，混合空值和逻辑运算时加括号，在同一文件重试一次。'
+        : 'No write. Check the file language and expression syntax. Parenthesize any mix of ?? with && or ||. Retry once on this file.'
+    case 'scope':
+      if (!retry) return zh ? '第二次修改仍超出当前函数形参范围，未写入，本轮停止。'
+        : 'The second edit still references an external value. Stopped without writing.'
+      return zh ? '未写入。新表达式第 ' + result.position + ' 个位置（从 1 开始按 UTF-16 计）引用了当前函数形参之外的值。' +
+        '请对照刚读到的函数签名，去掉依赖外部变量的整段计算，按当前函数的职责在同一文件重试一次。'
+        : 'No write. Position ' + result.position + ' (1-based UTF-16) in the new expression refers to an external value. ' +
+          'Check the current signature, remove calculations that rely on other inputs and retry once on this file.'
+    case 'shape':
+      if (!retry) return zh ? '第二次修改仍超出单行 return 表达式范围，未写入，本轮停止。'
+        : 'The second edit still exceeds the single return expression. Stopped without writing.'
+      return zh ? '未写入。用户限定只改一行 return 表达式。请在同一文件重试一次，只提供一对 old_str 和 new_str，保留缩进、return 和行尾。'
+        : 'No write. Change only one return expression. Retry once on this file with one old_str and new_str pair. Keep indentation, return and line endings.'
+  }
 }
 
 /** Use the normal read-digest guarded planner. An invalid proposal never
  * prepares a write, creates a backup, or exposes file details in feedback. */
-export async function reviewSingleReturn(
-  cwd: string, input: Record<string, unknown>, readDigest?: string, uniqueLine = false, parametersOnly = false
-): Promise<'valid' | 'shape' | 'scope' | 'unverified'> {
-  if (!readDigest || typeof input.file_path !== 'string') return 'unverified'
+export async function inspectSingleReturn(
+  cwd: string, input: Record<string, unknown>, readDigest?: string, uniqueLine = false,
+  parametersOnly = false, repair = false
+): Promise<ReturnReview> {
+  if (!readDigest || typeof input.file_path !== 'string') return { kind: 'unverified' }
   try {
+    // Generic replacement parsing drops unknown keys. This narrower tool
+    // offers exactly one pair, never a second target or replacement mode.
+    if (!Array.isArray(input.replacements) || input.replacements.length !== 1) return { kind: 'shape' }
+    const pair = input.replacements[0]
+    if (!pair || typeof pair !== 'object' || Array.isArray(pair) ||
+        !Object.hasOwn(pair, 'old_str') || !Object.hasOwn(pair, 'new_str') ||
+        Object.keys(pair).some(key => key !== 'old_str' && key !== 'new_str') ||
+        'replace_all' in pair || 'preceding_line' in pair ||
+        typeof pair.old_str !== 'string' || typeof pair.new_str !== 'string') return { kind: 'shape' }
     const replacements = searchReplacementArgs(input.replacements)
-    if (replacements.length !== 1 || replacements[0].replace_all) return 'shape'
     // Reject expansion before the generic matcher asks for more context.
     // Context lines may be present on both sides of a legitimate proposal.
     const lineBreaks = (text: string) => text.match(/\r\n|[\n\r\u2028\u2029]/g)?.length ?? 0
-    if (lineBreaks(replacements[0].old_str) !== lineBreaks(replacements[0].new_str)) return 'shape'
+    if (lineBreaks(replacements[0].old_str) !== lineBreaks(replacements[0].new_str)) return { kind: 'shape' }
     // Two-line fragments and trailing line breaks cannot be anchored as a
     // single line and also lack the planner's three lines of context.
-    if (uniqueLine && lineBreaks(replacements[0].old_str) === 1) return 'shape'
+    if (uniqueLine && lineBreaks(replacements[0].old_str) === 1) return { kind: 'shape' }
     const plan = await planSearchReplace(cwd, { file_path: input.file_path, replacements, readDigest })
-    if (!plan.ok) return 'unverified'
-    const expression = changedExpression(plan.relativePath.replaceAll('\\', '/'), plan.originalContent, plan.nextContent)
-    if (!expression) return 'shape'
-    if (parametersOnly && uniqueLine && usesForeignInput(expression)) return 'scope'
-    return 'valid'
-  } catch { return 'unverified' }
+    // In a multi-function file even one near match may be a sibling. A
+    // single line may use the normal exact anchor, or the model may include
+    // identical context on both sides to disambiguate repeated return lines.
+    if (!plan.ok || plan.replacements.length !== 1 || plan.replacements[0].matches !== 1 ||
+        plan.replacements[0].matchType !== 'exact') return { kind: 'unverified' }
+    const change = changedExpression(plan.relativePath.replaceAll('\\', '/'), plan.originalContent, plan.nextContent)
+    if (!change) return { kind: 'shape' }
+    const line = change.after.getSourceFile().getLineAndCharacterOfPosition(change.after.getStart()).line + 1
+    // uniqueLine controls the optional read hint, not the user's restriction.
+    // A paged or multi-function file still has one digest-bound edited node.
+    const problem = expressionProblem(change.after, parametersOnly)
+    if (problem) return problem
+    if (parametersOnly && repair && sameReturnSelection(change.before, change.after))
+      return { kind: 'valid', line, sameSelection: true }
+    return { kind: 'valid', line }
+  } catch { return { kind: 'unverified' } }
+}
+
+/** Compatibility for callers that only need a verdict, without diagnostics. */
+export async function reviewSingleReturn(
+  cwd: string, input: Record<string, unknown>, readDigest?: string, uniqueLine = false, parametersOnly = false
+): Promise<ReturnReview['kind']> {
+  return (await inspectSingleReturn(cwd, input, readDigest, uniqueLine, parametersOnly)).kind
 }

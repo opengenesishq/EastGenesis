@@ -68,6 +68,7 @@ import { emitNativeUserMessage } from './native-user-message'
 import { canRotateProviderKey } from './providerKeyRouting'
 import { OPENAI_CODING_TOOLS, RESPONSES_CODING_TOOLS } from './openaiTools'
 import { ChoiceToolBlocked, NativeToolRuntime, type NativeToolExecutionResult } from './native-tool-runtime'
+import { modelCodeEditOutput } from './agent/code-edit-output'
 import { buildProjectContextSystemAppendSync } from './agent/context-loader'
 import { augmentNativePayloadWithLayeredMemory } from './native-layered-prompt'
 import { nativeAdditionalContextItems, withNativeRequestSources } from './anthropic-outbound-context'
@@ -1116,6 +1117,7 @@ export class OpenAIEngine implements Engine {
           ...(exec.exitCode === undefined ? {} : { exitCode: exec.exitCode }),
           ...(exec.commandTermination ? { commandTermination: exec.commandTermination } : {}),
           ...(exec.decisionText ? {decisionText:exec.decisionText} : {}),
+          ...(exec.codeEdit ? { codeEdit: exec.codeEdit } : {}),
           permissionOutcome: exec.permissionOutcome,
           effectStatus
         })
@@ -1129,7 +1131,8 @@ export class OpenAIEngine implements Engine {
         })
         if(this.meta.desktopAssistMode)this.nativeToolRuntime.endDesktopOnFailure(exec)
         assertToolEffectSettled(effectStatus, call.name, call.callId)
-        outputs.push({ type: 'function_call_output', call_id: call.callId, output: resultText })
+        outputs.push({ type: 'function_call_output', call_id: call.callId,
+          output: modelCodeEditOutput({ name: call.name, input: args }, exec) })
       }
       statelessInput.push(
         ...calls.map((call) => ({
@@ -1611,6 +1614,7 @@ export class OpenAIEngine implements Engine {
             ...(exec.exitCode === undefined ? {} : { exitCode: exec.exitCode }),
             ...(exec.commandTermination ? { commandTermination: exec.commandTermination } : {}),
             ...(exec.decisionText ? {decisionText:exec.decisionText} : {}),
+            ...(exec.codeEdit ? { codeEdit: exec.codeEdit } : {}),
             permissionOutcome: exec.permissionOutcome,
             effectStatus
           })
@@ -1624,7 +1628,8 @@ export class OpenAIEngine implements Engine {
           })
           if(this.meta.desktopAssistMode)this.nativeToolRuntime.endDesktopOnFailure(exec)
           assertToolEffectSettled(effectStatus, call.name, call.id)
-          this.chatHistory.push({ role: 'tool', tool_call_id: call.id, content: resultText })
+          this.chatHistory.push({ role: 'tool', tool_call_id: call.id,
+            content: modelCodeEditOutput({ name: call.name, input: args }, exec) })
         }
       }
       // 达迭代上限:如实告知(极少发生;防御无限循环)

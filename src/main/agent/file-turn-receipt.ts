@@ -1,14 +1,19 @@
 import { basename, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import type { EffectStatus, EffectTarget } from '../../shared/effect-types'
-import type { FileTurnReceipt, DecisionProof } from '../../shared/file-turn-receipt'
+import type { CodeEditReceipt, FileTurnReceipt, DecisionProof } from '../../shared/file-turn-receipt'
 import { redactSensitiveText } from '../security/secret-redaction'
 
 type Row = FileTurnReceipt['outputs'][number]
 type Write = { row: Row; sha256: string }
-type Settlement = { ok: boolean; effectStatus?: EffectStatus }
+type Settlement = { ok: boolean; effectStatus?: EffectStatus; returnLine?: number; unchangedSelection?: boolean }
 const writers = new Set(['write_file','edit_file','search_replace',
   'create_document','create_spreadsheet','create_presentation','create_pdf'])
+
+function receiptName(file: string): string {
+  const name = basename(file.replaceAll('\\', '/')).replace(/[\p{Cc}\p{Cf}]/gu, '')
+  return Array.from(redactSensitiveText(name)).slice(0, 128).join('') || '…'
+}
 
 /** Constructed once per live user turn. A model message cannot populate this
  * projection. A confirmation describes a past write, never current file state. */
@@ -61,7 +66,7 @@ export class FileTurnEvidence {
   }
 
   settle(tool:string, preview:boolean, target:EffectTarget|undefined, result:Settlement,
-    decision?:{proof:DecisionProof;text:string}):void {
+    decision?:{proof:DecisionProof;text:string}): CodeEditReceipt | undefined {
     if (!writers.has(tool) || (tool==='search_replace' && preview)) return
     this.lastWriteFailed = !result.ok
     if (result.effectStatus==='waiting_reconciliation') {
@@ -86,11 +91,11 @@ export class FileTurnEvidence {
     const key=resolve(target.rootPath,target.relativePath)
     this.latest.delete(key)
     if (this.outputs.length>=32) return
-    const clean=basename(target.relativePath.replaceAll('\\','/')).replace(/[\p{Cc}\p{Cf}]/gu,'')
     const row: Row = {
-      name: Array.from(redactSensitiveText(clean)).slice(0,128).join('') || '…',
+      name: receiptName(target.relativePath),
       fingerprint: sha256.slice(0,12), bytes,
       ...(this.reviews.has(key) ? {readbackRequired:true as const}:{}),
+      ...(tool === 'search_replace' && result.unchangedSelection ? { unchangedSelection: true as const } : {}),
       ...(!result.ok?{laterError:true as const}:{})
     }
     if (decision && result.ok && tool==='write_file' && target.kind==='file_content' &&
@@ -99,6 +104,13 @@ export class FileTurnEvidence {
     }
     this.outputs.push(row)
     this.latest.set(key,{row,sha256})
+    const source = this.reviews.get(key)
+    const line = result.returnLine
+    if (source && this.reviews.size >= 2 && this.reviews.size <= 8 && tool === 'search_replace' &&
+        result.ok && target.kind === 'file_content' && line !== undefined && Number.isSafeInteger(line) && line >= 1 && line <= bytes) {
+      return { source: redactSensitiveText(source), line, bytes, fingerprint: row.fingerprint,
+        ...(row.unchangedSelection ? { unchangedSelection: true } : {}) }
+    }
   }
 
   /** Do not present a model's completion text in place of a failed operation.
@@ -111,11 +123,28 @@ export class FileTurnEvidence {
     if (this.nextUnwritten())return 'missing'
   }
 
+  // A confirmed write, a complete readback and a passing test are different
+  // facts. Only project the first two. Keep the absolute keys local.
+  codeReviewProgress(): { verified: number; total: number; next?: { position: number; name: string } } | undefined {
+    const total = this.reviews.size
+    if (total < 2 || total > 8) return
+    let verified = 0, position = 0
+    let next: { position: number; name: string } | undefined
+    for (const [key, file] of this.reviews) {
+      position++
+      if (this.latest.get(key)?.row.readback === 'same') verified++
+      else next ??= { position, name: receiptName(file) }
+    }
+    return { verified, total, next }
+  }
+
   receipt(sources?:{complete:number;total:number}):FileTurnReceipt|undefined {
     if (!this.reads && !this.confirmed && !this.pending && !this.failed && !sources) return
+    const review = this.codeReviewProgress()
     return {
       version:1, reads:this.reads, confirmed:this.confirmed, failed:this.failed,
       pending:this.pending, outputs:structuredClone(this.outputs),
+      ...(review ? {codeReview: { verified: review.verified, total: review.total }} : {}),
       ...(sources?{citedSources:{...sources}}:{})
     }
   }

@@ -51,8 +51,15 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
   const incomplete=sources && sources.complete<sources.total
   const changed=r.outputs.some(row=>row.readback==='different')
   const unread=r.outputs.some(row=>row.readbackRequired && !row.readback)
+  const review=r.codeReview
+  const progress=review && Number.isSafeInteger(review.total) && review.total>=2 && review.total<=8 &&
+    Number.isSafeInteger(review.verified) && review.verified>=0 && review.verified<=review.total &&
+    review.verified<=r.confirmed && review.verified<=r.outputs.filter(row=>row.readbackRequired && row.readback==='same').length
+      ? review : undefined
+  const partial=progress && progress.verified<progress.total
+  const sameSelection=r.outputs.some(row=>row.unchangedSelection===true)
   const adjusted=r.outputs.some(row=>row.decision && row.decision.finding!==row.decision.modelFinding)
-  const caution=Boolean(adjusted || unread || incomplete || changed || r.pending || r.failed ||
+  const caution=Boolean(adjusted || unread || incomplete || changed || partial || sameSelection || r.pending || r.failed ||
     r.outputs.some(row=>row.laterError))
   const title=r.confirmed
     ? zh?'已确认 '+r.confirmed+' 次文件写入':r.confirmed+' confirmed file '+(r.confirmed===1?'write':'writes')
@@ -61,6 +68,8 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
   const flag=r.pending ? (zh?'结果待核对，请勿重复执行':'Unconfirmed action. Check before retrying.')
     : changed ? (zh?'重读内容有变化':'Reread differs')
     : unread ? (zh?'尚未完整读回':'Readback incomplete')
+    : partial ? (zh?'部分文件未核实':'Some files unverified')
+    : sameSelection ? (zh?'请复核返回逻辑':'Review return logic')
     : incomplete ? (zh?'来源未读完':'Sources incomplete')
     : adjusted ? (zh?'判断有调整，请复核':'Finding changed. Review it')
     : caution ? (zh?'请核对交付':'Review output') : ''
@@ -69,6 +78,9 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
     <DisclosureSummary>
       <Icon size={15} aria-hidden="true" />
       <span>{title}</span>
+      {progress && <span data-review-progress={progress.verified+'/'+progress.total}>
+        {zh?'读回一致 ':'Matched readbacks '}{progress.verified}/{progress.total}
+      </span>}
       {flag && <strong>{flag}</strong>}
       {!flag && r.outputs.some(row=>row.decision) && <span>{zh?'· 查看判断依据':'· View decision sources'}</span>}
     </DisclosureSummary>
@@ -87,11 +99,15 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
             ? (zh?'写后重读一致':'Read back and matched')
             : (zh?'重读内容有变化':'Reread differs')}</span>}
           {row.readbackRequired && !row.readback && <strong>{zh?'未完成重读':'Readback missing'}</strong>}
+          {row.unchangedSelection===true && <strong>{zh?'静态检查未发现返回选择有变化，请复核。':
+            'Static analysis found no change in the returned value selection. Please review.'}</strong>}
           {row.laterError && <strong>{zh?'写入后有异常':'Error after write'}</strong>}
           {row.decision && <DecisionSources proof={row.decision} zh={zh} />}
         </li>)}
       </ol>}
       {r.outputs.length<r.confirmed && <p>{zh?'仅列前 32 次写入。':'Showing the first 32 writes.'}</p>}
+      {progress && <p>{zh?'读回仅核对文件内容与写入结果是否一致。本轮未运行项目测试。':
+        'Readbacks compare saved contents with the writes. No project tests ran in this turn.'}</p>}
       <p>{zh?'仅记录本轮工具操作。文件现状、内容准确性和正式验收需另行核对。':
         'Historical tool actions only. Check current files, accuracy and acceptance separately.'}</p>
       {canReview && r.confirmed>0 && <EGButton variant="ghost" size="sm" type="button" data-review-current-diff

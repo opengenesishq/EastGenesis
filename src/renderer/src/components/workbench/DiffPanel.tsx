@@ -348,6 +348,28 @@ function GitCommitBox(): React.JSX.Element {
   )
 }
 
+// The hunk header includes unchanged context. Describe the affected lines,
+// without attributing any change to a particular person or tool.
+function hunkLines(hunk: WorkspaceDiffHunk, zh: boolean): string {
+  const ranges = (kind: 'add' | 'delete') => {
+    const runs: Array<{ first: number; last: number }> = []
+    for (const line of hunk.lines) {
+      if (line.type !== kind) continue
+      const n = kind === 'add' ? line.newLine : line.oldLine
+      if (!n || !Number.isSafeInteger(n) || n < 1) return ''
+      const previous = runs.at(-1)
+      if (previous && n === previous.last + 1) previous.last = n
+      else runs.push({ first: n, last: n })
+    }
+    if (!runs.length) return ''
+    const side = kind === 'add' ? (zh ? '当前文件' : 'current') : (zh ? '原文件' : 'original')
+    if (runs.length > 6) return zh ? side + '中 ' + runs.length + ' 处' : runs.length + ' ranges in the ' + side + ' file'
+    const numbers = runs.map(({ first, last }) => first === last ? String(first) : first + '–' + last).join(zh ? '、' : ', ')
+    return zh ? side + '第 ' + numbers + ' 行' : side + (/^\d+$/.test(numbers) ? ' line ' : ' lines ') + numbers
+  }
+  return [ranges('add'), ranges('delete')].filter(Boolean).join(zh ? '，' : ', ')
+}
+
 function HunkHeader({
   file,
   hunk,
@@ -384,8 +406,9 @@ function HunkHeader({
     setConfirming(undefined)
     trigger.current?.focus()
   }
-  const start = file.status === 'deleted' ? hunk.oldStart : hunk.newStart
-  const label = zh ? filePath + ' 第 ' + start + ' 行' : filePath + ', line ' + start
+  const lines = useMemo(() => hunkLines(hunk, zh), [hunk, zh])
+  const suffix = lines ? (zh ? '，' : ', ') + lines : ''
+  const label = filePath + suffix
 
   return (
     <div className="workspace-diff-hunk-head" data-review-hunk={filePath}
@@ -425,8 +448,11 @@ function HunkHeader({
         <span id={noticeId}>
           {file.status === 'added' ? (zh ? '将移除整个新增文件 ' : 'Remove the entire new file ') :
             file.status === 'deleted' ? (zh ? '将恢复已删除的文件 ' : 'Restore the deleted file ') :
-            (zh ? '只撤回此处的修改 ' : 'Revert only this change ')}
-          <bdi>{label}</bdi>{zh ? '。其他改动保留。' : '. Other changes stay intact.'}
+            (zh ? '将撤回整段改动 ' : 'Revert the entire hunk in ')}
+          <bdi>{filePath}</bdi>{suffix}{zh ? '。' : '. '}
+          <strong>{zh ? '段内的手工修改和他人的改动也会一并撤回。' :
+            'This also reverts manual edits and changes by others in this hunk.'}</strong>
+          {zh ? '段外的其他改动保留。' : ' Changes outside this hunk are preserved.'}
         </span>
         <EGButton ref={cancel} type="button" variant="ghost" size="sm" data-hunk-cancel onClick={dismiss}>
           {zh ? '取消' : 'Cancel'}

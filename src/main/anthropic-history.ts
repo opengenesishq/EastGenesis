@@ -6,6 +6,7 @@ import type {
 } from './anthropicMessagesAdapter'
 import type { StableMessagePayload } from './stable-message-payload'
 import type { NativeToolExecutionResult } from './native-tool-runtime'
+import { modelCodeEditOutput } from './agent/code-edit-output'
 import type {
   AgentEvent,
   AssistantBlock,
@@ -27,7 +28,7 @@ interface AnthropicHistoryRebuildState {
   pendingTurn: AnthropicMessagesMessage[]
   activeTurn: boolean
   validTurn: boolean
-  pendingToolUses: Set<string>
+  pendingToolUses: Map<string, { name: string; input: unknown }>
   pendingToolResults: AnthropicMessagesContentBlock[]
   recoveredImageBytes: number
   recoveredImageCount: number
@@ -108,7 +109,7 @@ function createHistoryRebuildState(): AnthropicHistoryRebuildState {
     pendingTurn: [],
     activeTurn: false,
     validTurn: true,
-    pendingToolUses: new Set(),
+    pendingToolUses: new Map(),
     pendingToolResults: [],
     recoveredImageBytes: 0,
     recoveredImageCount: 0
@@ -119,7 +120,7 @@ function resetHistoryTurn(state: AnthropicHistoryRebuildState): void {
   state.pendingTurn = []
   state.activeTurn = false
   state.validTurn = true
-  state.pendingToolUses = new Set()
+  state.pendingToolUses = new Map()
   state.pendingToolResults = []
 }
 
@@ -213,7 +214,7 @@ function assistantBlockToHistory(
     state.validTurn = false
     return undefined
   }
-  state.pendingToolUses.add(block.id)
+  state.pendingToolUses.set(block.id, { name: block.name, input: block.input })
   return {
     type: 'tool_use', id: block.id, name: block.name, input: block.input,
     ...(block.signature ? { signature: block.signature } : {})
@@ -225,14 +226,17 @@ function appendToolResultHistory(
   event: AnthropicToolResultEvent
 ): void {
   if (!state.activeTurn) return
-  if (!state.pendingToolUses.delete(event.toolUseId)) {
+  const call = state.pendingToolUses.get(event.toolUseId)
+  if (!call) {
     state.validTurn = false
     return
   }
+  state.pendingToolUses.delete(event.toolUseId)
   state.pendingToolResults.push({
     type: 'tool_result',
     tool_use_id: event.toolUseId,
-    content: event.content,
+    content: modelCodeEditOutput(call, { ok: !event.isError, output: event.content, codeEdit: event.codeEdit,
+      effectStatus: event.effectStatus, permissionOutcome: event.permissionOutcome }),
     is_error: event.isError
   })
   if (state.pendingToolUses.size === 0) {
@@ -341,13 +345,13 @@ export function appendMissingSuffix(
 }
 
 export function anthropicToolResultBlock(
-  toolUse: { id: string },
+  toolUse: { id: string; name?: string; input?: unknown },
   execution: NativeToolExecutionResult
 ): AnthropicMessagesContentBlock {
   return {
     type: 'tool_result',
     tool_use_id: toolUse.id,
-    content: execution.output,
+    content: modelCodeEditOutput(toolUse, execution),
     is_error: !execution.ok
   }
 }

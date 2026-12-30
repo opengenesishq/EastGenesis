@@ -928,6 +928,7 @@ export class AnthropicEngine implements Engine {
       ...(execution.exitCode === undefined ? {} : { exitCode: execution.exitCode }),
       ...(execution.commandTermination ? { commandTermination: execution.commandTermination } : {}),
       ...(execution.decisionText ? {decisionText:execution.decisionText} : {}),
+      ...(execution.codeEdit ? { codeEdit: execution.codeEdit } : {}),
       permissionOutcome: execution.permissionOutcome,
       effectStatus: execution.effectStatus
     })

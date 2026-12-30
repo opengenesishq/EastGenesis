@@ -1974,6 +1974,8 @@ export type AgentEvent =
       isError: boolean
       /** Local transcript only. Confirmed rendered text of an indexed decision form. */
       decisionText?: string
+      /** Optional model-facing facts. Keep the complete local result in content. */
+      codeEdit?: import('./file-turn-receipt').CodeEditReceipt
       /** Structured process exit code when the native tool executed a command. */
       exitCode?: number
       commandTermination?: CommandTermination

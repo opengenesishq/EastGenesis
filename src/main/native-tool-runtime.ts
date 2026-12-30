@@ -8,13 +8,13 @@ import { finalizeOfficeRevisionToolResult } from './office-revision/producer'
 import { randomUUID } from 'node:crypto'
 import { resolve as resolveFile } from 'node:path'
 import { RunFileReads } from './agent/read-context'
-import { requestedCodeReviews, codeReviewTools, singleReturnRequested, type EditStep } from './agent/code-edit-review'
+import { codeReviewRequest, codeReviewTools, singleReturnRequested, type EditStep } from './agent/code-edit-review'
 import { onlyParametersRequested } from './agent/return-parameter-review'
 import type { ToolDefinition } from './agent/tools/tool-types'
 import { explicitTextLayout, layoutProblem, outputReviewTarget, requestsWriteApproval, type TextLayout } from './agent/text-layout'
 import { explicitReadOnly, explicitReread, needsPriorSource, priorDecisionSource, verifyPriorSource, type PriorFile } from './agent/file-continuation'
 import { FileTurnEvidence } from './agent/file-turn-receipt'
-import type { FileTurnReceipt } from '../shared/file-turn-receipt'
+import type { CodeEditReceipt, FileTurnReceipt } from '../shared/file-turn-receipt'
 import { DecisionIndex } from './agent/decision-excerpts'
 import type { DecisionProof } from '../shared/file-turn-receipt'
 import { citationProblem, explicitCitations, type CitationRequest } from './agent/source-citations'
@@ -79,6 +79,7 @@ import type { NativeToolDenialKind } from './native-tool-denial-reason'
 
 export type NativeToolExecutionResult = ToolExecResult & {
   decisionText?: string
+  codeEdit?: CodeEditReceipt
   effectStatus?: EffectStatus
   reasonKind?: NativeToolDenialKind
   permissionOutcome?: ToolPermissionOutcome
@@ -139,6 +140,8 @@ interface ToolAttempt {
   auditWriteFailed?: boolean
   dispatched?: boolean
   returnCorrection?: string
+  returnLine?: number
+  unchangedSelection?: boolean
   execution?: Pick<ToolAuditEvent, 'input' | 'riskLevel' | 'riskReasons' | 'capabilities' | 'sandboxMode' | 'modeUsed' | 'sandboxed' | 'fallbackReason'>
 }
 
@@ -184,6 +187,7 @@ export class NativeToolRuntime {
   private codeFiles?: string[]
   private singleReturn = false
   private parametersOnly = false
+  private repairRequested = false
   private returnAnchor?: { path: string; run: string; digest: string }
   private returnCorrection?: string
   private desktopEvidence?: DesktopEvidence
@@ -247,8 +251,10 @@ export class NativeToolRuntime {
     this.citations=fileExecution && this.choiceScope !== 'none' ? explicitCitations(text) : undefined
     const path=limited && !this.readOnlyTurn
       ? outputReviewTarget(text,this.citations?.output ?? this.layout?.target ?? this.priorFile?.output) : undefined
-    this.codeFiles = limited && !this.readOnlyTurn && !this.priorFile && !this.citations && !this.layout && !path
-      ? requestedCodeReviews(text) : undefined
+    const request = limited && !this.readOnlyTurn && !this.priorFile && !this.citations && !this.layout && !path
+      ? codeReviewRequest(text) : undefined
+    this.codeFiles = request?.files
+    this.repairRequested = !!request?.repair
     this.singleReturn = !!this.codeFiles && singleReturnRequested(text)
     this.parametersOnly = this.singleReturn && onlyParametersRequested(text)
     this.returnAnchor = undefined
@@ -271,6 +277,7 @@ export class NativeToolRuntime {
     const read = this.fileReads.get(run,this.meta.cwd,path)
     return { path, action: review ? 'verify' : read ? 'change' : 'inspect',
       singleReturn: this.singleReturn && /\.[cm]?[jt]sx?$/i.test(path),
+      parametersOnly: this.parametersOnly,
       uniqueLine: this.returnAnchor?.path === path && this.returnAnchor.run === run && this.returnAnchor.digest === read,
       page: run ? this.fileReads.nextPage(run,this.meta.cwd,path) ?? 1 : 1 }
   }
@@ -409,12 +416,22 @@ export class NativeToolRuntime {
     if (this.sourceDeclined) return zh
       ? '原始资料无法按此前版本核实。本轮已停止，请确认资料版本和读取权限。'
       : 'The previous source could not be verified. Check its version and read access before continuing.'
-    if (this.codeFiles && this.evidence?.problem() === 'missing') {
-      const done = this.evidence.receipt()?.confirmed ?? 0
-      return zh ? '已确认修改并读回 ' + done + '/' + this.codeFiles.length + ' 个文件。其余修改未确认，请核对差异后再继续。'
-        : 'Changed and verified ' + done + ' of ' + this.codeFiles.length + ' files. Review the diff before continuing.'
+    const problem = this.evidence?.problem()
+    const review = this.codeFiles && this.evidence?.codeReviewProgress()
+    if (review?.next && (problem === 'missing' || problem === 'partial' || problem === 'failed' || problem === 'unread')) {
+      const progress = review.verified + '/' + review.total
+      const { position, name } = review.next
+      const unread = this.pendingReview() !== undefined
+      const issue = problem === 'partial' ? (zh ? '后续操作未成功。' : 'A later operation failed. ')
+        : problem === 'failed' ? (zh ? '本轮写入未成功。' : 'The write failed. ') : ''
+      if (zh) return '已确认修改并读回 ' + progress + ' 个文件。' + issue + '第 ' + position + ' 个文件（' + name + '）' +
+        (unread ? '已写入，尚未按要求完整读回。请先核对现有文件，不要重复写入。'
+          : '的修改尚未确认。请先核对差异。') + '本轮未运行测试。'
+      return 'Changed and read back ' + progress + ' files. ' + issue + 'File ' + position + ' (' + name + ')' +
+        (unread ? ' was written but a complete readback is missing. Check the existing file before retrying. '
+          : ' has no confirmed change. Review the diff before continuing. ') + 'No tests ran in this turn.'
     }
-    switch (this.evidence?.problem()) {
+    switch (problem) {
       case 'missing': return zh ? '本轮未确认写入指定文件。请查看本轮记录，核实来源与交付要求。'
         : 'No write to the requested file was confirmed. Check the source and delivery requirements.'
       case 'unread': return zh ? '文件已写入，尚未按要求完整读回。请先核对现有文件，不要重复写入。'
@@ -450,11 +467,14 @@ export class NativeToolRuntime {
           (step.singleReturn && step.action === 'change'
             ? '当前文件 ' + (this.codeFiles.indexOf(step.path) + 1) + '/' + this.codeFiles.length +
               '。仅改一行 return 表达式。按当前函数的职责完成它自己的步骤。若提供 currentFunction，核对形参和原式已有操作。' +
-              '保留已满足的部分，每个缺失的操作优先用一个内置方法或运算符。' : '') +
+              (this.parametersOnly ? '请核对原运算符或条件本身是否有误，逐项检查边界值。'
+                : '保留已满足的部分，每个缺失的操作优先用一个内置方法或运算符。') : '') +
           (this.parametersOnly && step.singleReturn && step.action === 'change'
             ? '只用当前函数的形参。每个输入都必须来自刚读到的签名。已在前面文件完成的计算无需在这里再做，直接使用传入的值。' : '') +
           '当前步骤 ' + step.action + ' ' + JSON.stringify(step.path) + '。只调用提供的工具，不要模拟结果。'
-        : '本轮已停止工具调用。仅按实际回执说明修改结果，不能声称未运行的测试通过。'
+        : '本轮已停止工具调用。仅按实际回执说明修改结果，不能声称未运行的测试通过。' +
+          (this.evidence?.receipt()?.outputs.some(row => row.unchangedSelection)
+            ? '存在静态检查未发现选择行为变化的改动，请明确说明，不能将修复描述为已经验证。' : '')
     }
     if (!this.reread) return
     return this.awaitingReread()
@@ -795,11 +815,13 @@ export class NativeToolRuntime {
     attempt.desktop?.settle(decision?.reasonKind ?? reasonKind)
     if (!result.ok) this.noteRejectedFileCall()
     if (this.evidence === evidence) this.returnCorrection = attempt.returnCorrection
-    evidence?.settle(name,input.dry_run===true,attempt.handle?.target,result,
+    const codeEdit = evidence?.settle(name,input.dry_run===true,attempt.handle?.target,
+      { ...result, returnLine: attempt.returnLine, unchangedSelection: attempt.unchangedSelection },
       proof && compiledDecision ? {proof,text:input.content as string} : undefined)
     // Store only the confirmed local text alongside the result. Provider
     // history retains its exact original call, including any signatures.
     return { ...result, permissionOutcome: outcome,
+      ...(codeEdit && this.evidence === evidence ? { codeEdit } : {}),
       ...(compiledDecision && result.ok && result.effectStatus==='confirmed'
         ? {decisionText:input.content as string} : {}) }
   }
@@ -847,23 +869,22 @@ export class NativeToolRuntime {
     const inputDigest = stableValueDigest(input)
     if (name === 'search_replace' && this.editStep()?.singleReturn) {
       const evidence = this.evidence
-      const { reviewSingleReturn } = await import('./agent/return-expression-review')
-      const result = await reviewSingleReturn(executionScope.cwd, input, fileReadSha256, this.editStep()?.uniqueLine, this.parametersOnly)
-      if (result === 'unverified' || this.evidence !== evidence || inputDigest !== stableValueDigest(input) ||
-          taskRuntimeRegistry.get(this.meta.id)?.id !== attempt.runId) {
-        return { ok: false, reasonKind: 'policy', output: '无法核对当前版本的替换范围，未写入。请核对原文和文件版本。' }
+      const { inspectSingleReturn, returnReviewProblem } = await import('./agent/return-expression-review')
+      const result = await inspectSingleReturn(executionScope.cwd, input, fileReadSha256, this.editStep()?.uniqueLine,
+        this.parametersOnly, this.repairRequested)
+      const review = this.evidence === evidence && inputDigest === stableValueDigest(input) &&
+        taskRuntimeRegistry.get(this.meta.id)?.id === attempt.runId ? result : { kind: 'unverified' as const }
+      const retry = !this.returnCorrection && review.kind !== 'unverified'
+      const zh = getSettings().language === 'zh'
+      const message = returnReviewProblem(review, zh, retry)
+      if (review.kind !== 'valid' || message) {
+        // All checks share a single correction. Never rewrite a proposal,
+        // bypass authorization or offer a second attempt on a stale version.
+        if (retry) attempt.returnCorrection = String(input.file_path)
+        return { ok: false, reasonKind: 'policy', output: message ?? (zh ? '无法核对本次修改，未写入。' : 'Unverified edit. No write.') }
       }
-      if (result === 'shape' || result === 'scope') {
-        // Both checks share one pre-dispatch correction. Preserve the failed
-        // attempt in audit and the file receipt, without recording the source.
-        if (!this.returnCorrection) attempt.returnCorrection = String(input.file_path)
-        if (result === 'scope') return { ok: false, reasonKind: 'policy', output: attempt.returnCorrection
-          ? '未写入。表达式引用了当前函数形参之外的变量。请去掉依赖外部变量的计算，从当前函数的职责重新推导，只使用刚读取的形参，在同一文件重试一次。'
-          : '第二次修改仍超出当前函数形参范围，未写入，本轮停止。' }
-        return { ok: false, reasonKind: 'policy', output: attempt.returnCorrection
-          ? '未写入。用户限定只改一行 return 表达式。请在同一文件重试一次，保留缩进、return 和行尾，仅修改表达式。'
-          : '第二次修改仍超出单行 return 表达式范围，未写入，本轮停止。' }
-      }
+      attempt.returnLine = review.line
+      attempt.unchangedSelection = review.sameSelection
     }
     const taskDigest = taskExecutionAuthorityBindingDigest(this.meta)
     const binding = () => stableValueDigest({

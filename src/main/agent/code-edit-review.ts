@@ -14,7 +14,7 @@ function unquotePath(quoted: string): string {
   return /^[\p{L}\p{N}_./-]+\.[a-z0-9]{1,12}$/iu.test(name) ? ' ' + name + ' ' : ' '
 }
 
-export function requestedCodeReviews(text: string): string[] | undefined {
+export function codeReviewRequest(text: string): { files: string[]; repair: boolean } | undefined {
   if (!text || text.length > 24000 || /[\0\\]|https?:|\.{2}\/|(?:^|\s)\//i.test(text)) return
   const plain = text.replace(/(\x60{3}|~{3})[\s\S]*?(?:\1|$)/gu,' ').replace(/^\s*>[^\n]*/gmu,' ')
     .replace(/“[^”]*”|「[^」]*」|『[^』]*』|‘[^’]*’|"[^"]*"|(?<!\w)'[^']*'(?!\w)|\x60[^\x60]*\x60/gu,unquotePath)
@@ -27,7 +27,8 @@ export function requestedCodeReviews(text: string): string[] | undefined {
   if (!/(?:依次|逐个|逐一|分别|每个文件|每份代码|\b(?:each (?:one|file)|one (?:at a time|by one)|in order|sequentially)\b)/i.test(intent) ||
       !/(?:读回|回读|改后重读|修改后(?:再|重新)?读|\bre-?read\b|\bread (?:it|each(?: file)?|each one|them) back\b)/i.test(intent)) return
   const prefix = plain.slice(0, files[0].index)
-  if (!/(?:修复|修正|改动|更改|修改|编辑|\b(?:fix|edit|modify|update|correct|change))\s*(?:以下|这|这两个|这几个|文件|the|both|these|the following|files|in|[:：\s]){0,10}$/i.test(prefix)) return
+  const directive = /(?:修复|修正|改动|更改|修改|编辑|\b(?:fix|edit|modify|update|correct|change))\s*(?:以下|这|这两个|这几个|文件|the|both|these|the following|files|in|[:：\s]){0,10}$/i.exec(prefix)
+  if (!directive) return
   let end = 0
   for (const match of files) {
     const pos = match.index + match[0].length - match[1].length
@@ -38,7 +39,15 @@ export function requestedCodeReviews(text: string): string[] | undefined {
   if (moreFiles.test(plain.slice(end))) return
   const paths = files.map(m => m[1])
   if (new Set(paths.map(file => file.toLowerCase())).size !== paths.length) return
-  return paths
+  // Only ask about a behavior-preserving proposal when the user requested
+  // a fix. Refactoring and ordinary edits may intentionally be equivalent.
+  const repair = /^(?:修复|修正|fix|correct)/i.test(directive[0]) &&
+    !/(?:重构|等价|(?:保留|保持|不改[变动]?|不影响).{0,12}(?:行为|语义|逻辑|功能)|(?:行为|语义|逻辑|功能).{0,8}不变|\b(?:refactor\w*|equivalent|preserve|unchanged|without changing|no behaviou?r(?:al)? changes?|(?:keep|retain) (?:\w+ ){0,3}behaviou?r)\b)/i.test(intent)
+  return { files: paths, repair }
+}
+
+export function requestedCodeReviews(text: string): string[] | undefined {
+  return codeReviewRequest(text)?.files
 }
 
 /** This extra constraint never grants editing. The caller has independently
@@ -53,7 +62,14 @@ export function singleReturnRequested(text: string): boolean {
     /\b(?:only\s+(?:change|edit|replace|modify)|(?:change|edit|replace|modify)\s+only)\s+(?:the\s+)?(?:single[- ]line|one[- ]line)\s+return\s+expression\s+(?:in|of|for)\s+each\s+file\b/i.test(instruction)
 }
 
-export type EditStep = { path: string; action: 'inspect' | 'change' | 'verify'; page: number; singleReturn?: boolean; uniqueLine?: boolean }
+export type EditStep = {
+  path: string
+  action: 'inspect' | 'change' | 'verify'
+  page: number
+  singleReturn?: boolean
+  uniqueLine?: boolean
+  parametersOnly?: boolean
+}
 
 /** Select from the already permitted catalogue. No forced tool_choice, no
  * provider-specific fields and no path taken from a previous model call. */
@@ -72,6 +88,10 @@ export function codeReviewTools(tools: ToolDefinition[], step?: EditStep): ToolD
       ? (step.action === 'verify' ? 'The change succeeded. Read the saved file now to verify it: ' :
         'Read this source file now before changing it: ') + file +
         (step.page > 1 ? ' Continue with page ' + step.page + '.' : '') + ' Call read_file once. Do not give a final answer yet.'
+      : step.singleReturn && step.uniqueLine && step.parametersOnly
+      ? 'Edit one return line in ' + file + '. Use only this function’s parameters from the latest read. ' +
+        'Treat earlier results as inputs. Check which condition or operator must change, including boundary cases. ' +
+        'Preserve indentation, line ending and surrounding code. Then read back.'
       : step.singleReturn && step.uniqueLine
       ? 'Edit ' + file + ' now. Copy one return line exactly, without a newline or surrounding code. ' +
         'Check which requirements the original expression already meets. Keep those operations. ' +
@@ -79,7 +99,9 @@ export function codeReviewTools(tools: ToolDefinition[], step?: EditStep): ToolD
         'For strings, use just a chain of built-in methods without arguments when that suffices. ' +
         'Use substitution only when required. Then read back.'
       : step.singleReturn
-      ? 'Now call search_replace once on ' + file + '. Supply one return line before and after. Change only the expression. Then read back.'
+      ? 'Call search_replace once on ' + file + '. Change one return line, only the expression. ' +
+        'If the line repeats, copy enough identical context on both sides to identify its function (at least three nonblank lines total). ' +
+        (step.parametersOnly ? 'Use only that function’s parameters. ' : '') + 'Then read back.'
       : 'Now edit ' + file + ' with search_replace. Only this file. Use the complete original and replacement lines. ' +
         'Make one real edit, then read it back. ' + tool.function.description
     if (step.singleReturn && !read) {
@@ -87,7 +109,9 @@ export function codeReviewTools(tools: ToolDefinition[], step?: EditStep): ToolD
       properties.replacements = { type: 'array', minItems: 1, maxItems: 1, items: {
         type: 'object', additionalProperties: false, required: ['old_str', 'new_str'], properties: {
           old_str: { type: 'string', ...line, description: '完整原行' },
-          new_str: { type: 'string', ...line, description: step.uniqueLine
+          new_str: { type: 'string', ...line, description: step.parametersOnly
+            ? '保留缩进的完整新行。只用当前函数的形参，检查条件和边界值是否符合用户要求。'
+            : step.uniqueLine
             ? '保留缩进的完整新行。复用原式中正确的部分，只补缺失的操作。要求原样保留的字符无需处理，数量和顺序不变。'
             : '保留缩进的新行' }
         }
