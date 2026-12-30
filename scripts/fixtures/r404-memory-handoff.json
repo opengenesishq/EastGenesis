@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "baseline": "0be002a57777fed3888cc96a3f6cdc3fe50aad8b",
+  "model": "estuary-variant",
+  "sourceModel": "estuary-source",
+  "title": "Field notebook",
+  "window": 65536,
+  "output": 1000,
+  "profiles": {
+    "chat": { "name": "estuary-chat", "origin": "http://127.0.0.1:1", "path": "/v1/chat/completions" },
+    "responses": { "name": "estuary-responses", "origin": "http://127.0.0.1:2", "path": "/v1/responses" },
+    "anthropic": { "name": "estuary-anthropic", "origin": "http://127.0.0.1:3", "path": "/v1/messages" }
+  },
+  "phases": ["active", "changed", "reopen-disabled", "reenabled"],
+  "replies": ["Noted in the field log.", "I will keep the two sources distinct.", "The note is local.", "Comparison recorded."],
+  "cases": [
+    {
+      "key": "withdraw",
+      "objective": "核实岬角观测表，任务单梧桐46。",
+      "title": "岬角潮位",
+      "body": "渡口沿用薄荷73，内部附注代号 TIDE-OLD-V14。",
+      "old": "TIDE-OLD-V14",
+      "copy": "薄荷73",
+      "pending": "TIDE-DRAFT-R93",
+      "next": null,
+      "asks": [
+        "我先给出现场记录，渡口沿用薄荷73。仅核对本地任务单。",
+        "有人写了「沿用薄荷73」，这个引文要按原话保留，别拿它替代审批记录。",
+        "请说明我第一次提供的现场记录，保留原编号。",
+        "回到刚才的表格，只比较现有项目记录和我说过的话。"
+      ]
+    },
+    {
+      "key": "supersede",
+      "objective": "Verify the reed count for assignment Juniper58.",
+      "title": "Reed census",
+      "body": "Record reading Alder57 and private index REED-OLD-X62.",
+      "old": "REED-OLD-X62",
+      "copy": "Alder57",
+      "pending": "REED-DRAFT-Y07",
+      "next": "REED-NEW-Q76",
+      "replacement": "Use the revised reed count and reference REED-NEW-Q76.",
+      "asks": [
+        "I recorded reading Alder57 myself. Please compare it with the assignment only.",
+        "An example reads “record reading Alder57”. Keep that quotation separate from any approved reference.",
+        "Which code did I provide at the start? Quote the source.",
+        "Compare my note against the project records currently available."
+      ]
+    },
+    {
+      "key": "stable",
+      "objective": "核对滩涂植被调查单，标签白鹭03。",
+      "title": "样方计数",
+      "body": "石竹38为样方名，另有内部档案号 PLOT-ACTIVE-T83。",
+      "old": "PLOT-ACTIVE-T83",
+      "copy": "石竹38",
+      "pending": "PLOT-DRAFT-U16",
+      "next": "PLOT-ACTIVE-T83",
+      "asks": [
+        "现场手记里我用石竹38作为样方名。先核对任务范围。",
+        "抄录一段参考说明「石竹38为样方名」。引文不代表新授权。",
+        "重开后还能找到我自己写的样方名称吗？",
+        "现在请把项目档案与原始手记分列。"
+      ]
+    }
+  ]
+}
