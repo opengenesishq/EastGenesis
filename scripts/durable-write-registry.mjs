@@ -52,6 +52,209 @@ function gap(file, schema, version, strategy, rationale, gapReason, dataClass = 
 }
 
 export const DURABLE_WRITE_REGISTRY = [
+  // Conversation state, user choices, and evidence retained across restarts.
+  domain(
+    'src/main/activity/activity-read-store.ts', 'ActivityReadStore.ReadDocument', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Keeps read flags and per-activity receipt revisions in a versioned document with a global revision.'
+  ),
+  domain(
+    'src/main/agent/context-pack-persistence.ts', 'PersistedContextPack', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Stores a session-bound summary and recent messages with an integrity digest for restart restoration.'
+  ),
+  gap(
+    'src/main/browser-management/store.ts', 'BrowserPreferencesSnapshot, BrowserHistoryRecord[] and BrowserDownloadRecord[]',
+    'unversioned', 'atomic_fsync_rename',
+    'Writes preferences, pruned history and download state to three separate JSON files.',
+    'The preferences revision protects changes. The files lack a schema version, and history and downloads are bare arrays.'
+  ),
+  gap(
+    'src/main/code-forge/verification-evidence.ts', 'VerificationReceipt', '1', 'atomic_fsync_rename',
+    'Binds verification to the native run, tool call, source observations and digests of the command and result.',
+    'The existing-file check precedes a separate replacing write. A racing receipt could be overwritten between those operations.',
+    'audit_log'
+  ),
+  journal(
+    'src/main/git/pull-request-workspace-service.ts', 'PullRequestWorkspaceSnapshot, PullRequestWorkspaceEvidence and SelectionReceipt',
+    '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Persists a PR snapshot, evidence and selection receipt separately. Replay checks task binding and the persisted evidence digest.'
+  ),
+  domain(
+    'src/main/git/worktree-pr-draft-store.ts', 'WorktreePullRequestDraftStore.DraftFile', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Keeps the bounded per-session PR draft list with draft revisions and validated ownership.'
+  ),
+  gap(
+    'src/main/ipc/knowledge-handlers.ts', 'KnowledgeDoc[]', 'unversioned', 'atomic_rename',
+    'Stores the submitted document bodies and source metadata for each session under a per-session operation queue.',
+    'The document array has no versioned envelope. A temporary write and rename do not flush bytes or protect clear operations.'
+  ),
+  gap(
+    'src/main/mcp/mcp-oauth-store.ts', 'McpOAuthGrant map', '1', 'atomic_rename',
+    'Writes bound MCP grants to a private exclusive temporary file, then renames it over the previous grant store.',
+    'Publication omits file and directory synchronization. Unreadable or invalid records can be skipped during startup.'
+  ),
+  domain(
+    'src/main/memory/memory-retention.ts', 'MemoryRetentionPolicyFile', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Rechecks the preview digest and scope under the lifecycle lock before replacing the retention policy and sweeping expired entries.'
+  ),
+  domain(
+    'src/main/migration-subscriptions.ts', 'StoredSubscription rows', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Tracks source and target roots, revisions, conflict states and pending reconciliation for imported subscriptions.'
+  ),
+  domain(
+    'src/main/permission/preparation-permission-store.ts', 'PreparationPermissionRecord', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Persists grants and revocations with the session binding, directory identity, revision and record digest.'
+  ),
+  domain(
+    'src/main/permission/task-execution-authority-store.ts', 'TaskExecutionAuthorityRecord', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Checks the task scope and revision when saving execution authority and its grant or revocation history.'
+  ),
+  journal(
+    'src/main/project-workspace/goal-submission-store.ts', 'ProjectGoalSubmissionRecord', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Creates an exclusive goal submission receipt and records subsequent preparation stages for the selected session and input digest.'
+  ),
+  domain(
+    'src/main/routines/routine-inbox-read-store.ts', 'RoutineInboxReadStore.Document', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Records inbox read decisions using receipt revisions and a document revision independent of routine execution.'
+  ),
+  domain(
+    'src/main/side-chat/side-chat-store.ts', 'SideChatRecord', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Binds a context-only snapshot to its source and side chat. Session cleanup removes records belonging to either side.'
+  ),
+  journal(
+    'src/main/sites/local-dev-server-service.ts', 'LocalDevServerRun and task key', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Saves the run without process logs. Restart treats an unfinished server as interrupted and leaves the old process unmanaged.'
+  ),
+  domain(
+    'src/main/sites/local-site-catalog.ts', 'StoredSite catalog', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Registers local HTML files and site directories with task ownership. Deployment receipts are read separately.'
+  ),
+  domain(
+    'src/main/task-handoff/ownership-store.ts', 'TaskHostOwnershipRecord document and host marker', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Serializes host ownership transitions under a file lock. The ownership document and host marker are separate publications.'
+  ),
+  journal(
+    'src/main/task/session-input-service.ts', 'SessionInputRecord', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Creates an exclusive receipt before queuing and updates its revision and dispatch barrier under the lifecycle lock.'
+  ),
+  journal(
+    'src/main/temporary-task/profile-store.ts', 'TemporaryProfile', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Publishes profile lifecycle markers and checks the registered directory and process identity before recursive cleanup.'
+  ),
+  domain(
+    'src/main/temporary-task/temporary-task-service.ts', 'Temporary provider store and settings bootstrap documents',
+    '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Seeds separate provider and settings files in the registered temporary profile. The profile marker governs their cleanup.'
+  ),
+  audit(
+    'src/main/voice-input/usage.ts', 'VoiceInputUsageRecord collection', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Stores the latest 10,000 transcription attempts by ID with timing, byte counts and outcome. Audio and transcript text stay out of the record.'
+  ),
+  gap(
+    'src/main/workspace-handoff.ts', 'HandoffJournal and session pointer', 'mixed (journal v1, unversioned pointer)',
+    'atomic_fsync_rename', 'Writes the plan and integrity digests in the handoff journal, then publishes the session lookup pointer.',
+    'The pointer has no schema version and is published separately. Interruption between files can leave an undiscoverable journal.',
+    'journal'
+  ),
+
+  // Destructive operations inherit their caller's journal and ownership checks.
+  domain(
+    'src/main/data-lifecycle/context-pack-files.ts', 'PersistedContextPack', '1', 'delegated_atomic', 'implemented_unverified',
+    'Removes owned context packs and matching interrupted publication files as part of project or session purge.',
+    { delegate: 'src/main/data-lifecycle/project-session-purge.ts' }
+  ),
+  domain(
+    'src/main/data-lifecycle/preparation-data-files.ts', 'PreparationPermissionRecord and preparation import audit',
+    '1', 'delegated_atomic', 'implemented_unverified',
+    'Resolves session-bound permission and audit paths and checks directory ancestry before purging them with opaque draft files.',
+    { delegate: 'src/main/data-lifecycle/project-session-purge.ts' }
+  ),
+  journal(
+    'src/main/data-lifecycle/submission-receipt-files.ts', 'SessionInputRecord and ProjectGoalSubmissionRecord',
+    '1', 'delegated_atomic', 'implemented_unverified',
+    'Checks project ownership and hashed filenames before removing session and goal receipts and empty receipt directories.',
+    { delegate: 'src/main/data-lifecycle/project-session-purge.ts' }
+  ),
+  domain(
+    'src/main/data-lifecycle/task-execution-authority-data-files.ts', 'TaskExecutionAuthorityRecord',
+    '1', 'delegated_atomic', 'implemented_unverified',
+    'Removes the selected sessions’ task authority files inside the shared purge sequence.',
+    { delegate: 'src/main/data-lifecycle/project-session-purge.ts' }
+  ),
+  domain(
+    'src/main/data-lifecycle/preparation-portability.ts', 'ProjectPreparationSlice', '1', 'delegated_atomic', 'implemented_unverified',
+    'Imports validated preparation drafts and audit records with exclusive hard-link publication. Each destination is checked for ownership.',
+    { delegate: 'src/main/durable-file.ts' }
+  ),
+  journal(
+    'src/main/data-lifecycle/submission-receipt-portability.ts', 'ProjectSubmissionReceiptSlice', '1', 'delegated_atomic', 'implemented_unverified',
+    'Checks portable receipt bindings and uses exclusive publication for each canonical session input or goal record.',
+    { delegate: 'src/main/durable-file.ts' }
+  ),
+
+  // User-selected files, installation staging and workspace effects.
+  gap(
+    'src/main/browser-management/downloads.ts', 'not_applicable', 'not_applicable', 'direct_write',
+    'Uses exclusive copy from browser staging after checking page ownership and destination directory identity.',
+    'A crash can interrupt the copy before the completion record. Exclusive copy alone does not guarantee whole-file publication.',
+    'user_artifact'
+  ),
+  gap(
+    'src/main/external-browser-cdp.ts', 'not_applicable', 'not_applicable', 'direct_write',
+    'Writes a private PNG for a specific external tab or element and returns its temporary path.',
+    'A screenshot can outlive the request. The adapter does not track recovery or removal of interrupted temporary captures.',
+    'user_artifact'
+  ),
+  implemented(
+    'src/main/git/workspace-handoff-files.ts', 'workspace_effect', 'effect_guarded_workspace',
+    'Captures handoff blobs and transfers files and index state under a scoped index lock with repository, topology and content checks.'
+  ),
+  implemented(
+    'src/main/ipc/composer-review-handlers.ts', 'user_artifact', 'delegated_atomic',
+    'Saves the complete text selected by the owning window with exclusive link publication. No attachments are exported.',
+    { delegate: 'src/main/durable-file.ts' }
+  ),
+  implemented(
+    'src/main/ipc/feedback-handlers.ts', 'user_artifact', 'atomic_fsync_rename',
+    'Exports a local feedback preview to a user-selected JSON destination through the durable replacement helper.'
+  ),
+  gap(
+    'src/main/plugin/catalog-archive.ts', 'not_applicable', 'not_applicable', 'direct_write',
+    'Streams bounded archive entries to exclusive files inside the plugin preparation directory.',
+    'An interruption can leave a partial extracted tree. Individual exclusive streams do not commit a complete package.',
+    'user_artifact'
+  ),
+  journal(
+    'src/main/plugin/catalog-files.ts', 'Plugin catalog SourceRecord and PreparationRecord', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Persists catalog source versions and installation preparation states for the service. Cleanup removes only the selected payload directory.'
+  ),
+  gap(
+    'src/main/plugin/catalog-service.ts', 'Plugin catalog PreparationRecord', '1', 'direct_write',
+    'Writes the downloaded package archive with exclusive creation and delegates preparation metadata to catalog-files.',
+    'The archive and its preparation record are separate writes. A crash can leave a partial package before validation or cleanup.',
+    'journal'
+  ),
+
+  // The following boundaries do not own restart state.
+  exempt(
+    'src/main/launcher.ts', 'ephemeral_runtime', 'ephemeral',
+    'Sends an encrypted constant to the Windows storage initializer parent through descriptor 3.',
+    'The descriptor is an IPC pipe. Electron owns the local preferences committed during a normal helper exit.'
+  ),
+  exempt(
+    'src/main/sites/local-site-preview.ts', 'ephemeral_runtime', 'ephemeral',
+    'Removes the private preview directory on cancellation, failure or preview expiration.',
+    'The preview is recreated from the selected local source. The site catalog owns the separate registration.'
+  ),
+  exempt(
+    'src/main/sites/site-deployment-snapshot.ts', 'ephemeral_runtime', 'direct_write',
+    'Copies permitted site files into a bounded local preview snapshot and removes the partial tree on failure.',
+    'Only the local preview service calls this builder. Its temporary tree carries no deployment receipt or project authority.'
+  ),
+  exempt(
+    'src/main/git/hunk-text-rules.ts', 'ephemeral_runtime', 'direct_write',
+    'Creates checkout-attributes exclusively inside the isolated discard-hunk scratch directory for the Git rehearsal.',
+    'The caller removes the scratch tree in finally. No repository configuration or project file is changed by this helper.'
+  ),
   domain(
     'src/main/budget/request-budget-store.ts', 'RequestBudgetDocument', '1', 'atomic_fsync_rename', 'implemented_unverified',
     'Persists request budget sessions and idempotent reservations before billable model or media work.'
@@ -345,22 +548,9 @@ export const DURABLE_WRITE_REGISTRY = [
     'Persists versioned Project-owned video productions, shots, assets, MediaJobs and canonical operation bindings.'
   ),
   implemented(
-    'src/main/media/media-ffmpeg.ts', 'user_artifact', 'atomic_fsync_rename',
-    'Publishes digest-addressed imported and composed media bytes after file and directory synchronization.'
-  ),
-  implemented(
-    'src/main/media/media-provider-runtime.ts', 'user_artifact', 'atomic_fsync_rename',
-    'Publishes bounded remote Provider media outputs by digest after resumable streaming and directory synchronization.'
-  ),
-  implemented(
-    'src/main/media/media-runtime.ts', 'user_artifact', 'delegated_atomic',
-    'Removes managed media source bytes only inside the Media Store purge state machine.',
-    { delegate: 'src/main/media/media-store.ts' }
-  ),
-  domain(
-    'src/main/remote/store.ts',
-    'caogen.remote-continuation', '1', 'atomic_fsync_rename', 'implemented_unverified',
-    'Persists device bindings, signed command queue, approval records, runner leases and redacted audit metadata; private key material is never accepted by the store.'
+    'src/main/media/media-files.ts', 'user_artifact', 'delegated_atomic',
+    'Purges legacy project media trees and individually owned provider outputs during journaled project deletion.',
+    { delegate: 'src/main/data-lifecycle/project-deletion-coordinator.ts' }
   ),
   audit(
     'src/main/projectTestRunner.ts',
@@ -563,11 +753,6 @@ export const DURABLE_WRITE_REGISTRY = [
   implemented(
     'src/main/utils/backup.ts', 'migration_backup', 'atomic_fsync_rename',
     'Publishes private pre-edit backup bytes only after file fsync, atomic rename, and directory fsync.'
-  ),
-  exempt(
-    'src/main/vendorIcons.ts', 'ephemeral_runtime', 'direct_write',
-    'Caches downloaded Provider icons for presentation.',
-    'Icon cache entries are derived, replaceable, and never a recovery source.'
   ),
   audit(
     'src/main/worktreeMerge.ts', 'caogen.worktree-merge-receipts', '1', 'atomic_fsync_rename', 'implemented_unverified',
