@@ -1,10 +1,11 @@
 import { execFileSyncInExecutionEnvironment as execFileSync } from '../wsl/process'
 import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import type { EffectTarget, FileSystemIdentity } from '../../shared/types'
 import { inspectSingleFilePatch } from './git-patch-inspection'
 import { createGitScratch, withSafeLocalGitConfig } from './safe-git'
+import { hunkTextRules, scratchConversionArgs } from './hunk-text-rules'
 import { resolveWritableProjectPathSync } from '../utils/safe-project-path'
 
 const MAX_HUNK_PATCH_CHARS = 1_000_000
@@ -106,26 +107,39 @@ function applyReversePatchInSandbox(
   patch: string,
   preContent: Buffer | undefined
 ): Buffer | undefined {
-  const { cwd: sandbox, env } = createGitScratch('discard-hunk')
+  const rules = hunkTextRules(executionCwd, [relativePath]).get(relativePath)!
+  const { cwd: scratch, env } = createGitScratch('discard-hunk')
   try {
+    // Keep the generated attributes file outside the tree being edited.
+    const sandbox = join(scratch, 'work')
+    mkdirSync(sandbox)
+    const args = scratchConversionArgs(scratch, rules)
     const sandboxTarget = resolve(sandbox, relativePath)
     if (preContent !== undefined) {
       mkdirSync(dirname(sandboxTarget), { recursive: true })
       writeFileSync(sandboxTarget, preContent)
     }
-    runReverseApply(executionCwd, sandbox, env, patch, true)
-    runReverseApply(executionCwd, sandbox, env, patch, false)
+    runReverseApply(executionCwd, sandbox, env, args, patch, true)
+    runReverseApply(executionCwd, sandbox, env, args, patch, false)
     return readRegularFile(sandboxTarget)
   } finally {
-    rmSync(sandbox, { recursive: true, force: true })
+    rmSync(scratch, { recursive: true, force: true })
   }
 }
 
-function runReverseApply(executionCwd: string, sandbox: string, env: NodeJS.ProcessEnv, patch: string, check: boolean): void {
+function runReverseApply(
+  executionCwd: string,
+  sandbox: string,
+  env: NodeJS.ProcessEnv,
+  args: string[],
+  patch: string,
+  check: boolean
+): void {
   execFileSync(
     'git',
     withSafeLocalGitConfig([
       '-C', sandbox,
+      ...args,
       'apply',
       '-R',
       ...(check ? ['--check'] : []),

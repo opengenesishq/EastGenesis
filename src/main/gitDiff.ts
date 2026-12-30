@@ -5,6 +5,7 @@ import { resolveExistingProjectPathSync, resolveWritableProjectPathSync, ensureI
 import { isRuntimePath, runtimeExclusions } from './git/runtime-paths'
 import path from 'node:path'
 import { inspectSingleFilePatch } from './git/git-patch-inspection'
+import { hunkTextRules, type HunkTextRules } from './git/hunk-text-rules'
 import { isolatedLocalGitEnv, unsafeMergeConfigKeys, withSafeLocalGitConfig } from './git/safe-git'
 import type {
   WorkspaceHunkResult,
@@ -56,13 +57,14 @@ export function applyHunk(
 export function getWorkspaceDiff(cwd: string, sessionId = ''): WorkspaceDiff {
   let output: Buffer
   let repoRoot: string
+  let config: string
   try {
     repoRoot = execFileSync('git', withSafeLocalGitConfig(['-C', cwd, 'rev-parse', '--show-toplevel']), {
       encoding: 'utf8',
       env: isolatedLocalGitEnv(process.env),
       stdio: ['ignore', 'pipe', 'pipe']
     }).trim()
-    const config = execFileSync('git', withSafeLocalGitConfig(['-C', cwd, 'config', '--includes', '-z', '--list']), {
+    config = execFileSync('git', withSafeLocalGitConfig(['-C', cwd, 'config', '--includes', '-z', '--list']), {
       encoding: 'utf8', env: isolatedLocalGitEnv(process.env), timeout: 10000, stdio: ['ignore', 'pipe', 'pipe']
     })
     if (unsafeMergeConfigKeys(config).some(key => /^filter\..+\.(?:clean|smudge|process)$/i.test(key))) {
@@ -97,7 +99,16 @@ export function getWorkspaceDiff(cwd: string, sessionId = ''): WorkspaceDiff {
 
   const files = [...parseUnifiedDiff(parseText), ...untracked.files].filter(file => !isRuntimePath(diffPath(file)))
   if (!truncated) {
-    for (const file of files) file.reviewDigest = reviewFile(cwd, repoRoot, sessionId, file)
+    const paths = files.filter(file => !file.binary && file.hunks.length && file.status !== 'renamed').map(diffPath)
+    try {
+      const rules = hunkTextRules(repoRoot, paths, config)
+      for (const file of files) {
+        const policy = rules.get(diffPath(file))
+        if (policy) file.reviewDigest = reviewFile(cwd, repoRoot, sessionId, file, policy)
+      }
+    } catch (error) {
+      return { ok: false, cwd, files: [], rawBytes, error: errorMessage(error) }
+    }
   }
   return {
     ok: true,
@@ -114,13 +125,13 @@ function diffPath(file: WorkspaceDiffFile): string {
 
 // A hunk can still apply after an unrelated line in the same file changes.
 // Bind the displayed version to the whole file as well as the actual patch.
-function reviewFile(cwd: string, root: string, session: string, file: WorkspaceDiffFile): string | undefined {
+function reviewFile(cwd: string, root: string, session: string, file: WorkspaceDiffFile, rules: HunkTextRules): string | undefined {
   if (file.binary || !file.hunks.length || file.status === 'renamed') return
   const name = diffPath(file)
   try {
     const { fullPath } = resolveWritableProjectPathSync(root, name)
     ensureInsideRoot(path.resolve(cwd), fullPath)
-    const hash = createHash('sha256').update(JSON.stringify([session, cwd, root, name, file.status, file.hunks.map(h => h.patch)]))
+    const hash = createHash('sha256').update(JSON.stringify([session, cwd, root, name, file.status, rules, file.hunks.map(h => h.patch)]))
     if (file.status === 'deleted') {
       if (lstatSync(fullPath, { throwIfNoEntry: false })) return
       return hash.update('absent').digest('hex')
