@@ -1,0 +1,933 @@
+{
+  "suite": "r404-device-cut",
+  "protocol": "7de271e0",
+  "verification": "Windows x64 · Node 24.21.0 · isolated Node processes with synthetic opaque handles and in-memory transport",
+  "cut": {
+    "7de271e0": {
+      "suite": "r404-device-cut",
+      "total": 20,
+      "passed": 9,
+      "hits": 20,
+      "calls": 80,
+      "failed": [
+        {
+          "stage": "before-pool",
+          "subject": "new",
+          "issues": [
+            "connection blocked"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "additional",
+          "issues": [
+            "connection blocked"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "quick",
+          "issues": [
+            "connection blocked"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "new",
+          "issues": [
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "same",
+          "issues": [
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "additional",
+          "issues": [
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "quick",
+          "issues": [
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "new",
+          "issues": [
+            "connection blocked",
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "same",
+          "issues": [
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "additional",
+          "issues": [
+            "connection blocked",
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "quick",
+          "issues": [
+            "connection blocked",
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4,
+          "rejected": 2,
+          "returned": false
+        }
+      ],
+      "rows": [
+        {
+          "stage": "before-pool",
+          "subject": "new",
+          "issues": [
+            "connection blocked"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "additional",
+          "issues": [
+            "connection blocked"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "quick",
+          "issues": [
+            "connection blocked"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "new",
+          "issues": [
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "same",
+          "issues": [
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "additional",
+          "issues": [
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "quick",
+          "issues": [
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": false
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": false
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": false
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "new",
+          "issues": [
+            "connection blocked",
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "same",
+          "issues": [
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "additional",
+          "issues": [
+            "connection blocked",
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "quick",
+          "issues": [
+            "connection blocked",
+            "count",
+            "unexpected account",
+            "credential"
+          ],
+          "hit": true,
+          "calls": 4,
+          "rejected": 2,
+          "returned": false
+        }
+      ]
+    },
+    "068ebfb0": {
+      "suite": "r404-device-cut",
+      "total": 20,
+      "passed": 20,
+      "hits": 20,
+      "calls": 80,
+      "failed": [],
+      "rows": [
+        {
+          "stage": "before-pool",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": true
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": true
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": true
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": true
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        }
+      ]
+    },
+    "1e852c20": {
+      "suite": "r404-device-cut",
+      "total": 20,
+      "passed": 20,
+      "hits": 20,
+      "calls": 80,
+      "failed": [],
+      "rows": [
+        {
+          "stage": "before-pool",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "before-pool",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-pool",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "after-bind",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": true
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": true
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": true
+        },
+        {
+          "stage": "lost-ack",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 0,
+          "returned": true
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "new",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "same",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "additional",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        },
+        {
+          "stage": "rollback-blocked",
+          "subject": "quick",
+          "issues": [],
+          "hit": true,
+          "calls": 4,
+          "rejected": 1,
+          "returned": false
+        }
+      ]
+    }
+  },
+  "recovery": {
+    "2c9ae962": {
+      "suite": "r404-device-recovery",
+      "passed": 18,
+      "total": 22,
+      "failed": [
+        "uncommitted/during-provider",
+        "committed/during-provider",
+        "publish/provider",
+        "publish/pool"
+      ],
+      "rows": [
+        {
+          "name": "uncommitted/settle",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/refused-twice",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/ack-lost",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/damaged-account",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/incomplete",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/future-format",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/foreign-receipt",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/different-store",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/during-provider",
+          "ok": false
+        },
+        {
+          "name": "uncommitted/during-pool",
+          "ok": true
+        },
+        {
+          "name": "committed/settle",
+          "ok": true
+        },
+        {
+          "name": "committed/refused-twice",
+          "ok": true
+        },
+        {
+          "name": "committed/ack-lost",
+          "ok": true
+        },
+        {
+          "name": "committed/damaged-account",
+          "ok": true
+        },
+        {
+          "name": "committed/incomplete",
+          "ok": true
+        },
+        {
+          "name": "committed/future-format",
+          "ok": true
+        },
+        {
+          "name": "committed/foreign-receipt",
+          "ok": true
+        },
+        {
+          "name": "committed/different-store",
+          "ok": true
+        },
+        {
+          "name": "committed/during-provider",
+          "ok": false
+        },
+        {
+          "name": "committed/during-pool",
+          "ok": true
+        },
+        {
+          "name": "publish/provider",
+          "synced": 1,
+          "attempts": 1,
+          "refused": false,
+          "preserved": false,
+          "network": 0,
+          "calls": 4,
+          "ok": false
+        },
+        {
+          "name": "publish/pool",
+          "synced": 1,
+          "attempts": 1,
+          "refused": true,
+          "preserved": false,
+          "network": 0,
+          "calls": 4,
+          "ok": false
+        }
+      ]
+    },
+    "1e852c20": {
+      "suite": "r404-device-recovery",
+      "passed": 22,
+      "total": 22,
+      "failed": [],
+      "rows": [
+        {
+          "name": "uncommitted/settle",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/refused-twice",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/ack-lost",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/damaged-account",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/incomplete",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/future-format",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/foreign-receipt",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/different-store",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/during-provider",
+          "ok": true
+        },
+        {
+          "name": "uncommitted/during-pool",
+          "ok": true
+        },
+        {
+          "name": "committed/settle",
+          "ok": true
+        },
+        {
+          "name": "committed/refused-twice",
+          "ok": true
+        },
+        {
+          "name": "committed/ack-lost",
+          "ok": true
+        },
+        {
+          "name": "committed/damaged-account",
+          "ok": true
+        },
+        {
+          "name": "committed/incomplete",
+          "ok": true
+        },
+        {
+          "name": "committed/future-format",
+          "ok": true
+        },
+        {
+          "name": "committed/foreign-receipt",
+          "ok": true
+        },
+        {
+          "name": "committed/different-store",
+          "ok": true
+        },
+        {
+          "name": "committed/during-provider",
+          "ok": true
+        },
+        {
+          "name": "committed/during-pool",
+          "ok": true
+        },
+        {
+          "name": "publish/provider",
+          "synced": 1,
+          "attempts": 0,
+          "refused": true,
+          "preserved": true,
+          "network": 0,
+          "calls": 4,
+          "ok": true
+        },
+        {
+          "name": "publish/pool",
+          "synced": 1,
+          "attempts": 0,
+          "refused": true,
+          "preserved": true,
+          "network": 0,
+          "calls": 4,
+          "ok": true
+        }
+      ]
+    }
+  },
+  "regression": {
+    "login": {
+      "checks": 67,
+      "passed": 67,
+      "network": 0,
+      "failures": []
+    },
+    "commit": {
+      "checks": 30,
+      "passed": 30,
+      "injected": 8,
+      "network": 0,
+      "failures": []
+    },
+    "authorization-refresh": {
+      "checks": 88,
+      "passed": 88,
+      "network": 0,
+      "failures": []
+    },
+    "authorization-dispatch": {
+      "passed": 320,
+      "checks": 320,
+      "requests": 24,
+      "extra": 0,
+      "staleWrites": 0,
+      "network": 0,
+      "failures": []
+    },
+    "provider-lock": {
+      "suite": "r404-provider-lock",
+      "platform": "win32",
+      "total": 34,
+      "passed": 34,
+      "failed": [],
+      "children": 2,
+      "network": 0
+    },
+    "provider-lock-turnover": {
+      "suite": "r404-provider-lock-turnover",
+      "checked": 6,
+      "passed": 6,
+      "failed": []
+    }
+  }
+}
