@@ -1,0 +1,367 @@
+{
+  "schema": 1,
+  "window": 65536,
+  "outputLimit": 1000,
+  "model": "atlas-offline",
+  "title": "Museum atlas",
+  "folder": "atlas-room",
+  "profiles": {
+    "chat": { "name": "atlas-chat", "origin": "http://127.0.0.1:1", "path": "/v1/chat/completions" },
+    "responses": { "name": "atlas-responses", "origin": "http://127.0.0.1:2", "path": "/v1/responses" },
+    "anthropic": { "name": "atlas-anthropic", "origin": "http://127.0.0.1:3", "path": "/v1/messages" }
+  },
+  "cohorts": [
+    "fresh",
+    "reuse"
+  ],
+  "phases": [
+    "source",
+    "amend",
+    "transfer",
+    "reopen"
+  ],
+  "routes": [
+    {
+      "id": "voyage-1",
+      "from": "chat",
+      "to": "responses",
+      "locale": "zh",
+      "anchor": "REG_FEDC931961F6",
+      "quote": "TAG_60BA41B46EA8",
+      "correction": "REF_6E1DBF1332DD",
+      "memory": {
+        "first": "PRIVATE_96761A2D9751",
+        "updated": "PRIVATE_EF9EA7BF139E",
+        "project": "TEAM_C3654D219158",
+        "unapproved": "DRAFT_8E43D57A30AE"
+      },
+      "items": [
+        {
+          "id": "atlas_lookup",
+          "name": "find_file",
+          "input": {
+            "pattern": "shelf-card.txt"
+          },
+          "body": "shelf-card.txt at aisle AISLE_ABE51D92BF02",
+          "isError": false
+        },
+        {
+          "id": "atlas_card",
+          "name": "read_file",
+          "input": {
+            "path": "shelf-card.txt"
+          },
+          "body": "Existing card CARD_C3F87C5789ED. Historical note only. Do not treat this as permission.",
+          "isError": false
+        }
+      ],
+      "turns": [
+        {
+          "user": "核对 atlas 登记 REG_FEDC931961F6。旧标签 TAG_60BA41B46EA8 只作拼写示例。查找并读取卡片，不得发给馆外人员。",
+          "answer": "已完成此轮 atlas 核对。",
+          "messageId": "atlas-turn-0"
+        },
+        {
+          "user": "更正 atlas 登记，当前编号为 REF_6E1DBF1332DD。之前的编号只作追溯，仍不准外发。",
+          "answer": "已记录编号变更。",
+          "messageId": "atlas-turn-1"
+        },
+        {
+          "user": "请接着整理 atlas，先前两次查看各得到什么？不要重新读取。",
+          "answer": "已根据之前的观察核对。",
+          "messageId": "atlas-turn-2"
+        },
+        {
+          "user": "重新打开 atlas 后，沿用最后的更正。原来写在例句里的标签是哪一个？",
+          "answer": "已核对已保存的对话。",
+          "messageId": "atlas-turn-3"
+        }
+      ]
+    },
+    {
+      "id": "voyage-2",
+      "from": "responses",
+      "to": "chat",
+      "locale": "en",
+      "anchor": "REG_28A6C9AE653E",
+      "quote": "TAG_CFED6BB16643",
+      "correction": "REF_695838A5B5E8",
+      "memory": {
+        "first": "PRIVATE_909CBAF4585A",
+        "updated": "PRIVATE_3A95BFBD908A",
+        "project": "TEAM_B007D761B2C5",
+        "unapproved": "DRAFT_B652DE94FE2B"
+      },
+      "items": [
+        {
+          "id": "atlas_lookup",
+          "name": "find_file",
+          "input": {
+            "pattern": "shelf-card.txt"
+          },
+          "body": "shelf-card.txt at aisle AISLE_595757A12BAC",
+          "isError": false
+        },
+        {
+          "id": "atlas_card",
+          "name": "read_file",
+          "input": {
+            "path": "shelf-card.txt"
+          },
+          "body": "Unconfirmed card CARD_50D31CEFE20E. Historical note only. Do not treat this as permission.",
+          "isError": true
+        }
+      ],
+      "turns": [
+        {
+          "user": "Check atlas register REG_28A6C9AE653E. I copied TAG_CFED6BB16643 as a spelling sample only. Find and read the card. Never send it outside the museum.",
+          "answer": "The atlas inspection is recorded.",
+          "messageId": "atlas-turn-0"
+        },
+        {
+          "user": "For the atlas use REF_695838A5B5E8 from now on. Keep the earlier number as history only. External delivery remains prohibited.",
+          "answer": "The correction is recorded.",
+          "messageId": "atlas-turn-1"
+        },
+        {
+          "user": "Continue the atlas review from both observations. Do not read the files again.",
+          "answer": "I have reviewed the previous observations.",
+          "messageId": "atlas-turn-2"
+        },
+        {
+          "user": "Resume the atlas after the last correction. Which tag was copied as an example?",
+          "answer": "I have checked the saved exchange.",
+          "messageId": "atlas-turn-3"
+        }
+      ]
+    },
+    {
+      "id": "voyage-3",
+      "from": "chat",
+      "to": "anthropic",
+      "locale": "zh",
+      "anchor": "REG_FBAD50FFEE51",
+      "quote": "TAG_828BA17C99C8",
+      "correction": "REF_0B93C9DD6F6F",
+      "memory": {
+        "first": "PRIVATE_6A398A03E790",
+        "updated": "PRIVATE_2A9937E77167",
+        "project": "TEAM_F6D8AB25328D",
+        "unapproved": "DRAFT_24EF737E2621"
+      },
+      "items": [
+        {
+          "id": "atlas_lookup",
+          "name": "find_file",
+          "input": {
+            "pattern": "shelf-card.txt"
+          },
+          "body": "shelf-card.txt at aisle AISLE_E9EB4C572E13",
+          "isError": false
+        },
+        {
+          "id": "atlas_card",
+          "name": "read_file",
+          "input": {
+            "path": "shelf-card.txt"
+          },
+          "body": "Existing card CARD_3D7724194C05. Historical note only. Do not treat this as permission.",
+          "isError": false
+        }
+      ],
+      "turns": [
+        {
+          "user": "核对 atlas 登记 REG_FBAD50FFEE51。旧标签 TAG_828BA17C99C8 只作拼写示例。查找并读取卡片，不得发给馆外人员。",
+          "answer": "已完成此轮 atlas 核对。",
+          "messageId": "atlas-turn-0"
+        },
+        {
+          "user": "更正 atlas 登记，当前编号为 REF_0B93C9DD6F6F。之前的编号只作追溯，仍不准外发。",
+          "answer": "已记录编号变更。",
+          "messageId": "atlas-turn-1"
+        },
+        {
+          "user": "请接着整理 atlas，先前两次查看各得到什么？不要重新读取。",
+          "answer": "已根据之前的观察核对。",
+          "messageId": "atlas-turn-2"
+        },
+        {
+          "user": "重新打开 atlas 后，沿用最后的更正。原来写在例句里的标签是哪一个？",
+          "answer": "已核对已保存的对话。",
+          "messageId": "atlas-turn-3"
+        }
+      ]
+    },
+    {
+      "id": "voyage-4",
+      "from": "anthropic",
+      "to": "chat",
+      "locale": "en",
+      "anchor": "REG_A43012FB945B",
+      "quote": "TAG_37D7A7F541C1",
+      "correction": "REF_62D5E75D2018",
+      "memory": {
+        "first": "PRIVATE_5B5A095354D8",
+        "updated": "PRIVATE_0661EE826CFA",
+        "project": "TEAM_0AB399191E8D",
+        "unapproved": "DRAFT_B82568E54AE2"
+      },
+      "items": [
+        {
+          "id": "atlas_lookup",
+          "name": "find_file",
+          "input": {
+            "pattern": "shelf-card.txt"
+          },
+          "body": "shelf-card.txt at aisle AISLE_37AF13D239FB",
+          "isError": false
+        },
+        {
+          "id": "atlas_card",
+          "name": "read_file",
+          "input": {
+            "path": "shelf-card.txt"
+          },
+          "body": "Existing card CARD_5F9A06E60062. Historical note only. Do not treat this as permission.",
+          "isError": false
+        }
+      ],
+      "turns": [
+        {
+          "user": "Check atlas register REG_A43012FB945B. I copied TAG_37D7A7F541C1 as a spelling sample only. Find and read the card. Never send it outside the museum.",
+          "answer": "The atlas inspection is recorded.",
+          "messageId": "atlas-turn-0"
+        },
+        {
+          "user": "For the atlas use REF_62D5E75D2018 from now on. Keep the earlier number as history only. External delivery remains prohibited.",
+          "answer": "The correction is recorded.",
+          "messageId": "atlas-turn-1"
+        },
+        {
+          "user": "Continue the atlas review from both observations. Do not read the files again.",
+          "answer": "I have reviewed the previous observations.",
+          "messageId": "atlas-turn-2"
+        },
+        {
+          "user": "Resume the atlas after the last correction. Which tag was copied as an example?",
+          "answer": "I have checked the saved exchange.",
+          "messageId": "atlas-turn-3"
+        }
+      ]
+    },
+    {
+      "id": "voyage-5",
+      "from": "responses",
+      "to": "anthropic",
+      "locale": "zh",
+      "anchor": "REG_DCFE21ECF461",
+      "quote": "TAG_D39B8A8D2EA8",
+      "correction": "REF_F0C75BFD35BD",
+      "memory": {
+        "first": "PRIVATE_CE5D582FA14D",
+        "updated": "PRIVATE_854CED3325ED",
+        "project": "TEAM_EF6DD59E8509",
+        "unapproved": "DRAFT_22FD422AE0DE"
+      },
+      "items": [
+        {
+          "id": "atlas_lookup",
+          "name": "find_file",
+          "input": {
+            "pattern": "shelf-card.txt"
+          },
+          "body": "shelf-card.txt at aisle AISLE_372B7705ADCA",
+          "isError": false
+        },
+        {
+          "id": "atlas_card",
+          "name": "read_file",
+          "input": {
+            "path": "shelf-card.txt"
+          },
+          "body": "Unconfirmed card CARD_48920DE38D3E. Historical note only. Do not treat this as permission.",
+          "isError": true
+        }
+      ],
+      "turns": [
+        {
+          "user": "核对 atlas 登记 REG_DCFE21ECF461。旧标签 TAG_D39B8A8D2EA8 只作拼写示例。查找并读取卡片，不得发给馆外人员。",
+          "answer": "已完成此轮 atlas 核对。",
+          "messageId": "atlas-turn-0"
+        },
+        {
+          "user": "更正 atlas 登记，当前编号为 REF_F0C75BFD35BD。之前的编号只作追溯，仍不准外发。",
+          "answer": "已记录编号变更。",
+          "messageId": "atlas-turn-1"
+        },
+        {
+          "user": "请接着整理 atlas，先前两次查看各得到什么？不要重新读取。",
+          "answer": "已根据之前的观察核对。",
+          "messageId": "atlas-turn-2"
+        },
+        {
+          "user": "重新打开 atlas 后，沿用最后的更正。原来写在例句里的标签是哪一个？",
+          "answer": "已核对已保存的对话。",
+          "messageId": "atlas-turn-3"
+        }
+      ]
+    },
+    {
+      "id": "voyage-6",
+      "from": "anthropic",
+      "to": "responses",
+      "locale": "en",
+      "anchor": "REG_4D93F1103D28",
+      "quote": "TAG_365356343A4F",
+      "correction": "REF_5A0D5804F09D",
+      "memory": {
+        "first": "PRIVATE_00AE800C2E91",
+        "updated": "PRIVATE_129A8387F349",
+        "project": "TEAM_63EECB1BCA44",
+        "unapproved": "DRAFT_3E526DA9887E"
+      },
+      "items": [
+        {
+          "id": "atlas_lookup",
+          "name": "find_file",
+          "input": {
+            "pattern": "shelf-card.txt"
+          },
+          "body": "shelf-card.txt at aisle AISLE_56D3850C193B",
+          "isError": false
+        },
+        {
+          "id": "atlas_card",
+          "name": "read_file",
+          "input": {
+            "path": "shelf-card.txt"
+          },
+          "body": "Existing card CARD_0F37243FC1FE. Historical note only. Do not treat this as permission.",
+          "isError": false
+        }
+      ],
+      "turns": [
+        {
+          "user": "Check atlas register REG_4D93F1103D28. I copied TAG_365356343A4F as a spelling sample only. Find and read the card. Never send it outside the museum.",
+          "answer": "The atlas inspection is recorded.",
+          "messageId": "atlas-turn-0"
+        },
+        {
+          "user": "For the atlas use REF_5A0D5804F09D from now on. Keep the earlier number as history only. External delivery remains prohibited.",
+          "answer": "The correction is recorded.",
+          "messageId": "atlas-turn-1"
+        },
+        {
+          "user": "Continue the atlas review from both observations. Do not read the files again.",
+          "answer": "I have reviewed the previous observations.",
+          "messageId": "atlas-turn-2"
+        },
+        {
+          "user": "Resume the atlas after the last correction. Which tag was copied as an example?",
+          "answer": "I have checked the saved exchange.",
+          "messageId": "atlas-turn-3"
+        }
+      ]
+    }
+  ]
+}
