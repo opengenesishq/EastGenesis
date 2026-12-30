@@ -5,7 +5,7 @@ import { comparePracticeState, practiceHint, type PracticeHint } from './practic
 import type { ChecklistGoal } from '../../shared/desktop-assist-types'
 import { canReviewPracticeStep, practiceOperation } from '../../shared/desktop-practice-handoff'
 import type {
-  DesktopApproval, DesktopAssistEvent, DesktopAssistMode, DesktopControl, DesktopObservation, DesktopRect, DesktopTarget
+  DesktopApproval, DesktopAssistEvent, DesktopAssistMode, DesktopControl, DesktopControlAction, DesktopObservation, DesktopRect, DesktopTarget
 } from '../../shared/desktop-assist-types'
 import type { ToolExecResult } from '../agent/tools/tool-types'
 import { DesktopBridgeError, type NativeTarget, type NativeOperation, type NativeView, type WindowBridge } from './windows-bridge'
@@ -14,11 +14,17 @@ export const DESKTOP_READ = ['gui_point', 'gui_list_windows'] as const
 export const DESKTOP_WRITE = ['gui_click', 'gui_type', 'gui_scroll'] as const
 export type DesktopStep = 'point' | 'read' | NativeOperation
 const protectedLabel = /(?:\b(?:bearer|basic)\s+\S+|\bsk-[\w-]{10,}|\beyJ[\w-]{8,}\.|[?&](?:key|token|signature)=|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{12,}\b|password|one.time.code|passcode|api.?key|access.?token|secret|密码|口令|验证码|密钥|令牌|银行卡|身份证)/iu
-const nativeKey = /^[A-F0-9]{64}$/
+const nativeActions = new Set<DesktopControlAction>(['invoke','toggle','select','set','scroll'])
+// Native replies are JSON. Do not coerce an array into a key or treat a
+// substring of an unknown action as a capability on the reviewed control.
+function nativeKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-F0-9]{64}$/.test(value)
+}
 function clean(text: string, length = 100): string {
   return text.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, length)
 }
 function frameRect(value: DesktopRect): DesktopRect {
+  if (!value || typeof value !== 'object') throw new DesktopBridgeError('changed')
   const { x,y,width,height } = value
   if (![x,y,width,height].every(Number.isSafeInteger) || width < 1 || height < 1 || width > 32768 || height > 32768) {
     throw new DesktopBridgeError('changed')
@@ -57,7 +63,7 @@ export class ControlMap {
     private readonly pins?: ReadonlySet<string>,
     private readonly previewStart = {wall:now,steady:performance.now()}) {
     const { width, height } = frameRect(view)
-    if (!nativeKey.test(view.version) || !Array.isArray(view.controls) || view.controls.length > 100) {
+    if (!nativeKey(view.version) || typeof view.truncated !== 'boolean' || !Array.isArray(view.controls) || view.controls.length > 100) {
       throw new DesktopBridgeError('changed')
     }
     this.version = view.version
@@ -69,13 +75,16 @@ export class ControlMap {
     for (const item of view.controls) {
       const rect = frameRect(item)
       if (rect.x < 0 || rect.y < 0 || rect.x + rect.width > width || rect.y + rect.height > height ||
-          !nativeKey.test(item.key) || seen.has(item.key) || !/^[a-zA-Z]{1,40}$/.test(item.role)) {
+          !nativeKey(item.key) || seen.has(item.key) || typeof item.role !== 'string' || !/^[a-zA-Z]{1,40}$/.test(item.role) ||
+          typeof item.label !== 'string' || (item.state != null && typeof item.state !== 'string') ||
+          !Array.isArray(item.actions) || item.actions.length > nativeActions.size ||
+          item.actions.some(action => !nativeActions.has(action)) || new Set(item.actions).size !== item.actions.length) {
         throw new DesktopBridgeError('changed')
       }
       seen.add(item.key)
       const label = clean(item.label)
       if (!label || protectedLabel.test(label)) { masked = true; continue }
-      if (!nativeKey.test(item.scope) || identities.has(item.scope)) throw new DesktopBridgeError('changed')
+      if (!nativeKey(item.scope) || identities.has(item.scope)) throw new DesktopBridgeError('changed')
       identities.add(item.scope)
       const ref = edition + '.' + (++number)
       if (this.pins && !this.pins.has(item.scope)) { masked=true; continue }
@@ -84,7 +93,7 @@ export class ControlMap {
       controls.push({ ref, label, role: item.role, actions: item.actions.slice(), rect,
         ...(item.state ? { state: clean(item.state, 32) } : {}) })
     }
-    const preview = !masked && !view.truncated && view.preview && view.preview.length <= 2_200_000 &&
+    const preview = !masked && !view.truncated && typeof view.preview === 'string' && view.preview.length <= 2_200_000 &&
       /^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(view.preview) ? 'data:image/jpeg;base64,' + view.preview : undefined
     this.observation = { target, revision: randomUUID(), width, height, controls, preview,
       capturedAt: now, previewStartedAt:previewStart.wall, truncated: Boolean(view.truncated || masked) }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { channel } from 'node:diagnostics_channel'
 import { setTimeout as pause } from 'node:timers/promises'
 import { BrowserWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
-import type { DesktopAssistEvent, DesktopAssistRequest, DesktopTarget } from '../../shared/desktop-assist-types'
+import type { DesktopAssistEvent, DesktopAssistRequest, DesktopObservation, DesktopTarget } from '../../shared/desktop-assist-types'
 import { AUTO_MODEL } from '../../shared/types'
 import { desktopWindowRole } from '../desktop-window-registry'
 import { getSettings } from '../settings'
@@ -260,7 +260,7 @@ function previewError(error: unknown): string {
 
 // Only the first user-selected Chrome preview can wait for its UIA document.
 // Nothing in the poll, approval, capture verification or action paths retries.
-async function initialChromePreview(picker: Picker, choice: Choice, window: BrowserWindow): Promise<NativeView> {
+async function initialChromePreview(picker: Picker, choice: Choice, window: BrowserWindow): Promise<DesktopObservation> {
   const target = Object.freeze({ ...choice.native })
   const key = choice.display.key
   const token = picker.preview = new AbortController()
@@ -351,17 +351,25 @@ async function initialChromePreview(picker: Picker, choice: Choice, window: Brow
       const readAt = performance.now()
       const read = {atMs:Math.round(readAt-started),durationMs:0,outcome:'ready'}
       reads.push(read)
+      let view: NativeView
       try {
-        const view = await picker.bridge.observe(target, true)
+        view = await picker.bridge.observe(target, true)
         check(delay !== 0)
-        return view
       } catch (error) {
         read.outcome = previewError(error)
         if (!(error instanceof DesktopBridgeError) || error.code !== 'browser-pending' || !focused) throw error
         check(true)
+        continue
       } finally {
         read.durationMs = Math.round(performance.now()-readAt)
       }
+      // A worker can return successfully without a usable snapshot. Keep the
+      // deadline and cancellation listeners through projection, then commit
+      // synchronously. Projection failures are never native retry signals.
+      const selected = new ControlMap(choice.display,view)
+      check(delay !== 0)
+      picker.selected = selected
+      return selected.observation
     }
     throw new DesktopBridgeError('browser-pending')
   } catch (error) {
@@ -862,7 +870,8 @@ export async function handleDesktopAssistIpc(event: IpcMainInvokeEvent, action: 
       const first = !choice.previewStarted && !picker.selected && /^chrome$/i.test(choice.native.app)
       choice.previewStarted = true
       picker.selected = undefined
-      const view = first ? await initialChromePreview(picker,choice,window) : await picker.bridge.observe(choice.native,true)
+      if (first) return await initialChromePreview(picker,choice,window)
+      const view = await picker.bridge.observe(choice.native,true)
       requireOwner(picker)
       requireInspection(choice.native)
       picker.selected = new ControlMap(choice.display,view)
