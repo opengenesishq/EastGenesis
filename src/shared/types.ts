@@ -956,6 +956,7 @@ export type TaskDagExecutionStatus = 'waiting' | 'running' | 'success' | 'failed
 export interface TaskDagExecutionTask {
   task: TaskDagTask
   status: TaskDagTaskStatus
+  recoveryHint?: import('./task-dag-recovery').TaskDagRecoveryHint
   attempts: number
   sessionIds: string[]
   startedAt?: number
@@ -1019,6 +1020,8 @@ export interface TaskDagRuntimeSnapshot {
   dispatchOptions: TaskDagRuntimeDispatchOptions
   runningTasks: TaskDagRuntimeRunningTask[]
   recoveryBlockedError?: string
+  /** The owner stopped this graph. Outstanding receipts are still evidence. */
+  parentStopped?: boolean
   mergeSessions?: TaskDagRuntimeMergeSession[]
   autoMerge?: TaskDagRuntimeAutoMergeOptions
 }

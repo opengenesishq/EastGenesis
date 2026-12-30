@@ -5,6 +5,7 @@ import type {
   TaskSnapshotReplayCandidate, TaskSnapshotSubtaskState, TaskSnapshotSubtaskStatus,
   TaskSnapshotWorktreeInfo, TranscriptEntry, UsageTotals
 } from '../../shared/types'
+import { isTaskDagRecoveryHint } from '../../shared/task-dag-recovery'
 import { isTaskRunRecord } from './task-run'
 import { hasConsistentTaskSnapshotIdentity } from './task-snapshot-identity'
 
@@ -239,6 +240,7 @@ function isTaskDagExecutionTask(value: unknown): boolean {
   return hasShape(value, {
     task: isTaskDagTask,
     status: isTaskDagTaskStatus,
+    recoveryHint: optional(isTaskDagRecoveryHint),
     attempts: isNumber,
     sessionIds: arrayOf(isString),
     startedAt: optional(isFiniteNumber),
@@ -463,6 +465,7 @@ export function isTaskDagRuntimeSnapshot(value: unknown): value is TaskDagRuntim
     dispatchOptions: isTaskDagRuntimeDispatchOptions,
     runningTasks: arrayOf(isTaskDagRuntimeRunningTask),
     recoveryBlockedError: optional(isString),
+    parentStopped: optional(isBoolean),
     mergeSessions: optional(arrayOf(isTaskDagRuntimeMergeSession)),
     autoMerge: optional(isTaskDagRuntimeAutoMergeOptions)
   })) return false

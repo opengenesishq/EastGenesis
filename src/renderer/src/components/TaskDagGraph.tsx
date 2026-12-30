@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { EGButton } from '../design-system'
+import { isTaskDagRecoveryHint, taskDagRecoveryNotice } from '../../../shared/task-dag-recovery'
 import type {
   TaskDagExecutionTask,
   TaskDagExecutionView,
@@ -68,6 +69,9 @@ function dependencyNote(
   item: TaskDagExecutionTask, tasks: Map<string, TaskDagExecutionTask>,
   execution: TaskDagExecutionView, zh: boolean
 ): string {
+  if ((item.status === 'running' || item.status === 'failed') && isTaskDagRecoveryHint(item.recoveryHint)) {
+    return taskDagRecoveryNotice(item.recoveryHint, zh)
+  }
   const names = (ids: string[]) => ids.map(id => publicTitle(tasks.get(id)?.task.title ||
     execution.dag.tasks.find(task => task.id === id)?.title, zh)).join(zh ? '、' : ', ')
   const deps = item.task.dependencies

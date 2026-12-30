@@ -91,13 +91,14 @@ import { showDesktopNotification } from './desktopNotify'
 import { scheduleAutoSkillReview } from './skill/auto-skill-review'
 import { clearIdeDocumentContext } from './ide/ide-document-context'
 import {
-  deleteTaskSnapshot, getTaskSnapshot, listTaskRuns as listPersistedTaskRuns, listTaskSnapshots,
+  deleteTaskSnapshot, getTaskSnapshot, listTaskRuns as listPersistedTaskRuns, listTaskSnapshots, recordStoppedDagReceipt,
   flushTaskSnapshotMutations
 } from './task/task-snapshot'
 import { ModelAttemptRecoveryGate } from './task/model-attempt-recovery-gate'
 import { TaskSnapshotReplayCoordinator } from './task/task-snapshot-replay'
 import { SubagentOrchestrationCoordinator } from './task/subagent-orchestration-coordinator'
 import { DIRECT_SUBAGENT_LIMIT_MESSAGE, MAX_DIRECT_SUBAGENT_TASKS } from '../shared/agent-capacity-policy'
+import { taskDagRecoveryNotice } from '../shared/task-dag-recovery'
 import { AgentCapacityCoordinator } from './agent/agent-capacity-coordinator'
 import { assertSessionFollowUpMessageCurrent, pauseSessionFollowUps } from './task/session-follow-up-gate'
 import { provisionDagChildSession } from './agent/dag-child-provisioner'
@@ -139,7 +140,7 @@ import {
   assertOutboundDraftCurrent,
   prepareOutboundContext
 } from './project-workspace/outbound-context-policy'
-import { buildDagTaskPrompt, TaskDagScheduler, type TaskDagSchedulerCallbacks } from './agent/dag-scheduler'
+import { DagAdmissionDeferred, TaskDagScheduler, type DagTaskCompletion, type TaskDagSchedulerCallbacks } from './agent/dag-scheduler'
 import { TaskDagFinalizationCoordinator } from './task/dag-finalization-coordinator'
 import { requirePlanningTaskStrategy } from './task/task-strategy'
 import { redactSensitiveValue } from './security/secret-redaction'
@@ -234,6 +235,8 @@ import type { WorkflowAcceptanceFailureResult } from './task/workflow-acceptance
 const TASK_SNAPSHOT_RECONCILIATION_CONCURRENCY = 4
 
 type SessionSendOptions = {
+  /** Main-owned identity and pause check for a single scheduled child prompt. */
+  dagDeliveryCurrent?: () => boolean
   /** Set by the interactive IPC entry only. Never serialized or sent to the engine. */
   onManualRejection?: (message: string) => void
   modelAttemptRecoveryReplay?: boolean
@@ -274,6 +277,8 @@ class SessionManager {
   })
   /** DAG 编排:executionId → 调度器;按依赖层释放 child sessions。 */
   private readonly dagSchedulers = new Map<string, TaskDagScheduler>()
+  private readonly dagStopGeneration = new WeakMap<Engine, number>()
+  private readonly stoppedDagOwners = new WeakMap<TaskDagScheduler, { parentCreatedAt: number; parentRunId?: string }>()
   private readonly agentCapacity = new AgentCapacityCoordinator({
     schedulers: () => this.dagSchedulers.values(),
     orchestrations: () => this.subagentOrchestration.states(),
@@ -717,10 +722,15 @@ class SessionManager {
     id: string,
     input: TaskPlanApprovalInput
   ): Promise<TaskPlanDispatchResult> {
+    const parent = this.sessions.get(id)
+    const generation = parent && this.dagStopGeneration.get(parent)
     const approved = await this.taskPlans.requireApprovedVersion(id, input)
     const dag = approvedTaskPlanToDag(id, approved.version, approved.projection)
     const existing = this.currentTaskDagExecution(dag.id)
     await this.taskPlans.setStrategy(id, 'execute')
+    if (!parent || !this.isCurrentSendTarget(id, parent) || generation !== this.dagStopGeneration.get(parent)) {
+      throw new Error('父任务已停止或变更，已阻止派发。')
+    }
     const result = existing
       ? { execution: this.assertMatchingTaskDag(id, dag, existing), children: [] }
       : await this.dispatchTaskDag(id, { dag, isolated: this.sessions.get(id)?.meta.isolated === true })
@@ -1371,6 +1381,9 @@ class SessionManager {
       return this.rejectBeforeRun(session, error instanceof Error ? error.message : String(error))
     }
     const assertDirectStart = () => {
+      if (options.dagDeliveryCurrent && !options.dagDeliveryCurrent()) {
+        throw new Error('父任务已暂停、停止或变更，已阻止本次子任务发送。')
+      }
       if (options.readOnlyGoalStart && (session!.meta.taskStrategy !== 'view' ||
           session!.meta.permissionMode !== 'default' || this.taskPlans.get(id).currentVersion)) {
         throw new Error('任务的授权或计划已变化，请从原任务继续；直接开始不会扩大权限或跳过计划审批')
@@ -1598,7 +1611,12 @@ class SessionManager {
         if (this.taskRuns.get(id)?.id === request.runId) pauseSessionFollowUps(app.getPath('userData'), id)
       }
     }
-    return this.supervisor.control(store, request)
+    const result = await this.supervisor.control(store, request)
+    if (request.action === 'resume' && result?.effect === 'replay_dispatched' &&
+        result.taskRunId === request.runId && this.taskRuns.get(result.sessionId)?.id === request.runId) {
+      await this.resumeRecoveredDagRuntimes(result.sessionId)
+    }
+    return result
   }
 
   async claimSupervisorControlLease(
@@ -1610,19 +1628,20 @@ class SessionManager {
   }
 
   async interrupt(id: string, options?: { preserveFollowUpMessageId?: string }): Promise<void> {
+    const stoppedChildren = this.stopDagChildren(id)
     cancelDependentProjectTests(id)
     stopDesktopTurn(id)
     pauseSessionFollowUps(app.getPath('userData'), id, options?.preserveFollowUpMessageId)
     await this.council.stopForParent(id)
     const session = this.sessions.get(id)
-    if (!session) return
+    if (!session) return stoppedChildren
     this.effectRecoveryPreservedSessions.add(id)
     try {
-      await session.interrupt()
+      await Promise.all([session.interrupt(), stoppedChildren])
       await this.workflow.flush(id)
       const run = this.taskRuns.get(id)
       const preserveRecovery = runHasUnresolvedEffects(run) || await this.modelAttemptRecoveryGate.shouldPreserveAfterRefresh(id, 'interrupt')
-      const preserveDagFinalization = this.dagFinalizationCoordinator.hasIncomplete(id) || this.council.snapshots(id).length > 0
+      const preserveDagFinalization = this.hasStoppedDag(id) || this.dagFinalizationCoordinator.hasIncomplete(id) || this.council.snapshots(id).length > 0
       if (preserveRecovery) {
         // 未知外部效果不能留在 active 会话里，否则恢复面板会过滤它且会话还能继续发工具。
         // 统一走 close 屏障：终止底层执行器、持久化 waiting_reconciliation、移出 active。
@@ -1831,29 +1850,16 @@ class SessionManager {
     const parent = this.sessions.get(parentSessionId)
     if (!parent) throw new Error('父会话不存在')
     if (isCouncilSession(parent.meta)) throw new Error('议事参与者不能递归派发子任务')
+    const generation = this.dagStopGeneration.get(parent)
     await this.taskPlans.assertExecution(parent.meta, '执行任务 DAG')
+    if (!this.isCurrentSendTarget(parentSessionId, parent) || this.dagStopGeneration.get(parent) !== generation) {
+      throw new Error('父任务已停止或变更，已阻止派发。')
+    }
+    const existing = this.currentTaskDagExecution(input.dag.id)
+    if (existing) return { execution: this.assertMatchingTaskDag(parentSessionId, input.dag, existing), children: [] }
     const children: SubagentDispatchResult['children'] = []
-    const scheduler = new TaskDagScheduler(parentSessionId, input, {
-      reserveTaskCapacity: () => this.agentCapacity.tryReserve(parentSessionId),
-      runTask: async (task, context) => {
-        const currentParent = this.sessions.get(parentSessionId)
-        if (!currentParent) throw new Error('父会话不存在，已阻止继续执行任务 DAG')
-        await this.taskPlans.assertExecution(currentParent.meta, '继续执行任务 DAG')
-        const result = await provisionDagChildSession(currentParent.meta, input, task, context, {
-          createManaged: (options, lifecycle) => this.createManaged(options, lifecycle),
-          send: (sessionId, prompt) => this.send(sessionId, prompt)
-        })
-        children.push(result.dispatchItem)
-        return result
-      },
-      onUpdate: (execution) => this.emitTaskDagUpdate(parentSessionId, execution),
-      onTaskProvisioned: async (_execution, sessionId) => {
-        await this.persistDagProvisioning(parentSessionId)
-        this.acknowledgeSessionCreation(sessionId, true)
-      },
-      onComplete: (execution) => this.finishTaskDag(parentSessionId, execution),
-      onTaskTimeout: (sessionId, taskId, error) => this.handleDagTaskTimeout(parentSessionId, sessionId, taskId, error)
-    })
+    const scheduler: TaskDagScheduler = new TaskDagScheduler(parentSessionId, input,
+      this.createTaskDagSchedulerCallbacks(parentSessionId, input, () => scheduler, children))
     this.dagExecutionSnapshots.delete(input.dag.id)
     this.dagSchedulers.set(input.dag.id, scheduler)
     this.dagAutoMergeOptions.set(input.dag.id, {
@@ -1880,29 +1886,133 @@ class SessionManager {
   private createTaskDagSchedulerCallbacks(
     parentSessionId: string,
     input: TaskDagDispatchInput,
+    owner: () => TaskDagScheduler,
     children?: SubagentDispatchResult['children']
   ): TaskDagSchedulerCallbacks {
+    const canDispatch = () => {
+      const parent = this.sessions.get(parentSessionId)
+      return this.dagSchedulers.get(input.dag.id) === owner() &&
+        Boolean(parent && this.isCurrentSendTarget(parentSessionId, parent)) &&
+        !this.supervisor.blocksSend(parentSessionId, this.taskRuns.get(parentSessionId))
+    }
     return {
+      canDispatch,
       reserveTaskCapacity: () => this.agentCapacity.tryReserve(parentSessionId),
       runTask: async (task, context) => {
         const parent = this.sessions.get(parentSessionId)
         if (!parent) throw new Error('Parent session no longer exists for recovered DAG')
         await this.taskPlans.assertExecution(parent.meta, '继续执行任务 DAG')
+        if (!canDispatch() || this.sessions.get(parentSessionId) !== parent) throw new DagAdmissionDeferred('父任务已暂停或变更')
         const result = await provisionDagChildSession(parent.meta, input, task, context, {
           createManaged: (options, lifecycle) => this.createManaged(options, lifecycle),
-          send: (sessionId, prompt) => this.send(sessionId, prompt)
+          send: (sessionId, prompt) => this.sendDagPrompt(owner(), sessionId, prompt)
         })
         children?.push(result.dispatchItem)
         return result
       },
-      onUpdate: (execution) => this.emitTaskDagUpdate(parentSessionId, execution),
+      onUpdate: execution => {
+        if (this.dagSchedulers.get(execution.id) !== owner()) return
+        const stopped = this.stoppedDagOwners.get(owner())
+        if (stopped && (this.sessions.get(parentSessionId)?.meta.createdAt !== stopped.parentCreatedAt ||
+            this.taskRuns.get(parentSessionId)?.id !== stopped.parentRunId)) return
+        this.emitTaskDagUpdate(parentSessionId, execution)
+      },
       onTaskProvisioned: async (_execution, sessionId) => {
         await this.persistDagProvisioning(parentSessionId)
         this.acknowledgeSessionCreation(sessionId, true)
       },
       onComplete: (execution) => this.finishTaskDag(parentSessionId, execution),
       onTaskTimeout: (sessionId, taskId, error) =>
-        this.handleDagTaskTimeout(parentSessionId, sessionId, taskId, error)
+        this.handleDagTaskTimeout(owner(), sessionId, taskId, error)
+    }
+  }
+
+  private ownsDagChild(execution: TaskDagExecutionView, taskId: string, sessionId: string): boolean {
+    const child = this.sessions.get(sessionId)?.meta
+    const task = execution.tasks.find(entry => entry.task.id === taskId)
+    return Boolean(task && task.sessionIds.at(-1) === sessionId && child?.id === sessionId && sessionId !== execution.parentSessionId &&
+      child.parentSessionId === execution.parentSessionId && child.orchestrationId === execution.id &&
+      child.childTaskId === taskId && (!task.task.workItemId || child.workItemId === task.task.workItemId))
+  }
+
+  private async sendDagPrompt(scheduler: TaskDagScheduler, sessionId: string, prompt: string): Promise<boolean> {
+    let pausedBeforeSend = false
+    const dagDeliveryCurrent = () => {
+      const taskId = this.sessions.get(sessionId)?.meta.childTaskId
+      const execution = scheduler.view()
+      if (!taskId || this.dagSchedulers.get(execution.id) !== scheduler ||
+          !this.ownsDagChild(execution, taskId, sessionId)) return false
+      if (scheduler.canDeliver(sessionId)) return true
+      const parentId = scheduler.parentSessionId
+      pausedBeforeSend = !scheduler.isStopped() && this.supervisor.blocksSend(parentId, this.taskRuns.get(parentId))
+      return false
+    }
+    const accepted = dagDeliveryCurrent() && await this.send(sessionId, prompt, { dagDeliveryCurrent })
+    // Only a refusal at our own pre-send check is safe to retry on resume.
+    if (!accepted && pausedBeforeSend) throw new DagAdmissionDeferred('父任务暂停，子任务尚未发送。')
+    return accepted
+  }
+
+  private hasStoppedDag(parentId: string): boolean {
+    return [...this.dagSchedulers.values()].some(graph => {
+      if (graph.parentSessionId !== parentId || !graph.isStopped()) return false
+      const owner = this.stoppedDagOwners.get(graph)
+      return owner && owner.parentCreatedAt === this.sessions.get(parentId)?.meta.createdAt &&
+        owner.parentRunId === this.taskRuns.get(parentId)?.id
+    })
+  }
+
+  private async stopDagChildren(parentId: string): Promise<void> {
+    const parent = this.sessions.get(parentId)
+    if (parent) this.dagStopGeneration.set(parent, (this.dagStopGeneration.get(parent) ?? 0) + 1)
+    // Freeze every sibling graph synchronously before an interrupt can emit
+    // a terminal receipt or free capacity for another child of this parent.
+    const graphs = [...this.dagSchedulers.values()].filter(graph =>
+      graph.parentSessionId === parentId && !graph.isStopped())
+    for (const graph of graphs) {
+      if (parent) this.stoppedDagOwners.set(graph, {
+        parentCreatedAt: parent.meta.createdAt, parentRunId: this.taskRuns.get(parentId)?.id
+      })
+      graph.stopForParent()
+    }
+    const children = new Set<string>()
+    for (const graph of graphs) {
+      const execution = graph.view()
+      for (const { taskId, sessionId } of graph.runtimeSnapshot().runningTasks) {
+        if (graph.interruptPending(sessionId) || !this.ownsDagChild(execution, taskId, sessionId)) continue
+        const status = this.sessions.get(sessionId)?.meta.status
+        if (status === 'running' || status === 'starting') children.add(sessionId)
+      }
+    }
+    await Promise.all([...children].map(async id => {
+      try { await this.interrupt(id) }
+      catch (error) {
+        // Never manufacture a failed receipt or a replacement for an
+        // executor whose stop could not be confirmed.
+        console.error('[caogen] DAG child interrupt requires reconciliation:', error)
+      }
+    }))
+    if (graphs.length) void this.agentCapacity.scheduleDrain()
+  }
+
+  private async completeDagChild(graph: TaskDagScheduler, sessionId: string, completion: DagTaskCompletion): Promise<void> {
+    const owner = this.stoppedDagOwners.get(graph)
+    const previous = owner && graph.view()
+    const attempt = previous?.tasks.find(item => item.status === 'running' && item.sessionIds.at(-1) === sessionId)
+    await graph.completeSession(sessionId, completion)
+    if (!owner || !previous || !attempt) return
+    const execution = graph.view()
+    const result = execution.tasks.find(item => item.task.id === attempt.task.id)
+    if (!result?.completedAt || (result.status !== 'success' && result.status !== 'failed')) return
+    const saved = await recordStoppedDagReceipt({
+      ...owner, parentSessionId: graph.parentSessionId, executionId: execution.id,
+      executionStartedAt: execution.startedAt, sessionId, taskId: attempt.task.id,
+      attempts: attempt.attempts, startedAt: attempt.startedAt, completedAt: result.completedAt,
+      ok: result.status === 'success', resultText: result.resultText, error: result.error,
+      retryBlocked: result.recoveryHint === 'reconcile' ? 'reconcile' : 'stopped'
+    }, app.getPath('userData'))
+    if (saved && this.dagSchedulers.get(execution.id) === graph && !this.sessions.has(graph.parentSessionId)) {
+      this.dagExecutionSnapshots.set(execution.id, graph.view())
     }
   }
 
@@ -1921,22 +2031,23 @@ class SessionManager {
     return this.writeTaskSnapshot(parentSessionId, 'important-event', 0, 'task-dag-update', undefined, true)
   }
 
-  private handleDagTaskTimeout(parentSessionId: string, childSessionId: string, taskId: string, error: string): void {
+  private async handleDagTaskTimeout(graph: TaskDagScheduler, childSessionId: string, taskId: string, error: string): Promise<void> {
+    const execution = graph.view()
     const child = this.sessions.get(childSessionId)
-    if (child) {
-      void child.interrupt().catch((err) => {
-        console.error('[caogen] DAG 子任务超时后中断 child session 失败:', err)
-      })
+    const current = () => this.dagSchedulers.get(execution.id) === graph &&
+      this.sessions.get(childSessionId) === child && this.ownsDagChild(execution, taskId, childSessionId)
+    if (!child || !current()) throw new Error('子任务归属已变化')
+    const event: AgentEvent = { kind: 'hook-event', event: 'task-dag-timeout', detail: error }
+    const parent = this.sessions.get(graph.parentSessionId)
+    if (parent?.emitSyntheticEvent) parent.emitSyntheticEvent(event)
+    else if (parent) this.dispatch(graph.parentSessionId, event, 0)
+    await child.interrupt()
+    await this.workflow.flush(childSessionId)
+    if (!current() || child.meta.status === 'running' || child.meta.status === 'starting' ||
+        runHasUnresolvedEffects(this.taskRuns.get(childSessionId)) ||
+        await this.modelAttemptRecoveryGate.shouldPreserveAfterRefresh(childSessionId, 'interrupt')) {
+      throw new Error('子任务中断或用量结果尚未确认')
     }
-    this.dispatch(
-      parentSessionId,
-      {
-        kind: 'hook-event',
-        event: 'task-dag-timeout',
-        detail: `${taskId}: ${error}`
-      },
-      0
-    )
   }
 
   private async finishTaskDag(_parentSessionId: string, execution: TaskDagExecutionView): Promise<void> {
@@ -1965,12 +2076,13 @@ class SessionManager {
   }
 
   private async closeAfterExecutorStops(id: string, session: Engine): Promise<void> {
+    const stoppedChildren = this.stopDagChildren(id)
     await this.council.stopForParent(id)
-    await session.dispose()
+    await Promise.all([session.dispose(), stoppedChildren])
     await this.workflow.flush(id)
     let run = this.taskRuns.get(id)
     const preserveRecovery = runHasUnresolvedEffects(run) || await this.modelAttemptRecoveryGate.shouldPreserveAfterRefresh(id, 'close')
-    const preserveDagFinalization = this.dagFinalizationCoordinator.hasIncomplete(id) || this.council.snapshots(id).length > 0
+    const preserveDagFinalization = this.hasStoppedDag(id) || this.dagFinalizationCoordinator.hasIncomplete(id) || this.council.snapshots(id).length > 0
     if (run && !isTaskRunTerminal(run.status)) {
       if (preserveRecovery) {
         run = recoverTaskExecutionState(run)
@@ -1986,9 +2098,10 @@ class SessionManager {
     // 编排中的 child 被手动关闭:按"失败"记账,避免整组编排永远等不齐
     const orchestrationId = session.meta.orchestrationId
     const dag = orchestrationId ? this.dagSchedulers.get(orchestrationId) : undefined
-    if (dag?.hasSession(id)) {
-      await dag.completeSession(id, {
+    if (dag?.hasSession(id) && this.ownsDagChild(dag.view(), session.meta.childTaskId ?? '', id)) {
+      await this.completeDagChild(dag, id, {
         ok: false,
+        retryBlocked: 'stopped',
         resultText: '子会话被手动关闭,任务未完成',
         error: '子会话被手动关闭'
       })
@@ -2643,7 +2756,8 @@ class SessionManager {
         continue
       }
       if (runtime.mergeSessions) this.dagRuntimeMergeSessions.set(execution.id, runtime.mergeSessions)
-      if (execution.completedAt !== undefined && (execution.status === 'success' || execution.status === 'failed')) {
+      if (!runtime.parentStopped && execution.completedAt !== undefined &&
+          (execution.status === 'success' || execution.status === 'failed')) {
         await this.dagFinalizationCoordinator.restoreTerminalExecution(
           execution,
           runtime.autoMerge,
@@ -2654,13 +2768,17 @@ class SessionManager {
 
       const input = this.taskDagDispatchInputFromRuntime(runtime, execution)
       try {
-        const scheduler = TaskDagScheduler.fromRuntimeSnapshot(
+        const scheduler: TaskDagScheduler = TaskDagScheduler.fromRuntimeSnapshot(
           runtime,
           execution,
-          this.createTaskDagSchedulerCallbacks(parentSessionId, input),
-          new Set(this.sessions.keys())
+          this.createTaskDagSchedulerCallbacks(parentSessionId, input, () => scheduler),
+          new Set(runtime.runningTasks.filter(({ taskId, sessionId }) =>
+            this.ownsDagChild(execution, taskId, sessionId)).map(({ sessionId }) => sessionId))
         )
         this.dagSchedulers.set(execution.id, scheduler)
+        if (scheduler.isStopped()) this.stoppedDagOwners.set(scheduler, {
+          parentCreatedAt: snapshot.meta.createdAt, parentRunId: snapshot.run?.id
+        })
         if (runtime.autoMerge) {
           this.dagAutoMergeOptions.set(execution.id, {
             enabled: runtime.autoMerge.enabled,
@@ -2689,7 +2807,7 @@ class SessionManager {
       if (item) {
         await scheduler.startProvisionedSession(
           item.meta.id,
-          async () => requireDagPromptAccepted(await this.send(item.meta.id, item.prompt))
+          async () => requireDagPromptAccepted(await this.sendDagPrompt(scheduler, item.meta.id, item.prompt))
         )
         continue
       }
@@ -2844,6 +2962,28 @@ class SessionManager {
   }
 
   private dispatchChildResult(sessionId: string, session: Engine | undefined, event: AgentEvent): void {
+    if (event.kind !== 'turn-result') return
+    const graph = session?.meta.orchestrationId ? this.dagSchedulers.get(session.meta.orchestrationId) : undefined
+    if (graph && (!graph.hasSession(sessionId) || !this.ownsDagChild(graph.view(), session?.meta.childTaskId ?? '', sessionId))) return
+    const run = graph && this.taskRuns.get(sessionId)
+    const unresolved = run?.status === 'waiting_reconciliation' || runHasUnresolvedEffects(run) || event.subtype === 'ledger-error'
+    const cancelled = event.subtype === 'closed' || event.subtype === 'cancelled' ||
+      (event.subtype === 'interrupted' && !graph?.interruptPending(sessionId))
+    if (graph && unresolved && !event.isError) {
+      event = { ...event, isError: true,
+        resultText: ['子任务存在未决的工具操作或费用，请先核对原始记录。', event.resultText].filter(Boolean).join('\n') }
+    }
+    if (graph?.isStopped()) {
+      // A parent can be closed by the time its child's real receipt arrives.
+      // Preserve that one result without opening a parent or sending a summary.
+      void this.completeDagChild(graph, sessionId, event.localOnly
+        ? { ok: false, error: 'choice-required' }
+        : { ok: !event.isError, resultText: event.resultText, error: event.isError ? event.resultText ?? event.subtype : undefined,
+          retryBlocked: unresolved ? 'reconcile' : 'stopped' })
+        .catch(error => console.error('[caogen] stopped DAG receipt persistence failed:', error))
+        .finally(() => this.agentCapacity.scheduleDrain())
+      return
+    }
     if (!shouldDispatchChildResult(session?.meta, event, (id) => this.sessions.has(id))) return
     // Child coordinators must not publish a private question as a completed deliverable.
     if (event.localOnly) event = { kind:'turn-result', isError:true, subtype:'choice-required' }
@@ -2856,6 +2996,9 @@ class SessionManager {
       return
     }
     const parentSessionId = childSession.meta.parentSessionId!
+    const retryBlocked = graph && event.isError
+      ? unresolved ? 'reconcile' : cancelled ? 'stopped' : undefined
+      : undefined
     const childResult: AgentEvent = {
       kind: 'subagent-result',
       orchestrationId: childSession.meta.orchestrationId,
@@ -2863,7 +3006,7 @@ class SessionManager {
       childSessionId: sessionId,
       childRole: childSession.meta.childRole,
       status: event.isError ? 'error' : 'done',
-      resultText: event.resultText,
+      resultText: retryBlocked ? taskDagRecoveryNotice(retryBlocked, getSettings().language === 'zh') : event.resultText,
       costUsd: event.costUsd,
       durationMs: event.durationMs
     }
@@ -2871,15 +3014,13 @@ class SessionManager {
     if (parent?.emitSyntheticEvent) parent.emitSyntheticEvent(childResult)
     else this.dispatch(parentSessionId, childResult, 0)
     this.subagentOrchestration.recordChildResult(childSession.meta, event)
-    const dag = childSession.meta.orchestrationId
-      ? this.dagSchedulers.get(childSession.meta.orchestrationId)
-      : undefined
-    if (!dag?.hasSession(sessionId)) {
+    if (!graph) {
       this.agentCapacity.scheduleDrain()
       return
     }
-    void dag.completeSession(sessionId, {
+    void graph.completeSession(sessionId, {
       ok: !event.isError,
+      retryBlocked,
       resultText: event.resultText,
       error: event.isError ? event.resultText ?? event.subtype : undefined
     })
@@ -2984,7 +3125,7 @@ class SessionManager {
       event,
       this.taskRuns.get(sessionId),
       this.effectRecoveryPreservedSessions.has(sessionId),
-      this.dagFinalizationCoordinator.hasIncomplete(sessionId) || this.council.snapshots(sessionId).length > 0
+      this.hasStoppedDag(sessionId) || this.dagFinalizationCoordinator.hasIncomplete(sessionId) || this.council.snapshots(sessionId).length > 0
     )) {
       if (!this.preservingSnapshotsOnDispose) {
         this.snapshotCounts.delete(sessionId)
@@ -3050,7 +3191,7 @@ class SessionManager {
     // Its snapshot shares this session key, but belongs to a different Run.
     const owner = this.taskRuns.get(sessionId)?.id
     await this.writeTaskSnapshot(sessionId, reason, seq, eventKind, eventId, true)
-    if (this.council.snapshots(sessionId).length > 0) return
+    if (this.hasStoppedDag(sessionId) || this.council.snapshots(sessionId).length > 0) return
     const current = this.taskRuns.get(sessionId)
     if (current?.id !== owner) return
     await deleteTaskSnapshot(sessionId, undefined, current)

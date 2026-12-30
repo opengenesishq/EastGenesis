@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import initSqlJs from 'sql.js'
@@ -15,6 +16,7 @@ import { mergeTaskRunRecords } from './task-run'
 import { assertFrozenRoutingWrite } from './frozen-routing-policy'
 import { assertFrozenRoutingSnapshotOwner } from './frozen-routing-ownership'
 import { mergeTaskSnapshots } from './task-snapshot-merge'
+import { applyStoppedDagReceipt, type StoppedDagReceipt } from './stopped-dag-receipt'
 import {
   assertTaskDagFinalizationParentDeletable,
   findTaskDagFinalization,
@@ -112,6 +114,27 @@ export async function getTaskSnapshot(snapshotId: string, rootDir?: string): Pro
   } finally {
     store.db.close()
   }
+}
+
+/** Serialize late receipts with snapshot deletion and cleanup. There is no
+ * create path here, even if the child outlived the whole parent profile. */
+export function recordStoppedDagReceipt(input: StoppedDagReceipt, rootDir?: string): Promise<boolean> {
+  const receipt = { ...input }
+  return enqueueMutation(rootDir, async () => {
+    if (!existsSync(taskSnapshotsDbFile(rootDir))) return false
+    const store = await openStore(rootDir)
+    try {
+      const id = receipt.parentSessionId
+      const current = findRecoverySnapshot(store.db, id, id, store.readMode)
+      const next = current && applyStoppedDagReceipt(current, receipt)
+      if (!next) return false
+      upsertSnapshot(store.db, next, store.readMode)
+      await persistStore(store)
+      return true
+    } finally {
+      store.db.close()
+    }
+  })
 }
 
 export function saveTaskSnapshot(

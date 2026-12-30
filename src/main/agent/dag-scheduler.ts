@@ -43,16 +43,24 @@ export interface DagTaskCompletion {
   ok: boolean
   resultText?: string
   error?: string
+  /** An explicit stop or unresolved effect must not authorize a new child. */
+  retryBlocked?: 'stopped' | 'reconcile'
 }
 
+/** The parent gate closed before provisioning or before engine handoff. */
+export class DagAdmissionDeferred extends Error {}
+
 export interface TaskDagSchedulerCallbacks {
+  /** A pause suspends admission, not the processing of existing receipts. */
+  canDispatch?(): boolean
   /** Atomically reserves global capacity; no lease keeps the task waiting without consuming a retry. */
   reserveTaskCapacity?(task: TaskDagTask): (() => void) | undefined
   runTask(task: TaskDagTask, context: DagTaskRunContext): DagTaskRunResult | Promise<DagTaskRunResult>
   onUpdate(execution: TaskDagExecutionView): void
   onTaskProvisioned?(execution: TaskDagExecutionView, sessionId: string): void | Promise<void>
   onComplete?(execution: TaskDagExecutionView): void | Promise<void>
-  onTaskTimeout?(sessionId: string, taskId: string, error: string): void
+  /** Resolve only when the original executor has stopped. */
+  onTaskTimeout?(sessionId: string, taskId: string, error: string): void | Promise<void>
 }
 
 interface TaskState extends TaskDagExecutionTask {
@@ -62,6 +70,11 @@ interface TaskState extends TaskDagExecutionTask {
 interface DeferredTaskStart {
   state: TaskState
   sessionId: string
+  start?: () => void | Promise<void>
+}
+
+interface RecoveredChild {
+  item: SubagentDispatchItem
   start?: () => void | Promise<void>
 }
 
@@ -207,8 +220,13 @@ export class TaskDagScheduler {
   private readonly maxRetries: number
   private readonly taskTimeoutMs: number
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly pendingInterrupts = new Map<string, { receipt?: DagTaskCompletion }>()
   private scheduling: Promise<void> | null = null
   private scheduleRequested = false
+  private readonly recoveredChildren = new Map<string, RecoveredChild>()
+  private pendingStarts: DeferredTaskStart[] = []
+  private awaitingResume = false
+  private parentStopped = false
 
   constructor(
     readonly parentSessionId: string,
@@ -247,8 +265,12 @@ export class TaskDagScheduler {
     callbacks: TaskDagSchedulerCallbacks,
     activeSessionIds: Set<string> = new Set()
   ): TaskDagScheduler {
-    if (runtime.executionId !== execution.id) {
+    if (runtime.executionId !== execution.id || execution.id !== execution.dag.id ||
+        runtime.parentSessionId !== execution.parentSessionId) {
       throw new Error(`DAG runtime snapshot mismatch: ${runtime.executionId} != ${execution.id}`)
+    }
+    if (runtime.parentStopped !== undefined && typeof runtime.parentStopped !== 'boolean') {
+      throw new Error('Invalid DAG stop state')
     }
     const scheduler = new TaskDagScheduler(
       runtime.parentSessionId,
@@ -268,7 +290,8 @@ export class TaskDagScheduler {
       },
       callbacks
     )
-    scheduler.deferCompletionNotification = true
+    scheduler.awaitingResume = true
+    scheduler.parentStopped = runtime.parentStopped === true
     scheduler.restoreExecution(execution, runtime, activeSessionIds)
     return scheduler
   }
@@ -280,8 +303,9 @@ export class TaskDagScheduler {
   }
 
   async resume(): Promise<SubagentDispatchItem[]> {
+    if (this.parentStopped || this.callbacks.canDispatch?.() === false) return []
     const before = new Set(this.sessionToTask.keys())
-    this.deferCompletionNotification = false
+    this.awaitingResume = false
     this.emitUpdate()
     await this.scheduleReadyTasks()
     await this.notifyCompletionOnce()
@@ -291,20 +315,18 @@ export class TaskDagScheduler {
   /** Only a live, ready node can hold a place in the parent admission queue.
    * Do not turn a recovery barrier or an unmet dependency into a reservation. */
   canClaimCapacity(): boolean {
-    return !this.deferCompletionNotification && !this.recoveryBlockedError && !this.completed &&
-      [...this.states.values()].some((state) => state.status === 'waiting' &&
-        !state.runningSessionId && this.dependenciesComplete(state.task))
+    return this.canSchedule() && [...this.states.values()].some(state => this.ready(state))
   }
 
   /** A slot becoming free does not authorize a restored graph to resume.
    * Only explicit recovery can release the reconciliation barrier. */
   async wakeForCapacity(): Promise<void> {
-    if (this.deferCompletionNotification || this.recoveryBlockedError) return
+    if (this.awaitingResume || this.parentStopped || this.recoveryBlockedError || this.callbacks.canDispatch?.() === false) return
     if (this.completed) {
       await this.notifyCompletionOnce()
       return
     }
-    if ([...this.states.values()].some((state) => state.status === 'waiting')) {
+    if (this.pendingStarts.length || [...this.states.values()].some((state) => state.status === 'waiting')) {
       await this.scheduleReadyTasks()
     }
   }
@@ -313,25 +335,95 @@ export class TaskDagScheduler {
     return this.sessionToTask.has(sessionId)
   }
 
+  isStopped(): boolean {
+    return this.parentStopped
+  }
+
+  interruptPending(sessionId: string): boolean {
+    return this.pendingInterrupts.has(sessionId)
+  }
+
+  private pendingInterruptNotice(): string | undefined {
+    return this.pendingInterrupts.size ? '子任务中断尚待确认，请核对原执行结果。' : undefined
+  }
+
+  private canSchedule(): boolean {
+    return !this.completed && !this.recoveryBlockedError && !this.awaitingResume &&
+      !this.parentStopped && this.callbacks.canDispatch?.() !== false
+  }
+
+  private ready(state: TaskState): boolean {
+    return state.status === 'waiting' && !state.runningSessionId &&
+      (!this.recoveredChildren.has(state.task.id) || Boolean(this.recoveredChildren.get(state.task.id)?.start)) &&
+      this.dependenciesComplete(state.task)
+  }
+
+  /** Recheck the current attempt after asynchronous session and policy gates. */
+  canDeliver(sessionId: string): boolean {
+    const taskId = this.sessionToTask.get(sessionId)
+    return Boolean(taskId && this.canSchedule() && this.states.get(taskId)?.runningSessionId === sessionId)
+  }
+
+  /** Stop the graph before signalling children. Keep running IDs until their
+   * own receipt arrives. A stopped graph is never an automatic finalizer. */
+  stopForParent(): void {
+    if (this.parentStopped || this.completionNotified) return
+    this.parentStopped = true
+    this.completed = false
+    this.restoredCompletedAt = undefined
+    this.clearAllTimers()
+    const now = Date.now()
+    const reason = '父任务已停止，不再派发或重试子任务。已发出的请求仍须按原回执核对。'
+    for (const { state, sessionId } of this.pendingStarts.splice(0)) {
+      if (state.runningSessionId !== sessionId) continue
+      state.runningSessionId = undefined
+      state.status = 'failed'
+      state.completedAt = now
+      state.error = reason
+      state.recoveryHint = 'stopped'
+    }
+    for (const state of this.states.values()) {
+      if (state.status === 'running') state.recoveryHint = 'confirming-stop'
+      if (state.status !== 'waiting') continue
+      state.status = 'failed'
+      state.completedAt = now
+      state.error = reason
+      state.recoveryHint = 'stopped'
+    }
+    this.recoveredChildren.clear()
+    this.setRecoveryBlock(this.recoveryBlockedError ?? reason, now)
+    for (const [sessionId, pending] of this.pendingInterrupts) {
+      if (pending.receipt) void this.completeSession(sessionId, pending.receipt).catch(error =>
+        console.error('[caogen] stopped DAG interrupt receipt failed:', error))
+    }
+    this.emitUpdate()
+  }
+
   async adoptProvisionedSession(taskId: string, meta: SubagentDispatchItem['meta']): Promise<SubagentDispatchItem | null> {
-    if (this.completed || this.recoveryBlockedError || this.sessionToTask.has(meta.id)) return null
+    if (this.parentStopped || this.completed || this.recoveryBlockedError || this.sessionToTask.has(meta.id)) return null
+    if (!meta.id || meta.parentSessionId !== this.parentSessionId ||
+        meta.orchestrationId !== this.input.dag.id || meta.childTaskId !== taskId) return null
     const state = this.states.get(taskId)
     if (!state || state.status !== 'waiting' || state.runningSessionId) return null
+    if (state.task.workItemId && state.task.workItemId !== meta.workItemId) {
+      await this.blockRecoveryTask(taskId, meta.id, '子任务工作项与原计划不一致，请核对派发记录。')
+      return null
+    }
     if (!this.dependenciesComplete(state.task)) return null
+    const existing = this.recoveredChildren.get(taskId)
+    if (existing?.item.meta.id === meta.id) return null
+    if (existing || [...this.recoveredChildren.values()].some(child => child.item.meta.id === meta.id)) {
+      await this.blockRecoveryTask(taskId, meta.id, '恢复时发现重复的子会话归属，请核对原始派发记录。')
+      return null
+    }
     const context = {
       attempt: state.attempts + 1,
       dependencyResults: this.dependencyResults(state.task)
     }
-    const item = { taskId, prompt: buildDagTaskPrompt(state.task, context), meta }
-    state.status = 'running'
-    state.attempts += 1
-    state.startedAt = Date.now()
-    state.runningSessionId = meta.id
-    state.sessionIds.push(meta.id)
-    this.sessionToTask.set(meta.id, taskId)
-    this.dispatchItems.set(meta.id, item)
-    this.emitUpdate()
-    await this.callbacks.onTaskProvisioned?.(this.view(), meta.id)
+    const item = { taskId, prompt: buildDagTaskPrompt(state.task, context), meta: { ...meta } }
+    // The pending creation journal stays authoritative until normal admission,
+    // provisioning persistence and prompt delivery can run in that order.
+    this.recoveredChildren.set(taskId, { item })
     return item
   }
 
@@ -339,10 +431,13 @@ export class TaskDagScheduler {
     sessionId: string,
     start: () => void | Promise<void>
   ): Promise<boolean> {
-    const taskId = this.sessionToTask.get(sessionId)
-    const state = taskId ? this.states.get(taskId) : undefined
-    if (!state) return false
-    return this.startDeferredTask({ state, sessionId, start }, [])
+    if (this.parentStopped || this.completed || this.recoveryBlockedError) return false
+    const child = [...this.recoveredChildren.values()].find(entry => entry.item.meta.id === sessionId)
+    if (!child || child.start) return false
+    // Claim synchronously. True means queued, never proof that a request ran.
+    child.start = start
+    await this.scheduleReadyTasks()
+    return true
   }
 
   async blockRecoveryTask(taskId: string, sessionId: string, error: string): Promise<boolean> {
@@ -356,6 +451,7 @@ export class TaskDagScheduler {
     state.startedAt ??= now
     state.completedAt = now
     state.error = error
+    state.recoveryHint = 'reconcile'
     state.runningSessionId = undefined
     if (!state.sessionIds.includes(sessionId)) state.sessionIds.push(sessionId)
     this.sessionToTask.set(sessionId, taskId)
@@ -389,7 +485,10 @@ export class TaskDagScheduler {
         taskTimeoutMs: this.taskTimeoutMs
       },
       runningTasks,
-      ...(this.recoveryBlockedError ? { recoveryBlockedError: this.recoveryBlockedError } : {}),
+      ...(this.parentStopped ? { parentStopped: true } : {}),
+      // A restart loses in-flight promises. Never infer that an interrupted
+      // executor stopped from the absence of a local callback after restart.
+      recoveryBlockedError: this.recoveryBlockedError ?? this.pendingInterruptNotice(),
       ...(options?.mergeSessions ? { mergeSessions: options.mergeSessions } : {}),
       ...(options?.autoMerge ? { autoMerge: options.autoMerge } : {})
     }
@@ -400,10 +499,22 @@ export class TaskDagScheduler {
     if (!taskId || this.completed) return
     const state = this.states.get(taskId)
     if (!state || state.runningSessionId !== sessionId) return
+    const pending = this.pendingInterrupts.get(sessionId)
+    if (pending && !this.parentStopped) {
+      if (!pending.receipt) {
+        pending.receipt = { ...completion }
+        state.resultText = completion.resultText
+        this.emitUpdate()
+      }
+      return
+    }
+    this.pendingInterrupts.delete(sessionId)
 
     this.clearTaskTimer(sessionId)
     state.runningSessionId = undefined
     const recoveryBlocked = Boolean(this.recoveryBlockedError)
+    state.recoveryHint = completion.ok ? undefined
+      : completion.retryBlocked ?? (this.parentStopped ? 'stopped' : recoveryBlocked ? 'reconcile' : undefined)
     if (completion.ok) {
       state.status = 'success'
       state.resultText = completion.resultText
@@ -431,7 +542,7 @@ export class TaskDagScheduler {
       return
     }
 
-    if (state.attempts <= this.maxRetries) {
+    if (!completion.retryBlocked && state.attempts <= this.maxRetries) {
       state.status = 'waiting'
       state.error = completion.error || completion.resultText || '子任务失败,准备重试'
       this.emitUpdate()
@@ -462,7 +573,7 @@ export class TaskDagScheduler {
       layers: this.layers.map((layer) => [...layer]),
       tasks: states.map(cloneTaskState),
       summary: this.completed ? buildSummary(states) : undefined,
-      error: this.recoveryBlockedError ??
+      error: this.recoveryBlockedError ?? this.pendingInterruptNotice() ??
         (status === 'failed' ? '存在失败任务,已升级主 Agent 汇总处理' : undefined)
     }
   }
@@ -471,7 +582,6 @@ export class TaskDagScheduler {
   private recoveryBlockedError?: string
   private completionNotified = false
   private completionNotification: Promise<void> | null = null
-  private deferCompletionNotification = false
 
   private findDispatchItem(sessionId: string): SubagentDispatchItem | undefined {
     return this.dispatchItems.get(sessionId)
@@ -503,6 +613,17 @@ export class TaskDagScheduler {
     this.dispatchItems.clear()
     this.clearAllTimers()
     const recoveryBlocks: string[] = []
+    const taskIds = new Set(execution.tasks.map(entry => entry.task.id))
+    if (taskIds.size !== execution.tasks.length || taskIds.size !== this.states.size ||
+        [...this.states.keys()].some(id => !taskIds.has(id))) {
+      recoveryBlocks.push('任务快照缺少步骤或包含重复步骤，请核对原派发记录。')
+    }
+    const sessions = execution.tasks.flatMap(entry => entry.sessionIds)
+    if (sessions.length !== new Set(sessions).size || runningByTask.size !== runtime.runningTasks.length ||
+        runtime.runningTasks.some(entry => !execution.tasks.some(task => task.task.id === entry.taskId &&
+          task.status === 'running' && task.sessionIds.at(-1) === entry.sessionId))) {
+      recoveryBlocks.push('子会话归属或当前尝试与快照不一致，请核对原派发记录。')
+    }
     for (const taskView of execution.tasks) {
       this.restoreTaskState(taskView, runningByTask, activeSessionIds, recoveryBlocks)
     }
@@ -513,10 +634,13 @@ export class TaskDagScheduler {
     const persistedBlock = runtime.recoveryBlockedError ??
       (execution.status === 'failed' && execution.completedAt === undefined ? execution.error : undefined)
     if (persistedBlock) recoveryBlocks.unshift(persistedBlock)
+    else if (this.parentStopped) recoveryBlocks.unshift('父任务已停止，保留子任务回执。')
     if (recoveryBlocks.length > 0) {
+      this.clearAllTimers()
       this.completed = false
       this.restoredCompletedAt = undefined
-      this.setRecoveryBlock(`DAG recovery blocked: ${recoveryBlocks.join('; ')}`)
+      const reason = recoveryBlocks.join('; ')
+      this.setRecoveryBlock(persistedBlock ? reason : `DAG recovery blocked: ${reason}`)
     }
   }
 
@@ -528,18 +652,23 @@ export class TaskDagScheduler {
   ): void {
     const state = this.states.get(taskView.task.id)
     if (!state) return
+    const task = taskView.task
+    if (state.task.workItemId !== task.workItemId || state.task.prompt !== task.prompt ||
+        state.task.role !== task.role || JSON.stringify(state.task.dependencies) !== JSON.stringify(normalizeDependencies(task))) {
+      recoveryBlocks.push(`步骤 ${state.task.id} 的归属、指令或依赖与原计划不一致。`)
+    }
     const runningSessionId = runningByTask.get(taskView.task.id)
     const canReuseRunningSession = taskView.status === 'running' &&
       typeof runningSessionId === 'string' &&
-      taskView.sessionIds.includes(runningSessionId) &&
+      taskView.sessionIds.at(-1) === runningSessionId &&
       activeSessionIds.has(runningSessionId)
     Object.assign(state, {
-      task: { ...taskView.task, dependencies: normalizeDependencies(taskView.task) },
       status: taskView.status,
       attempts: Math.max(0, Math.floor(taskView.attempts)),
       sessionIds: [...taskView.sessionIds],
       startedAt: taskView.startedAt,
       completedAt: taskView.completedAt,
+      recoveryHint: taskView.recoveryHint,
       resultText: taskView.resultText,
       error: taskView.error,
       runningSessionId: undefined
@@ -548,19 +677,20 @@ export class TaskDagScheduler {
     if (canReuseRunningSession) {
       state.status = 'running'
       state.runningSessionId = runningSessionId
-      this.armTaskTimer(runningSessionId, state.task.id)
+      if (!this.parentStopped) this.armTaskTimer(runningSessionId, state.task.id)
     } else if (taskView.status === 'running') {
       state.status = 'failed'
       state.completedAt = Date.now()
       state.error = taskView.error ||
         `DAG child ${runningSessionId ?? 'unknown'} was not active after snapshot recovery; ` +
         'automatic replacement is blocked to preserve its snapshot and worktree evidence.'
+      state.recoveryHint = 'reconcile'
       recoveryBlocks.push(`${state.task.id}: ${state.error}`)
     }
   }
 
   private scheduleReadyTasks(): Promise<void> {
-    if (this.completed || this.recoveryBlockedError) return Promise.resolve()
+    if (!this.canSchedule()) return Promise.resolve()
     this.scheduleRequested = true
     if (!this.scheduling) {
       // Publish the lock before running callbacks. A completion can arrive
@@ -569,7 +699,7 @@ export class TaskDagScheduler {
         try {
           do {
             await this.drainReadyTasks()
-          } while (this.scheduleRequested && !this.completed && !this.recoveryBlockedError)
+          } while (this.scheduleRequested && this.canSchedule())
         } finally {
           this.scheduling = null
         }
@@ -579,14 +709,11 @@ export class TaskDagScheduler {
   }
 
   private async drainReadyTasks(): Promise<void> {
-    while (this.scheduleRequested && !this.completed && !this.recoveryBlockedError) {
+    while (this.scheduleRequested && this.canSchedule()) {
       this.scheduleRequested = false
+      if (this.pendingStarts.length && !await this.deliverPendingStarts()) return
       this.blockFailedProjectDependencies()
-      const ready = [...this.states.values()].filter(
-        (state) => state.status === 'waiting' &&
-          !state.runningSessionId &&
-          this.dependenciesComplete(state.task)
-      )
+      const ready = [...this.states.values()].filter(state => this.ready(state))
       if (ready.length === 0) {
         await this.maybeComplete()
         continue
@@ -601,35 +728,44 @@ export class TaskDagScheduler {
         ready.sort((a,b) =>
           (this.downstreamDepth.get(b.task.id) ?? 0) - (this.downstreamDepth.get(a.task.id) ?? 0))
       }
-      const deferredStarts: DeferredTaskStart[] = []
       let capacityBlocked = false
       for (const state of ready.slice(0, availableSlots)) {
+        if (!this.canSchedule()) return
         const releaseCapacity = this.callbacks.reserveTaskCapacity?.(state.task)
         if (this.callbacks.reserveTaskCapacity && !releaseCapacity) {
           capacityBlocked = true
           break
         }
         const deferred = await this.provisionTask(state, releaseCapacity)
-        if (deferred) deferredStarts.push(deferred)
+        if (deferred) this.pendingStarts.push(deferred)
         if (this.completed || this.recoveryBlockedError) {
-          await this.abortDeferredStarts(deferredStarts)
+          if (this.pendingStarts.length) await this.abortDeferredStarts(this.pendingStarts.splice(0))
           return
         }
       }
-      for (const [index, deferred] of deferredStarts.entries()) {
-        const started = await this.startDeferredTask(deferred, deferredStarts.slice(index + 1))
-        if (!started) return
-      }
+      if (this.pendingStarts.length && !await this.deliverPendingStarts()) return
       if (capacityBlocked) return
     }
   }
 
+  private async deliverPendingStarts(): Promise<boolean> {
+    while (this.pendingStarts.length) {
+      if (!this.canSchedule()) return false
+      const deferred = this.pendingStarts.shift()!
+      if (!await this.startDeferredTask(deferred, this.pendingStarts.slice())) {
+        if (this.recoveryBlockedError || this.parentStopped) this.pendingStarts.length = 0
+        return false
+      }
+    }
+    return true
+  }
+
   private async provisionTask(state: TaskState, releaseCapacity?: () => void): Promise<DeferredTaskStart | undefined> {
-    if (this.completed || this.recoveryBlockedError || state.status !== 'waiting' || state.runningSessionId) {
+    if (!this.canSchedule() || !this.ready(state)) {
       releaseCapacity?.()
       return undefined
     }
-    while (!this.completed && !this.recoveryBlockedError && state.status === 'waiting' && !state.runningSessionId) {
+    while (this.canSchedule() && state.status === 'waiting' && !state.runningSessionId) {
       const context: DagTaskRunContext = {
         attempt: state.attempts + 1,
         dependencyResults: this.dependencyResults(state.task)
@@ -640,11 +776,17 @@ export class TaskDagScheduler {
       releaseCapacity?.()
       releaseCapacity = undefined
       state.attempts += 1
+      const previousStart = state.startedAt
       state.startedAt = Date.now()
       let provisionedSessionId: string | undefined
       try {
-        const run = await this.callbacks.runTask(state.task, context)
+        const child = this.recoveredChildren.get(state.task.id)
+        const run = child
+          ? { sessionId: child.item.meta.id, dispatchItem: child.item, start: child.start }
+          : await this.callbacks.runTask(state.task, context)
+        this.recoveredChildren.delete(state.task.id)
         provisionedSessionId = run.sessionId
+        if (this.sessionToTask.has(run.sessionId)) throw new Error('子会话已经参与过派发，需核对原始回执。')
         state.runningSessionId = run.sessionId
         state.sessionIds.push(run.sessionId)
         this.sessionToTask.set(run.sessionId, state.task.id)
@@ -655,14 +797,19 @@ export class TaskDagScheduler {
       } catch (err) {
         state.runningSessionId = undefined
         state.status = 'waiting'
+        if (err instanceof DagAdmissionDeferred && !provisionedSessionId) {
+          state.attempts -= 1
+          state.startedAt = previousStart
+          if (!this.parentStopped) return
+        }
         state.error = err instanceof Error ? err.message : String(err)
         if (provisionedSessionId) this.clearTaskTimer(provisionedSessionId)
         const recoveryBlocked = Boolean(provisionedSessionId) || isNonRetryableTaskError(err)
-        if (!recoveryBlocked && state.attempts <= this.maxRetries) {
+        if (!this.recoveryBlockedError && !recoveryBlocked && state.attempts <= this.maxRetries) {
           this.emitUpdate()
           // Observers can claim the free slot synchronously while publishing
           // the retry. Recheck admission without charging a waiting attempt.
-          if (this.completed || this.recoveryBlockedError || state.status !== 'waiting' || state.runningSessionId) return
+          if (!this.canSchedule() || state.status !== 'waiting' || state.runningSessionId) return
           releaseCapacity = this.callbacks.reserveTaskCapacity?.(state.task)
           if (this.callbacks.reserveTaskCapacity && !releaseCapacity) return
           continue
@@ -670,6 +817,7 @@ export class TaskDagScheduler {
         state.status = 'failed'
         state.completedAt = Date.now()
         if (recoveryBlocked) {
+          state.recoveryHint = 'reconcile'
           const blockError =
             `DAG provisioning blocked at ${state.task.id}: ${state.error}. ` +
             'Automatic downstream scheduling is disabled until the original lifecycle evidence is reconciled.'
@@ -697,10 +845,17 @@ export class TaskDagScheduler {
     try {
       await deferred.start?.()
     } catch (error) {
+      // An actual child receipt can precede its caller's late rejection.
+      if (deferred.state.runningSessionId !== deferred.sessionId || deferred.state.status !== 'running') return true
+      if (error instanceof DagAdmissionDeferred && !this.recoveryBlockedError && !this.parentStopped) {
+        this.pendingStarts.unshift(deferred)
+        return false
+      }
       await this.blockProvisionedStart(deferred, notStarted, error)
       return false
     }
-    if (deferred.state.status === 'running' && deferred.state.runningSessionId === deferred.sessionId) {
+    if (!this.parentStopped && deferred.state.status === 'running' &&
+        deferred.state.runningSessionId === deferred.sessionId) {
       this.armTaskTimer(deferred.sessionId, deferred.state.task.id)
     }
     return true
@@ -718,6 +873,7 @@ export class TaskDagScheduler {
       state.error =
         `DAG ready-batch provisioning was blocked before prompt delivery; ` +
         `session ${sessionId} is frozen for reconciliation.`
+      state.recoveryHint = 'reconcile'
     }
     const blockError = `${this.recoveryBlockedError ?? 'DAG provisioning blocked.'} ` +
       'No prompt was sent to earlier sessions in the ready batch.'
@@ -736,12 +892,14 @@ export class TaskDagScheduler {
     this.clearTaskTimer(deferred.sessionId)
     deferred.state.runningSessionId = undefined
     deferred.state.status = 'failed'
+    deferred.state.recoveryHint = 'reconcile'
     deferred.state.completedAt = now
     deferred.state.error = `Prompt delivery failed for frozen session ${deferred.sessionId}: ${detail}`
     for (const pending of notStarted) {
       this.clearTaskTimer(pending.sessionId)
       pending.state.runningSessionId = undefined
       pending.state.status = 'failed'
+      pending.state.recoveryHint = 'reconcile'
       pending.state.completedAt = now
       pending.state.error =
         `DAG prompt delivery was blocked before session ${pending.sessionId} started; ` +
@@ -762,7 +920,7 @@ export class TaskDagScheduler {
   }
 
   private finishRecoveryBlockIfSettled(now = Date.now()): void {
-    if (!this.recoveryBlockedError) return
+    if (!this.recoveryBlockedError || this.parentStopped) return
     const hasRunningSessions = [...this.states.values()].some(
       (state) => state.status === 'running' && Boolean(state.runningSessionId)
     )
@@ -827,13 +985,19 @@ export class TaskDagScheduler {
   }
 
   private async notifyCompletionOnce(view = this.view()): Promise<void> {
-    if (!this.completed || this.deferCompletionNotification || this.completionNotified) return
+    if (!this.completed || this.awaitingResume || this.parentStopped || this.completionNotified ||
+        this.callbacks.canDispatch?.() === false) return
     if (this.completionNotification) return this.completionNotification
-    const notification = Promise.resolve(this.callbacks.onComplete?.(view))
+    let delivered = false
+    const notification = Promise.resolve().then(() => {
+      if (this.parentStopped || this.callbacks.canDispatch?.() === false) return
+      delivered = true
+      return this.callbacks.onComplete?.(view)
+    })
     this.completionNotification = notification
     try {
       await notification
-      this.completionNotified = true
+      this.completionNotified = delivered
     } finally {
       if (this.completionNotification === notification) this.completionNotification = null
     }
@@ -844,15 +1008,39 @@ export class TaskDagScheduler {
     this.clearTaskTimer(sessionId)
     const timer = setTimeout(() => {
       this.timers.delete(sessionId)
-      if (this.completed) return
-      const error = `DAG 子任务 ${taskId} 超时(${this.taskTimeoutMs}ms), 已按失败重试或升级`
-      this.callbacks.onTaskTimeout?.(sessionId, taskId, error)
-      void this.completeSession(sessionId, { ok: false, error }).catch((err) => {
+      void this.interruptTimedOutTask(sessionId, taskId).catch((err) => {
         console.error('[caogen] DAG timeout scheduling failed:', err)
       })
     }, this.taskTimeoutMs)
     if (typeof timer.unref === 'function') timer.unref()
     this.timers.set(sessionId, timer)
+  }
+
+  private async interruptTimedOutTask(sessionId: string, taskId: string): Promise<void> {
+    const state = this.states.get(taskId)
+    if (this.completed || this.parentStopped || this.recoveryBlockedError || !state ||
+        state.runningSessionId !== sessionId || this.pendingInterrupts.has(sessionId)) return
+    const pending: { receipt?: DagTaskCompletion } = {}
+    this.pendingInterrupts.set(sessionId, pending)
+    const error = `子任务 ${taskId} 超时（${this.taskTimeoutMs} 毫秒）`
+    state.error = error + '，中断结果待核对。'
+    state.recoveryHint = 'confirming-stop'
+    this.emitUpdate()
+    try {
+      if (!this.callbacks.onTaskTimeout) throw new Error('缺少中断回执')
+      await this.callbacks.onTaskTimeout(sessionId, taskId, state.error)
+    } catch {
+      if (!this.parentStopped && state.runningSessionId === sessionId) {
+        state.recoveryHint = 'reconcile'
+        this.setRecoveryBlock(error + '，无法确认原执行已停止，请核对回执后再继续。')
+      }
+    } finally {
+      this.pendingInterrupts.delete(sessionId)
+    }
+    if (this.parentStopped || state.runningSessionId !== sessionId) return
+    if (pending.receipt) await this.completeSession(sessionId, pending.receipt)
+    else if (this.recoveryBlockedError) this.emitUpdate()
+    else await this.completeSession(sessionId, { ok: false, error })
   }
 
   private clearTaskTimer(sessionId: string): void {
