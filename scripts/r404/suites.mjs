@@ -20,6 +20,7 @@ inherited('context', ['session-model-handoff', 'completed-tool-handoff', 'contex
 inherited('context', ['context-pack-persistence', 'context-pack-lifecycle'], 'ts')
 current('context', ['project-preview'], tsx)
 inherited('context', ['outbound-context-policy', 'side-chat'], 'mjs', [])
+current('context', ['context-recovery-scopes', 'context-recovery-faults'])
 
 current('memory', ['memory'])
 inherited('memory', ['memory-management', 'memory-preferences', 'legacy-memory-import', 'memory-retention',
@@ -28,6 +29,9 @@ inherited('memory', ['memory-management-bridge'], 'mjs', [])
 
 current('coding', ['coding', 'coding-selectors', 'coding-protocol', 'coding-ui', 'coding-turns'], tsx)
 current('coding', ['semantic', 'semantic-tools'], tsx)
+add('coding', 'verify-r404-project-feedback.cjs', { loader: tsx, timeout: 360 })
+current('coding', ['project-feedback-races'], tsx)
+current('extensions', ['extensions'], tsx)
 inherited('coding', ['code-edit-review', 'return-expression-review', 'return-parameter-review',
   'file-turn-receipt', 'provider-context-boundary', 'file-continuation', 'permission-snapshot'])
 inherited('coding', ['limited-file-execution', 'task-effect-recovery', 'preparation-permission',
@@ -35,6 +39,7 @@ inherited('coding', ['limited-file-execution', 'task-effect-recovery', 'preparat
 inherited('coding', ['effect-entry-inventory'], 'mjs', [])
 
 current('review', ['git-scratch', 'hunk-text', 'multifile'], tsx)
+add('review', 'verify-r404-refactor.cjs', { loader: tsx, timeout: 600 })
 for (const item of ['project-git-review', 'headless-review', 'discard-source-review', 'project-test-lifetime']) {
   add('review', item + '-required.cjs', { loader: tsx, extended: true, timeout: 360 })
 }
@@ -43,28 +48,39 @@ current('composer', ['drafts'])
 inherited('composer', ['session-input', 'session-follow-up', 'task-local-data-cleanup'], 'ts')
 current('render', ['render'])
 current('storage', ['draft-storage', 'code-forge-receipts'])
+current('storage', ['preparation-permission', 'preparation-receipt'])
+inherited('storage', ['preparation-office', 'preparation-office-portability', 'preparation-portability',
+  'submission-receipt-portability'], 'ts')
 add('storage', 'verify-r404-durable-inventory.mjs')
 inherited('storage', ['durable-write-inventory'], 'mjs', [])
 add('storage', 'verify-r404-draft-storage.cjs', { id: 'session-follow-up-rounds', extended: true, extra: ['--rounds'] })
 
 inherited('planning', ['plan-confirmation-contract'], 'mjs')
+current('planning', ['plan-recipient', 'plan-host'], tsx)
+add('planning', 'verify-r404-goal-publication.cjs', { timeout: 360 })
+inherited('planning', ['local-plan-dispatch', 'local-plan-first-binding'])
+inherited('planning', ['council-lifecycle', 'mission-execution-source'], 'mjs', [])
+inherited('planning', ['automatic-task-plan', 'task-plan-institutions', 'session-requirement-revision',
+  'project-institution-migration', 'mission-task-plan-production'], 'ts')
 inherited('planning', ['goal-intake', 'goal-objective-boundary', 'goal-request-requirements',
   'session-goal-revision', 'goal-continuation', 'project-goal-submission', 'project-goal-start', 'project-goal-preparation'], 'ts')
 inherited('planning', ['goal-due-inheritance'])
 
 current('knowledge', ['knowledge', 'knowledge-labels', 'knowledge-evidence'])
+current('knowledge', ['knowledge-storage', 'knowledge-publication'])
 for (const name of ['corpus', 'merge', 'qa', 'rerank']) {
   add('knowledge', 'knowledge-' + name + '.spec.ts', { extended: true,
     loader: ['--require', './scripts/verify-r404-knowledge-offline.cjs', '--import', './scripts/run-spec.mjs'] })
 }
 
-current('desktop', ['desktop', 'desktop-chrome', 'desktop-panel'])
+current('desktop', ['desktop', 'desktop-chrome', 'desktop-panel', 'desktop-startup'])
 add('desktop', 'verify-r404-browser-lifecycle.mjs')
 inherited('desktop', ['desktop-takeover', 'desktop-practice-handoff', 'desktop-checklist',
   'desktop-practice-plan', 'desktop-practice-frames', 'desktop-assist-evidence'])
 inherited('desktop', ['desktop-control-inventory'], 'mjs', [])
 
 current('routing', ['routing-wait', 'routing'], tsx)
+inherited('routing', ['provider-identity-rotation'], 'ts')
 inherited('routing', ['session-routing-recovery', 'model-attempt-usage'], 'mjs', [])
 current('budget', ['budget-index', 'charges'])
 inherited('budget', ['request-budget-reconciliation', 'concurrent-agent-budget', 'canonical-request-budget',
@@ -110,6 +126,10 @@ export function suites({ group, extended, browser, benchmark, build }) {
       ['render-selection', 'verify-r404-render-selection', 240],
       ['welcome-task-strategy', 'welcome-task-strategy-required', 360],
       ['outbound-preview', 'composer-outbound-preview-required', 360],
+      ['plan-pages', 'verify-r404-plan', 480],
+      ['preparation-panel', 'verify-r404-preparation-panel', 240],
+      ['controls', 'verify-r404-controls', 1200],
+      ['control-fields', 'verify-r404-controls-fields', 240],
       ['discovery', 'verify-r404-discovery', 1200]
     ]) selected.push({ id, group: 'browser', timeout, args: ['scripts/' + entry + '.mjs'] })
     selected.push({ id: 'board', group: 'browser', timeout: 210, args: ['scripts/r403/check-board.cjs'] })

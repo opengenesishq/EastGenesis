@@ -1,7 +1,60 @@
 // Exit 0 can also mean a Promise was abandoned with no referenced handles.
 // Check the original terminal evidence for the asynchronous jobs we can
 // recognize, while keeping the process exit, timeout and signal independent.
+// A job can log earlier progress or intentionally exercise warning paths.
+// Only a complete final object can provide its structured completion evidence.
+const terminalObject = predicate => text => {
+  const offset = text.lastIndexOf('\n{')
+  try {
+    const result = JSON.parse(offset === -1 ? text : text.slice(offset + 1))
+    return predicate(result) === true
+  } catch { return false }
+}
+const none = value => Array.isArray(value) && value.length === 0
+const exact = (count, extra) => terminalObject(result =>
+  result.passed === count && result.total === count && extra(result))
+const noFailures = r => none(r.failures)
+const noTransport = r => r.network === 0 && none(r.failed)
 const completion = new Map(Object.entries({
+  'verify-r404-context-recovery-scopes': [exact(30, r => noTransport(r) && r.chat === 26 && r.overflow === 5)],
+  'verify-r404-context-recovery-faults': [exact(54, r => noTransport(r) && r.processes === 4 &&
+    r.maxMeasured > 0 && r.maxMeasured <= r.windowTokens)],
+  'verify-r404-project-feedback': [exact(21, r => none(r.failed) && r.tests === 8 &&
+    JSON.stringify(r.observedScores) === '[64,0,64]')],
+  'verify-r404-project-feedback-races': [terminalObject(r => r.passed === 34 && r.cases.length === 34)],
+  'verify-r404-refactor': [exact(45, noFailures)],
+  'verify-r404-extensions': [exact(53, noFailures)],
+  'verify-r404-desktop-startup': [terminalObject(r => none(r.failed) && JSON.stringify(r.current) === '[111,111]')],
+  'verify-r404-preparation-permission': [exact(47, r => noFailures(r) && Array.isArray(r.physicalErrors))],
+  'verify-r404-preparation-receipt': [exact(19, noFailures)],
+  'preparation-office-required': [/Preparation Office: 9\/9 passed/],
+  'preparation-office-portability-required': [/Preparation Office portability: 7\/7 passed/],
+  'preparation-portability-required': [/preparation-portability: 7\/7 passed/],
+  'submission-receipt-portability-required': [/submission-receipt-portability: 8\/8 passed/],
+  'verify-r404-plan-recipient': [exact(37, noTransport)],
+  'verify-r404-plan-host': [exact(12, r => noTransport(r) && r.starts === 1)],
+  'verify-r404-goal-publication': [exact(40, r => r.network === 0 && r.results.length === 40 &&
+    r.results.every(row => row.passed === true))],
+  'local-plan-dispatch-required': [terminalObject(r => r.status === 'passed' && r.checks.length === 14 &&
+    r.fetchCalls === 0 && r.providerCalls === false)],
+  'local-plan-first-binding-required': [terminalObject(r => r.passed === 24 && r.checks.length === 24 &&
+    r.followUp.stoppedDagSnapshotRetained === true && r.followUp.newerRunCleanupAllowed === true)],
+  'council-lifecycle-required': [/Council durable lifecycle checks: 4\/4 passed/],
+  'mission-execution-source-required': [/Mission execution source: PASS \(8\/8\)/],
+  'automatic-task-plan-required': [/Automatic planning: 9 canonical approval scenarios, 2 plan-only drafts, .* passed\. No Provider calls\./],
+  'task-plan-institutions-required': [/Institution plans: .* started-work protection passed\. Provider calls: 0\./],
+  'session-requirement-revision-required': [/^PASS changed DAG version, sibling step and new amendment invalidate prior child authorization/m,
+    text => (text.match(/^PASS /gm) ?? []).length === 9],
+  'project-institution-migration-required': [/Project institution migration: 15\/15 passed/],
+  'mission-task-plan-production-required': [/Mission production planning: 12\/12\b/],
+  'verify-r404-knowledge-storage': [exact(53, r => r.checks.length === 53 && r.checks.every(test => test.ok === true))],
+  'verify-r404-knowledge-publication': [terminalObject(r => r.passed === 10 && r.checks.length === 10)],
+  'provider-identity-rotation-required': [terminalObject(r => r.status === 'passed' && r.checks === 8 && r.importedIdentityIgnored === true)],
+  'plan-pages': [/presses: 31\b/, /keyboard: 14\b/, /heldEnter: 1\b/, /job: 'review', passed: 14\b/, /passed: 86\b/, /cases: 35\b/],
+  'preparation-panel': [exact(35, r => noFailures(r) && r.baseline === null && r.network === 0 &&
+    r.rendererErrors === 0 && r.panes === 2 && r.shutdown === 'normal')],
+  'controls': [/job: 'approval', callbacks: 14\b/, /matched: 552\b/, /total: 552\b/, /baselineOnly: false/],
+  'control-fields': [/baseline: false/, /matched: 728\b/, /total: 728\b/, /samples: 144\b/],
   'session-follow-up-required': [/^session-follow-up: 8\/8 passed/m, text => (text.match(/^PASS /gm) ?? []).length === 8],
   'session-input-required': [/^session-input: 13\/13 passed/m],
   'context-source-projection-required': [/Context assembly checks passed: 142\b/],
