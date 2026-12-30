@@ -1,0 +1,1321 @@
+{
+  "schema": 1,
+  "scope": "offline-development",
+  "releaseApproved": false,
+  "source": {
+    "commit": "3622a5c189b48808233ff9ddba1677bc033ae711",
+    "tree": "c6aa4be87f4430260fc293f6bf1df8a78f283b4c",
+    "files": 4603,
+    "sha256": "da7ff7bee19842310b80bc990caf6772f9daff8100977c335a0131a1e6fdd1b7"
+  },
+  "sourceRechecked": true,
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.21.0",
+  "started": "2026-12-30T10:03:22.020Z",
+  "finished": "2026-12-30T10:36:31.128Z",
+  "setup": {
+    "id": "install-offline",
+    "group": "setup",
+    "exit": 0,
+    "elapsedMs": 30248,
+    "logSha256": "79d8fb2787f800a9c52fce8cb49d2159357196e0011484adcc2517d8b0b2fe3c"
+  },
+  "checks": [
+    {
+      "id": "verify-r404-context",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 8548,
+      "logSha256": "455c662008f06b67af6c540f2d0cf9a8b7e0093f306bf9dd01c54bbd41dd9554"
+    },
+    {
+      "id": "verify-r404-continuity",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 11014,
+      "logSha256": "6762a719efcce421b138d6674ea3efa98329bd9e9fbc5fdaf302e8208dbd895d"
+    },
+    {
+      "id": "verify-r404-continuity-limits",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 138,
+      "logSha256": "0806c13f533359bac068c83ef2c2499c95b22ce72791b44f13629d98baff6590"
+    },
+    {
+      "id": "context-source-revisions-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 261,
+      "logSha256": "3fc272a132a7f242d5f6ffbb6ec6d070d9313681f66b0fc0f42726c347528985"
+    },
+    {
+      "id": "context-review-boundaries-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 252,
+      "logSha256": "7acd82eb159135d37d251d0f7f745202de9024b5c496920354aabf8ac17f316a"
+    },
+    {
+      "id": "context-revision-language-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 344,
+      "logSha256": "a59514d86f6c0a510a0af0d392a4d1e52dead8b14fa1d79e74ade7821f0e5e6e"
+    },
+    {
+      "id": "context-decision-sources-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 3795,
+      "logSha256": "6909db72ca34c472467ee074bcf542780584a1fd16519d2eaa04235af06edc83"
+    },
+    {
+      "id": "context-choice-scope-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 7720,
+      "logSha256": "ca6cb019e652d99b6b87e5167a52966c8d31c943decc48ed04fe892db1c0bce1"
+    },
+    {
+      "id": "context-local-decision-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 2299,
+      "logSha256": "b3297596b0aafccb1afc1c06f1457ef61be2775f8a36330a30f5b2d4ff20b9ed"
+    },
+    {
+      "id": "context-refusal-identity-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 3508,
+      "logSha256": "442ba0cd790aa20a27c943302df45ec3d51db1312ca10ab590c25090a5c339fb"
+    },
+    {
+      "id": "context-deferred-choice-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 346,
+      "logSha256": "39a94d8b3c39cae3c132521cf3a156c9bfd7d038f401901de660f4010169d01a"
+    },
+    {
+      "id": "session-model-handoff-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 2023,
+      "logSha256": "be7a24cc1a42b6b2c71cfc0d45222e35054fa30aa34f8f5f1b4d167c70416c7f"
+    },
+    {
+      "id": "completed-tool-handoff-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 1522,
+      "logSha256": "e797ede6c5407f818d67863e280962aa95ae1caa4809e091c11f060e880e96bc"
+    },
+    {
+      "id": "context-source-projection-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 2985,
+      "logSha256": "d4f572a2adc61139415fa246c0e5060392519e815a8db876effdb72b9979a8da"
+    },
+    {
+      "id": "context-pack-persistence-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 392,
+      "logSha256": "8c9ea1485fda39d29ebf288650c11724fbc8062dc48a53410cf8728ee8f47193"
+    },
+    {
+      "id": "context-pack-lifecycle-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 4720,
+      "logSha256": "c58f2edc1ed721f5b6c9620fd1f577b9c04cd7ae445f2c6aa23a3210f4463d36"
+    },
+    {
+      "id": "verify-r404-project-preview",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 6941,
+      "logSha256": "c29444000751a001d664257275d6de8731f8954b3da231a1e66d858c1c850eb9"
+    },
+    {
+      "id": "verify-r404-resource-budget",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 6000,
+      "logSha256": "55d9342ec1041647216a2f8d9460c09a962ab970b78d9777c22984bdca3bb4e7"
+    },
+    {
+      "id": "verify-r404-resource-limits",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 267,
+      "logSha256": "21a858458103ab35f02f9590ec8c2170f6a9a818d0c445b33026e56252c473b7"
+    },
+    {
+      "id": "outbound-context-policy-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 1469,
+      "logSha256": "6946ff6deb11babda24dccbebd9d3f84a556df21bb90ff0310c21bca40bd5faa"
+    },
+    {
+      "id": "side-chat-required",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 2405,
+      "logSha256": "c9d04136bf88527df0daf73a410dbecf6e307101460f63702b6b70019dba9e11"
+    },
+    {
+      "id": "verify-r404-context-recovery-scopes",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 10325,
+      "logSha256": "2f2dd56f8b2506635ea50d9c4d9f26a19c08e1efd9e3e09b095aaff42f50ed8c"
+    },
+    {
+      "id": "verify-r404-context-recovery-faults",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 20803,
+      "logSha256": "11f50cea442ec50b14eea9abdbea1979c3197950dde7dbde8dd0f030f09bdf72"
+    },
+    {
+      "id": "verify-r404-context-attribution",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 22434,
+      "logSha256": "bb179cac99f62e2d39f2dd0542cfa021d7993eeb900e358327ec9c7eab9881f3"
+    },
+    {
+      "id": "verify-r404-context-attribution-transfer",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 281,
+      "logSha256": "8af53150fe78488600196eea5bfde37eef75ab0c4731c29e5ebe60ce171aa72c"
+    },
+    {
+      "id": "verify-r404-context-attribution-budget",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 10854,
+      "logSha256": "f3bfbb839b9370d67b8956f67f8123b2c47bf8d9dca6d61878acbce59fedf726"
+    },
+    {
+      "id": "verify-r404-context-attribution-review",
+      "group": "context",
+      "exit": 0,
+      "elapsedMs": 1726,
+      "logSha256": "ea271b29e9d113e853b2716ea8c22b511c50a5c99f2c74f6ab71ce6e01bb6cec"
+    },
+    {
+      "id": "verify-r404-memory",
+      "group": "memory",
+      "exit": 0,
+      "elapsedMs": 4693,
+      "logSha256": "6bdb2c3fa446d0707865772e7ac8a100aa3f00dc55387be00b7fe6845482cd03"
+    },
+    {
+      "id": "memory-management-required",
+      "group": "memory",
+      "exit": 0,
+      "elapsedMs": 2626,
+      "logSha256": "79054f522f8b1971ce32abf469c055b24f5291d9f7931e8f3cf445f5a16df91c"
+    },
+    {
+      "id": "memory-preferences-required",
+      "group": "memory",
+      "exit": 0,
+      "elapsedMs": 2634,
+      "logSha256": "6a9b66ca117b381313f7072b12970f20c16abbd65228c6dd55abac1f2ddb3137"
+    },
+    {
+      "id": "legacy-memory-import-required",
+      "group": "memory",
+      "exit": 0,
+      "elapsedMs": 2606,
+      "logSha256": "60a152496249326a1f45b8318b397cbcce0d5060a5774380337d63f940c31f67"
+    },
+    {
+      "id": "memory-retention-required",
+      "group": "memory",
+      "exit": 0,
+      "elapsedMs": 3955,
+      "logSha256": "8a209aac7bb0464cbcabee432a525d9be813aefee3d89dc763910cb3f90438c2"
+    },
+    {
+      "id": "layered-memory-portability-required",
+      "group": "memory",
+      "exit": 0,
+      "elapsedMs": 5616,
+      "logSha256": "8acd908af75224ae8c7daa8aab6906eb0b5e307b0189a038b3f97dbb334f3978"
+    },
+    {
+      "id": "session-memory-purge-required",
+      "group": "memory",
+      "exit": 0,
+      "elapsedMs": 5327,
+      "logSha256": "ba52831ccdca963d2ff2058da33e0513485e7d357377519d6f074cbb74bab037"
+    },
+    {
+      "id": "memory-management-bridge-required",
+      "group": "memory",
+      "exit": 0,
+      "elapsedMs": 2319,
+      "logSha256": "5bc598e1be68dabe10b113e9f88343f8b3ae0bacfde37934c4188106b6a06ca5"
+    },
+    {
+      "id": "verify-r404-coding",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 7779,
+      "logSha256": "e5fa973cc29812e44bcf0a68debc1b6fafd7c2c575b29b73dc1b57a49eb167c9"
+    },
+    {
+      "id": "verify-r404-coding-selectors",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 742,
+      "logSha256": "9689f309a5169533df6e2b5e131d921f7c76a7a7fee445459022e333a4715af5"
+    },
+    {
+      "id": "verify-r404-coding-protocol",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 6836,
+      "logSha256": "a712fd59c54d6773fb57f3f6b718962eb6668f109ff6498a6b7a2e52da5f4f76"
+    },
+    {
+      "id": "verify-r404-coding-ui",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 652,
+      "logSha256": "c3b046b4311a504390215619455d26ac73014d38aaa01f559c31bef62a55acad"
+    },
+    {
+      "id": "verify-r404-coding-turns",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 6303,
+      "logSha256": "2f4416fe8a94fdd19fa83785c83d09db67de1cefcf1bd5e01943bbb480fdcf6b"
+    },
+    {
+      "id": "verify-r404-semantic",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 8104,
+      "logSha256": "8eb14b6e8a0294ade6b4d20c86d035c60fa240f5fde4a415af5d9b09019e5d06"
+    },
+    {
+      "id": "verify-r404-semantic-tools",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 31063,
+      "logSha256": "9bd56a882c12a761cb8c5446fb7a4b43ddf30c86d48d1e094d87b4c80b01d170"
+    },
+    {
+      "id": "verify-r404-bindings-oracle",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 1950,
+      "logSha256": "1fe93ccf262c922402976b844b4adf6444b7c5c05261373c0e91e4d6368a8564"
+    },
+    {
+      "id": "verify-r404-project-feedback",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 20809,
+      "logSha256": "feda728f394d24cc2ecd71a88fcab21193260799f3d6e5a671743a18077f0e52"
+    },
+    {
+      "id": "verify-r404-project-feedback-races",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 4570,
+      "logSha256": "3ad0b338a903befa665117ee2ff8530641aaab485e069e3ea2b9dc9da57876b5"
+    },
+    {
+      "id": "verify-r404-extensions",
+      "group": "extensions",
+      "exit": 0,
+      "elapsedMs": 7178,
+      "logSha256": "32cc69eb020677e8441b75195f3d08d05d5a40c21b011d68191a8036db5dfbbf"
+    },
+    {
+      "id": "code-edit-review-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 7948,
+      "logSha256": "763e51c625e9478450a1435bf1f0df4aaa6efa48cacb8319a638b5bdfc92ab85"
+    },
+    {
+      "id": "return-expression-review-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 5556,
+      "logSha256": "7ffd23ec3138009142f5fb2571e821deee48903fcb68a45cf382dec65b13b63e"
+    },
+    {
+      "id": "return-parameter-review-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 4899,
+      "logSha256": "bb4de64f1948cbc3a5d11b8aa8da858009cf76029a9eb96a0ed320a60f466a03"
+    },
+    {
+      "id": "file-turn-receipt-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 388,
+      "logSha256": "29556e7ebca947913dbcb6386e364681711d1716e3f0734da7c74257c78e0f94"
+    },
+    {
+      "id": "provider-context-boundary-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 4196,
+      "logSha256": "1fae4598492738bd671cb057ea0c127ed53e1dfe66a9ef4f94ee07e6cf2eeec2"
+    },
+    {
+      "id": "file-continuation-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 3322,
+      "logSha256": "b72426a63804ac11364bc7762a24ba46338a035be442fa095ad0f6c23e8fd276"
+    },
+    {
+      "id": "permission-snapshot-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 456,
+      "logSha256": "b24a42afc0118c0bec0ad22e98e70526dbfb62b06015f1c21b1b9ffbc80cd3f6"
+    },
+    {
+      "id": "limited-file-execution-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 3003,
+      "logSha256": "d2c381f46d19adc6a0e97151d233388f626771a071455c5e45fe9f95dc42c727"
+    },
+    {
+      "id": "task-effect-recovery-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 4902,
+      "logSha256": "3d24b47ce8aee605c96f645ba054d5a265bf8aab40f5d401d2b9f07dc10805c9"
+    },
+    {
+      "id": "preparation-permission-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 4071,
+      "logSha256": "774fe95bd9a9828fd62c0359dfc68aef6fc9ede7cd38df61ece3f9094268c02c"
+    },
+    {
+      "id": "preparation-permission-lifecycle-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 4055,
+      "logSha256": "9db1801e0f2b11a25726660082deae0a52344d7430494a8f69ef7be1466059d1"
+    },
+    {
+      "id": "effect-entry-inventory-required",
+      "group": "coding",
+      "exit": 0,
+      "elapsedMs": 2046,
+      "logSha256": "57fe6ce8eb88c4499f428680d49026b6b5c62abd2dbf6d53c0afdc4e706fba5e"
+    },
+    {
+      "id": "verify-r404-git-scratch",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 8127,
+      "logSha256": "d2841244605a5131086ab777476a5a9bab5001b84086a04a50eac34c5dbaef8b"
+    },
+    {
+      "id": "verify-r404-hunk-text",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 43015,
+      "logSha256": "494332ac5fa4d1c6e98148df62b5846bf635594e1f941b3e3ad3b2d179b0903e"
+    },
+    {
+      "id": "verify-r404-multifile",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 23771,
+      "logSha256": "5e8ca7db15d1caf9809b60a1c9315244a0ab190aa5973459813a74951f675e90"
+    },
+    {
+      "id": "verify-r404-refactor",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 35839,
+      "logSha256": "9daab6105336045195ba63070437b8bbc2a96a3ef04f6b60241df8e03ab97d72"
+    },
+    {
+      "id": "verify-r404-merge-rollback",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 149588,
+      "logSha256": "4bf0cf09b2b2d39ffe18d52253737dc62e6e09980e6a13261256bd121a1e7414"
+    },
+    {
+      "id": "verify-r404-merge-worktree-identity",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 56507,
+      "logSha256": "7ff49ec2818dd7ff0fe8f82bebdfc38f0f9fde304b68f60d439d74738ff33629"
+    },
+    {
+      "id": "project-git-review-required",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 57339,
+      "logSha256": "9b2165ec639de23d16ffc6902fa0848bb50952c9bebe10dc5412a81ce1b4c6a8"
+    },
+    {
+      "id": "headless-review-required",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 30320,
+      "logSha256": "a5437695d3c58ad9f8a022660a019af132af5e20afb5ebc74ead7ae324814395"
+    },
+    {
+      "id": "discard-source-review-required",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 6901,
+      "logSha256": "d2171dd8fff58903203876622fab0a446ea44062b8f7c48e40b655f7848a216f"
+    },
+    {
+      "id": "project-test-lifetime-required",
+      "group": "review",
+      "exit": 0,
+      "elapsedMs": 212,
+      "logSha256": "bd5afa12f6fbc42da4ba8d6fddf4bc01cf92ccfea48cd6e90258d1308b76440f"
+    },
+    {
+      "id": "verify-r404-drafts",
+      "group": "composer",
+      "exit": 0,
+      "elapsedMs": 734,
+      "logSha256": "bec0826ae25942878a31022e5f9632caf24b630741a782ddeb1f3d23ec4dc704"
+    },
+    {
+      "id": "verify-r404-home-store",
+      "group": "composer",
+      "exit": 0,
+      "elapsedMs": 208,
+      "logSha256": "798bc3456c140b99b1bdbd6d566655e81934ab2cbac097221dcc0c2af5bf40ab"
+    },
+    {
+      "id": "verify-r404-session-source",
+      "group": "composer",
+      "exit": 0,
+      "elapsedMs": 1033,
+      "logSha256": "671cef86821948ca4e00cad1d6beba4b34fd9888e55e84976b36b53e76952c88"
+    },
+    {
+      "id": "session-input-required",
+      "group": "composer",
+      "exit": 0,
+      "elapsedMs": 3008,
+      "logSha256": "588ba9c66cc043ba5822ea47d7468e91b10175e2d7f701adb285a2ad93556ab2"
+    },
+    {
+      "id": "session-follow-up-required",
+      "group": "composer",
+      "exit": 0,
+      "elapsedMs": 3207,
+      "logSha256": "2182c9a39baa30f714388ac1dd8722c1a2b78e4244b0d865d22f1b312a54ba3e"
+    },
+    {
+      "id": "task-local-data-cleanup-required",
+      "group": "composer",
+      "exit": 0,
+      "elapsedMs": 392,
+      "logSha256": "e8e85224e631c516815e6f50fc81d8f98e99749c96b7d787db2826e4ffa77598"
+    },
+    {
+      "id": "verify-r404-render",
+      "group": "render",
+      "exit": 0,
+      "elapsedMs": 422,
+      "logSha256": "c0ee6ba5455962f0c2828aac188a59b727ffbd958a0f1c380117da7f368cd6e8"
+    },
+    {
+      "id": "verify-r404-draft-storage",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 7058,
+      "logSha256": "8134e916ad35150bf7baac7d583be3fd6e9da074482fa4835c74fc1a8c25b4dc"
+    },
+    {
+      "id": "verify-r404-code-forge-receipts",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 308,
+      "logSha256": "26fb73aef6638e1550ec89bff882b8aceb5681c43b4103d7a495d95d586e9298"
+    },
+    {
+      "id": "verify-r404-preparation-permission",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 10621,
+      "logSha256": "f38870950466271ff1c7a36765cd8025ae52b87fccc885e91ac8641cd7821ce2"
+    },
+    {
+      "id": "verify-r404-preparation-receipt",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 6770,
+      "logSha256": "01b5526b9ec03a20d632c045714d73a71a1827f9cc5334e2af3ac3969b75a3cf"
+    },
+    {
+      "id": "preparation-office-required",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 21840,
+      "logSha256": "91f9bde5c848aace4a0b3192616b6aae15e0c3aa45eae392ef0f089c8ca1b24a"
+    },
+    {
+      "id": "preparation-office-portability-required",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 16185,
+      "logSha256": "4b38a6eb5b3a26b74322983c08ff07a744a6bbb80586a8e20aacf644b83b0bc2"
+    },
+    {
+      "id": "preparation-portability-required",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 6096,
+      "logSha256": "cabf10854e1c66126c6fa4bbbb031dc50a98c9feba191f2d728582388f34fd16"
+    },
+    {
+      "id": "submission-receipt-portability-required",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 10401,
+      "logSha256": "3b08e9d363d0ba6118a004e21530f8ac21ce387424c06b5b909359e764997350"
+    },
+    {
+      "id": "verify-r404-durable-inventory",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 1853,
+      "logSha256": "9f42b295e6305f8549524877d3dc710ba7bebae758bb140c011f4f829cd69880"
+    },
+    {
+      "id": "durable-write-inventory-required",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 1724,
+      "logSha256": "f727abee8972141f529fa7c2c86af6d5c3099ccad0060777713cca63d7759027"
+    },
+    {
+      "id": "session-follow-up-rounds",
+      "group": "storage",
+      "exit": 0,
+      "elapsedMs": 23071,
+      "logSha256": "49650ea90ff00ba8da1051de9e2970744fdf72f08fe476601943a3b20505f1f9"
+    },
+    {
+      "id": "plan-confirmation-contract-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 4579,
+      "logSha256": "3fafb9b7b4f9dfc52e69921a09d398dccca163cf614abb25f58bacb75fd2bc87"
+    },
+    {
+      "id": "verify-r404-plan-recipient",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 4061,
+      "logSha256": "553b2f23cb03d9422458ed7c2598da92718e6fd02656018e02731bcc2f19b179"
+    },
+    {
+      "id": "verify-r404-plan-host",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 7454,
+      "logSha256": "d5337edc1e0a7a5c07557aae5336aa41d75a4427bfddb987cfc5eb864c0cd208"
+    },
+    {
+      "id": "verify-r404-goal-publication",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 52626,
+      "logSha256": "83b03e520d449a7b8e725eb921c821d3f4dd5fc51f63c582e61c0d19e16b42a3"
+    },
+    {
+      "id": "local-plan-dispatch-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 9895,
+      "logSha256": "50cf8273d8fe56facc862023ab6a85c18096873ed03785b45827b5f34efeed9d"
+    },
+    {
+      "id": "local-plan-first-binding-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 9984,
+      "logSha256": "987e66bb0bc4d57ccd8ecb3137b69ad4f2e5df7d42d3cf4f3f7a13e70f6049ff"
+    },
+    {
+      "id": "council-lifecycle-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 685,
+      "logSha256": "a11871cb56c950613d68e6e7c5d509a0df30c723e861076cd3886ed579238ccb"
+    },
+    {
+      "id": "mission-execution-source-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 13859,
+      "logSha256": "74ffc566dc5607600a370a855408bf9760378110e2c8b44556f48f2cce772576"
+    },
+    {
+      "id": "automatic-task-plan-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 18384,
+      "logSha256": "d506fd6f421215e7aa34c3f0f63713bd56fb84a53c5e171261a571474aca5e5b"
+    },
+    {
+      "id": "task-plan-institutions-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 9927,
+      "logSha256": "f97f8435125ab316e41877510881b1f5e8e45b515b240dfa3355a7c5620888fe"
+    },
+    {
+      "id": "session-requirement-revision-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 13676,
+      "logSha256": "67a46dc4dc32d630de7209164dd311463b03630682ff9ab3118ffaf25cfca7a9"
+    },
+    {
+      "id": "project-institution-migration-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 31963,
+      "logSha256": "131f06f6cbdd7f2dc92912c49a84c4e2e76755c7172eb9eb3691ee714a0d80b0"
+    },
+    {
+      "id": "mission-task-plan-production-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 8068,
+      "logSha256": "0c81a3ca1cfc7cfee60ea2555a274e1461bb5caf0503387362a69bbe79d7b6d1"
+    },
+    {
+      "id": "goal-intake-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 416,
+      "logSha256": "547701b2a8c1c4b1e0d03de37ece26cfda0af9da867e65cdc202829a32233edd"
+    },
+    {
+      "id": "goal-objective-boundary-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 3579,
+      "logSha256": "810983562a6d6fa1fe28f0e6507e8fee291db734f954abb9fc675d61869c829f"
+    },
+    {
+      "id": "goal-request-requirements-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 4405,
+      "logSha256": "28ac9cb456bc7c44591be9bff6a48bb403111278a3cd47e1f9bce86db6e28d1e"
+    },
+    {
+      "id": "session-goal-revision-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 6422,
+      "logSha256": "006a951fd3993d4c002867e2d5334783b93dc508f6e199021627a68c4cb1ae2d"
+    },
+    {
+      "id": "goal-continuation-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 6611,
+      "logSha256": "97ee1d76a0d09afcaa0c924c0cf1b68b574b009d6687c91636facebe24e59ee9"
+    },
+    {
+      "id": "project-goal-submission-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 234,
+      "logSha256": "cc35dbc28123516e0aac4b41c30f857148f1d7397f00898c90c8f9eb68215b38"
+    },
+    {
+      "id": "project-goal-start-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 17311,
+      "logSha256": "6aa8dcec60c118e744c4bcef5417855cb85d19c272f04bd446233d093685e823"
+    },
+    {
+      "id": "project-goal-preparation-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 26533,
+      "logSha256": "4c86b204a17c2cb2fee58eecccedb8f5b3db157492250267fb686e91cb94caf1"
+    },
+    {
+      "id": "goal-due-inheritance-required",
+      "group": "planning",
+      "exit": 0,
+      "elapsedMs": 5988,
+      "logSha256": "c95e2b74819fd67ec84f3cf89f2497eff42d6fabdb32225bd057812b7d5d547e"
+    },
+    {
+      "id": "verify-r404-knowledge",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 3383,
+      "logSha256": "6dde4c4e6138ff2ebfdb6f8cf9fc482b43ea6474dcb72a2e3783642fa7d3b09e"
+    },
+    {
+      "id": "verify-r404-knowledge-labels",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 299,
+      "logSha256": "0ad7a12e5e99c7404db2fc223f8744cbecbbf628f824aa7586e294b3d42eed1d"
+    },
+    {
+      "id": "verify-r404-knowledge-evidence",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 8500,
+      "logSha256": "ca4539bc9415c94577c678818c4875d28442b471d45c738a4598b5cf042c519d"
+    },
+    {
+      "id": "verify-r404-knowledge-storage",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 56048,
+      "logSha256": "4f56456657c8e53ef3a5a23dffbc04d7adddb07aabb885c82df7ade73906e74c"
+    },
+    {
+      "id": "verify-r404-knowledge-publication",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 1784,
+      "logSha256": "370ea9a05c821f9381b787716c9d5ee9cf54250c5440b0bb03c6956b5e6fa618"
+    },
+    {
+      "id": "knowledge-corpus.spec",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 164,
+      "logSha256": "5e3120fad55d63091f7d8110d14ccb8d774cdeee1b1b2ad7b8ff7016bddca5d8"
+    },
+    {
+      "id": "knowledge-merge.spec",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 223,
+      "logSha256": "25c2d825c1b130d99cda8f944c845c0d8f786bd86e5aac43b3eb0e3d78c80481"
+    },
+    {
+      "id": "knowledge-qa.spec",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 167,
+      "logSha256": "d90a49f41fd2549ff92ee907a58386aebd10ab1948c9d26f4630c9ecdf651f03"
+    },
+    {
+      "id": "knowledge-rerank.spec",
+      "group": "knowledge",
+      "exit": 0,
+      "elapsedMs": 167,
+      "logSha256": "5699333d4475a67a762afa86a2d6672655c1d79b3ec392124cc72eb7be85cd51"
+    },
+    {
+      "id": "verify-r404-desktop",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 350,
+      "logSha256": "838e19e5e0d59ebe10431102cc835ec2095b195bf45080ea01aa886b9d464195"
+    },
+    {
+      "id": "verify-r404-desktop-chrome",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 272,
+      "logSha256": "0d7bbce4cf3ca27f524706e412cae361bfcf7c6f07cfe65eefca5d938d7e48db"
+    },
+    {
+      "id": "verify-r404-desktop-panel",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 466,
+      "logSha256": "ae663dd1fcddef3e7ca06cbc1cfcbe52a68a72fa66ce4cb6d7e1cc90a231fb7a"
+    },
+    {
+      "id": "verify-r404-desktop-startup",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 1538,
+      "logSha256": "24a7c63eb2a5c79a4834922bf7fd197ccd75fb7b6b57bd824c655451ee9bc28e"
+    },
+    {
+      "id": "verify-r404-browser-lifecycle",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 272,
+      "logSha256": "9fbb1f331f86393cfcf5cc90bc4dd554821bc8048eb21032d5d4700c0f940713"
+    },
+    {
+      "id": "desktop-takeover-required",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 11615,
+      "logSha256": "0d9533ed4069ac924fc0929252e77955f2a97f1bd791ff08acbb5e2d508ffff3"
+    },
+    {
+      "id": "desktop-practice-handoff-required",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 275,
+      "logSha256": "2f81e86dfd5457edea2dce9d20494951c6cc201de6ad493b8c83b92ef19c07bf"
+    },
+    {
+      "id": "desktop-checklist-required",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 238,
+      "logSha256": "0bce406febeb260897ac68789bda6f7fc0352c1ba96d70735e295328937ead22"
+    },
+    {
+      "id": "desktop-practice-plan-required",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 241,
+      "logSha256": "a9554f9c65b169d16abcfeb3f4ae6b571ed82c8eda3f751c8b2d5ee45d93cdc9"
+    },
+    {
+      "id": "desktop-practice-frames-required",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 530,
+      "logSha256": "20238e9a909abe662fa265c5c39fd95eba3cd0c295511cd3e32625d6fc09ce8e"
+    },
+    {
+      "id": "desktop-assist-evidence-required",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 296,
+      "logSha256": "56dceaf728c14ad1350ad3cd47b7b5b3e04333ed063b138d722821111091dec9"
+    },
+    {
+      "id": "desktop-control-inventory-required",
+      "group": "desktop",
+      "exit": 0,
+      "elapsedMs": 1413,
+      "logSha256": "6d29c88092735fc461f8054d255bce8a7a8ba63d8c265ed3c5d2a208d38e4093"
+    },
+    {
+      "id": "verify-r404-routing-wait",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 2367,
+      "logSha256": "8ea93ac9b11714dcff0c96470f352a0dc822a80997d00675cb79e53fc1b19847"
+    },
+    {
+      "id": "verify-r404-routing",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 30779,
+      "logSha256": "93419f4e735370da8ce4b799231ee225b1e707fe2c3153bb6fa6db506f606a4b"
+    },
+    {
+      "id": "verify-r404-circuit",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 545,
+      "logSha256": "96e805cbd3c296d3f6bd44dfc264eb9fb88c6509cb387ffb70d8032d353b4c0a"
+    },
+    {
+      "id": "verify-r404-circuit-runtime",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 9445,
+      "logSha256": "2be19417c7bbc73a1292424641847953017ffd8817b1d442f8edc0a21c93c1bf"
+    },
+    {
+      "id": "verify-r404-route-restart",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 38188,
+      "logSha256": "9eaed3a72a935bee1864f35aec24b12efc4f06d53808b17ec7969698ca323913"
+    },
+    {
+      "id": "provider-credential-eligibility-required",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 1636,
+      "logSha256": "cca9a146722401b485c969facd982705448e50a5f3eca7c38cffece05ec429a3"
+    },
+    {
+      "id": "frozen-continuation-eligibility-required",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 3332,
+      "logSha256": "0678a8f5397e6dba50c008eede37424095083a28a3b1d555a7f1d4c239a35be8"
+    },
+    {
+      "id": "provider-capability-card-required",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 1171,
+      "logSha256": "7ee349c801a727f936920dac77d0bea97c8e30fb889fbd4e7b80cf0b1c54c6ad"
+    },
+    {
+      "id": "provider-identity-rotation-required",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 270,
+      "logSha256": "8201a321b21429b900b5800f9da219435474bb9900f67b45a9099ab0f4ad47a0"
+    },
+    {
+      "id": "session-routing-recovery-required",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 1358,
+      "logSha256": "dab6026f910634823ce1cdf250fc804c65e2b70469411286b21c0b7c945bea1b"
+    },
+    {
+      "id": "model-attempt-usage-required",
+      "group": "routing",
+      "exit": 0,
+      "elapsedMs": 4826,
+      "logSha256": "b09398cf122a29f035a3b2b7018280299466c4906ab0b44a37f24ac673fa405a"
+    },
+    {
+      "id": "verify-r404-budget-index",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 2000,
+      "logSha256": "f7dd0016f4123620293b042e42a736ec434bd8daf065e6c64960f93bf81c2797"
+    },
+    {
+      "id": "verify-r404-charges",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 3705,
+      "logSha256": "fe62048ff1058b5d7359693cc45927b30178d109091d03e18df2841a5b4005ec"
+    },
+    {
+      "id": "request-budget-reconciliation-required",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 4644,
+      "logSha256": "4294351288c5db8044ee2bc5b1821d92142c562f9950695dd5cfdcc00e851e90"
+    },
+    {
+      "id": "concurrent-agent-budget-required",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 5735,
+      "logSha256": "85f6d6f7084f3835eb06dc787cf63d208745aa32f18c1da9c7c8778ed4592b76"
+    },
+    {
+      "id": "canonical-request-budget-required",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 1043,
+      "logSha256": "371915ed7ca8be3b1421321537dcda3e2a113c3a7eaf68b10be7cafdda3fdf11"
+    },
+    {
+      "id": "session-model-change-required",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 1948,
+      "logSha256": "47b7dd61af8f1968d1d338fe89feb46e7bba259a14354eba02bdb68dd3c20076"
+    },
+    {
+      "id": "task-budget-ipc-required",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 228,
+      "logSha256": "c572d6c41e127c09ebedb9d3094baabb0e0fec6872df267a9e7818ee3414b10a"
+    },
+    {
+      "id": "monthly-request-usage-required",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 1428,
+      "logSha256": "07a64de2c05b5fa01e8af2ff3aeccff2fa42ce5e95802343bfc042480400b927"
+    },
+    {
+      "id": "task-budget-projection-required",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 914,
+      "logSha256": "cf500001c973cad3455938fdb723c08f4aab62fbbd8d6d7d41e5a4fa53c2fb85"
+    },
+    {
+      "id": "task-charge-review-required",
+      "group": "budget",
+      "exit": 0,
+      "elapsedMs": 1986,
+      "logSha256": "af9f2cc9d5adbeea5a8b63aae5e3d323c118a197235631204c72428f59ece6cb"
+    },
+    {
+      "id": "project-workspace-shadow-lock-required",
+      "group": "parallel",
+      "exit": 0,
+      "elapsedMs": 124,
+      "logSha256": "9098e1b5d812f7aa8ff33addbf8277d461c7cdf0e82425448ac56692f2d2e25d"
+    },
+    {
+      "id": "project-workspace-shadow-lock-contention",
+      "group": "parallel",
+      "exit": 0,
+      "elapsedMs": 846,
+      "logSha256": "7a0b9c931ec22534141fb6ce48cfbba20f28a0aa29a1b307566a5068b3e9c023"
+    },
+    {
+      "id": "team-capacity-required",
+      "group": "parallel",
+      "exit": 0,
+      "elapsedMs": 606,
+      "logSha256": "05a5f8b2e28f7dbbe658c22b9e231ca2c1a7ce89387e1feddc89523e143a057c"
+    },
+    {
+      "id": "team-dag-required",
+      "group": "parallel",
+      "exit": 0,
+      "elapsedMs": 3231,
+      "logSha256": "940b218677e2949c78145a3af9550b8be628898590723ab16002466e3a863084"
+    },
+    {
+      "id": "verify-r404-parallel",
+      "group": "parallel",
+      "exit": 0,
+      "elapsedMs": 2233,
+      "logSha256": "6a9f13e9d8b57093ce6aa06b22df033697d7899c4b72fb36c3adbf4312c3d128"
+    },
+    {
+      "id": "verify-r404-parallel-manager-approval",
+      "group": "parallel",
+      "exit": 0,
+      "elapsedMs": 5161,
+      "logSha256": "69b20b1e0ce98882940fe2a02d8e07008dcc539f21aff6b1ecb53ece43a868cc"
+    },
+    {
+      "id": "verify-r404-parallel-graph",
+      "group": "parallel",
+      "exit": 0,
+      "elapsedMs": 686,
+      "logSha256": "2b1cc4c87ce3bebb1a0a93ac1902af675ffbb55dc3a115fa6190377151cdae1d"
+    },
+    {
+      "id": "verify-r404-update-manifest",
+      "group": "update",
+      "exit": 0,
+      "elapsedMs": 2244,
+      "logSha256": "bdacfd20c867276073568590272b9dddc96e6dd7117c97f02694cb591da10f3a"
+    },
+    {
+      "id": "release-workflow-contract",
+      "group": "update",
+      "exit": 0,
+      "elapsedMs": 76,
+      "logSha256": "21beffb519c85614399952a2e88489a739201d9dc1ea81bad3157a0bf887cb00"
+    },
+    {
+      "id": "release-workflow-contract--windows-release",
+      "group": "update",
+      "exit": 0,
+      "elapsedMs": 82,
+      "logSha256": "5b271b42a6014b9a24a8bf973ce64652100912e16d0f212d3c265439f289dd33"
+    },
+    {
+      "id": "release-workflow-contract--windows-preview",
+      "group": "update",
+      "exit": 0,
+      "elapsedMs": 73,
+      "logSha256": "1e0ee4381f39fc873a1c23fb417384731b26a0ee4771bc310a294408309981c1"
+    },
+    {
+      "id": "typecheck-node",
+      "group": "build",
+      "exit": 0,
+      "elapsedMs": 16392,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "typecheck-web",
+      "group": "build",
+      "exit": 0,
+      "elapsedMs": 10636,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "build",
+      "group": "build",
+      "exit": 0,
+      "elapsedMs": 47769,
+      "logSha256": "ad4b05e5707d50cee85f9d83618a005f46e7cc10b6968f437674a70b99521c35"
+    },
+    {
+      "id": "capacity-benchmark",
+      "group": "benchmark",
+      "exit": 0,
+      "elapsedMs": 55896,
+      "logSha256": "dc0cc1b8518998b7f6c282d2317fdff633eaac39762b846d77bfcb6a7f302252"
+    },
+    {
+      "id": "parallel-load",
+      "group": "benchmark",
+      "exit": 0,
+      "elapsedMs": 65552,
+      "logSha256": "05ff27f7e362aa69751f3f4da4856e45b88f5ec0b13ad6bbc3a08661a3eb9c7f"
+    },
+    {
+      "id": "browser-expiry",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 7952,
+      "logSha256": "a97b684ba57369df2f1a03027535de25ea8c95b8a955068d8893b7624fb91929"
+    },
+    {
+      "id": "browser-keyboard",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 5103,
+      "logSha256": "a0a858aabefc4d1db93d112fd135c3a91c865a0b87eb938a017aebb63db7fb98"
+    },
+    {
+      "id": "browser-rotate",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 5326,
+      "logSha256": "6b2f898560dd5318a2f2a73d58c72928ec297fdba7e8ee577617a1b630eb3368"
+    },
+    {
+      "id": "browser-transitions",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 12830,
+      "logSha256": "7bbe1582936734cde6b067e77ffe62db1ac00443c8a479cd5d716828e6af6f92"
+    },
+    {
+      "id": "browser-knowledge",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 8177,
+      "logSha256": "900b66a1945d48fddcc1b4501da73d225da74548bbed58e36f1f73b4e1f2565c"
+    },
+    {
+      "id": "browser-charges",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 4671,
+      "logSha256": "ea445aefcc64beb12c109280d86610a23d8138bc1e3d1f1b2ed6a105e2dcb002"
+    },
+    {
+      "id": "render-selection",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 4834,
+      "logSha256": "c0a6c34e64cefea3d3e40750ce23e63bbaa035574744e954b16733951893b386"
+    },
+    {
+      "id": "welcome-task-strategy",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 50495,
+      "logSha256": "1572f3c9a8558b43c55cc17bcae2688f9f000af3059738b076e25608ae14eddc"
+    },
+    {
+      "id": "outbound-preview",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 20614,
+      "logSha256": "2edc1b208e09fd38b7281eb4c7bb9a0a36c2d68f505d8f58b090bc472fab5def"
+    },
+    {
+      "id": "resource-panel",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 787,
+      "logSha256": "49374366f92a56e2016b7c5bc95259c89c28c1999cc8afc89d0adb55aeb5c6c8"
+    },
+    {
+      "id": "home-entry",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 23357,
+      "logSha256": "264d94fc3d2ca54dff784aaed7ea83dce587bba0cab73290f4e2e978dde2a698"
+    },
+    {
+      "id": "session-source-ui",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 5850,
+      "logSha256": "1afe2eb9f6434d574ea01761ba35335e8078b5c9d801cd177973c3ec91c0e785"
+    },
+    {
+      "id": "plan-pages",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 25245,
+      "logSha256": "5b0b8f21a151d2020041fcfc4f4d52f2c6845dc661974a78daf83090ebb514d0"
+    },
+    {
+      "id": "preparation-panel",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 1825,
+      "logSha256": "cf5a79d07d6648ded4e8a0a1ba60ab30772a9b04ab81d6c0010c72df777ebfa4"
+    },
+    {
+      "id": "controls",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 82584,
+      "logSha256": "c9001307365cb80993aba7b08b1e8816d33d784871efe6980d20a02eeaf5a5ce"
+    },
+    {
+      "id": "control-fields",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 21256,
+      "logSha256": "aec23dcfecb9cdf94ca1933a94e4414724293b8fb04fdd91a4f8b9402d0452a3"
+    },
+    {
+      "id": "discovery",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 120045,
+      "logSha256": "7fbc8540fbfe77328f80de55b5d79444f7a86eecdc75c19140f63a9b36921fe6"
+    },
+    {
+      "id": "session-source-drafts",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 1701,
+      "logSha256": "81ee7c1fdefd837454b34a4cee318c81ea5fb667a847993ecaa17f35f1dbd102"
+    },
+    {
+      "id": "board",
+      "group": "browser",
+      "exit": 0,
+      "elapsedMs": 1186,
+      "logSha256": "d549260f650d81eee1f22f66677016195a28350a48e9d41a3bc3396e652fb441"
+    }
+  ]
+}
