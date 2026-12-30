@@ -471,6 +471,61 @@ test('a blocked sibling cannot hide another runnable graph owned by the same par
   leases.forEach(release=>release())
   await h.finishAll()
 })
+test('rotate the yielding parent when one sibling is slow, even with reordered scans',async()=>{
+  for (const reverse of [false,true])for(const slow of 'abc'){
+    const h=admissionHarness(), fast=[...'abc'].filter(p=>p!==slow)
+    for(const i of [0,1])for(const p of 'abc')await h.enqueue(p,p+i)
+    await h.enqueue('d','d')
+    await h.enqueue('e','e')
+    for(const i of [2,3,4,5])for(const p of 'abc')await h.enqueue(p,p+i)
+    if(reverse)h.registry.reverse()
+    await h.finish(slow+'0-0')
+    assert.equal(h.active.size,5)
+    // A readiness query, a failed direct attempt or a spurious notification
+    // cannot count as progress by other parents.
+    for(let i=0;i<8;i++){
+      assert(!h.c.has(slow))
+      assert.equal(h.c.tryReserve('new'),undefined)
+      await h.c.scheduleDrain()
+      assert.equal(h.active.size,5)
+    }
+    for(let j=0;j<7&&!h.active.has('d-0');j++){
+      const id=[...h.active.keys()].find(id=>id[0]===fast[j%2])
+      assert(id,'one active child of the selected fast parent')
+      await h.finish(id)
+    }
+    assert(h.active.has(slow+'1-0'))
+    assert(h.active.has('d-0'),'queued parent must not wait for the slow child')
+    assert(!h.active.has('e-0'))
+    await h.finish('d-0')
+    assert(h.active.has('e-0'))
+    assert.equal(await h.finishAll(),6)
+    assert.equal(h.starts.length,20)
+  }
+})
+
+test('three held siblings never preempt or admit a fourth parent before a vacancy',async()=>{
+  const h=admissionHarness()
+  for(const i of [0,1])for(const p of 'abc')await h.enqueue(p,p+i)
+  await h.enqueue('d','d')
+  for(let i=2;i<=12;i++)for(const p of 'abc')await h.enqueue(p,p+i)
+  for(let i=0;i<16;i++){
+    const id=[...h.active.keys()].find(id=>id.slice(1)!=='0-0')
+    assert(id,'one non-held child must remain runnable')
+    await h.finish(id)
+    assert(!h.active.has('d-0'))
+    for(const p of 'abc')assert(h.active.has(p+'0-0'))
+    assert.equal(h.active.size,5)
+  }
+  // Release the sole child of the currently yielding parent.
+  const owner=[...'abc'].find(p=>[...h.active.keys()].filter(id=>id[0]===p).length===1)
+  assert(owner)
+  await h.finish(owner+'0-0')
+  assert(h.active.has('d-0'))
+  assert.equal(await h.finishAll(),6)
+  assert.equal(h.starts.length,40)
+})
+
 async function main(){
   let passed=0
   for(const [name,run] of cases) {

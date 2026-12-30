@@ -29,6 +29,7 @@ interface AgentCapacitySnapshot {
   total: number
   byParent: Map<string, number>
   ready: Set<string>
+  owners: ReadonlyMap<string, string>
 }
 
 interface ParentDrain {
@@ -45,6 +46,7 @@ export class AgentCapacityCoordinator {
   private readonly waitingParents = new Set<string>()
   private readonly filledParents = new Set<string>()
   private yieldingParent?: string
+  private readonly refills = new Map<string, { child: string; changed: boolean }>()
   private generation = 0
 
   constructor(private readonly dependencies: AgentCapacityDependencies) {}
@@ -82,6 +84,7 @@ export class AgentCapacityCoordinator {
         this.waitingParents.add(previous)
       }
       this.yieldingParent = undefined
+      this.refills.clear()
       if (active) return true
       // Vacant primary slots go to the oldest runnable parents. Others may
       // still use any remaining slots, including after simultaneous exits.
@@ -90,17 +93,48 @@ export class AgentCapacityCoordinator {
     }
     // Drain just one previously full parent. Never cancel work or withhold
     // the second child from a parent filling its initial pair.
-    if (!this.yieldingParent && this.filledParents.has(parent)) {
-      if (reserve) this.yieldingParent = parent
+    if (this.yieldingParent === parent) return false
+    // A sibling can stay busy while other pairs keep making progress.
+    // Switch the turn only to a pair that has demonstrably turned over.
+    if (this.filledParents.has(parent) &&
+        (!this.yieldingParent || this.canRotateTo(capacity, parent, reserve))) {
+      if (reserve) {
+        const previous = this.yieldingParent
+        this.yieldingParent = parent
+        this.refills.clear()
+        if (previous && capacity.ready.has(previous)) {
+          // It may already have been scanned before this turn changed.
+          void this.wakeParent(previous).catch(error =>
+            console.error('[caogen] queued DAG refill failed:', error))
+        }
+      }
       return false
     }
-    return this.yieldingParent !== parent
+    return true
+  }
+
+  private canRotateTo(capacity: AgentCapacitySnapshot, parent: string, reserve: boolean): boolean {
+    // Admission has already checked that exactly one sibling is active.
+    // Two consecutive changes across real refills avoid choosing a parent
+    // whose same slow child survives every refill. Probes never count.
+    for (const [child, owner] of capacity.owners) {
+      if (owner !== parent) continue
+      const prior = this.refills.get(parent)
+      const changed = prior !== undefined && prior.child !== child
+      if (changed && prior.changed) return true
+      if (reserve) this.refills.set(parent, { child, changed })
+      return false
+    }
+    // A direct lease has no stable child identity.
+    if (reserve) this.refills.delete(parent)
+    return false
   }
 
   private resetTurns(): void {
     this.waitingParents.clear()
     this.filledParents.clear()
     this.yieldingParent = undefined
+    this.refills.clear()
   }
 
   tryReserve(parentSessionId: string, count = 1): AgentCapacityRelease | undefined {
@@ -254,6 +288,6 @@ export class AgentCapacityCoordinator {
       total += count
       byParent.set(parentSessionId, (byParent.get(parentSessionId) ?? 0) + count)
     }
-    return { total, byParent, ready }
+    return { total, byParent, ready, owners }
   }
 }
