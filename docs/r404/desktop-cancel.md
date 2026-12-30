@@ -43,6 +43,8 @@ node scripts/verify-r404-desktop-link.mjs
 
 既有主进程回归仍通过暂停 100/100、接管 52/52、练习交接 93/93、模拟 Chrome 15/15、预览授权 49/49 和中英文面板回调各 81/81。旧的 `node scripts/verify-r404-browser.mjs transitions` 54/54，记录在 `test-results/r404-browser/run-yJacZc/transitions/`。使用原动作清单的静态发现与校验函数发现 618 条，分类无失败。Node/Web TypeScript 无输出检查均成功，目录 `desktop-follow-tsc-d4a1ec95`。共用夹具只抽出隔离环境与内存传输。逐字节核对上一版单步串联的动作白名单、全部场景断言和终态输出均未变化，忽略行尾差异。
 
+新增 `follow.ts` 后，另跑原有启动验证时，隔离环境因未登记新模块在加载阶段中断。补入相同的实际模块，保留原有题目、计数与基线，`node scripts/verify-r404-desktop-startup.cjs --compare` 再次得到原版 27/111、当前 111/111。
+
 ## 证据限制
 
 组件路径使用本机独立的无界面 shell、断网、管道与临时用户目录。测试执行实际 React 面板、preload API 和主进程 IPC 处理程序，受控替身提供窗口、控件版本、取图请求计数和必要的权限响应。IPC 收到暂停之前，已发给原生层的请求可能完成。验证只约束收到暂停后的新请求及迟到结果的处理，不证明真实系统已经停止底层读取、销毁所有标注，或完成实际会话引擎取消。

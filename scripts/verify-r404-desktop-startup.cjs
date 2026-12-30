@@ -80,6 +80,7 @@ function sources(ref) {
     }}).outputText,{filename:file})
   }
   return {hashes,bridge:compile('src/main/desktop-assist/windows-bridge.ts'),
+    follow:ref?undefined:compile('src/main/desktop-assist/follow.ts'),
     controls:compile('src/main/desktop-assist/controls.ts'),ipc:compile('src/main/ipc/desktop-assist-handlers.ts')}
 }
 function track(promise) {
@@ -188,6 +189,7 @@ function fixture(test) {
     }},
     '../providers':{listProviders:()=>[]},'../provider/providerRuntimeTarget':{},'../sessionManager':{},
     '../desktop-assist/windows-bridge':bridge,'../desktop-assist/controls':controls,
+    ...(test.follow?{'../desktop-assist/follow':load(test.follow,{})}:{}),
     '../desktop-assist/indicators':{DesktopIndicators:class{close(){}}},
     '../desktop-assist/offline-speech':{},'../desktop-assist/practice-audio':{},
     '../desktop-assist/practice':{},'../desktop-assist/checklist':{},
