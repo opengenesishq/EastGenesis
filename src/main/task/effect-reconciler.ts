@@ -13,8 +13,8 @@ import { isOfficeOutputTarget, reconcileOfficeOutputTarget, type OfficeArtifactR
 import { reconcileGuiPostconditionEffectTarget } from '../gui/gui-effect'
 import {
   gitAlternateObjectDirectories,
+  createGitScratch,
   isolatedLocalGitEnv,
-  isolatedRemoteGitEnv,
   unsafeMergeConfigKeys,
   withSafeLocalGitConfig,
   withSafeMergeGitConfig,
@@ -991,9 +991,9 @@ function gitRemoteRun(
   allowStatuses: number[] = [0],
   timeoutMs = GIT_REMOTE_TIMEOUT_MS
 ): Promise<GitRunResult> {
-  let isolatedCwd: string
+  let scratch: ReturnType<typeof createGitScratch>
   try {
-    isolatedCwd = mkdtempSync(join(tmpdir(), 'caogen-git-probe-'))
+    scratch = createGitScratch('git-probe')
   } catch (error) {
     return Promise.resolve({
       ok: false,
@@ -1003,9 +1003,7 @@ function gitRemoteRun(
     })
   }
   return new Promise((resolveResult) => {
-    const env = isolatedRemoteGitEnv(process.env)
-    env.GIT_CEILING_DIRECTORIES = isolatedCwd
-    env.GIT_DISCOVERY_ACROSS_FILESYSTEM = '0'
+    const { cwd: isolatedCwd, env } = scratch
     execFile('git', withSafeRemoteGitConfig(['-C', isolatedCwd, ...args]), {
       cwd: executionCwd,
       encoding: 'utf8',

@@ -1,11 +1,10 @@
 import { execFileSyncInExecutionEnvironment as execFileSync } from '../wsl/process'
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { lstatSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import type { EffectTarget, FileSystemIdentity } from '../../shared/types'
 import { inspectSingleFilePatch } from './git-patch-inspection'
-import { isolatedLocalGitEnv, withSafeLocalGitConfig } from './safe-git'
+import { createGitScratch, withSafeLocalGitConfig } from './safe-git'
 import { resolveWritableProjectPathSync } from '../utils/safe-project-path'
 
 const MAX_HUNK_PATCH_CHARS = 1_000_000
@@ -107,22 +106,22 @@ function applyReversePatchInSandbox(
   patch: string,
   preContent: Buffer | undefined
 ): Buffer | undefined {
-  const sandbox = mkdtempSync(join(tmpdir(), 'caogen-discard-hunk-'))
+  const { cwd: sandbox, env } = createGitScratch('discard-hunk')
   try {
     const sandboxTarget = resolve(sandbox, relativePath)
     if (preContent !== undefined) {
       mkdirSync(dirname(sandboxTarget), { recursive: true })
       writeFileSync(sandboxTarget, preContent)
     }
-    runReverseApply(executionCwd, sandbox, patch, true)
-    runReverseApply(executionCwd, sandbox, patch, false)
+    runReverseApply(executionCwd, sandbox, env, patch, true)
+    runReverseApply(executionCwd, sandbox, env, patch, false)
     return readRegularFile(sandboxTarget)
   } finally {
     rmSync(sandbox, { recursive: true, force: true })
   }
 }
 
-function runReverseApply(executionCwd: string, sandbox: string, patch: string, check: boolean): void {
+function runReverseApply(executionCwd: string, sandbox: string, env: NodeJS.ProcessEnv, patch: string, check: boolean): void {
   execFileSync(
     'git',
     withSafeLocalGitConfig([
@@ -137,7 +136,7 @@ function runReverseApply(executionCwd: string, sandbox: string, patch: string, c
       cwd: executionCwd,
       input: patch,
       encoding: 'utf8',
-      env: isolatedLocalGitEnv(process.env),
+      env,
       timeout: 30_000,
       maxBuffer: MAX_HUNK_PATCH_CHARS * 20,
       stdio: ['pipe', 'pipe', 'pipe']

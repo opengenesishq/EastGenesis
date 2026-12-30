@@ -1,4 +1,6 @@
-import { delimiter } from 'node:path'
+import { mkdtempSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { buildMinimalSubprocessEnv } from '../security/subprocess-environment'
 
 const SAFE_LOCAL_GIT_CONFIG = ['-c', 'core.fsmonitor=false'] as const
@@ -183,6 +185,18 @@ export function isolatedRemoteGitEnv(baseEnv: NodeJS.ProcessEnv): NodeJS.Process
   const env = isolatedLocalGitEnv(baseEnv)
   env.GCM_INTERACTIVE = 'Never'
   return env
+}
+
+// Git still walks up from the starting directory when that directory is its
+// own ceiling. Stop at its parent so a project-local TEMP can't supply a repo,
+// its config or a path prefix that silently skips a reverse patch.
+export function createGitScratch(kind: 'discard-hunk' | 'pr-probe' | 'git-probe'): { cwd: string; env: NodeJS.ProcessEnv } {
+  const parent = realpathSync(tmpdir())
+  if (parent.includes(delimiter)) throw new Error('临时目录含 Git 路径列表分隔符，无法隔离上级仓库')
+  const env = kind === 'discard-hunk' ? isolatedLocalGitEnv(process.env) : isolatedRemoteGitEnv(process.env)
+  env.GIT_CEILING_DIRECTORIES = parent
+  env.GIT_DISCOVERY_ACROSS_FILESYSTEM = '0'
+  return { cwd: mkdtempSync(join(parent, `caogen-${kind}-`)), env }
 }
 
 export function gitAlternateObjectDirectories(paths: readonly string[]): string {

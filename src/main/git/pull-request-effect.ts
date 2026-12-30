@@ -1,13 +1,12 @@
 import { execFileInExecutionEnvironment as execFile, spawnSyncInExecutionEnvironment as spawnSync, executionPathToHost } from '../wsl/process'
-import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { realpathSync, rmSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { EffectTarget, FileSystemIdentity } from '../../shared/types'
 import { gitCliAvailable, gitCliForProvider, gitCliOverride } from './cli-override'
 import { stableValueDigest } from '../task/tool-idempotency'
 import {
+  createGitScratch,
   isolatedLocalGitEnv,
-  isolatedRemoteGitEnv,
   withSafeLocalGitConfig,
   withSafeRemoteGitConfig
 } from './safe-git'
@@ -830,10 +829,7 @@ function gitRun(
 }
 
 function remoteGitRun(executionCwd: string, args: string[], allowedStatuses: number[]): Promise<CommandResult> {
-  const isolatedCwd = mkdtempSync(join(tmpdir(), 'caogen-pr-probe-'))
-  const env = isolatedRemoteGitEnv(process.env)
-  env.GIT_CEILING_DIRECTORIES = isolatedCwd
-  env.GIT_DISCOVERY_ACROSS_FILESYSTEM = '0'
+  const { cwd: isolatedCwd, env } = createGitScratch('pr-probe')
   return commandRun(
     'git',
     withSafeRemoteGitConfig(['-C', isolatedCwd, ...args]),
