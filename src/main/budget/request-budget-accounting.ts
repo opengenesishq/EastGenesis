@@ -10,14 +10,29 @@ export function requestBudgetSnapshot(document: RequestBudgetDocument, scope: Re
   let monthlyUnknown = Boolean(monthly?.unknownCount)
   let sessionUnknown = false
   let actualTextCostUsd: number | undefined
-  const aggregates = (scope.aggregateBudgets ?? []).map((budget) => ({ ...budget, spent: budget.textSpentUsd, pending: 0, unknown: false,
-    recorded: budget.textSpentUsd, reservedUsd: 0, reservedCount: 0, unpricedReservedCount: 0, uncertainHeldUsd: 0, uncertainCount: 0,
-    floors: (budget.textCostFloors ?? []).map((floor) => ({ ...floor, spent: floor.observedUsd, recorded: floor.observedUsd })) }))
+  // Build per-read indexes. A new reservation, receipt or SDK alias must be
+  // visible on the next read, including the check just before dispatch.
+  const charges = new Map<string, RequestBudgetReservation[]>()
+  for (const entry of document.reservations) {
+    if (entry.status === 'released') continue
+    const rows = charges.get(entry.sessionKey)
+    if (rows) rows.push(entry)
+    else charges.set(entry.sessionKey, [entry])
+  }
+  const costs = observedCostIndex(scope.observedSessions)
+  const aggregates = (scope.aggregateBudgets ?? []).map(budget => {
+    const members = new Set(budget.sessionIds)
+    const projectedCost = observedCostIndex(scope.observedSessions.filter(row => members.has(row.id)))
+    return { ...budget, members, projectedCost, spent: budget.textSpentUsd, pending: 0, unknown: false,
+      recorded: budget.textSpentUsd, reservedUsd: 0, reservedCount: 0, unpricedReservedCount: 0, uncertainHeldUsd: 0, uncertainCount: 0,
+      floors: (budget.textCostFloors ?? []).map(floor => ({ ...floor, members: new Set(floor.sessionIds),
+        spent: floor.observedUsd, recorded: floor.observedUsd })) }
+  })
   const month = monthKeyFor(now)
   for (const session of document.sessions) {
     const own = sameBudgetSession(session, scope)
-    const entries = document.reservations.filter((entry) => entry.sessionKey === session.key && entry.status !== 'released')
-    const observed = observedTextCost(session, scope, own)
+    const entries = charges.get(session.key) ?? []
+    const observed = Math.max(session.observedTextUsd, own ? scope.sessionTextCostUsd : 0, costs(session))
     const settledText = entries.filter((entry) => entry.kind === 'model' && entry.status === 'settled')
       .reduce((sum, entry) => sum + (entry.actualUsd ?? entry.estimatedUsd ?? 0), 0)
     // Completion can reach this ledger before Session/history cost projection.
@@ -38,12 +53,10 @@ export function requestBudgetSnapshot(document: RequestBudgetDocument, scope: Re
     }
     for (const aggregate of aggregates) {
       if (!session.aggregateBudgetIds?.includes(aggregate.id) && !(own && scope.aggregateBudgetIds?.includes(aggregate.id)) &&
-          !session.sessionIds.some((id) => aggregate.sessionIds.includes(id))) continue
+          !session.sessionIds.some((id) => aggregate.members.has(id))) continue
       // A sibling may not have a history row yet, or its row may have been
       // deleted. Its durable observed cost still belongs to the canonical Goal.
-      const projected = Math.max(0, ...scope.observedSessions.filter((entry) =>
-        aggregate.sessionIds.includes(entry.id) && sameBudgetSession(session, { sessionId: entry.id, sdkSessionId: entry.sdkSessionId }))
-        .map((entry) => entry.costUsd))
+      const projected = aggregate.projectedCost(session)
       const unprojected = Math.max(0, observed + unreflected - projected)
       aggregate.spent += unprojected
       const recordedText = Math.max(observed, session.baselineTextUsd + entries.filter(entry => entry.kind === 'model' && entry.status === 'settled')
@@ -59,7 +72,7 @@ export function requestBudgetSnapshot(document: RequestBudgetDocument, scope: Re
       aggregate.uncertainCount += uncertain.length
       for (const floor of aggregate.floors) {
         if (session.aggregateBudgetIds?.includes(floor.id) || (own && scope.aggregateBudgetIds?.includes(floor.id)) ||
-            session.sessionIds.some((id) => floor.sessionIds.includes(id))) {
+            session.sessionIds.some((id) => floor.members.has(id))) {
           floor.spent += unprojected
           floor.recorded += recordedDelta
         }
@@ -113,10 +126,20 @@ export function sameBudgetSession(session: BudgetSession, scope: Pick<RequestBud
   return session.sessionIds.includes(scope.sessionId) || Boolean(scope.sdkSessionId && session.sdkSessionId === scope.sdkSessionId)
 }
 
-function observedTextCost(session: BudgetSession, scope: RequestBudgetScope, own: boolean): number {
-  const costs = scope.observedSessions.filter((entry) => sameBudgetSession(session, { sessionId: entry.id, sdkSessionId: entry.sdkSessionId }))
-    .map((entry) => entry.costUsd)
-  return Math.max(session.observedTextUsd, own ? scope.sessionTextCostUsd : 0, ...costs)
+/** Same id OR non-empty SDK identity as sameBudgetSession. Never sum aliases.
+ * Filter to aggregate membership before indexing so an out-of-scope row with
+ * the same SDK id cannot lower a Goal's unprojected cost. */
+function observedCostIndex(rows: RequestBudgetScope['observedSessions']) {
+  const ids = new Map<string, number>(), sdk = new Map<string, number>()
+  for (const row of rows) {
+    ids.set(row.id, Math.max(ids.get(row.id) ?? 0, row.costUsd))
+    if (row.sdkSessionId) sdk.set(row.sdkSessionId, Math.max(sdk.get(row.sdkSessionId) ?? 0, row.costUsd))
+  }
+  return (session: BudgetSession): number => {
+    let max = session.sdkSessionId ? sdk.get(session.sdkSessionId) ?? 0 : 0
+    for (const id of session.sessionIds) max = Math.max(max, ids.get(id) ?? 0)
+    return max
+  }
 }
 
 function sumCharges(entries: RequestBudgetReservation[]): number {

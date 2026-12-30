@@ -190,10 +190,11 @@ export function readBudgetDocument(rootDir: string): RequestBudgetDocument {
   for (const entry of value.reservations) validateStoredReservation(entry)
   const document = value as unknown as RequestBudgetDocument // Validated persisted schema boundary.
   const references = document.reservations.flatMap(entry => entry.operatorReceipt ? [entry.operatorReceipt.referenceHash] : [])
+  const sessionKeys = new Set(document.sessions.map(entry => entry.key))
   if (new Set(references).size !== references.length ||
-      new Set(document.sessions.map(entry => entry.key)).size !== document.sessions.length ||
+      sessionKeys.size !== document.sessions.length ||
       new Set(document.reservations.map((entry) => entry.id)).size !== document.reservations.length ||
-      document.reservations.some((entry) => !document.sessions.some((session) => session.key === entry.sessionKey))) {
+      document.reservations.some(entry => !sessionKeys.has(entry.sessionKey))) {
     throw new Error('Request budget ledger identity is invalid')
   }
   return document
