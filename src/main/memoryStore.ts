@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import type { LearningActor, LearningRecord, MemoryLearningPayload } from '../shared/learning-types'
+import type { ProjectMemoryDeletionVersion } from '../shared/types'
 import {
   approveLearningDraft,
   createLearningDraft,
@@ -119,8 +120,8 @@ export async function readProjectMemory(
     target.includeLegacyPathMemory ? readBucket<ProjectMemoryEntry>(path.join(projectDir, 'confirmed'), 'confirmed', true, ownedIds) : [],
     target.includeLegacyPathMemory ? readBucket<ProjectMemoryDraft>(path.join(projectDir, 'drafts'), 'drafts', true, ownedIds) : []
   ])
-  const entries = mergeById(active, legacyEntries)
-  const drafts = mergeById(pending, legacyDrafts)
+  const entries = mergeById(active, legacyEntries.map(entry => withLegacyDigest(entry)))
+  const drafts = mergeById(pending, legacyDrafts.map(entry => withLegacyDigest(entry)))
 
   return {
     projectHash: target.projectHash,
@@ -230,11 +231,30 @@ export async function acceptMemoryDraft(
   return memoryEntryFromRecord(accepted)
 }
 
+// Legacy JSON has no ledger version. Derive a digest from the same normalized
+// fields shown in the panel, without modifying the original file.
+function withLegacyDigest<T extends ProjectMemoryEntry>(entry: T): T {
+  return { ...entry, digest: createHash('sha256').update(JSON.stringify(entry)).digest('hex') }
+}
+
+function assertDeletionVersion(
+  expected: ProjectMemoryDeletionVersion,
+  status: string,
+  entry: Pick<ProjectMemoryEntry, 'createdAt' | 'updatedAt' | 'version' | 'digest'>
+): void {
+  if (!expected || (expected.status !== 'draft' && expected.status !== 'active') ||
+      expected.status !== status || entry.updatedAt !== expected.updatedAt || entry.createdAt !== expected.createdAt ||
+      entry.version !== expected.version || entry.digest !== expected.digest) {
+    throw new Error('记忆状态或内容已变化，请刷新列表并核对后再删除。')
+  }
+}
+
 export async function deleteMemoryEntry(
   project: ProjectMemoryTargetInput,
   memoryRoot: string,
   entryId: string,
-  authority?: TrustedLearningDecision
+  authority?: TrustedLearningDecision,
+  expected?: ProjectMemoryDeletionVersion
 ): Promise<DeleteMemoryEntryResult> {
   requireTrustedUserLearningActor(authority)
   const id = safeEntryId(entryId)
@@ -248,12 +268,34 @@ export async function deleteMemoryEntry(
     const record = await getLearningRecord(projectRoot, learningRoot, id)
     if (!record) continue
     if (!isMemoryRecord(record)) throw new Error('Learning record is not a Memory record')
+    if (expected !== undefined) {
+      // Approval keeps the draft's ID. Check status and version inside the
+      // ledger mutation, and honor the same first-owner rule as the read.
+      await deleteLearningRecord(projectRoot, learningRoot, id, authority as TrustedLearningDecision, current => {
+        if (!isProjectMemoryRecord(current)) throw new Error('记忆不属于当前项目')
+        assertDeletionVersion(expected, current.status, current)
+      })
+      return { id, deleted: true, deletedFrom: [expected.status === 'draft' ? 'drafts' : 'confirmed'] }
+    }
     if (record.status === 'draft') deletedFrom.push('drafts')
     else if (record.status === 'active') deletedFrom.push('confirmed')
     await deleteLearningRecord(projectRoot, learningRoot, id, authority as TrustedLearningDecision)
   }
 
   if (target.includeLegacyPathMemory) {
+    if (expected !== undefined) {
+      const bucket = expected?.status === 'draft' ? 'drafts' : 'confirmed'
+      const file = entryJsonPath(projectDir, bucket, id)
+      const text = await readFile(file, 'utf8').catch(error => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+        throw error
+      })
+      if (text === undefined) return { id, deleted: false, deletedFrom }
+      const { entry } = bucket === 'drafts' ? parseDraft(text, file) : parseConfirmed(text, file)
+      assertDeletionVersion(expected, bucket === 'drafts' ? 'draft' : 'active', withLegacyDigest(entry))
+      if (await removeEntryFiles(projectDir, bucket, id)) deletedFrom.push(bucket)
+      return { id, deleted: deletedFrom.length > 0, deletedFrom }
+    }
     if (await removeEntryFiles(projectDir, 'confirmed', id) && !deletedFrom.includes('confirmed')) deletedFrom.push('confirmed')
     if (await removeEntryFiles(projectDir, 'drafts', id) && !deletedFrom.includes('drafts')) deletedFrom.push('drafts')
   }

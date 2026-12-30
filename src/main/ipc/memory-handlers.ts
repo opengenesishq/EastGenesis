@@ -16,8 +16,9 @@ import type { LegacyMemoryImportInput } from '../../shared/legacy-memory-import-
 import { withDataLifecycleMutation } from '../data-lifecycle/data-lifecycle-mutation-lock'
 import { previewMemoryRetention, readMemoryRetention, saveMemoryRetention } from '../memory/memory-retention'
 import type { MemoryRetentionInput, MemoryRetentionSaveInput } from '../../shared/memory-retention-types'
-import type { SessionMeta } from '../../shared/types'
+import type { ProjectMemoryDeletionVersion, SessionMeta } from '../../shared/types'
 import { withTaskMemoryPreferences } from '../memory/memory-preferences'
+import { bindMemoryOwner } from '../memory/memory-session-lifecycle'
 import {
   addMemory, archiveStaleMemories, deleteMemory, exportMemories, listMemories, searchMemories, updateMemory,
   type MemoryScope, type MemorySearchInput, type MemoryUpdateInput
@@ -34,7 +35,7 @@ export function registerProjectMemoryIpc(options: ProjectMemoryIpcOptions): void
   ipcMain.handle('memory:retentionRead', async (event, sessionId: string) => {
     assertTrustedWorkflowLedgerSender(event)
     requiredTarget(options, sessionId)
-    return readMemoryRetention(options.memoryRoot(), await options.taskScopeForSession(sessionId))
+    return withLayeredMemoryScope(options, sessionId, (scope, root) => readMemoryRetention(root, scope))
   })
   ipcMain.handle('memory:retentionPreview', (event, sessionId: string, input: MemoryRetentionInput) => {
     assertTrustedWorkflowLedgerSender(event)
@@ -46,9 +47,6 @@ export function registerProjectMemoryIpc(options: ProjectMemoryIpcOptions): void
     requiredTarget(options, sessionId)
     return withLayeredMemoryScope(options, sessionId, (scope, root) => saveMemoryRetention(root, scope, input))
   })
-  const scopeFor = async (sessionId?: string): Promise<MemoryScope> => sessionId === undefined
-    ? {}
-    : options.taskScopeForSession(sessionId)
   ipcMain.handle('memory:taskAdd', async (event, sessionId: string, input: { title: string; body: string }) => {
     assertTrustedWorkflowLedgerSender(event)
     return withLayeredMemoryScope(options, sessionId, (scope, root) => {
@@ -59,15 +57,14 @@ export function registerProjectMemoryIpc(options: ProjectMemoryIpcOptions): void
   })
   ipcMain.handle('memory:layeredList', async (event, sessionId?: string) => {
     assertTrustedWorkflowLedgerSender(event)
-    return listMemories(options.memoryRoot(), await scopeFor(sessionId))
+    return withLayeredMemoryScope(options, sessionId, (scope, root) => listMemories(root, scope))
   })
   ipcMain.handle('memory:layeredSearch', async (event, sessionId: string | undefined, input: MemorySearchInput) => {
     assertTrustedWorkflowLedgerSender(event)
-    const scope = await scopeFor(sessionId)
-    return searchMemories(options.memoryRoot(), {
+    return withLayeredMemoryScope(options, sessionId, (scope, root) => searchMemories(root, {
       query: input?.query, layers: input?.layers, limit: input?.limit, includeArchived: input?.includeArchived,
       ...scope
-    })
+    }))
   })
   ipcMain.handle('memory:layeredArchive', (event, olderThanDays?: number) => {
     assertTrustedWorkflowLedgerSender(event)
@@ -81,15 +78,16 @@ export function registerProjectMemoryIpc(options: ProjectMemoryIpcOptions): void
     assertTrustedWorkflowLedgerSender(event)
     return withLayeredMemoryScope(options, sessionId, (scope, root) => updateMemory(root, entryId, input ?? {}, scope))
   })
-  ipcMain.handle('memory:layeredDelete', async (event, entryId: string, sessionId?: string) => {
+  ipcMain.handle('memory:layeredDelete', async (event, entryId: string, sessionId?: string, expectedUpdatedAt?: string) => {
     assertTrustedWorkflowLedgerSender(event)
-    return withLayeredMemoryScope(options, sessionId, (scope, root) => deleteMemory(root, entryId, scope))
+    return withLayeredMemoryScope(options, sessionId, (scope, root) => deleteMemory(root, entryId, scope, expectedUpdatedAt))
   })
   ipcMain.handle('memory:legacyPreview', async (event, sessionId: string) => {
     assertTrustedWorkflowLedgerSender(event)
     const target = requiredTarget(options, sessionId)
+    const current = memoryCaller(options, sessionId)
     const preview = await previewLegacyProjectMemory(target, options.memoryRoot())
-    assertTargetUnchanged(options, sessionId, target)
+    current()
     return preview
   })
   ipcMain.handle('memory:legacyImport', (event, sessionId: string, input: LegacyMemoryImportInput) => {
@@ -97,12 +95,14 @@ export function registerProjectMemoryIpc(options: ProjectMemoryIpcOptions): void
     return verifiedMemoryMutation(options, sessionId, (target, root) => importLegacyProjectMemory(target, root, input,
       () => assertTargetUnchanged(options, sessionId, target)))
   })
-  ipcMain.handle('memory:read', (event, sessionId: string) => {
+  ipcMain.handle('memory:read', async (event, sessionId: string) => {
     assertTrustedWorkflowLedgerSender(event)
     const target = options.targetForSession(sessionId)
-    return target
-      ? readProjectMemory(target, options.memoryRoot())
-      : { projectHash: '', markdown: '', entries: [], drafts: [] }
+    if (!target) return { projectHash: '', markdown: '', entries: [], drafts: [] }
+    const current = memoryCaller(options, sessionId)
+    const result = await readProjectMemory(target, options.memoryRoot())
+    current()
+    return result
   })
   ipcMain.handle('memory:propose', (event, sessionId: string, input: ProjectMemoryDraftInput) => {
     assertTrustedWorkflowLedgerSender(event)
@@ -114,10 +114,10 @@ export function registerProjectMemoryIpc(options: ProjectMemoryIpcOptions): void
       target, root, draftId, createTrustedUserLearningDecision('ipc:memory:accept')
     ))
   })
-  ipcMain.handle('memory:delete', (event, sessionId: string, entryId: string) => {
+  ipcMain.handle('memory:delete', (event, sessionId: string, entryId: string, expected?: ProjectMemoryDeletionVersion) => {
     assertTrustedWorkflowLedgerSender(event)
     return verifiedMemoryMutation(options, sessionId, (target, root) => deleteMemoryEntry(
-      target, root, entryId, createTrustedUserLearningDecision('ipc:memory:delete')
+      target, root, entryId, createTrustedUserLearningDecision('ipc:memory:delete'), expected
     ))
   })
 }
@@ -128,11 +128,16 @@ function withLayeredMemoryScope<T>(
   operation: (scope: MemoryScope, root: string) => Promise<T>
 ): Promise<T> {
   const root = options.memoryRoot()
-  // Resolve the current writer after acquiring the deletion lock. Completed
-  // deletion receipts may compact, but a closed/removed caller cannot survive this read.
-  return withTaskMemoryPreferences(() => sessionId === undefined ? {} : requiredMeta(options, sessionId), () =>
-    withDataLifecycleMutation(dirname(root), async () =>
-      operation(sessionId === undefined ? {} : await options.taskScopeForSession(sessionId), root)))
+  const current = sessionId === undefined ? () => ({}) : memoryCaller(options, sessionId)
+  return withTaskMemoryPreferences(current, () =>
+    withDataLifecycleMutation(dirname(root), async () => {
+      current()
+      const scope = sessionId === undefined ? {} : await options.taskScopeForSession(sessionId)
+      current()
+      const result = await operation(scope, root)
+      current()
+      return result
+    }))
 }
 
 async function verifiedMemoryMutation<T>(
@@ -142,9 +147,31 @@ async function verifiedMemoryMutation<T>(
 ): Promise<T> {
   const target = requiredTarget(options, sessionId)
   const root = options.memoryRoot()
-  const result = await withTaskMemoryPreferences(() => requiredMeta(options, sessionId), () => mutation(target, root))
+  const current = memoryCaller(options, sessionId)
+  const result = await withTaskMemoryPreferences(current, () =>
+    withDataLifecycleMutation(dirname(root), async () => {
+      current()
+      return mutation(target, root)
+    }))
   if (target.projectId) await verifyProductionProjectMutation(dirname(root), target.projectId)
+  current()
   return result
+}
+
+/** Capture before waiting for the lifecycle lock. Looking up only the
+ * current writer after the wait can silently retarget a private draft. */
+function memoryCaller(options: ProjectMemoryIpcOptions, id: string): () => SessionMeta {
+  const target = requiredTarget(options, id)
+  const meta = requiredMeta(options, id)
+  const owner = bindMemoryOwner(meta)
+  const { createdAt } = meta
+  return () => {
+    assertTargetUnchanged(options, id, target)
+    if (requiredMeta(options, id) !== meta || meta.createdAt !== createdAt) {
+      throw new Error('处理记忆时会话已更换，请重新打开原任务。')
+    }
+    return owner()
+  }
 }
 
 function requiredMeta(options: ProjectMemoryIpcOptions, id: string): SessionMeta {
@@ -163,6 +190,6 @@ function requiredTarget(options: ProjectMemoryIpcOptions, sessionId: string): Pr
 function assertTargetUnchanged(options: ProjectMemoryIpcOptions, sessionId: string, target: ProjectMemoryTarget): void {
   const current = requiredTarget(options, sessionId)
   if (current.projectId !== target.projectId || current.projectRoot !== target.projectRoot) {
-    throw new Error('当前任务的项目或目录已变化，请重新预览旧记忆。')
+    throw new Error('当前任务的项目或目录已变化，请刷新后重试。')
   }
 }

@@ -159,11 +159,13 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
     }
   }
 
-  const remove = async (entryId: string): Promise<void> => {
+  const remove = async (entry: ProjectMemoryEntry, status: 'draft' | 'active'): Promise<void> => {
     setActing(true)
     setError('')
     try {
-      await window.agentDesk.deleteMemoryEntry(sessionId, entryId)
+      const { id, createdAt, updatedAt, version, digest } = entry
+      const result = await window.agentDesk.deleteMemoryEntry(sessionId, id, { status, createdAt, updatedAt, version, digest })
+      if (!result.deleted) throw new Error('记忆已被删除，请刷新列表。')
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -196,11 +198,13 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
     }
   }
 
-  const removeLayered = async (entryId: string): Promise<void> => {
+  const removeLayered = async (entry: LayeredMemoryEntry): Promise<void> => {
     setActing(true)
     setError('')
     try {
-      await window.agentDesk.deleteLayeredMemory(entryId, sessionId)
+      if (!await window.agentDesk.deleteLayeredMemory(entry.id, sessionId, entry.updatedAt)) {
+        throw new Error('记忆已被删除，请刷新列表。')
+      }
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -486,7 +490,10 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
         </div>
       )}
 
-      {error && <div className="notice notice-error" role="alert">{error}</div>}
+      {error && <div className="notice notice-error" role="alert">
+        {error}
+        <EGButton type="button" variant="ghost" size="sm" disabled={acting || loading} onClick={() => void load()}>刷新列表</EGButton>
+      </div>}
       {loading && <div className="provider-empty" role="status">加载中…</div>}
 
       {!loading && (
@@ -518,7 +525,7 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                       </EGButton>
                       <EGButton type="button" variant="danger" size="sm"
                         disabled={acting}
-                        onClick={() => void remove(d.id)}
+                        onClick={() => void remove(d, 'draft')}
                       >
                         删除
                       </EGButton>
@@ -557,7 +564,7 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                       >修订</EGButton>}
                       <EGButton type="button" variant="danger" size="sm"
                         disabled={acting}
-                        onClick={() => void remove(m.id)}
+                        onClick={() => void remove(m, 'active')}
                       >
                         删除
                       </EGButton>
@@ -620,7 +627,7 @@ function ProjectMemoryPanel({ sessionId, onClose, initialForm, initialScope }: P
                             <EGButton type="button" variant="ghost" size="sm" disabled={acting || (!entry.sessionId && !entry.workItemId && !contributionAllowed)} onClick={() => startLayeredEdit(entry)}>
                               编辑
                             </EGButton>
-                            <EGButton type="button" variant="danger" size="sm" disabled={acting} onClick={() => void removeLayered(entry.id)}>
+                            <EGButton type="button" variant="danger" size="sm" disabled={acting} onClick={() => void removeLayered(entry)}>
                               删除
                             </EGButton>
                           </>

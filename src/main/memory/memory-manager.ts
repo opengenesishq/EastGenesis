@@ -186,12 +186,15 @@ async function expireConfiguredEntries(rootDir: string, entries: LayeredMemoryEn
   return retained
 }
 
-export async function deleteMemory(rootDir: string, entryId: string, scope?: MemoryScope): Promise<boolean> {
+export async function deleteMemory(rootDir: string, entryId: string, scope?: MemoryScope, expectedUpdatedAt?: string): Promise<boolean> {
   return mutateStore(rootDir, async () => {
     if (scope) assertMemorySessionWritable(path.dirname(path.resolve(rootDir)), scope)
     const file = await readStore(rootDir)
     const entry = file.entries.find((item) => item.id === entryId)
     if (entry && scope && !inScope(entry, scope)) throw new Error('记忆不属于当前项目或任务')
+    if (entry && expectedUpdatedAt !== undefined && entry.updatedAt !== expectedUpdatedAt) {
+      throw new Error('记忆已被修改，请刷新列表并核对最新内容后再删除。')
+    }
     const next = file.entries.filter((entry) => entry.id !== entryId)
     if (next.length === file.entries.length) return false
     await writeStore(rootDir, next)

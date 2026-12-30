@@ -1227,6 +1227,9 @@ export interface ProjectMemoryEntry {
 export interface ProjectMemoryDraft extends ProjectMemoryEntry {
   status: 'draft'
 }
+export type ProjectMemoryDeletionVersion = Pick<ProjectMemoryEntry, 'createdAt' | 'updatedAt' | 'version' | 'digest'> & {
+  status: 'draft' | 'active'
+}
 export interface ProjectMemoryDraftInput {
   kind: string
   title: string
@@ -2867,7 +2870,7 @@ export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHan
   importLegacyProjectMemory(sessionId: string, input: LegacyMemoryImportInput): Promise<LegacyMemoryImportResult>
   proposeMemoryDraft(sessionId: string, input: ProjectMemoryDraftInput): Promise<ProjectMemoryDraft>
   acceptMemoryDraft(sessionId: string, draftId: string): Promise<ProjectMemoryEntry>
-  deleteMemoryEntry(sessionId: string, entryId: string): Promise<{ id: string; deleted: boolean; deletedFrom: Array<'confirmed' | 'drafts'> }>
+  deleteMemoryEntry(sessionId: string, entryId: string, expected?: ProjectMemoryDeletionVersion): Promise<{ id: string; deleted: boolean; deletedFrom: Array<'confirmed' | 'drafts'> }>
   addTaskMemory(sessionId: string, input: { title: string; body: string }): Promise<LayeredMemoryEntry>
   listLayeredMemories(sessionId?: string): Promise<LayeredMemoryEntry[]>
   searchLayeredMemories(
@@ -2877,7 +2880,7 @@ export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHan
   archiveLayeredMemories(olderThanDays?: number): Promise<number>
   exportLayeredMemories(): Promise<string>
   updateLayeredMemory(entryId: string, input: LayeredMemoryUpdateInput, sessionId?: string): Promise<LayeredMemoryEntry | null>
-  deleteLayeredMemory(entryId: string, sessionId?: string): Promise<boolean>
+  deleteLayeredMemory(entryId: string, sessionId?: string, expectedUpdatedAt?: string): Promise<boolean>
   pickDirectory(): Promise<string | null>
   pathForFile(file: File): string
   setDesktopShortcutCapture(active: boolean): Promise<void>

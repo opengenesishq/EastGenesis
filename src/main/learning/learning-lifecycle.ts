@@ -334,11 +334,13 @@ export async function deleteLearningRecord(
   projectRoot: string,
   learningRoot: string,
   recordId: string,
-  authority: TrustedLearningDecision
+  authority: TrustedLearningDecision,
+  verifyCurrent?: (record: Readonly<LearningRecord>) => void
 ): Promise<LearningRecord> {
   const actor = requireTrustedUserLearningActor(authority)
   const record = await mutateLearningState(learningRoot, projectRoot, (state) => {
     const target = findRecord(state, recordId)
+    verifyCurrent?.(target)
     if (target.status === 'deleted') return cloneRecord(target)
     const affectedActiveSkill = target.kind === 'skill' && target.status === 'active'
     transition(state, target, 'deleted', 'deleted', actor, timestamp())

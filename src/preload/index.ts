@@ -39,6 +39,7 @@ import type {
   PluginRegistryScanOptions,
   ProjectUpdate,
   ProjectMemoryDraftInput,
+  ProjectMemoryDeletionVersion,
   ProviderGenerationProbeInput,
   ProviderModelFetchInput,
   ProviderInput,
@@ -543,8 +544,8 @@ const api: AgentDeskApi = {
     ipcRenderer.invoke('memory:propose', sessionId, input),
   acceptMemoryDraft: (sessionId: string, draftId: string) =>
     ipcRenderer.invoke('memory:accept', sessionId, draftId),
-  deleteMemoryEntry: (sessionId: string, entryId: string) =>
-    ipcRenderer.invoke('memory:delete', sessionId, entryId),
+  deleteMemoryEntry: (sessionId: string, entryId: string, expected?: ProjectMemoryDeletionVersion) =>
+    ipcRenderer.invoke('memory:delete', sessionId, entryId, expected),
   listLayeredMemories: (sessionId?: string) => ipcRenderer.invoke('memory:layeredList', sessionId),
   addTaskMemory: (sessionId: string, input: { title: string; body: string }) => ipcRenderer.invoke('memory:taskAdd', sessionId, input),
   searchLayeredMemories: (sessionId: string | undefined, input: LayeredMemorySearchInput) =>
@@ -554,7 +555,8 @@ const api: AgentDeskApi = {
   exportLayeredMemories: () => ipcRenderer.invoke('memory:layeredExport'),
   updateLayeredMemory: (entryId: string, input: LayeredMemoryUpdateInput, sessionId?: string) =>
     ipcRenderer.invoke('memory:layeredUpdate', entryId, input, sessionId),
-  deleteLayeredMemory: (entryId: string, sessionId?: string) => ipcRenderer.invoke('memory:layeredDelete', entryId, sessionId),
+  deleteLayeredMemory: (entryId: string, sessionId?: string, expectedUpdatedAt?: string) =>
+    ipcRenderer.invoke('memory:layeredDelete', entryId, sessionId, expectedUpdatedAt),
   pickDirectory: () => ipcRenderer.invoke('dialog:pickDirectory'),
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   onDesktopNotification: (cb) => {
