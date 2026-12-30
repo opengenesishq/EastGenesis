@@ -122,8 +122,8 @@ export function formatQuotedIds(raw: string, names: Set<string>, history: ChatMe
     }
     if (!available.has(String(seq))) continue
     if (!visible.has(JSON.stringify({ seq, messageId: event.messageId, quotes: rows.map(row => row.text) }))) continue
-    for (const { text, topics } of rows) {
-      if (topics.some(name => ['dispute','revoked','reinstated'].includes(name))) continue
+    for (const { text, topics, citationOnly } of rows) {
+      if (citationOnly || topics.some(name => ['dispute','revoked','reinstated'].includes(name))) continue
       for (const match of text.matchAll(/([\p{Script=Han}]{1,32})[ \t]+([A-Za-z]{1,12}[-_][A-Za-z0-9_-]{1,36})(?=$|[\s，。！？、；,;!?]|\.(?:\s|$))/gu)) {
         phrases.push({ label: match[1], code: match[2] })
       }

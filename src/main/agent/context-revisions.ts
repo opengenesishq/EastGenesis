@@ -18,11 +18,11 @@ const CHANGE = /改为|更正|改由|换成|交给|换了|改了|转给|接手|�
 const PRIVATE = /\[REDACTED|密码|口令|密钥|令牌|凭证值|验证码|授权码|私钥|\b(?:password|passwd|api[_ -]?key|authorization|secret|token|cookie|bearer|private[_ -]?key|access[_ -]?key|signature|credential)\b|https?:\/\/[^\s/]+@|[?&](?:sig|key|code|x-amz-signature)=/i
 
 
-export interface SourceSentence { text: string; topics: RevisionTopic[]; legacy: boolean }
+export interface SourceSentence { text: string; topics: RevisionTopic[]; legacy: boolean; citationOnly?: true }
 
 // Additional forms only affect newly selected messages. When validating an
 // older quote, reproduce its earlier vocabulary exactly, never add context.
-export type Vocabulary = 'current' | 'beforeTransferIntent' | 'beforeEvidence' | 'beforePlural' | 'beforePending' | 'beforeRecords' | 'beforeDisputes' | 'previous'
+export type Vocabulary = 'current' | 'beforeAttribution' | 'beforeTransferIntent' | 'beforeEvidence' | 'beforePlural' | 'beforePending' | 'beforeRecords' | 'beforeDisputes' | 'previous'
 const HANDOFF = /由[^，。；\n]{1,24}(?:接棒|接办|接任)|\b(?:owns|will own|takes responsibility for|is responsible for) (?:the |our |this |that )?(?:[\w'-]+ ){0,4}(?:handoff|register|checklist|invoice|report|project|delivery|task|case|review|schedule|shipment)\b/i
 const DEADLINE_QUALIFIER = /最迟|最晚|不迟于|不晚于|最早|\b(?:no later than|at the latest|before close of business)\b/i
 const PROTECT = /(?:别|勿|不准|不许|请勿|不要|不)(?:再)?(?:往外传|向外传|往外发|向外发|外传|外泄|转发|外送|公开|提交)|只许(?:看|读)|\b(?:leave|keep) [^.!?;\n]{1,70} (?:untouched|unaltered|unmodified|unchanged|as is)\b/i
@@ -69,13 +69,13 @@ const tentativeTransfer = /请勿|别再|不得|不要|不再|尚未|并未|并�
 export function revisionTopics(sentence: string, vocabulary: Vocabulary = 'current'): RevisionTopic[] {
   const updated = vocabulary !== 'previous'
   const topics: RevisionTopic[] = []
-  const current = vocabulary === 'current' || vocabulary === 'beforeTransferIntent'
+  const current = vocabulary === 'current' || vocabulary === 'beforeAttribution' || vocabulary === 'beforeTransferIntent'
   const uncertain = current && UNCERTAIN_STATUS.test(sentence)
   const negatedStatus = current && NEGATED_STATUS.test(sentence)
   const withdrawnStatus = negatedStatus && !uncertain && !/\b(?:not|never)\b/i.test(sentence)
   const canComplete = !uncertain && !negatedStatus && !(current && DENIED_STATUS.test(sentence))
   const handoff = current && ROLE_HANDOFF.test(sentence)
-  const tentative = vocabulary === 'current' && (replaceWithoutSuccessor.test(sentence) ||
+  const tentative = (vocabulary === 'current' || vocabulary === 'beforeAttribution') && (replaceWithoutSuccessor.test(sentence) ||
     (transferVerb.test(sentence) && (uncertain || tentativeTransfer.test(sentence))))
   if (handoff || OWNER.test(sentence) || (updated && HANDOFF.test(sentence))) topics.push('owner')
   if (DUE.test(sentence) || ((TIME.test(sentence) || (updated && DEADLINE_QUALIFIER.test(sentence))) && DELIVERY.test(sentence))) topics.push('deadline')
@@ -152,6 +152,37 @@ export const waitForChoiceSignal = (text: string): boolean => waitChoice.test(te
 // out of the source index even when the neighboring sentence is a dispute.
 const documentStatus = /^(?:The|This|Our) (?:signature|signature page|signature sheet) (?!SK-|AKIA|TOKEN|KEY-)[A-Z]{1,5}-\d{1,6} (?:is|was|has been) (?:now |already |finally |still )?(?:complete|completed|verified|checked|approved|pending|outstanding|not yet complete)[.!]?$/
 
+// Evidence for a reader, separate from topic classification. A quoted
+// exception, proposal or condition is not a decision, status or permission.
+const descriptionOnly = /[?？]|示例|举例|样例|假设|词典|词汇表|术语表|什么意思|\b(?:example|glossary|dictionary|hypothetical|suppose|what if)\b/i
+const recordCondition = /\b[A-Z]{1,12}[-_]\d{1,12}\b/
+const citedDocument = /\b(?:agreement|charter|contract|directive|edition|guide|handbook|manual|notice|policy|protocol|regulation|report|revision|schedule|specification|standard|version)\b/i
+const locator = /\b(?:annex|appendix|article|chapter|clause|paragraph|section|table)\s+(?:[a-z]|[ivxlcdm]+|\d+(?:\.\d+)*)\b/i
+const provision = /\b(?:adopts?|amends?|calls? for|changes?|defines?|lists?|prescribes?|provides?|requires?|revises?|sets?|shall|specif(?:y|ies)|states?|stipulates?)\b/i
+const titledClause = /《[^《》\n]{1,64}》[^。！？；\n]{0,64}(?:第[一二三四五六七八九十百千零〇两0-9.]+[卷章节条款页段]|附[件录表][甲乙丙丁戊己庚辛壬癸一二三四五六七八九十A-Za-z0-9]+)/
+const entrusted = /(?:归|由)[\p{Script=Han}A-Za-z· ]{1,24}(?:保管|看管|审核|审阅|复核|审定|把关|经手|操办|审批|统筹|协调)|(?:保管人|保管员|经手人|审核人|签发人|复核人|签收人)(?:是|为|由)/u
+const custody = /\b(?:custodian|coordinator|signatory|reviewer|approver)(?: (?:of|for) [^,;.!?]{1,60})? (?:is|was|will be) \S/i
+const routed = /\b(?:bookings?|correspondence|invoices?|letters?|mail|notices?|requests?) (?:(?:is|are|was|were) )?(?:(?:now|currently|originally|previously) )?(?:go(?:es)?|addressed|directed|routed|forwarded) to \S/i
+const exception = /(?:临时|暂时?|破例|特别|单次)(?:准许|允许|准予|许可|同意)|特许|\b(?:temporary|one[- ]time|special) (?:approval|clearance|exception|permission)\b/i
+const chosen = /(?:最终|最后|正式|已经|现已|原先)(?:敲定|拍板|选定|选用|决定|确定采用)|\b(?:approved|selected|chosen|agreed|adopted) (?:[a-z-]+ ){1,6}(?:is|are|was|were) \S/i
+const withdrawn = /\b(?:withdraw(?:n|s)?|withdrew|rescind(?:ed|s)?|retract(?:ed|s)?) (?:the |our |its )?(?:approval|clearance|consent|decision|exception|permission|proposal|request)\b/i
+const removedFromRecord = /\b(?:strike|struck|remove|removed) [^,;.!?]{1,80} (?:from|off) (?:[a-z-]+ ){0,4}(?:agreement|instructions|list|order|plan|policy|record|register|rules|schedule)\b/i
+const differingViews = /(?:存在|存有|产生|仍有)分歧|意见(?:尚未统一|不一|有别)|\b(?:at odds|divided over|differences? of opinion|opposing views)\b/i
+
+function literalEvidence(sentence: string): boolean {
+  if (sentence.length > 420 || descriptionOnly.test(sentence)) return false
+  // Keep a concrete record's condition intact. A possible future result
+  // does not establish that anything has happened.
+  if (/如果|若|除非|\b(?:if|unless|provided that)\b/i.test(sentence)) {
+    return recordCondition.test(sentence) &&
+      /(?:或可|可能|或将|方可)(?:通过|获批|核准|签核|办结|归档)|\b(?:could|may|might|would) (?:then |still )?be (?:approved|closed|completed|resolved|signed off|verified)\b/i.test(sentence)
+  }
+  if (titledClause.test(sentence) && /规定|列明|写明|标明|要求|采用|使用|载明|明确|应当|是|为/.test(sentence)) return true
+  if (citedDocument.test(sentence) && locator.test(sentence) && provision.test(sentence)) return true
+  return entrusted.test(sentence) || custody.test(sentence) || routed.test(sentence) ||
+    exception.test(sentence) || chosen.test(sentence) || withdrawn.test(sentence) || removedFromRecord.test(sentence)
+}
+
 export function selectSourceSentences(text: string, legacyMatch: (sentence: string) => boolean,
   vocabulary: Vocabulary = 'current'): SourceSentence[] {
   const safe = redactSensitiveText(text).replace(/data:[^\s,]*;base64,[^\s]*/gi, '[REDACTED MEDIA]')
@@ -159,18 +190,23 @@ export function selectSourceSentences(text: string, legacyMatch: (sentence: stri
   let previous: SourceSentence | undefined
   const sentences = safe.split(/(?<=[。！？；;\n])|(?<=[.!?])(?=\s)/u).map(raw => raw.trim()).filter(Boolean)
   const contested = new Set<number>()
-  const current = vocabulary === 'current' || vocabulary === 'beforeTransferIntent'
+  const discussion = new Set<number>()
+  const current = vocabulary === 'current' || vocabulary === 'beforeAttribution' || vocabulary === 'beforeTransferIntent'
   const updated = current || vocabulary === 'beforeEvidence' || vocabulary === 'beforePlural'
   const supportsDisputes = updated || vocabulary === 'beforePending' || vocabulary === 'beforeRecords'
   const wait = (sentence: string) => waitChoice.test(sentence) || (updated && needsChoice.test(sentence))
   if (supportsDisputes) {
     for (let i = 0; i < sentences.length; i++) {
       const sentence = sentences[i]
-      if (sentence.length > 420 || PRIVATE.test(sentence) || !(dispute.test(sentence) || (updated && undecided.test(sentence)))) continue
-      contested.add(i)
+      if (sentence.length > 420 || PRIVATE.test(sentence)) continue
+      const group = dispute.test(sentence) || (updated && undecided.test(sentence)) ? contested
+        : vocabulary === 'current' && !descriptionOnly.test(sentence) && differingViews.test(sentence) ? discussion : undefined
+      if (!group) continue
+      group.add(i)
       for (let j = Math.max(0, i - 4); j <= Math.min(sentences.length - 1, i + 4); j++) {
         const nearby = sentences[j]
-        if (nearby.length <= 300 && (option.test(nearby) || wait(nearby) || (updated && alternative.test(nearby)))) contested.add(j)
+        if (nearby.length <= 300 && (option.test(nearby) || wait(nearby) || (updated && alternative.test(nearby))) &&
+            (group === contested || !descriptionOnly.test(nearby))) group.add(j)
       }
     }
   }
@@ -193,6 +229,9 @@ export function selectSourceSentences(text: string, legacyMatch: (sentence: stri
     // Keep the user's wording without making that choice in the topic index.
     const denial = current && (DENIED_STATUS.test(sentence) || NEGATED_REOPEN.test(sentence)) && !UNCERTAIN_STATUS.test(sentence)
     if (legacy || topics.length || duration || denial) selected.push(previous)
+    else if (vocabulary === 'current' && (discussion.has(index) || literalEvidence(sentence))) {
+      selected.push({ ...previous, citationOnly: true })
+    }
   }
   return selected
 }

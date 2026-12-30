@@ -72,11 +72,13 @@ export function annotateSourceNotes(notes: SourceNote[]): void {
 export function sessionSourceReview(entries: TranscriptEntry[]): SessionSourceReview {
   const rejected = rejectedDraftSequences(entries)
   const notes: SourceNote[] = []
+  const citations: SourceNote[] = []
+  const limit = 80
   const receipts: SessionSourceReview['receipts'] = []
   let omittedReceipts = 0
   let omitted = 0, truncated = false
-  // Only the last 80 excerpts are sent to this window. Do not truncate the
-  // ledger, or import an older session, a tool result or an attachment here.
+  // Retain the existing review first, then fill free slots with recent
+  // citations. Neither list needs to buffer the whole transcript.
   for (let i = entries.length - 1; i >= 0; i--) {
     const { seq, event } = entries[i]
     if (event.kind === 'hook-event' && event.event === 'outbound-response' && event.outboundResponse) {
@@ -88,16 +90,24 @@ export function sessionSourceReview(entries: TranscriptEntry[]): SessionSourceRe
       redactSensitiveText(event.messageId) === event.messageId ? event.messageId : undefined
     const selected = sourceSentences(event.text)
     for (let j = selected.length - 1; j >= 0; j--) {
-      if (notes.length >= 80) { omitted++; continue }
-      const { topics, text } = selected[j]
+      const { topics, text, citationOnly } = selected[j]
+      const target = citationOnly ? citations : notes
+      if (notes.length >= limit || target.length >= limit) { omitted++; continue }
       const clipped = text.length > 640
       if (clipped) truncated = true
-      notes.push({ seq, messageId, sentence: j + 1, topics, text: clipped ? text.slice(0, 640) + '…' : text,
-        ...(clipped ? { needsReview: true } : {}) })
+      target.push({ seq, messageId, sentence: j + 1, topics, text: clipped ? text.slice(0, 640) + '…' : text,
+        ...(clipped || citationOnly ? { needsReview: true } : {}) })
     }
   }
   notes.reverse()
   annotateSourceNotes(notes)
+  // A citation has no authority to reset or alter existing status labels.
+  if (citations.length) {
+    const extra = citations.slice(0, limit - notes.length)
+    omitted += citations.length - extra.length
+    notes.push(...extra)
+    notes.sort((a, b) => a.seq - b.seq || a.sentence - b.sentence)
+  }
   // A local what-if check. Do not label these limits as the actual request,
   // which can use a different route, summary, cursor or context window.
   const replayLimits = buildPortableConversationReplay(entries)?.omissions

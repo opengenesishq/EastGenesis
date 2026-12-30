@@ -86,7 +86,8 @@ function userText(message: ChatMessage): string {
 /** Only carry quotes still in the selected history. Revalidate their source on
  * each pass, including after a rewind. Never expand a bounded provider replay
  * by searching unrelated or rejected user turns in the full transcript. */
-export function historyQuoteSuffix(prefix: TranscriptEntry[], older: ChatMessage[], visibleSources?: string[]): string {
+export function historyQuoteSuffix(prefix: TranscriptEntry[], older: ChatMessage[], visibleSources?: string[],
+  citationBudget?: { bytes: number; optional: boolean }): string {
   const rejected = rejectedDraftSequences(prefix)
   const users = older.filter(message => message.role === 'user').map(userText)
   const previous = older.find(isSummaryMessage)?.content
@@ -143,14 +144,33 @@ export function historyQuoteSuffix(prefix: TranscriptEntry[], older: ChatMessage
     let mayCarryIndex = true
     if (visible === undefined && prior.get(seq) !== serialize(chosen)) {
       mayCarryIndex = false
-      for (const vocabulary of ['beforeTransferIntent', 'beforeEvidence', 'beforePlural', 'beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
+      for (const vocabulary of ['beforeAttribution', 'beforeTransferIntent', 'beforeEvidence', 'beforePlural', 'beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
         chosen = sourceSentences(text, vocabulary)
         if (prior.get(seq) === serialize(chosen)) { mayCarryIndex = true; break }
       }
       if (!mayCarryIndex) chosen = chosen.filter(s => s.legacy)
     }
-    const line = serialize(chosen)
+    let line = serialize(chosen)
     if (chosen.length && (visible !== undefined ? chosen.every(s => visible.includes(s.text)) : prior.get(seq) === line)) {
+      // Verify the complete row first. A constrained request can then use
+      // the exact pre-citation selection, never an unverified subset. Visit
+      // newer turns first and stop adding extras at the first oversized row.
+      if (citationBudget && chosen.some(s => s.citationOnly)) {
+        citationBudget.optional = true
+        if (Number.isFinite(citationBudget.bytes)) {
+          const required = chosen.filter(s => !s.citationOnly)
+          const requiredLine = required.length ? serialize(required) : ''
+          const cost = Buffer.byteLength(JSON.stringify(line)) -
+            (requiredLine ? Buffer.byteLength(JSON.stringify(requiredLine)) : 0)
+          if (cost > citationBudget.bytes) {
+            citationBudget.bytes = 0
+            prior.delete(seq)
+            if (!requiredLine) continue
+            chosen = required
+            line = requiredLine
+          } else citationBudget.bytes -= cost
+        }
+      }
       if (visibleSources) for (const sentence of chosen) visibleSources.push(sentence.text)
       lines.push(line)
       // Never treat a previous pack as permission to add a new interpretation.

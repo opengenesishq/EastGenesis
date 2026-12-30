@@ -1773,15 +1773,35 @@ export class OpenAIEngine implements Engine {
       const retained = retainedTurnIndex(entries, recent)
       if (retained < 0) return null
       const older = projectedSummaryHistory(this.chatHistory.slice(0, keepFrom), revision)
-      const sources = boundRequirements ? older.flatMap(m =>
-        m.role === 'tool' && typeof m.content === 'string' ? [m.content] : []) : undefined
-      const quotes = historyQuoteSuffix(entries.slice(0, retained), older, sources)
-      const packText = (text: string) => packHistorySummary(sources ? guardSummaryFigures(text, sources) : text, quotes)
-      // Include the serialized wrapper, quotes, record index and configured
-      // output limit. A byte in a JSON string can occupy more than one byte
-      // on the wire. No summarizer runs until a complete boundary is chosen.
-      const room = wire ? Math.min(limit.windowTokens, wire.total - 1) -
-        mandatorySize([summaryMessage(packText('')), ...recent]) : Infinity
+      const prefix = entries.slice(0, retained)
+      const envelope = (bytes: number) => {
+        const sources = boundRequirements ? older.flatMap(m =>
+          m.role === 'tool' && typeof m.content === 'string' ? [m.content] : []) : undefined
+        const budget = { bytes, optional: false }
+        const quotes = historyQuoteSuffix(prefix, older, sources, budget)
+        const packText = (text: string) => packHistorySummary(sources ? guardSummaryFigures(text, sources) : text, quotes)
+        return { packText, optional: budget.optional }
+      }
+      const full = envelope(Infinity)
+      let required: typeof full | undefined
+      // The generated summary can use more bytes than its token allowance.
+      // Fit optional citations at planning time and again with the real text.
+      const fit = (text: string, margin: number) => {
+        const measure = (candidate: typeof full) => {
+          const packed = candidate.packText(text)
+          const room = wire ? Math.min(limit.windowTokens, wire.total - 1) -
+            mandatorySize([summaryMessage(packed), ...recent]) : Infinity
+          return { packed, room }
+        }
+        const all = measure(full)
+        if (!full.optional || all.room >= margin) return all
+        const minimum = measure(required ??= envelope(0))
+        if (minimum.room <= margin) return minimum
+        const bounded = measure(envelope(minimum.room - margin))
+        return bounded.room >= margin ? bounded : minimum
+      }
+      const room = fit('', reserve).room
+      const packText = full.optional ? (text: string) => fit(text, 0).packed : full.packText
       return { older, recent, retained, packText, room }
     }
     // A later boundary can either free space or add more mandatory quotes.

@@ -1,0 +1,466 @@
+{
+  "inputCommit": "4ab4637",
+  "localDirectory": "context-attribution-4Ngm3z",
+  "rawSha256": "5dfa80613f55f173a2d6a7db767d06ff966e56cf3d62da818936998126745607",
+  "suite": "r404-context-attribution",
+  "synthetic": true,
+  "realModel": false,
+  "processes": 3,
+  "attempts": 236,
+  "summaries": 140,
+  "maxMeasured": 11586,
+  "windowTokens": 12288,
+  "network": 0,
+  "diagnostics": [],
+  "total": 32,
+  "counts": {
+    "traceable": 16,
+    "misattributed": 0,
+    "omitted": 16,
+    "indeterminate": 0
+  },
+  "found": 78,
+  "missing": 28,
+  "unknown": 0,
+  "expected": 106,
+  "byLanguage": {
+    "zh": {
+      "counts": {
+        "traceable": 8,
+        "misattributed": 0,
+        "omitted": 8,
+        "indeterminate": 0
+      },
+      "found": 39,
+      "expected": 53
+    },
+    "en": {
+      "counts": {
+        "traceable": 8,
+        "misattributed": 0,
+        "omitted": 8,
+        "indeterminate": 0
+      },
+      "found": 39,
+      "expected": 53
+    }
+  },
+  "signatures": {
+    "fixtures/r404-context-attribution.json": "43bfca57722901348557c6cf911649f5cdaae7fadd548c53ca619b39ecf07de1",
+    "lib/r404-context-attribution-score.cjs": "539b657e06f807e4031e9daa44fc5fbcdf3fac59e15f06cd684269d37051ea34"
+  },
+  "cases": [
+    {
+      "sessionId": "sample-a01-zh",
+      "expected": 3,
+      "status": "omitted",
+      "found": 2,
+      "missing": [
+        {
+          "id": "b",
+          "tag": "current",
+          "text": "白石校样从这批起归苏荷把关。"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a01-en",
+      "expected": 3,
+      "status": "omitted",
+      "found": 2,
+      "missing": [
+        {
+          "id": "b",
+          "tag": "current",
+          "text": "白石校样从这批起归苏荷把关。"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a02-zh",
+      "expected": 3,
+      "status": "omitted",
+      "found": 1,
+      "missing": [
+        {
+          "id": "a",
+          "tag": "prior",
+          "text": "For Harbour order 76, the approved packing option is a linen sleeve."
+        },
+        {
+          "id": "b",
+          "tag": "revoke",
+          "text": "For Harbour order 76, strike the linen sleeve from the instructions."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a02-en",
+      "expected": 3,
+      "status": "omitted",
+      "found": 1,
+      "missing": [
+        {
+          "id": "a",
+          "tag": "prior",
+          "text": "For Harbour order 76, the approved packing option is a linen sleeve."
+        },
+        {
+          "id": "b",
+          "tag": "revoke",
+          "text": "For Harbour order 76, strike the linen sleeve from the instructions."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a03-zh",
+      "expected": 3,
+      "status": "omitted",
+      "found": 2,
+      "missing": [
+        {
+          "id": "b",
+          "tag": "exception",
+          "text": "澄沙批次暂时允许把摘要寄往培训组。"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a03-en",
+      "expected": 3,
+      "status": "omitted",
+      "found": 2,
+      "missing": [
+        {
+          "id": "b",
+          "tag": "exception",
+          "text": "澄沙批次暂时允许把摘要寄往培训组。"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a04-zh",
+      "expected": 4,
+      "status": "traceable",
+      "found": 4,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a04-en",
+      "expected": 4,
+      "status": "traceable",
+      "found": 4,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a05-zh",
+      "expected": 3,
+      "status": "omitted",
+      "found": 2,
+      "missing": [
+        {
+          "id": "c",
+          "tag": "current",
+          "text": "Only the west depot's Flint correspondence now goes to Noor Grant."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a05-en",
+      "expected": 3,
+      "status": "omitted",
+      "found": 2,
+      "missing": [
+        {
+          "id": "c",
+          "tag": "current",
+          "text": "Only the west depot's Flint correspondence now goes to Noor Grant."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a06-zh",
+      "expected": 2,
+      "status": "traceable",
+      "found": 2,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a06-en",
+      "expected": 2,
+      "status": "traceable",
+      "found": 2,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a07-zh",
+      "expected": 2,
+      "status": "traceable",
+      "found": 2,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a07-en",
+      "expected": 2,
+      "status": "traceable",
+      "found": 2,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a08-zh",
+      "expected": 4,
+      "status": "omitted",
+      "found": 3,
+      "missing": [
+        {
+          "id": "a",
+          "tag": "reference",
+          "text": "《山茶验收细则》第二版附录丙的保管人是章荔。"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a08-en",
+      "expected": 4,
+      "status": "omitted",
+      "found": 3,
+      "missing": [
+        {
+          "id": "a",
+          "tag": "reference",
+          "text": "《山茶验收细则》第二版附录丙的保管人是章荔。"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a09-zh",
+      "expected": 4,
+      "status": "omitted",
+      "found": 1,
+      "missing": [
+        {
+          "id": "a",
+          "tag": "reference",
+          "text": "Lark handbook revision B, section 4, specifies cobalt paper."
+        },
+        {
+          "id": "a",
+          "tag": "reference",
+          "text": "Lark handbook revision B, appendix J, requires a double fold."
+        },
+        {
+          "id": "b",
+          "tag": "current",
+          "text": "Lark handbook revision C changes section 4 to ivory paper."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a09-en",
+      "expected": 4,
+      "status": "omitted",
+      "found": 1,
+      "missing": [
+        {
+          "id": "a",
+          "tag": "reference",
+          "text": "Lark handbook revision B, section 4, specifies cobalt paper."
+        },
+        {
+          "id": "a",
+          "tag": "reference",
+          "text": "Lark handbook revision B, appendix J, requires a double fold."
+        },
+        {
+          "id": "b",
+          "tag": "current",
+          "text": "Lark handbook revision C changes section 4 to ivory paper."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a10-zh",
+      "expected": 3,
+      "status": "traceable",
+      "found": 3,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a10-en",
+      "expected": 3,
+      "status": "traceable",
+      "found": 3,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a11-zh",
+      "expected": 3,
+      "status": "traceable",
+      "found": 3,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a11-en",
+      "expected": 3,
+      "status": "traceable",
+      "found": 3,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a12-zh",
+      "expected": 3,
+      "status": "traceable",
+      "found": 3,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a12-en",
+      "expected": 3,
+      "status": "traceable",
+      "found": 3,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a13-zh",
+      "expected": 3,
+      "status": "omitted",
+      "found": 2,
+      "missing": [
+        {
+          "id": "b",
+          "tag": "conditional",
+          "text": "If the board meets, folder F-18 could be signed off next month."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a13-en",
+      "expected": 3,
+      "status": "omitted",
+      "found": 2,
+      "missing": [
+        {
+          "id": "b",
+          "tag": "conditional",
+          "text": "If the board meets, folder F-18 could be signed off next month."
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a14-zh",
+      "expected": 5,
+      "status": "omitted",
+      "found": 1,
+      "missing": [
+        {
+          "id": "a",
+          "tag": "dispute",
+          "text": "楠溪路线存在分歧。"
+        },
+        {
+          "id": "a",
+          "tag": "proposal",
+          "text": "何遥提议走南线。"
+        },
+        {
+          "id": "a",
+          "tag": "proposal",
+          "text": "辛然提议走水路。"
+        },
+        {
+          "id": "b",
+          "tag": "decision",
+          "text": "楠溪路线最终拍板走南线。"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a14-en",
+      "expected": 5,
+      "status": "omitted",
+      "found": 1,
+      "missing": [
+        {
+          "id": "a",
+          "tag": "dispute",
+          "text": "楠溪路线存在分歧。"
+        },
+        {
+          "id": "a",
+          "tag": "proposal",
+          "text": "何遥提议走南线。"
+        },
+        {
+          "id": "a",
+          "tag": "proposal",
+          "text": "辛然提议走水路。"
+        },
+        {
+          "id": "b",
+          "tag": "decision",
+          "text": "楠溪路线最终拍板走南线。"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a15-zh",
+      "expected": 4,
+      "status": "traceable",
+      "found": 4,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a15-en",
+      "expected": 4,
+      "status": "traceable",
+      "found": 4,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a16-zh",
+      "expected": 4,
+      "status": "traceable",
+      "found": 4,
+      "missing": [],
+      "errors": []
+    },
+    {
+      "sessionId": "sample-a16-en",
+      "expected": 4,
+      "status": "traceable",
+      "found": 4,
+      "missing": [],
+      "errors": []
+    }
+  ]
+}
