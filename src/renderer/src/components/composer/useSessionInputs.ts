@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SendMessagePayload } from '../../../../shared/types'
 import type { SessionInputRecord } from '../../../../shared/session-input-types'
 import { useStore } from '../../store'
@@ -6,15 +6,47 @@ import { COMPOSER_DRAFTS_DELETED_EVENT, isDeletedComposerDraft } from '../../sto
 import { REQUIREMENTS_CHANGED_EVENT, announceRequirementRevision } from '../experience/requirement-revision-events'
 import { normalizeSessionFollowUpBehavior, type SessionFollowUpBehavior, type SessionInputQueueOptions } from '../../../../shared/session-follow-up'
 
+const BEHAVIOR_CHANGED = 'caogen:follow-up-behavior-changed'
+const behaviorKey = (id: string) => `caogen.follow-up-behavior:${id}`
+
+function readBehavior(sessionId: string | null, fallback: SessionFollowUpBehavior): { value: SessionFollowUpBehavior; failed?: boolean } {
+  try {
+    const stored = sessionId ? window.localStorage.getItem(behaviorKey(sessionId)) : null
+    if (stored === null) return { value: fallback }
+    if (stored === 'manual' || stored === 'queue' || stored === 'pause_and_apply') return { value: stored }
+  } catch { /* An inaccessible preference may represent a manual-only choice. */ }
+  return { value: 'manual', failed: true }
+}
+
 export function useSessionInputs(sessionId: string | null, running: boolean) {
   const defaultBehavior = useStore(state => normalizeSessionFollowUpBehavior(state.settings.followUpBehavior))
-  const [behaviorOverrides, setBehaviorOverrides] = useState<Record<string, SessionFollowUpBehavior>>({})
-  const storedBehavior = sessionId ? window.localStorage.getItem(`caogen.follow-up-behavior:${sessionId}`) : null
-  const behavior = sessionId ? behaviorOverrides[sessionId] ?? (storedBehavior ? normalizeSessionFollowUpBehavior(storedBehavior) : defaultBehavior) : defaultBehavior
+  const latestPreference = useRef(0)
+  const [preferenceRevision, invalidate] = useState(0)
+  const [failedPreference, setFailedPreference] = useState<string | null>(null)
+  const preference = useMemo(() => readBehavior(sessionId, defaultBehavior), [sessionId, defaultBehavior, preferenceRevision])
+  const preferenceFailed = preference.failed || (sessionId && failedPreference === sessionId)
+  const behavior = preferenceFailed ? 'manual' : preference.value
+  useEffect(() => {
+    if (!sessionId) return
+    const changed = (event: Event): void => {
+      const key = event.type === 'storage' ? (event as StorageEvent).key : (event as CustomEvent<string>).detail
+      if (key !== null && key !== behaviorKey(sessionId)) return
+      setFailedPreference(null)
+      invalidate(++latestPreference.current)
+    }
+    window.addEventListener('storage', changed)
+    window.addEventListener(BEHAVIOR_CHANGED, changed)
+    return () => {
+      window.removeEventListener('storage', changed)
+      window.removeEventListener(BEHAVIOR_CHANGED, changed)
+    }
+  }, [sessionId])
   const setBehavior = (value: SessionFollowUpBehavior): void => {
     if (!sessionId) return
-    window.localStorage.setItem(`caogen.follow-up-behavior:${sessionId}`, value)
-    setBehaviorOverrides(current => ({ ...current, [sessionId]: value }))
+    const key = behaviorKey(sessionId)
+    try { window.localStorage.setItem(key, value) }
+    catch { setFailedPreference(sessionId); invalidate(++latestPreference.current); return }
+    window.dispatchEvent(new CustomEvent(BEHAVIOR_CHANGED, { detail: key }))
   }
   const [state, setState] = useState<{ sessionId: string | null; records: SessionInputRecord[] }>({ sessionId, records: [] })
   const [errorState, setErrorState] = useState<{ sessionId: string | null; message: string }>({ sessionId, message: '' })
@@ -27,7 +59,12 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
   if (currentSessionId.current !== sessionId) sessionGeneration.current++
   currentSessionId.current = sessionId
   const records = state.sessionId === sessionId ? state.records : []
-  const error = errorState.sessionId === sessionId ? errorState.message : ''
+  const generation = sessionGeneration.current
+  const error = (errorState.sessionId === sessionId ? errorState.message : '') || (preferenceFailed
+    ? useStore.getState().settings.language === 'zh'
+      ? '无法核对追问设置，已暂停自动继续。请检查本地存储后重新选择。'
+      : 'Follow-up settings unavailable. Automatic continuation is paused. Check local storage and choose again.'
+    : '')
   const refresh = useCallback(async () => {
     if (!sessionId) return
     const sequence = ++refreshSequence.current
@@ -70,7 +107,7 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
     return () => window.removeEventListener(COMPOSER_DRAFTS_DELETED_EVENT, clear)
   }, [sessionId])
 
-  const queueRecord = async (payload: SendMessagePayload, manualOnly = false): Promise<SessionInputRecord> => {
+  const queueRecord = async (payload: SendMessagePayload, manualOnly = false, isCurrent?: () => boolean): Promise<SessionInputRecord> => {
     if (!sessionId) throw new Error('请先选择当前任务')
     if (isDeletedComposerDraft(sessionId)) throw new Error('当前任务已删除')
     const key = `caogen.session-input-request.v1:${sessionId}`
@@ -80,7 +117,7 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
     if (pending && (typeof pending.id !== 'string' || typeof pending.payload !== 'string')) throw new Error('补充要求的提交记录无效')
     if (pending && pending.payload !== serialized) {
       const saved = await window.agentDesk.listSessionInputs(sessionId)
-      if (!saved.some((record) => record.id === pending!.id)) throw new Error('上一次补充要求的保存结果尚未确认，请先恢复原文重试')
+      if (!saved.some((record) => record.id === pending!.id && record.sessionId === sessionId)) throw new Error('上一次补充要求的保存结果尚未确认，请先恢复原文重试')
       pending = null
     }
     pending ??= { id: crypto.randomUUID(), payload: serialized, options: { followUpBehavior: behavior } }
@@ -89,7 +126,18 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
     if (manualOnly || behavior === 'manual') pending.options = { followUpBehavior: 'manual' }
     // Preserve the same request identity if IPC response or renderer is lost.
     if (isDeletedComposerDraft(sessionId)) throw new Error('当前任务已删除')
-    window.localStorage.setItem(key, JSON.stringify(pending))
+    // Waiting for an older receipt may span a receiver change, window switch
+    // or manual-only withdrawal. A matching session ID alone is insufficient.
+    const latest = readBehavior(sessionId, normalizeSessionFollowUpBehavior(useStore.getState().settings.followUpBehavior))
+    if (currentSessionId.current !== sessionId || generation !== sessionGeneration.current || isCurrent?.() === false ||
+        preferenceRevision !== latestPreference.current ||
+        (!manualOnly && behavior !== latest.value) || window.localStorage.getItem(key) !== raw) {
+      throw new Error(useStore.getState().settings.language === 'zh'
+        ? '任务、草稿或追问设置已变化，未加入队列。请核对后重试。'
+        : 'The task, draft or follow-up settings changed. Review before queuing again.')
+    }
+    const receipt = JSON.stringify(pending)
+    window.localStorage.setItem(key, receipt)
     const record = await window.agentDesk.queueSessionInput(sessionId, pending.id, payload, pending.options ?? { followUpBehavior: 'manual' })
     if (record.sessionId !== sessionId || record.id !== pending.id) throw new Error('补充要求回执身份不一致')
     if (manualOnly && (record.phase !== 'queued' || record.followUp?.state === 'armed')) {
@@ -101,12 +149,15 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
       refreshSequence.current++
       setState((current) => ({ sessionId, records: [...(current.sessionId === sessionId ? current.records : []).filter((item) => item.id !== record.id), record] }))
     }
-    window.localStorage.removeItem(key)
+    // Never remove another window's newer pending receipt.
+    if (window.localStorage.getItem(key) === receipt) window.localStorage.removeItem(key)
     if (currentSessionId.current === sessionId) void refresh().catch(() => undefined)
     return record
   }
 
-  const queue = async (payload: SendMessagePayload, manualOnly = false): Promise<void> => { await queueRecord(payload, manualOnly) }
+  const queue = async (payload: SendMessagePayload, manualOnly = false, isCurrent?: () => boolean): Promise<void> => {
+    await queueRecord(payload, manualOnly, isCurrent)
+  }
 
   const act = async (record: SessionInputRecord, action: 'apply' | 'cancel'): Promise<void> => {
     if (operation.current || record.sessionId !== sessionId) return
@@ -132,7 +183,7 @@ export function useSessionInputs(sessionId: string | null, running: boolean) {
     }
   }
 
-  return { records, queue, queueRecord, busy, error, behavior, setBehavior, ready: loadedGeneration === sessionGeneration.current && state.sessionId === sessionId, refresh,
+  return { records, queue, queueRecord, busy, error, behavior, setBehavior, preferenceRevision, ready: loadedGeneration === sessionGeneration.current && state.sessionId === sessionId, refresh,
     apply: (record: SessionInputRecord) => act(record, 'apply'), cancel: (record: SessionInputRecord) => act(record, 'cancel') }
 }
 

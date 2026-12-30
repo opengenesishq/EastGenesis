@@ -49,10 +49,18 @@ export function useOutboundContextPreview({ sessionId, receiverKey, providerId, 
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<PreviewResult>()
   const flush = useRef<(() => void) | undefined>(undefined)
+  // Only attachment metadata crosses this boundary. A fresh array with the
+  // same ordered references is not a new draft. Keep an immutable snapshot
+  // so a subsequent update cannot also change the in-flight comparison.
+  const fileKey = useMemo(() => JSON.stringify([images, documents]), [images, documents])
+  const files = useMemo(() => {
+    const [images, documents] = JSON.parse(fileKey) as [ImageAttachmentView[], DocumentAttachmentView[]]
+    return { images, documents }
+  }, [fileKey])
   // Identity changes before effects run, even on A → B → A. A previous allow
   // must never apply to a new draft, receiver, session or retry.
-  const request = useMemo(() => ({ sessionId, receiverKey, providerId, model, text, images, documents, attempt }),
-    [sessionId, receiverKey, providerId, model, text, images, documents, attempt])
+  const request = useMemo(() => ({ sessionId, receiverKey, providerId, model, text, ...files, attempt }),
+    [sessionId, receiverKey, providerId, model, text, files, attempt])
   const current = result?.request === request ? result : undefined
 
   useLayoutEffect(() => {

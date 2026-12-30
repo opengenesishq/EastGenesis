@@ -75,11 +75,13 @@ function useComposerOutboundPreview(
     [attachments]
   )
   const receiverKey = JSON.stringify([
-    meta?.providerId, meta?.model, meta?.projectId, meta?.workspaceId, meta?.engine, meta?.routingScope,
+    meta?.createdAt, meta?.providerId, meta?.model, meta?.projectId, meta?.workspaceId, meta?.engine, meta?.routingScope,
     meta?.routingControl, meta?.modelChange?.digest, meta?.modelRoutingDecision?.decisionDigest,
     session?.effectiveModel, session?.lastRouteSeq, failover, revision, overflowId,
     provider?.engine, provider?.baseUrl, provider?.name, provider?.openaiProtocol, provider?.models,
-    provider?.createdAt, provider?.configuredKeyId, provider?.authorization?.accountId,
+    provider?.createdAt, provider?.configuredKeyId, provider?.activeKeyId, provider?.credentialRoutingMode,
+    provider?.authMode, provider?.ready, provider?.credentialSelectable, provider?.authorization?.accountId,
+    provider?.authorization?.method, provider?.authorization?.status, provider?.authorization?.accountRoutingMode,
     provider?.advancedConfig?.endpoints, provider?.advancedConfig?.appBindings,
     provider?.advancedConfig?.modelProfiles?.map(({ model, aliases }) => [model, aliases])
   ])
@@ -213,7 +215,8 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
   const localInput = sessionInputIntent(text, attachments.length > 0 || documents.length > 0) !== 'message'
   const documentOnlyPrompt = t('documentOnlyPrompt')
   const outbound = useComposerOutboundPreview(activeId, activeSession,
-    text.trim() || (documents.length > 0 ? documentOnlyPrompt : ''), attachments, documents, overflow?.detail?.messageId ?? overflow?.unverifiedId)
+    text.trim() || (documents.length > 0 ? documentOnlyPrompt : ''), attachments, documents,
+    overflow?.detail?.messageId ?? overflow?.unverifiedId ?? overflow?.routingId)
   useAutosizeTextarea(textareaRef, text)
 
   useEffect(() => {
@@ -232,6 +235,7 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
           seen.add(image.id)
           return [{ ...image, name: item.imageNames?.[image.id] ?? (zh ? '窗口截图' : 'Window screenshot'), previewUrl: item.imagePreviews?.[image.id] }]
         }))
+        if (!incoming.length) return current
         const next = { ...current, [activeId]: [...existing, ...incoming] }
         imageAttachmentDrafts = next
         return next
@@ -243,6 +247,7 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
           if (seen.has(document.id)) return false
           seen.add(document.id); return true
         }))
+        if (!incoming.length) return current
         const next = { ...current, [activeId]: [...existing, ...incoming] }
         documentAttachmentDrafts = next
         return next
@@ -397,13 +402,22 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
   // A click/Enter is good for this exact payload and decision only. Replacing
   // it or switching from send to save must not authorize a different action.
   const submission = useMemo(() => ({}), [
-    outbound.request, text, running, hasPendingInputs, manualOnly, sessionInputs.behavior, localSubmission, uploadingAttachment, overflow
+    outbound.request, text, running, hasPendingInputs, manualOnly, sessionInputs.behavior, sessionInputs.preferenceRevision,
+    localSubmission, uploadingAttachment, overflow
   ])
+  const activeSubmission = useRef<object | undefined>(submission)
+  useLayoutEffect(() => {
+    activeSubmission.current = submission
+    return () => { activeSubmission.current = undefined }
+  }, [submission])
+  const stillCurrent = (): boolean => activeSubmission.current === submission
   const [pendingSubmission, setPendingSubmission] = useState<object>()
   const checking = pendingSubmission === submission
   useKeyLayer({ active: checking, onEsc: () => setPendingSubmission(undefined) })
-  const checkedPayload = (payload: SendMessagePayload): SendMessagePayload => manualOnly
-    ? payload : { ...payload, outboundPreviewDigest: outbound.manifest?.outboundPreviewDigest }
+  const checkedPayload = (payload: SendMessagePayload): SendMessagePayload => {
+    if (!stillCurrent()) throw new Error(zh ? '草稿或接收方已变化，请核对后重试。' : 'Draft or receiver changed. Review before trying again.')
+    return manualOnly ? payload : { ...payload, outboundPreviewDigest: outbound.manifest?.outboundPreviewDigest }
+  }
   const { attachmentsDisabled, sendDisabled, submit: submitWithHelper } = useComposerSubmission({
     attachments,
     documents,
@@ -413,10 +427,10 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
     documentOnlyPrompt,
     slashCommands,
     runSlashCommand,
-    sendMessage: (payload) => hasPendingInputs ? sessionInputs.queue(checkedPayload(payload), manualOnly) : sendMessage(checkedPayload(payload), activeId ?? undefined, {
+    sendMessage: (payload) => hasPendingInputs ? sessionInputs.queue(checkedPayload(payload), manualOnly, stillCurrent) : sendMessage(checkedPayload(payload), activeId ?? undefined, {
       text, images: attachments.map(({ previewUrl: _url, ...image }) => image), documents
     }),
-    queueMessage: (payload) => sessionInputs.queue(checkedPayload(payload), manualOnly),
+    queueMessage: (payload) => sessionInputs.queue(checkedPayload(payload), manualOnly, stillCurrent),
     runLocalControl: async (text) => {
       const intent = sessionInputIntent(text)
       if (intent === 'message') return false

@@ -44,9 +44,11 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
   const oversized = exceedsComposerStorageLimit(text)
   const [review, setReview] = useState<ComposerOverflow>()
   const [saving, setSaving] = useState(false)
-  const [copy, setCopy] = useState<{ text: string; result: DraftCopyResult }>()
+  const [copy, setCopy] = useState<{ text: string; result: DraftCopyResult; source?: ComposerOverflow }>()
   useEffect(() => { setReview(undefined) }, [notice])
-  useEffect(() => { if (copy && copy.text !== text) setCopy(undefined) }, [copy, text])
+  useEffect(() => {
+    if (copy && (copy.source ? copy.source !== notice : copy.text !== text)) setCopy(undefined)
+  }, [copy, text, notice])
   if (!notice && !oversized && !unsaved) return null
   const staged = notice?.staged
   // The attachment store is keyed by ID. Never silently keep a different revision.
@@ -56,12 +58,14 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
       (item.hash !== file.hash || item.bytes !== file.bytes || item.path !== file.path || item.dataClass !== file.dataClass || item.name !== file.name))))
   const remote = !!notice?.unverifiedId
   const verifying = remote && !!notice?.staged
-  const save = async (): Promise<void> => {
-    if (saving || !text) return
+  const original = staged && (!verifying || review === notice) ? staged.text : undefined
+  const save = async (source?: ComposerOverflow): Promise<void> => {
+    const value = source ? original : text
+    if (saving || !value) return
     setCopy(undefined)
     setSaving(true)
-    try { setCopy({ text, result: await window.agentDesk.saveDraftCopy(sessionId, text) }) }
-    catch { setCopy({ text, result: 'failed' }) }
+    try { setCopy({ text: value, source, result: await window.agentDesk.saveDraftCopy(sessionId, value) }) }
+    catch { setCopy({ text: value, source, result: 'failed' }) }
     finally { setSaving(false) }
   }
   const copyLabel = {
@@ -99,6 +103,7 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
         </div>}
       </div>}
       {notice?.previous && <div>{zh ? '还有较早的原稿待核对，处理后可继续查看。' : 'Earlier drafts are available for review after this one.'}</div>}
+      {notice?.routingId && <div>{zh ? '上次发送未通过模型路由检查。' : 'Model routing rejected the previous submission.'}</div>}
       {conflict && (!verifying || review === notice) && <div role="alert" data-recovery-conflict>
         {zh ? '相同编号的附件已变化，未追加。请先核对并移除冲突附件，或从原稿中复制文字。'
           : 'An attachment with the same ID has changed. Nothing was appended. Check and remove the conflicting file, or copy the original text.'}
@@ -110,7 +115,8 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
         : 'Draft kept in this window. No automatic resend.'}</div>}
       {unsaved && <div>{zh ? '本地草稿写入失败。请在关闭窗口前另存，重开时可能只看到旧稿。'
         : 'Local draft save failed. Save a copy before closing. An older draft may appear after restart.'}</div>}
-      {(oversized || unsaved) && copy?.text === text && <div role="status">{copyLabel[copy.result]}</div>}
+      {copy && (copy.source ? copy.source === notice && original === copy.text : (oversized || unsaved) && copy.text === text) &&
+        <div role="status">{copyLabel[copy.result]}</div>}
       {oversized && <div>{zh ? '完整草稿仅保留在此窗口，关闭前请缩短或另存。'
         : 'The full draft is only in this window. Shorten it or save a copy before closing.'}</div>}
     </div>
@@ -121,6 +127,8 @@ export default function ComposerOverflowNotice({ sessionId, notice, input, text,
         aria-expanded={review === notice} onClick={() => setReview(review === notice ? undefined : notice)}>
         {review === notice ? (zh ? '收起原稿' : 'Hide original') : (zh ? '核对原稿' : 'Review original')}
       </EGButton>}
+      {!!original && <EGButton variant="secondary" size="sm" disabled={busy || saving}
+        data-overflow-action="save-original" onClick={() => void save(notice)}>{zh ? '另存原稿文字' : 'Save original text'}</EGButton>}
       {notice?.staged
         ? (!verifying || review === notice) && <EGButton variant="secondary" size="sm" disabled={busy || conflict} data-overflow-action="append"
             onClick={() => appendOverflowDraft(sessionId, notice, text)}>

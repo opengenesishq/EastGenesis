@@ -8,6 +8,18 @@ const MAX_TEXT_LENGTH = 200_000
 // Keep a paste larger than the durable limit intact while this window is
 // open. A clipped prefix would look like a newer edit when a receipt arrives.
 const oversizedDrafts = new Map<string, string>()
+// The original text from a rejected send belongs to this window alone.
+// A delivery from a different panel must neither persist it nor replace it.
+const recoveredDrafts = new Map<string, string>()
+export function recoveredComposerText(sessionId: string | null): string | undefined {
+  return sessionId ? recoveredDrafts.get(sessionId) : undefined
+}
+export function rememberRecoveredText(sessionId: string, text: string): void {
+  if (!isDeletedComposerDraft(sessionId)) recoveredDrafts.set(sessionId, text)
+}
+export function forgetRecoveredText(sessionId: string | null): void {
+  if (sessionId) recoveredDrafts.delete(sessionId)
+}
 const unsaved = new Set<string>()
 const persistenceListeners = new Set<() => void>()
 export function subscribeDraftPersistence(listener: () => void): () => void {
@@ -38,6 +50,7 @@ if (typeof window !== 'undefined') window.addEventListener('storage', (event) =>
     for (const key of value.keys) if (typeof key === 'string') {
       deletedDraftKeys.add(key)
       oversizedDrafts.delete(key)
+      recoveredDrafts.delete(key)
       setWriteFailure(key, false)
     }
     window.dispatchEvent(new Event(COMPOSER_DRAFTS_DELETED_EVENT))
@@ -51,6 +64,7 @@ export function deleteComposerDrafts(storage: Storage, keys: readonly string[]):
   keys.forEach((key) => {
     deletedDraftKeys.add(key)
     oversizedDrafts.delete(key)
+    recoveredDrafts.delete(key)
     setWriteFailure(key, false)
   })
   const storageKeys = new Set([STORAGE_KEY, TASK_WINDOW_STORAGE_KEY])
@@ -60,23 +74,15 @@ export function deleteComposerDrafts(storage: Storage, keys: readonly string[]):
   }
   for (const storageKey of storageKeys) {
     const raw = storage.getItem(storageKey)
-    if (raw !== null) {
-      try {
-        const parsed: unknown = JSON.parse(raw)
-        if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.drafts)) throw new Error('invalid')
-      } catch {
-        throw new Error('任务已删除，但本地草稿格式无法识别，请清理应用缓存。')
-      }
-    }
-    const document = raw === null ? emptyDocument() : readDocumentForKey(storage, storageKey)
-    if (!isRecord(document) || document.version !== 1 || !isRecord(document.drafts)) {
-      throw new Error('任务已删除，但本地草稿格式无法识别，请清理应用缓存。')
-    }
+    if (raw === null) continue
+    let document: StoredComposerDrafts
+    try { document = parseDocument(raw) }
+    catch { throw new Error('任务已删除，但本地草稿格式无法识别，请清理应用缓存。') }
     for (const key of keys) {
       delete document.drafts[key]
       for (const [deliveryId, receipt] of Object.entries(document.deliveries)) if (receipt.sessionId === key) delete document.deliveries[deliveryId]
     }
-    if (Object.keys(document.drafts).length) storage.setItem(storageKey, JSON.stringify(document))
+    if (Object.keys(document.drafts).length || Object.keys(document.deliveries).length) storage.setItem(storageKey, JSON.stringify(document))
     else storage.removeItem(storageKey)
   }
   storage.setItem(DELETION_KEY, JSON.stringify({ keys, nonce: `${Date.now()}:${Math.random()}` }))
@@ -102,15 +108,20 @@ export function readComposerDraft(storage: Storage | undefined, sessionId: strin
 // Do not flush on every key. A fixed interval also bounds the delay while
 // typing continuously. This requests persistence, not a power-loss guarantee.
 const flushTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const activeFlushes = new Map<string, symbol>()
 function requestDraftFlush(id: string): void {
   if (typeof window === 'undefined' || !window.agentDesk ||
       !Object.hasOwn(window.agentDesk, 'flushDraftStorage') || flushTimers.has(id)) return
-  flushTimers.set(id, setTimeout(() => {
+  flushTimers.set(id, setTimeout(async () => {
     flushTimers.delete(id)
     if (isDeletedComposerDraft(id)) return
-    void window.agentDesk.flushDraftStorage(id).catch(() => {
-      if (!flushTimers.has(id) && !isDeletedComposerDraft(id)) setWriteFailure(id, true)
-    })
+    const ticket = Symbol()
+    activeFlushes.set(id, ticket)
+    let ok = false
+    try { ok = await window.agentDesk.flushDraftStorage(id) } catch { /* Warn below if this is still current. */ }
+    if (activeFlushes.get(id) !== ticket) return
+    activeFlushes.delete(id)
+    if (!ok && !flushTimers.has(id) && !isDeletedComposerDraft(id)) setWriteFailure(id, true)
   }, 250))
 }
 
@@ -131,17 +142,17 @@ export function writeComposerDraft(
     setWriteFailure(sessionId, false)
     return
   }
-  oversizedDrafts.delete(sessionId)
-  const document = readDocument(storage)
-  if (!text) delete document.drafts[sessionId]
-  else document.drafts[sessionId] = { text, updatedAt: now }
-  const drafts = Object.fromEntries(
-    Object.entries(document.drafts)
-      .sort((left, right) => right[1].updatedAt - left[1].updatedAt)
-      .slice(0, MAX_DRAFTS)
-  )
   try {
+    const document = readDocument(storage, true)
+    if (!text) delete document.drafts[sessionId]
+    else document.drafts[sessionId] = { text, updatedAt: now }
+    const drafts = Object.fromEntries(
+      Object.entries(document.drafts)
+        .sort((left, right) => right[1].updatedAt - left[1].updatedAt)
+        .slice(0, MAX_DRAFTS)
+    )
     storage.setItem(draftStorageKey(), JSON.stringify({ version: 1, drafts, deliveries: document.deliveries } satisfies StoredComposerDrafts))
+    oversizedDrafts.delete(sessionId)
     requestDraftFlush(sessionId)
   } catch {
     // Keep even an empty edit in memory so a previous saved draft cannot
@@ -153,32 +164,39 @@ export function writeComposerDraft(
   setWriteFailure(sessionId, false)
 }
 
-function readDocument(storage: Storage): StoredComposerDrafts {
-  return readDocumentForKey(storage, draftStorageKey())
-}
-
-function readDocumentForKey(storage: Storage, key: string): StoredComposerDrafts {
+function readDocument(storage: Storage, writing = false): StoredComposerDrafts {
   try {
-    const parsed: unknown = JSON.parse(storage.getItem(key) ?? '')
-    if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.drafts)) return emptyDocument()
-    const drafts: Record<string, StoredComposerDraft> = Object.create(null) as Record<string, StoredComposerDraft>
-    for (const [sessionId, raw] of Object.entries(parsed.drafts)) {
-      if (!sessionId || !isRecord(raw) || typeof raw.text !== 'string') continue
-      if (!Number.isSafeInteger(raw.updatedAt) || Number(raw.updatedAt) < 0) continue
-      drafts[sessionId] = {
-        text: raw.text.slice(0, MAX_TEXT_LENGTH),
-        updatedAt: Number(raw.updatedAt)
-      }
-    }
-    const deliveries: Record<string, { sessionId: string; receivedAt: number }> = Object.create(null) as Record<string, { sessionId: string; receivedAt: number }>
-    if (isRecord(parsed.deliveries)) for (const [deliveryId, raw] of Object.entries(parsed.deliveries)) {
-      if (!deliveryId || !isRecord(raw) || typeof raw.sessionId !== 'string' || !Number.isSafeInteger(raw.receivedAt)) continue
-      deliveries[deliveryId] = { sessionId: raw.sessionId, receivedAt: Number(raw.receivedAt) }
-    }
-    return { version: 1, drafts, deliveries }
+    return parseDocument(storage.getItem(draftStorageKey()), writing)
   } catch {
+    // A failed read is not an empty document for a read/modify/write operation.
+    if (writing) throw new Error('未能读取已有草稿，原始记录未覆盖。')
     return emptyDocument()
   }
+}
+
+function parseDocument(value: string | null, writing = true): StoredComposerDrafts {
+  const result = emptyDocument()
+  if (value === null) return result
+  const parsed: unknown = JSON.parse(value)
+  if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.drafts)) throw new Error('无法识别草稿格式。')
+  for (const [sessionId, raw] of Object.entries(parsed.drafts)) {
+    if (!sessionId || !isRecord(raw) || typeof raw.text !== 'string' ||
+        !Number.isSafeInteger(raw.updatedAt) || Number(raw.updatedAt) < 0) {
+      if (writing) throw new Error('无法识别已有草稿。')
+      continue
+    }
+    if (writing && exceedsComposerStorageLimit(raw.text)) throw new Error('已有草稿过长，未覆盖。')
+    result.drafts[sessionId] = { text: raw.text.slice(0, MAX_TEXT_LENGTH), updatedAt: Number(raw.updatedAt) }
+  }
+  if (writing && parsed.deliveries !== undefined && !isRecord(parsed.deliveries)) throw new Error('无法识别草稿交付记录。')
+  if (isRecord(parsed.deliveries)) for (const [deliveryId, raw] of Object.entries(parsed.deliveries)) {
+    if (!deliveryId || !isRecord(raw) || typeof raw.sessionId !== 'string' || !Number.isSafeInteger(raw.receivedAt)) {
+      if (writing) throw new Error('无法识别草稿交付回执。')
+      continue
+    }
+    result.deliveries[deliveryId] = { sessionId: raw.sessionId, receivedAt: Number(raw.receivedAt) }
+  }
+  return result
 }
 
 function emptyDocument(): StoredComposerDrafts {
@@ -196,13 +214,14 @@ export function appendPersistentComposerDraft(
   if (!storage || !sessionId || !deliveryId || !text) throw new Error('草稿接收参数无效。')
   if (deletedDraftKeys.has(sessionId)) throw new Error('任务已删除，不能写入草稿。')
   if (text.length > MAX_TEXT_LENGTH) throw new Error('交付文字超过草稿上限。')
-  const document = readDocument(storage)
+  const document = readDocument(storage, true)
   const receipt = document.deliveries[deliveryId]
   if (receipt) {
     if (receipt.sessionId !== sessionId) throw new Error('交付 ID 已绑定其他任务。')
     return { text: document.drafts[sessionId]?.text ?? '', duplicate: true }
   }
   if (oversizedDrafts.has(sessionId)) throw new Error('请先缩短当前草稿，再加入交付文字。')
+  if (recoveredDrafts.get(sessionId)) throw new Error('当前任务有仅保留在本窗口的恢复稿，请先编辑或清空，再加入交付文字。')
   const current = document.drafts[sessionId]?.text ?? ''
   const next = current ? `${current}\n\n${text}` : text
   if (next.length > MAX_TEXT_LENGTH) throw new Error('加入后草稿超过 200,000 字符上限。')
