@@ -25,6 +25,7 @@ import {
 import {
   assertProjectSessionPurgeable,
   collectProjectSessionInventory,
+  inspectKnowledgePurge,
   purgeLegacySessionFileResiduals,
   purgeProjectSessionData,
   scanProjectSessionResiduals
@@ -46,6 +47,7 @@ import {
   isDataRetentionBlockedError
 } from './retention-authority'
 import { withDataLifecycleMutation } from './data-lifecycle-mutation-lock'
+import { logPendingKnowledgeConflict } from '../knowledge/session-documents'
 import { prepareProjectMemoryRetentionExport } from '../memory/memory-retention'
 import { getMediaStore } from '../media/media-store'
 import {
@@ -99,6 +101,7 @@ export async function resumeProjectDeletions(
     try {
       results.push(await executeDeletion(root, entry, journal, options))
     } catch (error) {
+      if (logPendingKnowledgeConflict(error, entry.operationId)) continue
       if (!isDataRetentionBlockedError(error)) throw error
       console.info(`[caogen] Project deletion remains pending under retention authority: ${entry.projectId}`)
     }
@@ -110,7 +113,13 @@ export function assertProjectDeletionResumeAllowed(
   userDataRoot: string,
   entry: ProjectDeletionJournalEntry
 ): void {
-  assertDeletionAllowed(requiredRoot(userDataRoot), entry)
+  const root = requiredRoot(userDataRoot)
+  assertDeletionAllowed(root, entry)
+  inspectKnowledgePurge(root, entry.sessionIds, entry.projectId, approvedKnowledge(entry))
+}
+
+function approvedKnowledge(entry: ProjectDeletionJournalEntry): string[] {
+  return phaseIndex(entry.phase) < phaseIndex('session_data_purged') ? entry.knowledgeDigests ?? [] : []
 }
 
 async function prepareDeletion(
@@ -133,6 +142,9 @@ async function prepareDeletion(
     subject: { kind: 'project', id: projectId },
     retentionAnchorAt: requiredTimestamp(workspace.deletedAt ?? workspace.updatedAt, 'Project retention anchor')
   }
+  // Check visible ownership before preparing the export. The aggregate can
+  // add more Sessions, which are checked again before freezing the journal.
+  inspectKnowledgePurge(root, collectProjectSessionInventory(root, projectId).sessionIds, projectId)
   await prepareProjectMemoryRetentionExport(root, projectId)
   const service = createProductionProjectAggregateService(root)
   const currentSeal = service.seals.readProject(projectId)
@@ -156,17 +168,19 @@ async function prepareDeletion(
     [...workflowSessionIds, ...portableSessionIds, ...routineSessionIds, ...conversationInventory.sessionIds],
     conversationInventory.sdkSessionIds
   )
-  assertProjectSessionPurgeable(root, inventory.sessionIds)
+  const knowledge = assertProjectSessionPurgeable(root, inventory.sessionIds, projectId)
   const retention = projectDeletionRetentionScope(root, projectRetentionTarget, inventory.sessionIds)
   const artifactBlobDigests = await planWorkflowProjectPurgeBlobs(projectId, root)
   const effectArtifactRefs = aggregate.bundle.runtime?.effectArtifacts?.map((record) => record.artifactRef) ?? []
   return withDataLifecycleMutation(root, async () => {
+    inspectKnowledgePurge(root, inventory.sessionIds, projectId, knowledge.digests)
     const entry = await journal.begin({
       ...(operationId === undefined ? {} : { operationId }),
       projectId,
       expectedWorkspaceRevision: workspace.revision,
       sessionIds: inventory.sessionIds,
       sdkSessionIds: inventory.sdkSessionIds,
+      knowledgeDigests: knowledge.digests,
       artifactBlobDigests,
       retentionTargets: retention.targets,
       legalHoldSubjects: retention.relatedLegalHoldSubjects,
@@ -194,8 +208,9 @@ async function executeDeletionLocked(
   options: ProjectDeletionCoordinatorOptions
 ): Promise<ProjectDeletionResult> {
   let entry = initial
-  assertProjectSessionPurgeable(root, entry.sessionIds)
   const current = (): number => PROJECT_DELETION_PHASES.indexOf(entry.phase)
+  const approved = approvedKnowledge(entry)
+  assertProjectSessionPurgeable(root, entry.sessionIds, entry.projectId, approved)
   const advance = async (
     phase: ProjectDeletionPhase,
     patch: DeletionReceiptPatch = {}
@@ -261,7 +276,7 @@ async function executeDeletionLocked(
   const sessionDataPending = current() < phaseIndex('session_data_purged')
   if (current() < phaseIndex('workspace_purged')) {
     assertDeletionAllowed(root, entry)
-    purgeProjectSessionData(root, entry.projectId, entry.sessionIds, entry.sdkSessionIds)
+    purgeProjectSessionData(root, entry.projectId, entry.sessionIds, entry.sdkSessionIds, approved)
   } else if (journal.getPendingProject(entry.projectId)?.operationId === entry.operationId) {
     // Resume an older journal using only the frozen Session inventory.
     purgeLegacySessionFileResiduals(root, entry.sessionIds, () => assertDeletionAllowed(root, entry))

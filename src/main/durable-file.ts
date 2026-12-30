@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { chmodSync, closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, renameSync, rmSync, unlinkSync, writeFileSync, type BigIntStats } from 'node:fs'
+import { chmodSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, renameSync, rmSync, unlinkSync, writeFileSync, type BigIntStats } from 'node:fs'
 import { chmod, link, mkdir, open, rename, rm, unlink } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
@@ -23,7 +23,7 @@ function pathIdentity(path: string): Identity {
 
 function assertSourceCurrent(temporary: string, source: Identity): void {
   // A path can be replaced after closing our handle, even before the very
-  // first rename. Refuse to publish an unverified or changed Windows file.
+  // first publication. Refuse to publish an unverified or changed file.
   if (source !== null && (!source || pathIdentity(temporary) !== source)) {
     throw new Error('无法确认临时文件仍为刚写入的版本，未发布。')
   }
@@ -92,7 +92,7 @@ export async function writeDurableFile(
 export function writeDurableFileSync(
   targetPath: string,
   content: string | Uint8Array,
-  options: DurableFileWriteOptions = {}
+  options: DurableFileWriteOptions & { beforePublish?: () => undefined } = {}
 ): void {
   const target = resolve(targetPath)
   const parent = dirname(target)
@@ -103,27 +103,51 @@ export function writeDurableFileSync(
   let descriptor: number | undefined
   let created = false
   let source: Identity = null
+  const guard = options.beforePublish
+  function recheck(): void {
+    if (!guard) return
+    // No path is passed to the callback. Recheck the closed file even if a
+    // caller changed the temporary directory while revalidating ownership.
+    if (guard() !== undefined) throw new Error('发布前检查必须同步完成。')
+    assertSourceCurrent(temporary, source)
+  }
   try {
     descriptor = openSync(temporary, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, mode)
     created = true
     writeFileSync(descriptor, content)
+    if (guard && process.platform !== 'win32') fchmodSync(descriptor, mode)
     fsyncSync(descriptor)
-    if (replace && process.platform === 'win32') source = fileIdentity(fstatSync(descriptor, { bigint: true }))
+    const written = guard || (replace && process.platform === 'win32') ? fstatSync(descriptor, { bigint: true }) : undefined
+    if (written) source = fileIdentity(written)
     closeSync(descriptor)
     descriptor = undefined
-    if (process.platform !== 'win32') chmodSync(temporary, mode)
+    if (!guard && process.platform !== 'win32') chmodSync(temporary, mode)
     if (!replace) {
+      recheck()
       linkSync(temporary, target)
+      if (written) {
+        // Linking changes nlink/ctime. Refresh cleanup identity only for the
+        // same inode and its new final name, never for a replacement path.
+        const linked = lstatSync(temporary, { bigint: true })
+        const current = fileIdentity(linked)
+        if (linked.dev !== written.dev || linked.ino !== written.ino || linked.nlink !== 2n ||
+            !current || pathIdentity(target) !== current) throw new Error('无法确认刚发布文件的链接归属。')
+        source = current
+      }
       unlinkSync(temporary)
       syncDirectorySync(parent)
       return
     }
     const previous = source ? pathIdentity(target) : undefined
     assertSourceCurrent(temporary, source)
+    recheck()
+    if (guard && !unchanged(temporary, target, source, previous)) throw new Error('待更新文件已变化，未覆盖。')
     try { renameSync(temporary, target) }
     catch (first) {
       // Do not sleep on the main thread. At most one immediate retry.
       if (!retryableRename(first) || !unchanged(temporary, target, source, previous)) throw first
+      recheck()
+      if (guard && !unchanged(temporary, target, source, previous)) throw first
       try { renameSync(temporary, target) } catch { throw first }
     }
     syncDirectorySync(parent)

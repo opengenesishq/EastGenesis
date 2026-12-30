@@ -7,6 +7,7 @@ import type { ProjectDeletionExternalResourceBoundary } from './project-deletion
 import { normalizeDataPurgeTargets } from './retention-authority'
 import { normalizeDataRetentionSubjects } from './retention-authority-store'
 import { withDataLifecycleMutation } from './data-lifecycle-mutation-lock'
+import { checkedKnowledgeDigests } from '../knowledge/session-documents'
 
 export const PROJECT_DELETION_PHASES = [
   'prepared',
@@ -32,6 +33,7 @@ export interface ProjectDeletionJournalEntry {
   phase: ProjectDeletionPhase
   sessionIds: string[]
   sdkSessionIds: string[]
+  knowledgeDigests?: string[]
   artifactBlobDigests: string[]
   retentionTargets?: DataPurgeTarget[]
   legalHoldSubjects?: DataRetentionSubject[]
@@ -117,6 +119,7 @@ export class ProjectDeletionJournal {
         phase: 'prepared',
         sessionIds: normalizedIds(input.sessionIds),
         sdkSessionIds: normalizedIds(input.sdkSessionIds),
+        knowledgeDigests: checkedKnowledgeDigests(input.knowledgeDigests),
         artifactBlobDigests: normalizedDigests(input.artifactBlobDigests),
         retentionTargets: normalizeDataPurgeTargets(input.retentionTargets ?? [
           { subject: { kind: 'project', id: projectId }, retentionAnchorAt: Date.now() }
@@ -145,6 +148,7 @@ export class ProjectDeletionJournal {
     const id = requiredId(operationId, 'operationId')
     const targetIndex = PROJECT_DELETION_PHASES.indexOf(phase)
     if (targetIndex < 0) throw new Error('project deletion phase is invalid')
+    if ('knowledgeDigests' in patch) throw new Error('Project knowledge deletion scope is immutable')
     return this.mutate((document) => {
       const entry = document.entries.find((candidate) => candidate.operationId === id)
       if (!entry) throw new Error(`project deletion operation not found: ${id}`)
@@ -222,6 +226,7 @@ function assertDocument(value: unknown): asserts value is JournalDocument {
 }
 
 function assertJournalEntry(entry: ProjectDeletionJournalEntry): void {
+  checkedKnowledgeDigests(entry.knowledgeDigests)
   const fieldsValid = [
     entry.schemaVersion === 1,
     Boolean(requiredId(entry.operationId, 'operationId')),

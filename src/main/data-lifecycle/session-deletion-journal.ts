@@ -9,6 +9,7 @@ import {
   normalizeDataRetentionSubjects
 } from './retention-authority-store'
 import { withDataLifecycleMutation } from './data-lifecycle-mutation-lock'
+import { checkedKnowledgeDigests } from '../knowledge/session-documents'
 
 export const SESSION_DELETION_COMPLETED_RECEIPT_LIMIT = 255
 export const SESSION_DELETION_COMPLETED_RECEIPT_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000
@@ -36,6 +37,7 @@ export interface SessionDeletionJournalEntry {
   legalHoldSubjects?: DataRetentionSubject[]
   /** Captured before history/snapshot removal; never inferred from a shared directory afterward. */
   memoryScope?: SessionDeletionMemoryScope
+  knowledgeDigests?: string[]
   phase: SessionDeletionPhase
   removedRecords?: Record<string, number>
   removedPathCount?: number
@@ -57,6 +59,7 @@ export interface SessionDeletionJournalBeginInput {
   retentionTargets: DataPurgeTarget[]
   legalHoldSubjects?: DataRetentionSubject[]
   memoryScope?: SessionDeletionMemoryScope
+  knowledgeDigests?: string[]
 }
 
 export interface SessionDeletionJournalCompactionResult {
@@ -168,6 +171,7 @@ export class SessionDeletionJournal {
         retentionTargets,
         legalHoldSubjects,
         ...(input.memoryScope ? { memoryScope: normalizedMemoryScope(input.memoryScope) } : {}),
+        knowledgeDigests: checkedKnowledgeDigests(input.knowledgeDigests),
         phase: 'prepared',
         createdAt: now,
         updatedAt: now
@@ -185,6 +189,7 @@ export class SessionDeletionJournal {
     const operationId = requiredId(operationIdInput, 'operationId')
     const targetIndex = SESSION_DELETION_PHASES.indexOf(phase)
     if (targetIndex < 0) throw new Error('session deletion phase is invalid')
+    if ('knowledgeDigests' in patch) throw new Error('Session knowledge deletion scope is immutable')
     return this.mutate((document) => {
       const entry = document.entries.find((candidate) => candidate.operationId === operationId)
       if (!entry) throw new Error('session deletion operation is missing')
@@ -347,6 +352,7 @@ function assertDocument(value: unknown): asserts value is SessionDeletionJournal
 function assertEntry(value: unknown): asserts value is SessionDeletionJournalEntry {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('session deletion journal entry is invalid')
   const entry = value as Partial<SessionDeletionJournalEntry>
+  checkedKnowledgeDigests(entry.knowledgeDigests)
   if (entry.schemaVersion !== 1 || !requiredId(entry.operationId, 'operationId') ||
       !requiredId(entry.sessionId, 'sessionId') || !requiredId(entry.sdkSessionId, 'sdkSessionId') ||
       !SESSION_DELETION_PHASES.includes(entry.phase as SessionDeletionPhase) ||

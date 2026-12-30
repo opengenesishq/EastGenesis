@@ -17,6 +17,7 @@ import {
   purgeWorktreeMergeReceipts
 } from '../worktrees'
 import {
+  inspectKnowledgePurge,
   purgeLegacySessionFileResiduals,
   purgeStandaloneSessionFiles,
   purgeStandaloneSessionStores,
@@ -35,6 +36,7 @@ import {
 import { withDataLifecycleMutation } from './data-lifecycle-mutation-lock'
 import { captureSessionDeletionMemoryScope, countStandaloneSessionMemory, purgeStandaloneSessionMemory } from './session-memory-purge'
 import { contextPackFiles } from './context-pack-files'
+import { logPendingKnowledgeConflict } from '../knowledge/session-documents'
 
 export interface SessionDeletionResult {
   operationId: string
@@ -78,10 +80,12 @@ export async function deleteStandaloneSession(
     ]
   }
   const entry = pending ?? await withDataLifecycleMutation(root, async () => {
+    const knowledge = inspectKnowledgePurge(root, [sessionId])
     const memoryScope = await captureSessionDeletionMemoryScope(root, sessionId)
     const prepared = await journal.begin({
       sessionId,
       sdkSessionId,
+      knowledgeDigests: knowledge.digests,
       retentionTargets: retentionInput.targets,
       legalHoldSubjects: [...retentionInput.relatedLegalHoldSubjects,
         ...(memoryScope.ownership === 'resolved' && memoryScope.sessionId !== sessionId
@@ -110,6 +114,7 @@ export async function resumeSessionDeletions(
     try {
       results.push(await executeDeletion(root, entry, journal, options))
     } catch (error) {
+      if (logPendingKnowledgeConflict(error, entry.operationId)) continue
       if (!isDataRetentionBlockedError(error)) throw error
       console.info(`[caogen] Session deletion remains pending under retention authority: ${entry.sessionId}`)
     }
@@ -135,6 +140,8 @@ async function executeDeletionLocked(
   let entry = initial
   assertSessionWorktreePurgeable(root, entry.sessionId)
   const current = (): number => SESSION_DELETION_PHASES.indexOf(entry.phase)
+  const approved = current() < phaseIndex('files_purged') ? entry.knowledgeDigests ?? [] : []
+  inspectKnowledgePurge(root, [entry.sessionId], undefined, approved)
   if (current() < phaseIndex('files_purged')) contextPackFiles(root, [entry.sessionId])
   const advance = async (phase: SessionDeletionPhase, patch: EntryPatch = {}): Promise<void> => {
     entry = await journal.advance(entry.operationId, phase, patch)
@@ -158,7 +165,8 @@ async function executeDeletionLocked(
     const stores = await purgeStandaloneSessionStores(
       root,
       entry.sessionId,
-      entry.sdkSessionId
+      entry.sdkSessionId,
+      approved
     )
     const archive = await purgeConversationLedgerArchiveForSession(entry.sdkSessionId, root)
     invalidateHistoryCache()
@@ -173,7 +181,7 @@ async function executeDeletionLocked(
 
   if (current() < phaseIndex('files_purged')) {
     assertDeletionAllowed(root, entry)
-    const removedPaths = purgeStandaloneSessionFiles(root, entry.sessionId, entry.sdkSessionId)
+    const removedPaths = purgeStandaloneSessionFiles(root, entry.sessionId, entry.sdkSessionId, approved)
     const worktrees = purgeRemovedManagedWorktreeRecordAtRoot(entry.sessionId, root) ? 1 : 0
     const receipts = purgeWorktreeMergeReceipts(entry.sessionId, root)
     await advance('files_purged', {

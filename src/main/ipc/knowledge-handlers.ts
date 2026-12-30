@@ -20,34 +20,37 @@ import {
 } from '../../shared/knowledge-corpus'
 import { mergeKnowledgeDocs, countUniqueNewDocs } from '../../shared/knowledge-merge'
 import { type KnowledgeAnswerOptions } from '../knowledge/knowledge-qa'
-import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, rmSync } from 'node:fs'
+import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, openSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
+import { withDataLifecycleMutation } from '../data-lifecycle/data-lifecycle-mutation-lock'
+import { assertPreparationSessionNotDeleted } from '../permission/preparation-permission-lifecycle'
+import { writeDurableFileSync } from '../durable-file'
+import {
+  assertKnowledgeFileCurrent, knowledgeBinding, KNOWLEDGE_DIRECTORY,
+  MAX_SESSION_DOCUMENTS as MAX_DOCS, readSessionDocuments, sessionKnowledgeFiles
+} from '../knowledge/session-documents'
 
 /** Prompt prefix for the augmented question. Kept local: this IPC path builds
  *  its own structured prompt, distinct from synthesizeKnowledgeAnswer's body. */
 const KNOWLEDGE_SYSTEM_PROMPT =
   '你是 EastGenesis 的知识库助手。仅根据【参考资料】内容回答用户问题。若资料中未包含答案,请明确说明资料里找不到,不要编造。引用处使用资料里的编号标签[1]、[2]。'
 
-const KNOWLEDGE_DIR = 'knowledge-index'
-const MAX_DOCS = 200
 const MAX_QUERY_CHARS = 512
 
-function storeDir(): string { return join(app.getPath('userData'), KNOWLEDGE_DIR) }
-function storePath(sessionId: string): string { return join(storeDir(), `${sanitize(sessionId)}.json`) }
-function sanitize(id: string): string { return id.replace(/[^A-Za-z0-9._:-]/g, '') }
-
 function authorize(event: IpcMainInvokeEvent, sessionId: string): void {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(sessionId)) throw new Error('会话身份无效。')
+  if (typeof sessionId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(sessionId)) throw new Error('会话身份无效。')
   const win = BrowserWindow.fromWebContents(event.sender)
   const role = win && desktopWindowRole(win)
   if (!win || win.isDestroyed() || !['main', 'task'].includes(role ?? '')) throw new Error('知识问答只能从主窗口或任务窗口发起。')
   if (role === 'task' && taskSessionForWindow(win) !== sessionId) throw new Error('无法访问其他任务的资料。')
 }
 
-function authorizeActiveSession(event: IpcMainInvokeEvent, sessionId: string): void {
+function authorizeActiveSession(event: IpcMainInvokeEvent, sessionId: string) {
   authorize(event, sessionId)
   const session = sessionManager.get(sessionId)
   if (!session || session.meta.status === 'closed') throw new Error('会话不存在或已关闭。')
+  if (session.meta.id !== undefined && session.meta.id !== sessionId) throw new Error('当前会话身份不一致。')
+  return { ...session.meta, id: sessionId }
 }
 
 function validateDoc(doc: unknown, index: number): KnowledgeDoc {
@@ -65,13 +68,29 @@ function validateDoc(doc: unknown, index: number): KnowledgeDoc {
  * Authorization must still hold after initialization and any queued operation.
  * A failed call releases its place without poisoning subsequent requests. */
 const storeLocks = new Map<string, Promise<void>>()
-async function withIndex<T>(event: IpcMainInvokeEvent, sessionId: string, task: () => T): Promise<T> {
+interface IndexScope {
+  root: string
+  binding: ReturnType<typeof knowledgeBinding>
+  verify: () => void
+}
+async function withIndex<T>(event: IpcMainInvokeEvent, sessionId: string, task: (scope: IndexScope) => Promise<T>): Promise<T> {
   authorize(event, sessionId)
+  const root = app.getPath('userData')
+  const initial = sessionManager.get(sessionId)?.meta
+  if (initial?.id !== undefined && initial.id !== sessionId) throw new Error('当前会话身份不一致。')
+  const previousBinding = initial && knowledgeBinding({ ...initial, id: sessionId })
   const previous = storeLocks.get(sessionId) ?? Promise.resolve()
   const next = previous.then(async () => {
     await sessionManager.whenInitialized()
-    authorizeActiveSession(event, sessionId)
-    return task()
+    const binding = previousBinding ?? knowledgeBinding(authorizeActiveSession(event, sessionId))
+    const verify = () => {
+      const current = authorizeActiveSession(event, sessionId)
+      if (app.getPath('userData') !== root || JSON.stringify(knowledgeBinding(current)) !== JSON.stringify(binding)) {
+        throw new Error('任务归属已变化，请重新打开当前任务。')
+      }
+      assertPreparationSessionNotDeleted(root, current)
+    }
+    return task({ root, binding, verify })
   })
   const settled = next.then(() => undefined, () => undefined)
   storeLocks.set(sessionId, settled)
@@ -82,32 +101,18 @@ async function withIndex<T>(event: IpcMainInvokeEvent, sessionId: string, task: 
   }
 }
 
+function withLockedIndex<T>(event: IpcMainInvokeEvent, sessionId: string, task: (scope: IndexScope) => T): Promise<T> {
+  return withIndex(event, sessionId, scope => withDataLifecycleMutation(scope.root, async () => {
+    scope.verify()
+    return task(scope)
+  }))
+}
+
 /** Merge stored and incoming documents keyed by stable document id. An incoming
  *  document with an id already present replaces it; new ids are appended. The
  *  merged count is capped at MAX_DOCS so a batch cannot exceed the store limit. */
 export function mergeDocs(existing: KnowledgeDoc[], incoming: KnowledgeDoc[]): KnowledgeDoc[] {
   return mergeKnowledgeDocs(existing, incoming, MAX_DOCS)
-}
-
-/** Atomic replace: write to a temp file in the same directory, then rename over
- *  the target. A failure before rename leaves the previous version readable, so
- *  a partial or interrupted write can never corrupt the known-good index. */
-function atomicWrite(path: string, payload: string): void {
-  const dir = storeDir()
-  const name = path.split(/[/\\]/).pop()!
-  const temp = join(dir, `.${sanitize(name)}.${process.pid}.${Date.now()}.tmp`)
-  writeFileSync(temp, payload, 'utf8')
-  renameSync(temp, path)
-}
-
-function loadDocs(sessionId: string): KnowledgeDoc[] {
-  const path = storePath(sessionId)
-  if (!existsSync(path)) return []
-  try {
-    return JSON.parse(readFileSync(path, 'utf8')) as KnowledgeDoc[]
-  } catch {
-    throw new Error('知识库索引文件损坏。')
-  }
 }
 
 function distinctSources(hits: ReturnType<typeof retrieve>): Array<{ docId: string; title?: string; source?: string }> {
@@ -122,11 +127,7 @@ function distinctSources(hits: ReturnType<typeof retrieve>): Array<{ docId: stri
 }
 
 /** Begin dispatch in order, then release the index while the session responds. */
-function beginQuestion(sessionId: string, query: string, opts: KnowledgeAnswerOptions) {
-  if (typeof query !== 'string' || query.trim().length === 0) throw new Error('查询不能为空。')
-  if (query.length > MAX_QUERY_CHARS) throw new Error(`查询长度不得超过 ${MAX_QUERY_CHARS} 字符。`)
-
-  const stored = loadDocs(sessionId)
+function beginQuestion(sessionId: string, query: string, opts: KnowledgeAnswerOptions, stored: KnowledgeDoc[]) {
   if (stored.length === 0) return { accepted: false, citations: [], sources: [], hitCount: 0 }
 
   const chunks = stored.flatMap((doc) => chunkDocument(doc))
@@ -148,36 +149,68 @@ function beginQuestion(sessionId: string, query: string, opts: KnowledgeAnswerOp
 }
 
 export function registerKnowledgeIpc(): void {
-  ipcMain.handle('knowledge:store', (event, sessionId: string, docs: unknown[]) => withIndex(event, sessionId, () => {
-    if (!Array.isArray(docs)) throw new Error('文档列表格式无效。')
-    if (docs.length === 0) throw new Error('至少需要一份文档。')
-    // A batch is rejected only when its distinct document set exceeds the store
-    // limit; duplicate ids inside the batch do not inflate the raw length.
-    const validated = docs.map(validateDoc)
-    if (new Set(validated.map((doc) => doc.id)).size > MAX_DOCS) {
-      throw new Error(`文档数量不得超过 ${MAX_DOCS}。`)
-    }
-    mkdirSync(storeDir(), { recursive: true })
-    const existing = loadDocs(sessionId)
-    const merged = mergeDocs(existing, validated)
-    const { uniqueNew, allowed } = countUniqueNewDocs(existing, validated, MAX_DOCS)
-    if (!allowed) {
-      throw new Error(`文档数量不得超过 ${MAX_DOCS}。已存在 ${existing.length} 份，本次新增唯一文档 ${uniqueNew} 份。`)
-    }
-    atomicWrite(storePath(sessionId), JSON.stringify(merged))
-    return { stored: merged.length }
-  }))
+  ipcMain.handle('knowledge:store', (event, sessionId: string, docs: unknown[]) =>
+    withLockedIndex(event, sessionId, ({ root, binding, verify }) => {
+      if (!Array.isArray(docs)) throw new Error('文档列表格式无效。')
+      if (docs.length === 0) throw new Error('至少需要一份文档。')
+      // A batch is rejected only when its distinct document set exceeds the store
+      // limit; duplicate ids inside the batch do not inflate the raw length.
+      const validated = docs.map(validateDoc)
+      if (new Set(validated.map((doc) => doc.id)).size > MAX_DOCS) {
+        throw new Error(`文档数量不得超过 ${MAX_DOCS}。`)
+      }
+      const directory = join(root, KNOWLEDGE_DIRECTORY)
+      if (!lstatSync(directory, { throwIfNoEntry: false })) mkdirSync(directory, { mode: 0o700 })
+      const index = readSessionDocuments(root, binding)
+      const existing = index.docs
+      const merged = mergeDocs(existing, validated)
+      const { uniqueNew, allowed } = countUniqueNewDocs(existing, validated, MAX_DOCS)
+      if (!allowed) {
+        throw new Error(`文档数量不得超过 ${MAX_DOCS}。已存在 ${existing.length} 份，本次新增唯一文档 ${uniqueNew} 份。`)
+      }
+      const { raw, metadata } = index.encode(merged)
+      writeDurableFileSync(index.infoPath, metadata, {
+        replace: index.bound,
+        beforePublish() { verify(); index.assertCurrent() }
+      })
+      const assertPrepared = index.prepared(metadata)
+      writeDurableFileSync(index.path, raw, {
+        replace: index.exists,
+        beforePublish() { verify(); assertPrepared() }
+      })
+      return { stored: merged.length }
+    }))
 
   ipcMain.handle('knowledge:ask', async (event, sessionId: string, query: string, opts: KnowledgeAnswerOptions) => {
-    const result = await withIndex(event, sessionId, () => beginQuestion(sessionId, query, opts))
+    const { recheck, ...result } = await withIndex(event, sessionId, async ({ root, binding, verify }) => {
+      const index = await withDataLifecycleMutation(root, async () => {
+        verify()
+        if (typeof query !== 'string' || query.trim().length === 0) throw new Error('查询不能为空。')
+        if (query.length > MAX_QUERY_CHARS) throw new Error(`查询长度不得超过 ${MAX_QUERY_CHARS} 字符。`)
+        return readSessionDocuments(root, binding)
+      })
+      // Keep the model dispatch outside the lifecycle lock and its async context.
+      const recheck = () => { verify(); if (index.exists) index.assertCurrent(false) }
+      recheck()
+      return { ...beginQuestion(sessionId, query, opts, index.docs), recheck }
+    })
     const accepted = await result.accepted
-    authorizeActiveSession(event, sessionId)
+    recheck()
     return { ...result, accepted }
   })
 
-  ipcMain.handle('knowledge:clear', (event, sessionId: string) => withIndex(event, sessionId, () => {
-    const path = storePath(sessionId)
-    if (existsSync(path)) rmSync(path)
-    return { cleared: true }
-  }))
+  ipcMain.handle('knowledge:clear', (event, sessionId: string) =>
+    withLockedIndex(event, sessionId, ({ root, binding, verify }) => {
+      const files = sessionKnowledgeFiles(root, [sessionId], undefined, binding)
+      for (const file of files) {
+        verify()
+        assertKnowledgeFileCurrent(file)
+        unlinkSync(file.path)
+      }
+      if (files.length && process.platform !== 'win32') {
+        const directory = openSync(join(root, KNOWLEDGE_DIRECTORY), constants.O_RDONLY)
+        try { fsyncSync(directory) } finally { closeSync(directory) }
+      }
+      return { cleared: true }
+    }))
 }

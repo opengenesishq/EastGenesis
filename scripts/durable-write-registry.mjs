@@ -81,10 +81,10 @@ export const DURABLE_WRITE_REGISTRY = [
     'src/main/git/worktree-pr-draft-store.ts', 'WorktreePullRequestDraftStore.DraftFile', '1', 'atomic_fsync_rename', 'implemented_unverified',
     'Keeps the bounded per-session PR draft list with draft revisions and validated ownership.'
   ),
-  gap(
-    'src/main/ipc/knowledge-handlers.ts', 'KnowledgeDoc[]', 'unversioned', 'atomic_rename',
-    'Stores the submitted document bodies and source metadata for each session under a per-session operation queue.',
-    'The document array has no versioned envelope. A temporary write and rename do not flush bytes or protect clear operations.'
+  domain(
+    'src/main/ipc/knowledge-handlers.ts', 'Session knowledge binding and digest-bound KnowledgeDoc[]', '1',
+    'atomic_fsync_rename', 'implemented_unverified',
+    'Publishes the versioned binding before the compatible document array under the lifecycle lock. New files use exclusive links. Legacy arrays gain a binding on the first authorized edit.'
   ),
   gap(
     'src/main/mcp/mcp-oauth-store.ts', 'McpOAuthGrant map', '1', 'atomic_rename',

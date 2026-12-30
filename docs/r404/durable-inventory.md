@@ -65,3 +65,5 @@ node scripts/verify-r404-durable-inventory.mjs
 ## 后续修复
 
 首次登记提交 `6c44b27` 保留了 9 个缺口。[Code Forge 验证回执](code-forge-receipts.md)改为排他发布后，原门禁在 `test-results/durable-write-inventory/2026-12-30T08-26-00-015Z/report.json` 再次通过 13 项。归属检查也通过 16 项，并新增对回执委托路径的核对。仍有 149 个模块、677 处调用。112 项已实现待验证、29 项豁免、8 个缺口，含原 3 个格式版本缺口，0 项标记为已验证恢复，`requirementStatus=open`。
+
+[会话知识原文](knowledge-storage.md)保留兼容数组，以 v1 绑定文件记录会话、版本和内容摘要。原门禁在 `test-results/durable-write-inventory/2026-12-30T08-52-58-653Z/report.json` 通过 13 项，独立归属检查通过 16 项。新统计为 149 个模块、679 处调用，113 项已实现待验证、29 项豁免、7 个缺口，含 2 个格式版本缺口。没有提升任何记录到 `verified`，恢复要求仍为 `open`。旧数组缺少内嵌身份，首次授权修改之前保留此限制。

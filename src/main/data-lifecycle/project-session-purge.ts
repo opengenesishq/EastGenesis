@@ -8,7 +8,7 @@ import {
   rmSync,
   unlinkSync
 } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import { TASK_PLAN_SCHEMA_VERSION } from '../../shared/task-plan-types'
 import {
   activeSessionRecordsFromDocument,
@@ -44,6 +44,7 @@ import {
 } from './preparation-data-files'
 import { taskExecutionAuthorityFiles, taskExecutionAuthorityProjectSessionIds, purgeTaskExecutionAuthorityFiles } from './task-execution-authority-data-files'
 import { contextPackFiles, purgeContextPackFiles } from './context-pack-files'
+import { assertKnowledgeFileCurrent, KnowledgeFileConflict, sessionKnowledgeFiles } from '../knowledge/session-documents'
 
 export interface ProjectSessionInventory {
   sessionIds: string[]
@@ -132,14 +133,15 @@ export function purgeProjectSessionData(
   rootDir: string,
   projectId: string,
   knownSessionIds: readonly string[],
-  knownSdkSessionIds: readonly string[]
+  knownSdkSessionIds: readonly string[],
+  knowledgeDigests?: readonly string[]
 ): ProjectSessionPurgeResult {
   const root = requiredRoot(rootDir)
   const project = requiredId(projectId, 'projectId')
   const inventory = collectProjectSessionInventory(root, project, knownSessionIds)
   const sessionIds = new Set(inventory.sessionIds)
   const sdkSessionIds = new Set([...inventory.sdkSessionIds, ...knownSdkSessionIds.map((value) => requiredId(value, 'sdkSessionId'))])
-  assertProjectSessionPurgeable(root, sessionIds)
+  const knowledge = assertProjectSessionPurgeable(root, sessionIds, project, knowledgeDigests)
   const removedRecords: Record<string, number> = {}
   removedRecords.history = filterHistoryDocument(join(root, 'sessions.json'), (record) =>
     !matchesSessionOrProject(record, sessionIds, project))
@@ -150,6 +152,7 @@ export function purgeProjectSessionData(
   removedRecords.taskPlans = purgeTaskPlanSessions(join(root, 'task-plans', 'task-plan-contracts.json'), sessionIds, project)
 
   const removedPaths: string[] = []
+  removedPaths.push(...purgeCheckedKnowledge(knowledge.files))
   removedPaths.push(...purgePreparationData(root, sessionIds))
   removedPaths.push(...purgeTaskExecutionAuthorityFiles(root, sessionIds))
   removedPaths.push(...purgeProjectSubmissionReceipts(root, project, sessionIds))
@@ -212,7 +215,7 @@ export function scanProjectSessionResiduals(
     taskPlans: countTaskPlanSessions(join(root, 'task-plans', 'task-plan-contracts.json'), sessionIds, project),
     projectTestEvidence: countOwnedProjectTestEvidence(root, project, sessionIds),
     // Preserve the residual schema committed in existing Project deletion proofs.
-    ownedPaths: contextPackFiles(root, sessionIds).length
+    ownedPaths: contextPackFiles(root, sessionIds).length + sessionKnowledgeFiles(root, sessionIds, project).length
   }
   for (const sessionId of sessionIds) {
     const component = sessionFileComponent(sessionId)
@@ -245,8 +248,10 @@ export function scanProjectSessionResiduals(
 
 export function assertProjectSessionPurgeable(
   rootDir: string,
-  sessionIdsInput: Iterable<string>
-): void {
+  sessionIdsInput: Iterable<string>,
+  projectId?: string,
+  knowledgeDigests?: readonly string[]
+) {
   const root = requiredRoot(rootDir)
   const sessionIds = new Set<string>()
   for (const sessionIdInput of sessionIdsInput) {
@@ -259,6 +264,52 @@ export function assertProjectSessionPurgeable(
     }
   }
   contextPackFiles(root, sessionIds)
+  return inspectKnowledgePurge(root, sessionIds, projectId, knowledgeDigests)
+}
+
+/** Freeze only digests. Missing files are safe after a partial purge, but a
+ * reused name, a different inode, new bytes or a new Session must stop replay. */
+export function inspectKnowledgePurge(
+  root: string, ids: Iterable<string>, projectId?: string, approved?: readonly string[]
+) {
+  const files = sessionKnowledgeFiles(root, ids, projectId)
+  const digests = new Set<string>()
+  const add = (...fields: unknown[]) => digests.add(createHash('sha256').update(JSON.stringify(fields)).digest('hex'))
+  if (files.length) {
+    const owners = new Map<string, typeof files>()
+    for (const file of files) {
+      add('knowledge-file', file.sessionId, basename(file.path), file.parent, file.revision, file.digest)
+      const group = owners.get(file.sessionId)
+      if (group) group.push(file)
+      else owners.set(file.sessionId, [file])
+    }
+    // Legacy arrays carry no embedded creation timestamp. Bind any available
+    // history identity before it is removed by the existing deletion flow.
+    for (const row of historyArrayDocument(join(root, 'sessions.json'))) {
+      const id = sessionIdOf(row), related = id && owners.get(id)
+      if (!related) continue
+      const project = stringAt(row, 'workspaceId') ?? stringAt(row, 'projectId')
+      if ((project && projectId && project !== projectId) || related.some(owner =>
+        (project && owner.projectId && project !== owner.projectId) ||
+        (row.createdAt !== undefined && owner.createdAt != null && row.createdAt !== owner.createdAt))) {
+        throw new KnowledgeFileConflict('知识库文件与已登记会话身份不符，清除已暂停。')
+      }
+      add('knowledge-owner', id, row.createdAt, project)
+    }
+    const allowed = approved && new Set(approved)
+    if (allowed && [...digests].some(digest => !allowed.has(digest))) {
+      throw new KnowledgeFileConflict('知识库文件缺少原清除授权或版本已变化，已暂停。请核对原会话与保留文件。')
+    }
+  }
+  return { files, digests: [...digests].sort() }
+}
+
+function purgeCheckedKnowledge(files: ReturnType<typeof sessionKnowledgeFiles>): string[] {
+  for (const file of files) {
+    assertKnowledgeFileCurrent(file)
+    unlinkSync(file.path)
+  }
+  return files.map(file => file.path)
 }
 
 /**
@@ -270,20 +321,24 @@ export async function purgeStandaloneSessionData(
   sessionIdInput: string,
   sdkSessionIdInput: string
 ): Promise<StandaloneSessionPurgeResult> {
-  const stores = await purgeStandaloneSessionStores(rootDir, sessionIdInput, sdkSessionIdInput)
-  const removedPaths = purgeStandaloneSessionFiles(rootDir, sessionIdInput, sdkSessionIdInput)
+  const root = requiredRoot(rootDir)
+  const { digests } = inspectKnowledgePurge(root, [requiredId(sessionIdInput, 'sessionId')])
+  const stores = await purgeStandaloneSessionStores(root, sessionIdInput, sdkSessionIdInput, digests)
+  const removedPaths = purgeStandaloneSessionFiles(root, sessionIdInput, sdkSessionIdInput, digests)
   return { ...stores, removedPaths }
 }
 
 export async function purgeStandaloneSessionStores(
   rootDir: string,
   sessionIdInput: string,
-  sdkSessionIdInput: string
+  sdkSessionIdInput: string,
+  knowledgeDigests?: readonly string[]
 ): Promise<Omit<StandaloneSessionPurgeResult, 'removedPaths'>> {
   const root = requiredRoot(rootDir)
   const sessionId = requiredId(sessionIdInput, 'sessionId')
   const sdkSessionId = requiredId(sdkSessionIdInput, 'sdkSessionId')
   contextPackFiles(root, [sessionId])
+  inspectKnowledgePurge(root, [sessionId], undefined, knowledgeDigests)
   const removedRecords: Record<string, number> = {}
   removedRecords.history = filterHistoryDocument(join(root, 'sessions.json'), (record) =>
     !matchesStandaloneSession(record, sessionId, sdkSessionId))
@@ -302,14 +357,17 @@ export async function purgeStandaloneSessionStores(
 export function purgeStandaloneSessionFiles(
   rootDir: string,
   sessionIdInput: string,
-  sdkSessionIdInput: string
+  sdkSessionIdInput: string,
+  knowledgeDigests?: readonly string[]
 ): string[] {
   const root = requiredRoot(rootDir)
   const sessionId = requiredId(sessionIdInput, 'sessionId')
   const sdkSessionId = requiredId(sdkSessionIdInput, 'sdkSessionId')
   const component = safeComponent(sessionId, 'sessionId')
   const sdkComponent = safeComponent(sdkSessionId, 'sdkSessionId')
+  const knowledge = inspectKnowledgePurge(root, [sessionId], undefined, knowledgeDigests)
   const removedPaths = purgeContextPackFiles(root, [sessionId])
+  removedPaths.push(...purgeCheckedKnowledge(knowledge.files))
   removedPaths.push(...purgePreparationData(root, [sessionId]))
   removedPaths.push(...purgeTaskExecutionAuthorityFiles(root, [sessionId]))
   removedPaths.push(...purgeSessionSubmissionReceipts(root, sessionId))
@@ -370,7 +428,7 @@ export function scanStandaloneSessionResiduals(
     sessionCreationJournal: sessionCreationArrayDocument(join(root, 'session-creation-journal.json')).filter((record) =>
       matchesStandaloneSession(record, sessionId, sdkSessionId)).length,
     taskPlans: taskPlans.hasPlan(sessionId) ? 1 : 0,
-    ownedPaths: contextPackFiles(root, [sessionId]).length
+    ownedPaths: contextPackFiles(root, [sessionId]).length + sessionKnowledgeFiles(root, [sessionId]).length
   }
   for (const target of [
     codeForgeVerificationDirectory(root, sessionId),

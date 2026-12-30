@@ -8,6 +8,7 @@ import {
 } from './data-lifecycle/project-deletion-coordinator'
 import { isDataRetentionBlockedError } from './data-lifecycle/retention-authority'
 import { ProjectDeletionJournal } from './data-lifecycle/project-deletion-journal'
+import { logPendingKnowledgeConflict } from './knowledge/session-documents'
 import { registerCanonicalProducedArtifact } from './task/artifact-production-boundary'
 import {
   executeInteractiveOperationEffect,
@@ -28,6 +29,7 @@ export async function executeProjectPermanentDeletionEffect(
 ): Promise<ProjectDeletionResult> {
   const id = requiredId(deletedProjectId, 'Project ID')
   const pending = new ProjectDeletionJournal(rootDir).getPendingProject(id)
+  if (pending) assertProjectDeletionResumeAllowed(rootDir, pending)
   const operationId = pending?.operationId ?? randomUUID()
   const expectedWorkspaceRevision = pending?.expectedWorkspaceRevision ?? await deletedWorkspaceRevision(
     id,
@@ -108,6 +110,7 @@ export async function resumeProjectPermanentDeletionEffects(
         expectedRevision: entry.expectedWorkspaceRevision
       }))
     } catch (error) {
+      if (logPendingKnowledgeConflict(error, entry.operationId)) continue
       if (!isDataRetentionBlockedError(error)) throw error
       console.info(`[caogen] Project deletion remains pending under retention authority: ${entry.projectId}`)
     }
