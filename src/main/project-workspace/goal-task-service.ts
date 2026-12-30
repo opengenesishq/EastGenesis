@@ -88,6 +88,23 @@ export async function createProjectGoalTask(
   return { requestId: input.requestId, goal, workItem, recovered }
 }
 
+/** Task ownership serializes submissions but project archival has a separate
+ * lock. A persisted receipt is recovery evidence, never permission to start. */
+export async function assertCurrentGoalTask(
+  rootDir: string, created: Pick<ProjectGoalTaskResult, 'goal' | 'workItem'>
+): Promise<void> {
+  const reads = createProjectWorkspaceReadService(rootDir, 'canonical')
+  const [workspace, goal, workItem] = await Promise.all([
+    openProjectWorkspaceStore(rootDir).then(store => store.getWorkspace(created.goal.projectId)),
+    reads.getGoal(created.goal.id), reads.getWorkItem(created.workItem.id)
+  ])
+  if (workspace?.status !== 'active' || !goal || !workItem || goal.revision !== created.goal.revision ||
+      goal.objective !== created.goal.objective || workItem.revision !== created.workItem.revision ||
+      goal.projectId !== created.goal.projectId || workItem.projectId !== goal.projectId || workItem.goalId !== goal.id ||
+      workItem.businessLineId !== created.workItem.businessLineId || TERMINAL_GOAL_STATUSES.has(goal.status) ||
+      TERMINAL_WORK_ITEM_STATUSES.has(workItem.status)) throw new Error('项目或任务在准备过程中已变化，请核对原任务')
+}
+
 export function goalTaskIds(projectId: string, requestId: string): { goalId: string; workItemId: string } {
   const digest = createHash('sha256')
     .update(`caogen.project-goal-task.v1\0${projectId}\0${requestId}`)

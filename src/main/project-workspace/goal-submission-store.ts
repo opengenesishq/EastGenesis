@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ProjectGoalTaskPrepareInput, ProjectGoalTaskStartDecision } from '../../shared/project-workspace-types'
-import { writeDurableFileSync } from '../durable-file'
+import { writeDurableFile, writeDurableFileSync } from '../durable-file'
 import { goalTaskIds, normalizeProjectGoalTaskInput } from './goal-task-service'
 
 /** Recovery index only. The canonical task, Session and plan own their content and state. */
@@ -72,11 +72,34 @@ export class ProjectGoalSubmissionStore {
   }
 
   advance(record: ProjectGoalSubmissionRecord, phase: ProjectGoalSubmissionRecord['phase']): ProjectGoalSubmissionRecord {
-    const current = this.read(record.input)
-    if (!current || current.revision !== record.revision) throw new Error('项目任务提交记录已变化，请重试原提交')
-    const next = { ...current, phase, revision: current.revision + 1, updatedAt: Date.now() }
-    writeDurableFileSync(this.path(record.input), JSON.stringify(next))
+    const { next, beforePublish } = this.transition(record, phase)
+    writeDurableFileSync(this.path(record.input), JSON.stringify(next), { beforePublish })
     return next
+  }
+
+  /** Called under the per-goal operation queue and task write lock. Only the
+   * prepared receipt can be retried, never placement, planning or dispatch. */
+  async advanceGuarded(
+    record: ProjectGoalSubmissionRecord,
+    phase: ProjectGoalSubmissionRecord['phase'],
+    assertOwner?: () => undefined
+  ): Promise<ProjectGoalSubmissionRecord> {
+    const { next, beforePublish } = this.transition(record, phase, assertOwner)
+    await writeDurableFile(this.path(record.input), JSON.stringify(next), { requireUnchangedTarget: true, beforePublish })
+    return next
+  }
+
+  private transition(record: ProjectGoalSubmissionRecord, phase: ProjectGoalSubmissionRecord['phase'], assertOwner?: () => undefined) {
+    // A restored or imported submission can have the same revision and a
+    // different reserved Session or start decision. Compare the whole record.
+    const expected = JSON.stringify(record)
+    const beforePublish = (): undefined => {
+      if (JSON.stringify(this.read(record.input)) !== expected) throw new Error('项目任务提交记录已变化，请重试原提交')
+      return assertOwner?.()
+    }
+    beforePublish()
+    const next = { ...record, phase, revision: record.revision + 1, updatedAt: Date.now() }
+    return { next, beforePublish }
   }
 
   private path(input: ProjectGoalTaskPrepareInput): string {

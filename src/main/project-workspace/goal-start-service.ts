@@ -9,8 +9,8 @@ import { assertActiveBusinessLine } from '../business-line-registry-reader'
 import { withSessionOperationQueue } from '../session-operation-queue'
 import type { SessionInputService } from '../task/session-input-service'
 import { createProjectWorkspaceReadService } from './canonical-read-service'
-import { createProjectGoalTask, goalTaskIds } from './goal-task-service'
-import type { GoalSessionIdentity, ProjectGoalSubmissionRuntime } from './goal-submission-service'
+import { assertCurrentGoalTask, createProjectGoalTask, goalTaskIds } from './goal-task-service'
+import { assertGoalPlacementAvailable, type GoalSessionIdentity, type ProjectGoalSubmissionRuntime } from './goal-submission-service'
 import { normalizeGoalPreparation, ProjectGoalSubmissionStore } from './goal-submission-store'
 import { decideProjectGoalStart } from './goal-start-policy'
 import { openProjectWorkspaceStore } from './store'
@@ -87,14 +87,17 @@ export class ProjectGoalStartService {
     }
     if (['completed', 'failed', 'cancelled', 'archived'].includes(created.goal.status) ||
       ['done', 'failed', 'cancelled'].includes(created.workItem.status)) throw new Error('原任务已结束且缺少已接收证据，请核对原任务；不会重发')
-    if (record.phase === 'reserved') record = this.store.advance(record, 'task_created')
+    if (record.phase === 'reserved') record = await this.store.advanceGuarded(record, 'task_created')
     let session = this.runtime.get(record.sessionId)?.meta
     if (!session) {
       if (identities.some((meta) => meta.id === record.sessionId) || record.phase === 'session_ready' || record.phase === 'ready') {
         throw new Error(`原任务会话 ${record.sessionId} 已保存，请先恢复；不会重复创建或发送`)
       }
-      record = this.store.advance(record, 'creating_session')
+      record = await this.store.advanceGuarded(record, 'creating_session', () => {
+        if (this.runtime.get(record.sessionId)) throw new Error('预留会话已出现，请核对原任务')
+      })
       const cwd = await resolveWorkspaceSessionCwd(input.projectId, this.rootDir)
+      await assertGoalPlacementAvailable(this.rootDir, this.runtime, created, record.sessionId)
       session = await this.runtime.createManaged({
         cwd, workspaceId: input.projectId, goalId: ids.goalId, workItemId: ids.workItemId,
         businessLineId: created.workItem.businessLineId, title: created.workItem.title,
@@ -105,7 +108,14 @@ export class ProjectGoalStartService {
     assertOwnership(session, input, ids, created.workItem.businessLineId)
     if (session.id !== record.sessionId) throw new Error('会话创建回执与预留身份不一致')
     this.assertDirectSession(session)
-    if (record.phase !== 'session_ready') record = this.store.advance(record, 'session_ready')
+    if (record.phase !== 'session_ready') {
+      await this.store.advanceGuarded(record, 'session_ready', () => {
+        const live = this.runtime.get(record.sessionId)?.meta
+        if (!live || live.id !== record.sessionId) throw new Error('原任务会话已关闭，请先恢复；不会重复创建或发送')
+        assertOwnership(live, input, ids, created.workItem.businessLineId)
+        this.assertDirectSession(live)
+      })
+    }
     return { ...created, sessionId: session.id, kind: 'direct', decision }
   }
 
@@ -123,11 +133,13 @@ export class ProjectGoalStartService {
       this.assertDirectSession(session)
       return session
     }
+    await assertCurrentGoalTask(this.rootDir, prepared)
     const session = currentSession()
     const queued = await this.runtime.inputs.queue(session.id, inputId, { text: input.objective })
     // Reconciliation resolves an uncertain send from durable evidence; it never replays it.
     const current = queued.phase === 'queued' ? queued :
       (await this.runtime.inputs.list(session.id)).find((entry) => entry.id === inputId) ?? queued
+    if (current.phase === 'queued') await assertCurrentGoalTask(this.rootDir, prepared)
     currentSession()
     const receipt = current.phase === 'queued' ? await this.runtime.inputs.apply(session.id, inputId) : current
     return { ...prepared, input: receipt }

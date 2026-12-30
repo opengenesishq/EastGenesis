@@ -1,10 +1,10 @@
 import type { CreateSessionOptions, HistoryEntry, SessionMeta, TaskPlanStateView } from '../../shared/types'
 import { AUTO_MODEL, AUTO_PROVIDER_ID } from '../../shared/types'
-import { MANAGED_PERSONAL_WORKSPACE_ID, type ProjectGoalTaskPrepareInput, type ProjectGoalTaskPrepared } from '../../shared/project-workspace-types'
+import { MANAGED_PERSONAL_WORKSPACE_ID, type ProjectGoalTaskPrepareInput, type ProjectGoalTaskPrepared, type ProjectGoalTaskResult } from '../../shared/project-workspace-types'
 import type { ManagedSessionCreationOptions } from '../session-manager-support'
 import { withSessionOperationQueue } from '../session-operation-queue'
 import { createProjectWorkspaceReadService } from './canonical-read-service'
-import { createProjectGoalTask, goalTaskIds } from './goal-task-service'
+import { assertCurrentGoalTask, createProjectGoalTask, goalTaskIds } from './goal-task-service'
 import { resolveWorkspaceSessionCwd } from './workspace-session-cwd'
 import { normalizeGoalPreparation, ProjectGoalSubmissionStore } from './goal-submission-store'
 import { openProjectWorkspaceStore } from './store'
@@ -62,7 +62,7 @@ export class ProjectGoalSubmissionService {
     const [goal, workItem] = await Promise.all([reads.getGoal(ids.goalId), reads.getWorkItem(ids.workItemId)])
     if (record.phase !== 'reserved' && (!goal || !workItem)) throw new Error('已建立的任务记录缺失，请恢复原任务；不能重新创建已删除的任务')
     const created = await createProjectGoalTask(input, this.rootDir)
-    if (record.phase === 'reserved') record = this.store.advance(record, 'task_created')
+    if (record.phase === 'reserved') record = await this.store.advanceGuarded(record, 'task_created')
     for (const meta of identities.filter((candidate) => candidate.id === record.sessionId)) {
       assertGoalSessionIdentity(meta, input.projectId, ids, created.workItem.businessLineId)
     }
@@ -73,8 +73,11 @@ export class ProjectGoalSubmissionService {
       }
       // createManaged writes its own journal before placement. Absence of all evidence
       // permits retry with the SAME reserved ID after a validation-only failure.
-      record = this.store.advance(record, 'creating_session')
+      record = await this.store.advanceGuarded(record, 'creating_session', () => {
+        if (this.runtime.get(record.sessionId)) throw new Error('预留会话已出现，请核对原任务')
+      })
       const cwd = await resolveWorkspaceSessionCwd(input.projectId, this.rootDir)
+      await assertGoalPlacementAvailable(this.rootDir, this.runtime, created, record.sessionId)
       session = await this.runtime.createManaged({
         cwd, workspaceId: input.projectId, goalId: ids.goalId, workItemId: ids.workItemId,
         businessLineId: created.workItem.businessLineId, model: AUTO_MODEL, providerId: AUTO_PROVIDER_ID,
@@ -83,19 +86,52 @@ export class ProjectGoalSubmissionService {
     }
     if (session.id !== record.sessionId) throw new Error('会话创建回执与预留身份不一致')
     assertGoalSessionIdentity(session, input.projectId, ids, created.workItem.businessLineId)
-    if (record.phase !== 'ready') record = this.store.advance(record, 'session_ready')
+    const assertLive = (): undefined => {
+      const live = this.runtime.get(record.sessionId)?.meta
+      if (!live || live.id !== record.sessionId || live.status === 'closed') throw new Error('原任务会话已关闭，请先从任务历史恢复')
+      assertGoalSessionIdentity(live, input.projectId, ids, created.workItem.businessLineId)
+    }
+    if (record.phase !== 'ready' && record.phase !== 'session_ready') {
+      record = await this.store.advanceGuarded(record, 'session_ready', assertLive)
+    }
+    await assertCurrentGoalTask(this.rootDir, created)
+    assertLive()
     const current = this.runtime.getTaskPlan(session.id)
     if (record.phase === 'ready' && !current.currentVersion) throw new Error('原任务计划记录缺失，请恢复原计划')
     const plan = current.currentVersion ? current : input.template === 'product-launch'
       ? await this.runtime.compileMissionTaskPlan(session.id, { expectedGoalRevision: created.goal.revision })
       : await this.runtime.generateTaskPlan(session.id, { objective: input.objective })
-    const binding = plan.currentVersion?.binding
-    if (!binding || binding.sessionId !== session.id || binding.workspaceId !== input.projectId ||
+    const version = plan.currentVersion
+    const binding = version?.binding
+    if (!version || !binding || binding.sessionId !== session.id || binding.workspaceId !== input.projectId ||
         binding.goalId !== ids.goalId || binding.workItemId !== ids.workItemId) {
       throw new Error('计划未生成或与原任务身份不一致，原任务已保留')
     }
-    if (record.phase !== 'ready') this.store.advance(record, 'ready')
-    return { ...created, sessionId: session.id, plan }
+    const { id: planId, version: planVersion, digest } = version
+    const currentPlan = (): TaskPlanStateView => {
+      assertLive()
+      const state = this.runtime.getTaskPlan(record.sessionId)
+      const live = state.currentVersion
+      if (!live || live.id !== planId || live.version !== planVersion || live.digest !== digest) {
+        throw new Error('任务计划在保存回执时已变化，请核对最新版本')
+      }
+      return state
+    }
+    if (record.phase !== 'ready') await this.store.advanceGuarded(record, 'ready', () => { currentPlan() })
+    return { ...created, sessionId: session.id, plan: currentPlan() }
+  }
+}
+
+/** Publication and cwd resolution can yield. Re-read pending journals, history,
+ * snapshots and canonical revisions immediately before placing a new Session. */
+export async function assertGoalPlacementAvailable(
+  rootDir: string, runtime: ProjectGoalSubmissionRuntime, created: ProjectGoalTaskResult, sessionId: string
+): Promise<void> {
+  const [identities] = await Promise.all([runtime.identities(), assertCurrentGoalTask(rootDir, created)])
+  const { goal, workItem: item } = created
+  if (runtime.get(sessionId) || identities.some(meta => meta.id === sessionId ||
+      (!meta.parentSessionId && meta.workspaceId === goal.projectId && meta.goalId === goal.id && meta.workItemId === item.id))) {
+    throw new Error('准备过程中已发现原任务会话，请核对原任务；已阻止重复创建')
   }
 }
 
