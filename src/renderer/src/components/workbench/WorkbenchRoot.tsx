@@ -3,6 +3,7 @@ import { EGButton } from '../../design-system'
 import { createElement, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type * as React from 'react'
 import { createPortal } from 'react-dom'
+import { useShallow } from 'zustand/react/shallow'
 import { Globe2, SquareTerminal } from 'lucide-react'
 import { PanelToggle } from '../PanelToggle'
 import ChatView from '../ChatView'
@@ -130,6 +131,7 @@ function resizeWorkbenchFromKeyboard(
 }
 
 const workspacePanels = new Set<PanelId>(['routine', 'pluginRegistry'])
+const noChildSessions: SessionMeta[] = []
 
 function WorkbenchRoot({ active = true, children }: { active?: boolean; children?: React.ReactNode }): React.JSX.Element {
   const t = useT()
@@ -139,8 +141,6 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
   useEffect(() => { setLayoutControlsSlot(document.getElementById('workbench-layout-controls-slot')) }, [])
   const zh = useStore((s) => s.settings.language === 'zh')
   const activeId = useStore((s) => s.activeId)
-  const order = useStore((s) => s.order)
-  const sessions = useStore((s) => s.sessions)
   const activePanelId = useStore((s) => s.workbench.activePanelId)
   const mountedPanels = useStore((s) => s.workbench.mountedPanels)
   const terminalDockOpen = useStore((s) => s.workbench.terminalDockOpen)
@@ -200,8 +200,23 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
   const subagentError = useStore((s) => s.workbench.subagentError)
   const subagentMessage = useStore((s) => s.workbench.subagentMessage)
   const lastSubagentDispatch = useStore((s) => s.workbench.lastSubagentDispatch)
+  // Only a mounted panel consumes the child list. Keep hidden panels live,
+  // but stream text alone must not rerender every panel and the conversation.
+  const needsChildren = mountedPanels.has('subagent') || (!welcome && activePanelId === 'subagent')
+  const childSessions = useStore(useShallow((s) => {
+    if (!needsChildren || !s.activeId) return noChildSessions
+    const children: SessionMeta[] = []
+    for (const id of s.order) {
+      const meta = s.sessions[id]?.meta
+      if (meta?.parentSessionId === s.activeId) children.push(meta)
+    }
+    return children
+  }))
+  const childResults = useStore((s) =>
+    needsChildren && s.activeId ? s.sessions[s.activeId]?.childResults : undefined
+  )
   const taskDagExecution = useStore((s) =>
-    s.activeId ? s.sessions[s.activeId]?.taskDagExecution : undefined
+    needsChildren && s.activeId ? s.sessions[s.activeId]?.taskDagExecution : undefined
   )
   const routines = useStore((s) => s.workbench.routines)
   const routineRuns = useStore((s) => s.workbench.routineRuns)
@@ -267,12 +282,6 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
   const selectedRoutine = routineEditor?.mode === 'edit'
     ? (routines.find((routine) => routine.id === routineEditor.id) as Routine | undefined)
     : undefined
-  const childSessions = activeId
-    ? order
-        .map((id) => sessions[id]?.meta)
-        .filter((meta): meta is SessionMeta => Boolean(meta && meta.parentSessionId === activeId))
-    : []
-  const childResults = activeId ? sessions[activeId]?.childResults ?? {} : {}
   const toggleSide = (): void => {
     if (sideVisible) collapseSidePanel()
     else if (sideOpen) showSide()
@@ -357,7 +366,7 @@ function WorkbenchRoot({ active = true, children }: { active?: boolean; children
         return {
           zh,
           childSessions,
-          childResults,
+          childResults: childResults ?? {},
           busy: subagentBusy,
           error: subagentError,
           message: subagentMessage,
@@ -655,9 +664,9 @@ function FirstTaskRecovery(): React.JSX.Element | null {
   const t = useT()
   const onboardingRecord = useFirstTaskOnboardingRecord()
   const activeId = useStore((s) => s.activeId)
-  const candidateSession = useStore((s) =>
+  const candidateStatus = useStore((s) =>
     onboardingRecord.candidateSessionId
-      ? s.sessions[onboardingRecord.candidateSessionId]
+      ? s.sessions[onboardingRecord.candidateSessionId]?.meta.status
       : undefined
   )
   const setShowNewSession = useStore((s) => s.setShowNewSession)
@@ -668,7 +677,7 @@ function FirstTaskRecovery(): React.JSX.Element | null {
   )
 
   if (!activeFirstTask) return null
-  if (candidateSession?.meta.status === 'error') {
+  if (candidateStatus === 'error') {
     return (
       <div className="first-task-recovery" role="alert" data-first-task-recovery>
         <div>

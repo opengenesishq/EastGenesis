@@ -1,4 +1,5 @@
 import SidebarTaskList from './SidebarTaskList'
+import { createSidebarSessionsSelector } from './sidebar-sessions'
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type * as React from 'react'
 import { History, Search } from 'lucide-react'
@@ -106,7 +107,7 @@ function Sidebar({ experienceMode, language, onExperienceModeChange, onDrawerClo
   }
 
   const order = useStore(state => state.order)
-  const sessions = useStore(state => state.sessions)
+  const sessions = useStore(useMemo(createSidebarSessionsSelector, []))
   const activeId = useStore(state => state.activeId)
   const history = useStore(state => state.history)
   const taskSnapshots = useStore(state => state.taskSnapshots)
@@ -211,7 +212,7 @@ function Sidebar({ experienceMode, language, onExperienceModeChange, onDrawerClo
       id,
       meta: session.meta,
       history: historyEntry,
-      pendingCount: session.pendingPermissions.length
+      pendingCount: session.pendingCount
     }]
   })
 
@@ -240,7 +241,7 @@ function Sidebar({ experienceMode, language, onExperienceModeChange, onDrawerClo
     modelAttemptReconciliations.some(reconciliation => modelAttemptMatchesSnapshot(reconciliation, snapshot))
   )
   const pendingPermissionCount = Object.values(sessions)
-    .reduce((total, session) => total + session.pendingPermissions.length, 0)
+    .reduce((total, session) => total + session.pendingCount, 0)
   const recoveryCount = recoverySnapshots.length + modelAttemptReconciliations.length +
     workflowAttentionWorkItems.length + workflowAttentionSupervisorRuns.length + pendingPermissionCount
 

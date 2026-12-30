@@ -22,7 +22,11 @@ export default function TaskWindowApp({ sessionId }: { sessionId: string }): Rea
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const zh = useStore((state) => state.settings.language === 'zh')
-  const session = useStore((state) => state.sessions[sessionId])
+  const sessionOpen = useStore((state) => {
+    const session = state.sessions[sessionId]
+    return Boolean(session && session.meta.status !== 'closed')
+  })
+  const goalId = useStore((state) => state.sessions[sessionId]?.meta.goalId)
   const showNewSession = useStore((state) => state.showNewSession)
   const showSettings = useStore((state) => state.showSettings)
   const showCommandPalette = useStore((state) => state.showCommandPalette)
@@ -117,7 +121,7 @@ export default function TaskWindowApp({ sessionId }: { sessionId: string }): Rea
     try { await window.agentDesk.showTaskInMainWindow(sessionId); setError('') }
     catch (cause) { setError(errorText(cause)) }
   }
-  const available = windowState?.available && session && session.meta.status !== 'closed'
+  const available = windowState?.available && sessionOpen
   const pinLabel = windowState?.alwaysOnTop ? (zh ? '取消置顶' : 'Unpin window') : (zh ? '窗口置顶' : 'Keep on top')
   return <div className="app task-window-app" data-task-window-session={sessionId}>
     <header className="task-window-toolbar drag-region">
@@ -136,7 +140,7 @@ export default function TaskWindowApp({ sessionId }: { sessionId: string }): Rea
       </div>
     </header>
     {error && <div className="notice notice-error" role="alert">{error}</div>}
-    {!loading && available && session?.meta.goalId && !showSettings && !showNewSession &&
+    {!loading && available && goalId && !showSettings && !showNewSession &&
       <OwnPendingReview key={sessionId} sessionId={sessionId} zh={zh} />}
     {loading ? <div className="task-window-empty">{zh ? '正在打开原任务…' : 'Opening task…'}</div>
       : !available ? <div className="task-window-empty">{zh ? '任务已关闭或移除，请从主窗口历史记录中打开。' : 'This task is closed or removed. Open it from history in the main window.'}</div>

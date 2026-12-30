@@ -201,22 +201,11 @@ export default function ChatView({ sideVisible, terminalVisible, onToggleTermina
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [find.open, openLatestRewindPanel])
 
-  if (!session || !activeId) return null
-  const { meta } = session
-  const running = meta.status === 'running' || meta.status === 'starting'
-  const providerName = providerDisplayName(meta.providerId, providers, t)
-  const activeMemorySuggestion = memorySuggestion?.sessionId === activeId ? memorySuggestion : undefined
-
-  const onScroll = (): void => {
-    const el = scrollRef.current
-    if (!el) return
-    stickToBottom.current = !find.open && el.scrollHeight - el.scrollTop - el.clientHeight < 80
-    scheduleScrollSnapshot()
-  }
-
-  const reviseMessage = async (revision: MessageRevision, text: string): Promise<boolean> => {
+  // Streaming updates replace the session but keep completed rows intact.
+  // Keep callbacks stable so MessageItem's memo can skip unchanged history.
+  const reviseMessage = useCallback(async (revision: MessageRevision, text: string): Promise<boolean> => {
     const current = useStore.getState()
-    if (current.activeId !== activeId) throw new Error(t('messageRevisionSessionChanged'))
+    if (!activeId || current.activeId !== activeId) throw new Error(t('messageRevisionSessionChanged'))
     const active = current.sessions[activeId]
     if (!active || active.meta.status === 'running' || active.meta.status === 'starting') {
       throw new Error(t('messageRevisionRunning'))
@@ -241,14 +230,30 @@ export default function ChatView({ sideVisible, terminalVisible, onToggleTermina
     if (useStore.getState().activeId !== activeId) throw new Error(t('messageRevisionSessionChanged'))
     await sendMessage(text, activeId)
     return true
-  }
+  }, [activeId, restoreCheckpoint, sendMessage, t])
 
-  const forkMessage = (fork: MessageFork): void => {
+  const forkMessage = useCallback((fork: MessageFork): void => {
+    if (!activeId || useStore.getState().activeId !== activeId) return
     forkFromCheckpoint(fork.checkpointId, fork.text)
+  }, [activeId, forkFromCheckpoint])
+
+  const items = session?.items
+  const firstMessage = useMemo(() => items && firstPublicRequest(items), [items])
+  const taskTitle = session?.meta.title
+  const title = useMemo(() => taskDisplayTitle(taskTitle ?? '', firstMessage), [taskTitle, firstMessage])
+  if (!session || !activeId) return null
+  const { meta } = session
+  const running = meta.status === 'running' || meta.status === 'starting'
+  const providerName = providerDisplayName(meta.providerId, providers, t)
+  const activeMemorySuggestion = memorySuggestion?.sessionId === activeId ? memorySuggestion : undefined
+
+  const onScroll = (): void => {
+    const el = scrollRef.current
+    if (!el) return
+    stickToBottom.current = !find.open && el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    scheduleScrollSnapshot()
   }
 
-  const firstMessage = firstPublicRequest(session.items)
-  const title = taskDisplayTitle(meta.title, firstMessage)
   const sourcesLabel = zh ? '任务资料与来源' : 'Task materials and sources'
   const header = (
     <header className="chat-header drag-region">
@@ -601,6 +606,7 @@ function VirtualMessageList({
   const listRef = useRef<HTMLDivElement>(null)
   const sizeById = useRef(new Map<string, number>())
   const heightFrame = useRef<number | null>(null)
+  const bottomFrame = useRef<number | null>(null)
   const [heightVersion, setHeightVersion] = useState(0)
   const [listTop, setListTop] = useState(0)
   const pendingReveal = useRef<{ itemId: string; top?: number } | null>(null)
@@ -643,6 +649,8 @@ function VirtualMessageList({
     return () => {
       if (heightFrame.current !== null) window.cancelAnimationFrame(heightFrame.current)
       heightFrame.current = null
+      if (bottomFrame.current !== null) window.cancelAnimationFrame(bottomFrame.current)
+      bottomFrame.current = null
     }
   }, [activeId, scheduleHeightVersion])
 
@@ -681,10 +689,13 @@ function VirtualMessageList({
       if (previous !== undefined && Math.abs(previous - height) < 1) return
       sizeById.current.set(id, height)
       scheduleHeightVersion()
-      if (stickToBottom.current) {
-        window.requestAnimationFrame(() => {
+      // Several rows can finish measuring in one frame. By the time a
+      // deferred scroll runs, the reader may have moved up or started a find.
+      if (stickToBottom.current && bottomFrame.current === null) {
+        bottomFrame.current = window.requestAnimationFrame(() => {
+          bottomFrame.current = null
           const scrollEl = scrollRef.current
-          if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight
+          if (scrollEl && stickToBottom.current) scrollEl.scrollTop = scrollEl.scrollHeight
         })
       }
     },

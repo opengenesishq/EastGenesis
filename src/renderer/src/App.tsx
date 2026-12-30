@@ -34,8 +34,6 @@ export default function App(): React.JSX.Element {
   const activeId = useStore((s) => s.activeId)
   const hydrated = useStore((s) => s.hydrated)
   const hasActive = useStore((s) => (activeId ? Boolean(s.sessions[activeId]) : false))
-  const order = useStore((s) => s.order)
-  const sessions = useStore((s) => s.sessions)
   const view = useStore((s) => s.view)
   const language = useStore((s) => s.settings.language)
   const showNewSession = useStore((s) => s.showNewSession)
@@ -74,13 +72,16 @@ export default function App(): React.JSX.Element {
         focusSidebarSearch()
         return
       }
+      // Stream frames replace the session table. Only a numbered shortcut
+      // needs this list, and it should see the order at the time of the key.
+      const { order, sessions } = useStore.getState()
       const id = sessionOrderForMode(order, sessions)[command.index]
       if (id) {
         setShowSettings(false)
         selectSession(id)
       }
     },
-    [focusSidebarSearch, order, selectSession, sessions, setShowCommandPalette, setShowNewSession, setShowSettings]
+    [focusSidebarSearch, selectSession, setShowCommandPalette, setShowNewSession, setShowSettings]
   )
   useEffect(() => {
     if (typeof window.agentDesk === 'undefined') return
