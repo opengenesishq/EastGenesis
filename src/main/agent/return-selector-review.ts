@@ -119,6 +119,37 @@ function selector(expr: ts.Expression, names: string[], values: Set<Value>, pair
   return visit(expr, 0)
 }
 
+type Source = (args: readonly (number | string | boolean | null)[]) => number
+
+/** For an explicit sample, trace which parameter would be returned, even
+ * when two arguments have the same value. Validate both branches with the
+ * existing bounded, pure grammar. Never infer a source by value equality. */
+export function selectedParameter(expr: ts.Expression, names: string[]): Source | undefined {
+  const checked = (part: ts.Expression) => selector(part, names, new Set(), new Map())
+  if (!checked(expr)) return
+  function source(node: ts.Expression): Source | undefined {
+    if (ts.isParenthesizedExpression(node)) return source(node.expression)
+    if (ts.isIdentifier(node)) {
+      const index = names.indexOf(node.text)
+      if (index >= 0) return () => index
+    }
+    if (ts.isConditionalExpression(node)) {
+      const test = checked(node.condition), yes = source(node.whenTrue), no = source(node.whenFalse)
+      if (test && yes && no) return args => truthy(test(args)) ? yes(args) : no(args)
+    }
+    if (!ts.isBinaryExpression(node) || !logical(node.operatorToken.kind)) return
+    const left = source(node.left), right = source(node.right)
+    if (!left || !right) return
+    return args => {
+      const index = left(args), value = args[index]
+      const fallback = node.operatorToken.kind === K.QuestionQuestionToken ? value === null || value === undefined
+        : node.operatorToken.kind === K.BarBarToken ? !value : Boolean(value)
+      return fallback ? right(args) : index
+    }
+  }
+  return source(expr)
+}
+
 /** Only pure selections over unmixed, immutable inputs qualify. Branches can
  * observe truthiness, nullishness, strict equality to a known literal or
  * a shared comparison bit for a pair of input variables.

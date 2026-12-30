@@ -498,6 +498,8 @@ export class NativeToolRuntime {
             ? '只用当前函数的形参。每个输入都必须来自刚读到的签名。已在前面文件完成的计算无需在这里再做，直接使用传入的值。' : '') +
           '当前步骤 ' + step.action + ' ' + JSON.stringify(step.path) + '。只调用提供的工具，不要模拟结果。' + notice
         : '本轮已停止工具调用。仅按实际回执说明修改结果，不能声称未运行的测试通过。' +
+          (this.assertionBlock && this.evidence?.receipt()?.outputs.some(row => row.assertionMismatch)
+            ? '读回版本与用户给出的验收断言存在静态冲突。请说明待核对项，不要以项目测试结果代替该断言。' : '') +
           (this.evidence?.receipt()?.outputs.some(row => row.unchangedSelection)
             ? '存在静态检查未发现选择行为变化的改动，请明确说明，不能将修复描述为已经验证。' : '') +
           (this.evidence?.receipt()?.outputs.some(row => row.argumentMoves)
@@ -841,6 +843,7 @@ export class NativeToolRuntime {
           this.fileReads.get(attempt.runId, cwd, file) === digest))
         if (review && assertions && verifying && input.path === verifying && complete && readback === 'same') {
           const hint = review(verifying, result.output, digest, undefined, { ...assertions, phase: 'after' })
+          if (hint?.assertionMismatch) evidence?.recordMismatch(file, digest, hint.assertionMismatch)
           if (hint) result = { ...result, output: hint.output }
         }
         const step = review && this.editStep()

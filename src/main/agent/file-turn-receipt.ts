@@ -1,7 +1,7 @@
 import { basename, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import type { EffectStatus, EffectTarget } from '../../shared/effect-types'
-import type { CodeEditReceipt, FileTurnReceipt, DecisionProof } from '../../shared/file-turn-receipt'
+import type { AssertionMismatch, CodeEditReceipt, FileTurnReceipt, DecisionProof } from '../../shared/file-turn-receipt'
 import { redactSensitiveText } from '../security/secret-redaction'
 import { checkedArgumentMoves } from '../../shared/argument-moves'
 
@@ -64,8 +64,23 @@ export class FileTurnEvidence {
     const write = this.latest.get(resolve(file))
     if (write && complete && /^[0-9a-f]{64}$/.test(digest)) {
       write.row.readback = write.sha256===digest ? 'same' : 'different'
+      if (write.row.readback === 'different') delete write.row.assertionMismatch
       return write.row.readback
     }
+  }
+
+  /** Only the host's static review of the just-matched read may attach
+   * positions. Never parse these facts back out of tool output. */
+  recordMismatch(file: string, digest: string, mismatch: AssertionMismatch): void {
+    if (!mismatch || typeof mismatch !== 'object' || Array.isArray(mismatch)) return
+    const write = this.latest.get(resolve(file))
+    if (!write || write.sha256 !== digest || write.row.readback !== 'same' || !write.row.readbackRequired ||
+        write.row.laterError || write.row.assertionMismatch) return
+    const { assertion, outputSlot, fromParameter, expectedValueMatchesParameter: match } = mismatch
+    if (!Number.isInteger(assertion) || assertion < 1 || assertion > 16 || match === fromParameter ||
+        [outputSlot, fromParameter, match === undefined ? 1 : match].some(n => !Number.isInteger(n) || n < 1 || n > 8)) return
+    write.row.assertionMismatch = { assertion, outputSlot, fromParameter,
+      ...(match ? { expectedValueMatchesParameter: match } : {}) }
   }
 
   settle(tool:string, preview:boolean, target:EffectTarget|undefined, result:Settlement,
@@ -92,6 +107,8 @@ export class FileTurnEvidence {
     }
     this.confirmed++
     const key=resolve(target.rootPath,target.relativePath)
+    const previous = this.latest.get(key)
+    if (previous) delete previous.row.assertionMismatch
     this.latest.delete(key)
     if (this.outputs.length>=32) return
     const row: Row = {

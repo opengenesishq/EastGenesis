@@ -2,6 +2,15 @@ import type { ArgumentMove } from './argument-moves'
 
 export type DecisionKind = 'met' | 'below_threshold' | 'incomplete' | 'failed_check' | 'missing_data' | 'conflict' | 'unknown'
 
+/** A static counterexample on the read-back version. One-based positions
+ * only. A uniquely matching argument value does not imply a repair. */
+export interface AssertionMismatch {
+  assertion: number
+  outputSlot: number
+  fromParameter: number
+  expectedValueMatchesParameter?: number
+}
+
 /** Main-process projection of a confirmed ordered edit. The source is the
  * redacted relative target from the user's list, never a local backup path. */
 export interface CodeEditReceipt {
@@ -48,6 +57,7 @@ export interface FileTurnReceipt {
     unchangedSelection?: true
     /** Static source positions at write time. Not a test or a correctness verdict. */
     argumentMoves?: ArgumentMove[]
+    assertionMismatch?: AssertionMismatch
     decision?: DecisionProof
   }>
 }

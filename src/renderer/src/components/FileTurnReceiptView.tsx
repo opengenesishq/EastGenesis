@@ -6,6 +6,24 @@ import { EGButton } from '../design-system'
 import { DisclosureSummary } from './DisclosureSummary'
 import './file-turn-receipt.css'
 
+function assertionNotice(row: FileTurnReceipt['outputs'][number], zh: boolean): string | undefined {
+  const item = row.assertionMismatch
+  if (!item || Array.isArray(item) || row.readback !== 'same' || row.readbackRequired !== true || row.laterError ||
+      !Number.isSafeInteger(row.bytes) || row.bytes < 1 || typeof row.fingerprint !== 'string' ||
+      !/^[a-f0-9]{12}$/.test(row.fingerprint)) return
+  const { assertion, outputSlot, fromParameter, expectedValueMatchesParameter: match } = item
+  if (!Number.isInteger(assertion) || assertion < 1 || assertion > 16 || match === fromParameter ||
+      [outputSlot, fromParameter, match === undefined ? 1 : match].some(n => !Number.isInteger(n) || n < 1 || n > 8)) return
+  return zh ? '第 ' + assertion + ' 条验收断言与读回版本不符。第 ' + outputSlot +
+    ' 个返回位置取自形参 ' + fromParameter + '。' +
+    (match ? '本例中，期望值只与形参 ' + match + ' 的值相同。' : '') +
+    '请核对参数顺序和分支条件。此处仅做静态核对，未执行断言。'
+    : 'The read-back version conflicts with assertion ' + assertion + '. Output ' + outputSlot +
+      ' comes from parameter ' + fromParameter + '. ' +
+      (match ? 'Only parameter ' + match + ' matches the expected value in this case. ' : '') +
+      'Check argument order and branch conditions. Static comparison only. The assertion was not run here.'
+}
+
 const decisions:Record<DecisionKind,[string,string]>={
   met:['满足要求','Meets requirements'],
   below_threshold:['数值未达标','Outside the limit'],
@@ -61,8 +79,11 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
   const sameSelection=r.outputs.some(row=>row.unchangedSelection===true)
   const argumentNotes=r.outputs.slice(0,32).map(row=>Array.isArray(row.argumentMoves)
     ? argumentMoveNotice(row.argumentMoves,zh) : undefined)
+  const mismatches=r.outputs.slice(0,32).map((row,i)=>progress && progress.verified>0 && i<r.confirmed
+    ? assertionNotice(row,zh) : undefined)
+  const conflict=mismatches.some(Boolean)
   const adjusted=r.outputs.some(row=>row.decision && row.decision.finding!==row.decision.modelFinding)
-  const caution=Boolean(adjusted || unread || incomplete || changed || partial || sameSelection || r.pending || r.failed ||
+  const caution=Boolean(adjusted || conflict || unread || incomplete || changed || partial || sameSelection || r.pending || r.failed ||
     r.outputs.some(row=>row.laterError))
   const title=r.confirmed
     ? zh?'已确认 '+r.confirmed+' 次文件写入':r.confirmed+' confirmed file '+(r.confirmed===1?'write':'writes')
@@ -72,6 +93,7 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
     : changed ? (zh?'重读内容有变化':'Reread differs')
     : unread ? (zh?'尚未完整读回':'Readback incomplete')
     : partial ? (zh?'部分文件未核实':'Some files unverified')
+    : conflict ? (zh?'与验收断言不符':'Assertion mismatch')
     : sameSelection ? (zh?'请复核返回逻辑':'Review return logic')
     : incomplete ? (zh?'来源未读完':'Sources incomplete')
     : adjusted ? (zh?'判断有调整，请复核':'Finding changed. Review it')
@@ -103,6 +125,9 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
             ? (zh?'写后重读一致':'Read back and matched')
             : (zh?'重读内容有变化':'Reread differs')}</span>}
           {row.readbackRequired && !row.readback && <strong>{zh?'未完成重读':'Readback missing'}</strong>}
+          {mismatches[i] && <p data-assertion-mismatch>
+            {zh?'第 '+(i+1)+' 次写入 · ':'Write '+(i+1)+' · '}{mismatches[i]}
+          </p>}
           {argumentNotes[i] && <p data-argument-changes>
             {zh?'第 '+(i+1)+' 次写入 · ':'Write '+(i+1)+' · '}{argumentNotes[i]}
           </p>}

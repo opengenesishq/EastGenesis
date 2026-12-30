@@ -1,16 +1,28 @@
 import ts from 'typescript'
+import { selectedParameter } from './return-selector-review'
 
 export type InlineAssertions = { block: string; files: readonly string[]; phase: 'before' | 'after' }
 type Ref = { path: string; exported: string }
 type Layout<T> = { kind: 'item' | 'array' | 'object'; values: Map<string, T> }
-type Sample = { args: number[]; expected: Layout<number>; ordinal: number }
+type Literal = number | string | boolean | null
+type Sample = { args: Literal[]; expected: Layout<Literal>; ordinal: number }
+type Source = number | ((args: readonly Literal[]) => number)
 type LayoutReader<T> = (expr: ts.Expression) => T | undefined
 
 // This is a counterexample only. Nothing is imported, executed, persisted as
 // test evidence, or treated as a request to access a path.
+const reservedBindings = new Set(['await', 'yield', 'let', 'static',
+  'implements', 'interface', 'package', 'private', 'protected', 'public'])
+
 function identifier(node: ts.Node): string | undefined {
   if (ts.isIdentifier(node) && /^[A-Za-z_$][\w$]{0,47}$/.test(node.text) &&
       !['__proto__', 'arguments', 'eval', 'this'].includes(node.text) && node.text === node.getText()) return node.text
+}
+
+// Strict-mode binding restrictions do not apply to ordinary record keys.
+function binding(node: ts.Node): string | undefined {
+  const name = identifier(node)
+  return name && !reservedBindings.has(name) ? name : undefined
 }
 
 function unwrap(expr: ts.Expression): ts.Expression {
@@ -24,6 +36,33 @@ function integer(input: ts.Expression): number | undefined {
   const literal = negated ? expr.operand : expr
   if (!ts.isNumericLiteral(literal) || !/^(?:0|[1-9]\d{0,5})$/.test(literal.getText())) return
   return (negated ? -1 : 1) * Number(literal.text)
+}
+
+function primitive(input: ts.Expression): Literal | undefined {
+  const expr = unwrap(input)
+  if (expr.kind === ts.SyntaxKind.TrueKeyword) return true
+  if (expr.kind === ts.SyntaxKind.FalseKeyword) return false
+  if (expr.kind === ts.SyntaxKind.NullKeyword) return null
+  if (ts.isStringLiteral(expr) && expr.text.length <= 128 && !expr.getText().includes('\\')) return expr.text
+  return integer(expr)
+}
+
+// Do not treat arbitrary TS type names or JS annotations as evidence.
+function accepts(type: ts.TypeNode | undefined, value: Literal): boolean {
+  if (!type) return true
+  const options = ts.isUnionTypeNode(type) ? type.types : [type]
+  if (options.length > 5) return false
+  let matched = false
+  for (const option of options) {
+    const kind = option.kind === ts.SyntaxKind.NumberKeyword ? 'number'
+      : option.kind === ts.SyntaxKind.BooleanKeyword ? 'boolean'
+      : option.kind === ts.SyntaxKind.StringKeyword ? 'string'
+      : option.kind === ts.SyntaxKind.UndefinedKeyword ? 'undefined'
+      : ts.isLiteralTypeNode(option) && option.literal.kind === ts.SyntaxKind.NullKeyword ? 'null' : undefined
+    if (!kind) return false
+    if (kind === (value === null ? 'null' : typeof value)) matched = true
+  }
+  return matched
 }
 
 function layout<T>(input: ts.Expression, read: LayoutReader<T>): Layout<T> | undefined {
@@ -61,20 +100,23 @@ function declaration(statement: ts.ReturnStatement) {
   if (!ts.isFunctionDeclaration(owner) || !ts.isSourceFile(owner.parent) || owner.parent.statements.length !== 1 ||
       !owner.name || owner.asteriskToken || owner.typeParameters || owner.modifiers?.length !== 1 ||
       owner.modifiers[0].kind !== ts.SyntaxKind.ExportKeyword || !owner.parameters.length || owner.parameters.length > 8) return
-  const exported = identifier(owner.name)
+  const exported = binding(owner.name)
   if (!exported || (owner.type && /\.m?js$/i.test(owner.parent.fileName))) return
   const parameters = new Map<string, number>()
   for (const p of owner.parameters) {
-    const name = identifier(p.name)
+    const name = binding(p.name)
     if (!name || parameters.has(name) || p.initializer || p.questionToken || p.dotDotDotToken || p.modifiers ||
-        p.type && (p.type.kind !== ts.SyntaxKind.NumberKeyword || /\.[cm]?jsx?$/i.test(owner.parent.fileName))) return
+        p.type && /\.[cm]?jsx?$/i.test(owner.parent.fileName)) return
     parameters.set(name, parameters.size)
   }
-  const actual = layout(statement.expression, expr => {
+  const expression = statement.expression
+  const scalar = unwrap(expression)
+  const actual = layout<Source>(scalar, expr => {
     const name = identifier(unwrap(expr))
-    return name ? parameters.get(name) : undefined
+    if (name) return parameters.get(name)
+    if (expr === scalar) return selectedParameter(expression, [...parameters.keys()])
   })
-  if (actual) return { exported, size: parameters.size, actual }
+  if (actual) return { exported, parameters: owner.parameters, actual }
 }
 
 function ordinaryCall(expr: ts.Expression): expr is ts.CallExpression {
@@ -98,7 +140,7 @@ function collect(input: InlineAssertions, file: string, fn: NonNullable<ReturnTy
       if (!clause || clause.isTypeOnly) return
       if (path === 'node:assert/strict') {
         if (checker || !clause.name || clause.namedBindings) return
-        checker = identifier(clause.name)
+        checker = binding(clause.name)
         if (!checker || bindings.has(checker)) return
         continue
       }
@@ -106,7 +148,7 @@ function collect(input: InlineAssertions, file: string, fn: NonNullable<ReturnTy
       if (clause.name || !names || !ts.isNamedImports(names) || names.elements.length !== 1 ||
           !path.startsWith('./') || !input.files.includes(path.slice(2))) return
       const entry = names.elements[0]
-      const alias = identifier(entry.name), exported = identifier(entry.propertyName ?? entry.name)
+      const alias = binding(entry.name), exported = identifier(entry.propertyName ?? entry.name)
       if (entry.isTypeOnly || !alias || !exported || alias === checker || bindings.has(alias)) return
       bindings.set(alias, { path: path.slice(2), exported })
       continue
@@ -117,16 +159,18 @@ function collect(input: InlineAssertions, file: string, fn: NonNullable<ReturnTy
         identifier(method.expression) !== checker || !ordinaryCall(args[0])) return
     const call = args[0]
     const subject = bindings.get(identifier(call.expression) ?? '')
-    const expected = layout(args[1], integer)
+    const read = identifier(method.name) === 'strictEqual' ? primitive : integer
+    const expected = layout(args[1], read)
     if (!subject || !expected || identifier(method.name) !== (expected.kind === 'item' ? 'strictEqual' : 'deepStrictEqual')) return
-    const values: number[] = []
+    const values: Literal[] = []
     for (const argument of call.arguments) {
-      const number = integer(argument)
-      if (number === undefined) return
-      values.push(number)
+      const value = read(argument)
+      if (value === undefined) return
+      values.push(value)
     }
     if (subject.path !== file) continue
-    if (subject.exported !== fn.exported || values.length !== fn.size || expected.kind !== fn.actual.kind ||
+    if (subject.exported !== fn.exported || values.length !== fn.parameters.length ||
+        values.some((value,i)=>!accepts(fn.parameters[i].type, value)) || expected.kind !== fn.actual.kind ||
         expected.values.size !== fn.actual.values.size || [...fn.actual.values.keys()].some(key=>!expected.values.has(key))) return
     for (const previous of samples) {
       if (previous.args.every((n,i)=>Object.is(n, values[i])) &&
@@ -148,7 +192,8 @@ export function inlineAssertionDifference(statement: ts.ReturnStatement, file: s
     if (!samples) return
     for (const sample of samples) {
       let slot = 0
-      for (const [key,index] of fn.actual.values) {
+      for (const [key,source] of fn.actual.values) {
+        const index = typeof source === 'number' ? source : source(sample.args)
         slot++
         const wanted = sample.expected.values.get(key)
         if (Object.is(sample.args[index], wanted)) continue

@@ -6,6 +6,7 @@ import { returnSyntaxIssue, type ReturnSyntaxIssue } from './return-js-syntax'
 import { directArgumentSources, reviewReturnArguments } from './return-argument-review'
 import { inlineAssertionDifference, type InlineAssertions } from './return-assertions'
 import type { ArgumentMove } from '../../shared/argument-moves'
+import type { AssertionMismatch } from '../../shared/file-turn-receipt'
 
 // A small glossary for common no-argument calls, conditional on the receiver
 // being an ordinary string. Method names alone do not prove runtime types.
@@ -76,7 +77,8 @@ function localFacts(statement: ts.ReturnStatement) {
 /** Only a complete, digest-verified, single-line source can provide edit facts.
  * An unrecognized expression retains the standard single-line path. */
 export function returnLineReview(file: string, output: string, digest: string,
-  step?: { verified: number; total: number }, assertions?: InlineAssertions): { output: string } | undefined {
+  step?: { verified: number; total: number }, assertions?: InlineAssertions):
+  { output: string; assertionMismatch?: AssertionMismatch } | undefined {
   try {
     const page = JSON.parse(output)
     const text = page.material
@@ -105,7 +107,10 @@ export function returnLineReview(file: string, output: string, digest: string,
     if (assertions?.phase === 'after') {
       if (!assertionReview) return
       const checked = JSON.stringify({ ...page, assertionReview })
-      return Buffer.byteLength(checked) - Buffer.byteLength(output) <= 400 ? { output: checked } : undefined
+      if (Buffer.byteLength(checked) - Buffer.byteLength(output) > 400) return
+      const { assertion, outputSlot, fromParameter, expectedValueMatchesParameter } = assertionReview
+      return { output: checked, assertionMismatch: { assertion, outputSlot, fromParameter,
+        ...(expectedValueMatchesParameter ? { expectedValueMatchesParameter } : {}) } }
     }
     const currentFunction = localFacts(found[0])
     const fileProgress = step && Number.isSafeInteger(step.verified) && Number.isSafeInteger(step.total) &&
@@ -114,6 +119,10 @@ export function returnLineReview(file: string, output: string, digest: string,
     if (assertionReview) {
       const checked = JSON.stringify({ ...page, fileProgress, currentFunction, assertionReview })
       if (Buffer.byteLength(checked) - Buffer.byteLength(output) <= 400) return { output: checked }
+      // Names and the original expression are already in the authorized
+      // source. Prefer the concrete counterexample and ordered progress.
+      const compact = JSON.stringify({ ...page, fileProgress, assertionReview })
+      if (Buffer.byteLength(compact) - Buffer.byteLength(output) <= 400) return { output: compact }
     }
     const argumentSources = directArgumentSources(found[0].expression)
     if (argumentSources) {
