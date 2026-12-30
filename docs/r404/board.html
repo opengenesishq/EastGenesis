@@ -74,16 +74,17 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <p>真人记录 0/25。签名、安装升级和性能验收仍由 <a href="#REL-02">REL-02</a>、<a href="#QA-02">QA-02</a>、<a href="#E2E-05">E2E-05</a> 阻断。</p>
 </aside>
 <p>43 项均已关联仓库可查资料。原机索引的 526 份记录中，25 份原件可复核，501 份只保留摘要。另附的专项报告单列。汇总记录不能替代原件，单项记录也不代表整机通过。后续修复和模拟试验不计入 R403。</p>
-<p>R404 已为 <b>42 项</b>附上有关的研发记录，另有 1 项待专项复验。记录只覆盖文中列出的场景，所有发布条件仍以原验收表为准。</p>
+<p>R404 有 <b>43 项</b>关联研发记录，0 项尚无研发记录。记录只覆盖文中列出的场景，所有发布条件仍以原验收表为准。通过“原件缺口”可查找原映射中尚未交接的文件。</p>
 <form role="search">
 <input id="q" type="search" placeholder="搜索编号、目标或验收条件" aria-label="搜索条目">
 <select id="scope" aria-label="验收范围"><option value="">全部范围</option><option>本期</option><option>后续</option><option>待定</option></select>
 <select id="grade" aria-label="证据状态"><option value="">全部状态</option><option>发现失败</option><option>发布阻断</option><option>部分证据</option><option>汇总记录</option><option>专项记录</option></select>
-<select id="progress" aria-label="R404 进度"><option value="">全部研发进度</option><option>有专项记录</option><option>待专项复验</option></select>
+<select id="progress" aria-label="R404 进度"><option value="">全部研发进度</option><option value="有专项记录">有研发记录</option><option value="待专项复验">暂无研发记录</option></select>
+<select id="originals" aria-label="原件缺口"><option value="">全部原件情况</option><option>有原件缺口</option><option>原映射未列缺件</option></select>
 <button type="reset">重置</button><button type="button" id="all" aria-expanded="false">展开详情</button>
 </form>
 <output aria-live="polite"></output>
-<section aria-label="43 项验收明细"><article id="MODE-01" data-scope="本期" data-grade="专项记录" data-progress="有专项记录">
+<section aria-label="43 项验收明细"><article id="MODE-01" data-scope="本期" data-grade="专项记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="good">专项记录</b><span>本期 · P0</span><span>桌面与任务创建</span></div>
 <h2><a href="#MODE-01">MODE-01</a>新任务遵守默认任务权限</h2>
 <p><b>R403</b>　首页和独立窗各三档，点击与回车合计 12 组。界面 25 例、策略组合 24 例、离线草稿 11 例、运行时 12 例和本地计划 16 例通过。 合并入口原件缺失，本项仅计一次。</p>
@@ -101,7 +102,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/board.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="PLAN-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="PLAN-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>对话与工作面板</span></div>
 <h2><a href="#PLAN-01">PLAN-01</a>恢复查看、确认和撤销计划的入口</h2>
 <p><b>R403</b>　31 组按压中含 14 组键盘检查，长按 Enter 只批准一次。缺双窗原始轨迹。</p>
@@ -119,7 +120,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/comparison.json</code>　仅有索引摘要 a2e02bd0552f48071579b38a65ae18e4cd26e989a065c6b99bc17bcb2af5871a</li>
 </ul></dd>
 </dl></details></article>
-<article id="PACK-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="PACK-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>会话引擎</span></div>
 <h2><a href="#PACK-01">PACK-01</a>重启后首次追问保留摘要和原始目标</h2>
 <p><b>R403</b>　3 种目标表达、30 份接收记录、182 次逐字核对、6 次重启追问。请求正文未随仓库交接。</p>
@@ -138,7 +139,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/logs/proof/npm_test_completed-tool-handoff_required.txt</code>　仅有索引摘要 b2fe4daadd21df7fb6b29dbc835f4b6d3f49abd5d366b656368797da717f08e6</li>
 </ul></dd>
 </dl></details></article>
-<article id="CTX-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="CTX-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>模型与请求预算</span></div>
 <h2><a href="#CTX-01">CTX-01</a>统一容量、压缩阈值与发送前检查</h2>
 <p><b>R403</b>　容量契约和进程运行入口有通过记录。各档窗口、输出预留与工具细项须补原报告。</p>
@@ -155,7 +156,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/original-gates/context-pack-contract.json</code>　仅有索引摘要 575b4a4468ee39733a5ad576d2a5b6dd158def176161f18359d4f561e257bb72</li>
 </ul></dd>
 </dl></details></article>
-<article id="GOAL-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="GOAL-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>目标与执行记录</span></div>
 <h2><a href="#GOAL-01">GOAL-01</a>目标修订后直接进入新版计划</h2>
 <p><b>R403</b>　目标创建、任务编译和计划确认有通过记录，修订后失效与重试缺原始交互证据。</p>
@@ -174,7 +175,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/comparison.json</code>　仅有索引摘要 a2e02bd0552f48071579b38a65ae18e4cd26e989a065c6b99bc17bcb2af5871a</li>
 </ul></dd>
 </dl></details></article>
-<article id="GOAL-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录">
+<article id="GOAL-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="bad">发现失败</b><span>本期 · P1</span><span>目标与调度</span></div>
 <h2><a href="#GOAL-02">GOAL-02</a>核对目标持续推进、暂停、退出和预算</h2>
 <p><b>R403</b>　并发预算 37/37，66 次尝试、128 条事件、57 次模拟发送，外部调用 0。中断后仍有 2 笔待核。失败消息留在草稿却也进入对话，重启后仅见历史，父任务再发出现底层路由错误。</p>
@@ -196,7 +197,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/meter/summary.json</code>　仅有索引摘要 cc212b3a3edd61cd4d9bf0a001d5ca0d46ab21ff39baa9caa643494f0f7d0a5a</li>
 </ul></dd>
 </dl></details></article>
-<article id="PACK-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录">
+<article id="PACK-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="bad">发现失败</b><span>本期 · P1</span><span>会话引擎</span></div>
 <h2><a href="#PACK-02">PACK-02</a>让关键目标、约束和未完成事项进入压缩输入</h2>
 <p><b>R403</b>　新题 1/4，字段 17/28，收悉 10/12。旧题 4/4，模型 26/28，应用 28/28。自由摘要同时称 V-37 重新待核且没有未完成事项。</p>
@@ -219,7 +220,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/choices/challenged/results.json</code>　仅有索引摘要 0a2cb17dd7db7f1e92b4132c9dd919082ec9bc3dcaba5ee510485837717aad35</li>
 </ul></dd>
 </dl></details></article>
-<article id="PACK-03" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="PACK-03" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>会话引擎与输入区</span></div>
 <h2><a href="#PACK-03">PACK-03</a>超窗或摘要失败时保留草稿并明确下一步</h2>
 <p><b>R403</b>　超窗恢复 130 项，摘要故障 12 组。原始草稿、附件与失败轨迹缺失。</p>
@@ -237,11 +238,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/faults/summary.json</code>　仅有索引摘要 0a994b4a4224fd7eac0674d7d3239799701c026800b7e8786bdd11317a64a781</li>
 </ul></dd>
 </dl></details></article>
-<article id="CTX-02" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="CTX-02" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>输入区与外发预览</span></div>
 <h2><a href="#CTX-02">CTX-02</a>草稿变化后废弃旧预览，静置时停止重复读取</h2>
 <p><b>R403</b>　预览 26 项、过期拒绝 9 次。静置读取和乱序细节需原件。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　输入框离线核对 26 项，含同大小不同内容的附件、接收方切换与空闲预览。应用实发另验。<div class="records"><a href="project-preview.md">外发与资料版本</a>　<a href="drafts.md">输入框与草稿</a>　<a href="draft-storage.md">追问落盘</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　输入框 26 项、双语外发面板 42 项，含附件、接收方、正文大小与截断。实际服务另验。<div class="records"><a href="project-preview.md">外发与资料版本</a>　<a href="drafts.md">输入框与草稿</a>　<a href="draft-storage.md">追问落盘</a>　<a href="resource-budget.md">资料截断与正文范围</a></div></div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>相同输入静置不重复读取。文本、附件、模型或会话变化立即标记核对中，过期结果不覆盖。验证鼠标、回车、乱序、失败和切换时受限内容无外发，主进程保持复核。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -256,11 +257,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/comparison.json</code>　仅有索引摘要 a2e02bd0552f48071579b38a65ae18e4cd26e989a065c6b99bc17bcb2af5871a</li>
 </ul></dd>
 </dl></details></article>
-<article id="CTX-03" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="CTX-03" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期 · P1</span><span>上下文与模型调度</span></div>
 <h2><a href="#CTX-03">CTX-03</a>区分容量、外发范围和实际请求</h2>
 <p><b>R403</b>　传输与范围各 18 例、组合 12 例。逐条回执摘要可核，媒体与子任务组合仍欠。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　三协议拦截请求，复核资料版本变化、重试与接收方。尚缺媒体和子任务组合的实际外发记录。<div class="records"><a href="project-preview.md">外发与资料版本</a>　<a href="continuity.md">重载与交接</a>　<a href="routing.md">路由中断与重试</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　三协议分别核对版本、接收方和项目正文，资料范围 32 项。超限省略仍受外发约束。真实媒体与子任务组合待测。<div class="records"><a href="project-preview.md">外发与资料版本</a>　<a href="continuity.md">重载与交接</a>　<a href="routing.md">路由中断与重试</a>　<a href="resource-budget.md">资料截断与正文范围</a></div></div>
 <details><summary>原条件与 2 份依据　·　4 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>单一入口分列已用、剩余、压缩状态与外发内容。逐项核对实际请求来源、接收方和限制。切换模型及故障转移重新核对。未覆盖的部分明确标注。</dd>
 <dt>退出依据</dt><dd>旧预览不得沿用。逐次区分未发送、已发送无回执、已响应和已结算，无法覆盖之处须在界面标明。</dd>
@@ -275,7 +276,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/provider/key-inflight-restart.json</code>　仅有索引摘要 7847d614e40fef604144ce7700fb303a28c905774109473731e8ee03de596e44</li>
 </ul></dd>
 </dl></details></article>
-<article id="CTX-04" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="CTX-04" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>数据生命周期</span></div>
 <h2><a href="#CTX-04">CTX-04</a>把压缩包纳入会话残留核对</h2>
 <p><b>R403</b>　压缩包持久化和生命周期入口有通过记录。原始损坏、清理失败与跨会话隔离样本未交接。</p>
@@ -292,7 +293,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/original-gates/context-pack-persistence.json</code>　仅有索引摘要 6a1d15c7b57dc3114f40b4dc50ae7e2e3279b438d86b625aca16f413d01e78a9</li>
 </ul></dd>
 </dl></details></article>
-<article id="CORE-QA" data-scope="本期" data-grade="专项记录" data-progress="有专项记录">
+<article id="CORE-QA" data-scope="本期" data-grade="专项记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="good">专项记录</b><span>本期 · P1</span><span>测试工程</span></div>
 <h2><a href="#CORE-QA">CORE-QA</a>修复过期测试并加入真实界面与请求断言</h2>
 <p><b>R403</b>　首轮 5 组超时已保留。核心入口首次 SIGTERM，完整复跑退出 0。必要入口 16/16，默认 67 组、核心 21 组有复用。82 条命令中 81 条退出 0。</p>
@@ -313,7 +314,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/comparison.json</code>　仅有索引摘要 a2e02bd0552f48071579b38a65ae18e4cd26e989a065c6b99bc17bcb2af5871a</li>
 </ul></dd>
 </dl></details></article>
-<article id="SES-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="SES-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>主进程</span></div>
 <h2><a href="#SES-01">SES-01</a>重启后继续原会话</h2>
 <p><b>R403</b>　重启与侧栏入口可追溯，完整复跑保留。两窗的原始状态和追问日志待补。</p>
@@ -333,7 +334,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/comparison.csv</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="APR-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="APR-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>主进程与桌面</span></div>
 <h2><a href="#APR-01">APR-01</a>双窗审批只生效一次</h2>
 <p><b>R403</b>　13 种审批场景，28 次单次效果检查。双窗与失效轨迹只留摘要。</p>
@@ -351,7 +352,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/approvals.json</code>　仅有索引摘要 61473fdfce2c99bf7d59bd825a3e8fb9c8187b86ce595385c496941c7b277fe0</li>
 </ul></dd>
 </dl></details></article>
-<article id="ROUTE-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="ROUTE-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>模型调度</span></div>
 <h2><a href="#ROUTE-01">ROUTE-01</a>冷却期重启续聊</h2>
 <p><b>R403</b>　本机服务复查 25 组，主备回环解包样本 12 次。真实供应商与账号轮换仍需验收。</p>
@@ -370,7 +371,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/full/packaged-failover-loopback.json</code>　仅有索引摘要 fbf46f9ee6f91da8c70ce5ca13ab5ea4d230c8d088ec86ebf451cd5638fbcdf7</li>
 </ul></dd>
 </dl></details></article>
-<article id="REL-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="REL-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>发布工程</span></div>
 <h2><a href="#REL-01">REL-01</a>构建身份与并发登记</h2>
 <p><b>R403</b>　发布门禁有报告摘要，身份登记和并发冲突要补原始证据。</p>
@@ -386,7 +387,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/core/release-gates.json</code>　仅有索引摘要 6c86a789fd3f7400b3414fdbf19abc3d76ac08cb4a22b50de77721610c23337a</li>
 </ul></dd>
 </dl></details></article>
-<article id="REL-02" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录">
+<article id="REL-02" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录" data-originals="原映射未列缺件">
 <div class="tags"><b class="bad">发布阻断</b><span>本期 · P0</span><span>发布工程</span></div>
 <h2><a href="#REL-02">REL-02</a>绑定并验签两份实物</h2>
 <p><b>R403</b>　本地候选未签名，缺安装后实物、发布者、信任链与可信时间戳。</p>
@@ -401,7 +402,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><a href="../../handoff/eastgenesis-r4-20261230/packaging/r403-all/verification.json"><code>packaging/r403-all/verification.json</code></a><code class="hash" title="SHA-256 ca84bee0abee17663cc2083ecce019cab9dfeb2a7173e72b492081df4df24d57">ca84bee0abee</code></li>
 </ul></dd>
 </dl></details></article>
-<article id="QA-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="QA-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期 · P1</span><span>测试工程</span></div>
 <h2><a href="#QA-01">QA-01</a>固化恢复及审批回归</h2>
 <p><b>R403</b>　复验说明记载 150 行中 26 行复用。124 个独立命令与断言组合，55 个有旧反例，69 个缺具名反例。逐条对照未交接。</p>
@@ -420,7 +421,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/comparison.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="KEY-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="KEY-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期 · P1</span><span>凭据与调度</span></div>
 <h2><a href="#KEY-01">KEY-01</a>准确判断凭据是否可选</h2>
 <p><b>R403</b>　身份轮换、配置重启和服务回环有记录，系统保管库故障、实账和撤权未联验。</p>
@@ -438,7 +439,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/provider/key-inflight-restart.json</code>　仅有索引摘要 7847d614e40fef604144ce7700fb303a28c905774109473731e8ee03de596e44</li>
 </ul></dd>
 </dl></details></article>
-<article id="AUD-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="AUD-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>原生工具与审计</span></div>
 <h2><a href="#AUD-01">AUD-01</a>从用户决定查到实际效果</h2>
 <p><b>R403</b>　原生工具审计与效果入口清单有报告记录，决定回环 42 例。未核对全部实际效果原文。</p>
@@ -457,7 +458,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/receipts/decisions/results.json</code>　仅有索引摘要 81e96c4da229d88efd872c387d12b905eed53ad414bfb227de7b947f4946cf52</li>
 </ul></dd>
 </dl></details></article>
-<article id="QA-02" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录">
+<article id="QA-02" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="bad">发布阻断</b><span>本期 · P1</span><span>Windows 与独立测试</span></div>
 <h2><a href="#QA-02">QA-02</a>同一候选完成回归与安装验收</h2>
 <p><b>R403</b>　未签名解包功能 25/25，安装、升级、恢复、回退与卸载未执行。原更新清单校验失败。</p>
@@ -478,11 +479,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/full/release-workflow-contract.json</code>　仅有索引摘要 11d2e42a784483e7f673e25e377b4852165ee7b9378af1ff753b36d961c61c9b</li>
 </ul></dd>
 </dl></details></article>
-<article id="UI-01" data-scope="本期" data-grade="专项记录" data-progress="有专项记录">
+<article id="UI-01" data-scope="本期" data-grade="专项记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="good">专项记录</b><span>本期</span><span>对话输入</span></div>
 <h2><a href="#UI-01">UI-01</a>带附件时直接看见追问方式</h2>
 <p><b>R403</b>　源码和构建样式各 23 个场景、318 项检查通过。带附件追问初始可见 9/9，聚焦后 15/15，阻止原因 12/12，首条审批 12/12，停止可用 15/15。 合并入口原件缺失，本项仅计一次。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　23 个布局场景 318 项，包含带附件追问与排队操作。正式构建样式另验。<div class="records"><a href="discovery.md">双语查找与入口</a>　<a href="drafts.md">输入框与草稿</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　23 个布局场景 318 项。另验首页、设置、返回与任务分叉，正式构建样式另验。<div class="records"><a href="discovery.md">双语查找与入口</a>　<a href="drafts.md">输入框与草稿</a>　<a href="home-entry.md">首页、设置与分叉草稿</a></div></div>
 <details><summary>原条件与 4 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>追问方式移出附件滚动区或设固定可见入口。9/9 无需先滚动，15/15 聚焦后可见。保留阻止原因与首条审批按钮各 12/12，停止可用。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -496,7 +497,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/board.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="UI-02" data-scope="本期" data-grade="专项记录" data-progress="有专项记录">
+<article id="UI-02" data-scope="本期" data-grade="专项记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="good">专项记录</b><span>本期</span><span>首次连接</span></div>
 <h2><a href="#UI-02">UI-02</a>360 像素厂商分类可发现</h2>
 <p><b>R403</b>　360 像素中英文与两种密度共 4 组，484 项通过。鼠标与键盘均可选中五类，返回及重载保留草稿，全程未发送。 合并入口原件缺失，本项仅计一次。</p>
@@ -513,7 +514,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/board.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="UI-03" data-scope="本期" data-grade="专项记录" data-progress="有专项记录">
+<article id="UI-03" data-scope="本期" data-grade="专项记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="good">专项记录</b><span>本期</span><span>消息查找</span></div>
 <h2><a href="#UI-03">UI-03</a>定位折叠或源码中的命中</h2>
 <p><b>R403</b>　公开消息 101 项、长消息 234 项、超高消息 234 项通过。覆盖折叠命中、源码定位、复制、阅读位置、Esc 返回焦点与私有内容隔离。 合并入口原件缺失，本项仅计一次。</p>
@@ -532,11 +533,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/board.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="UI-04" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="UI-04" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>文案与本地化</span></div>
 <h2><a href="#UI-04">UI-04</a>补齐语言及平台键名</h2>
 <p><b>R403</b>　任务图检查 118 项，语言、平台键名、输入法和读屏仍需实机逐页核对。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　中英文诊断、导航、无障碍名称与动态高亮完成组件复核。全局文案和跨平台按键另验。<div class="records"><a href="discovery.md">双语查找与入口</a>　<a href="desktop.md">桌面预览与键盘</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　中英文诊断、设置、导航、无障碍名称和动态高亮完成组件复核。全局文案和跨平台按键另验。<div class="records"><a href="discovery.md">双语查找与入口</a>　<a href="desktop.md">桌面预览与键盘</a>　<a href="home-entry.md">首页、设置与分叉草稿</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>复查首启、路由、权限提示、确认框、空态和读屏名。中文与英文各自一致，品牌及标准术语保留。快捷键跟随系统和实际配置。</dd>
 <dt>退出依据</dt><dd>品牌和标准术语保留。快捷键符合平台与用户配置，读屏名与可见操作一致。复现并解释警告在目标机器上的影响。</dd>
@@ -550,7 +551,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/contracts/forms/results.json</code>　仅有索引摘要 ac24dc0041e7c6cb552fd9c3de139aa68b2f7fa83497ef0f60479776017679ca</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="DS-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>设计系统</span></div>
 <h2><a href="#DS-01">DS-01</a>核对旧样式和同名操作</h2>
 <p><b>R403</b>　登记 570 处，含旧按钮类名 270 处。缺原登记差异与 68 处下拉样本重测。</p>
@@ -568,11 +569,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/controls/r403/changes.csv</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-02" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="DS-02" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>桌面与工作台</span></div>
 <h2><a href="#DS-02">DS-02</a>复合按钮和页签补测</h2>
 <p><b>R403</b>　无基础外观按钮 70 处。桌面键盘专项另有记录，文件、Office 与冲突页仍欠。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　桌面焦点、目标子表单返回、历史确认与配置预览取消还焦已复核。其余控件和跨系统切换另验。<div class="records"><a href="desktop.md">桌面预览与键盘</a>　<a href="discovery.md">双语查找与入口</a>　<a href="controls.md">窄屏审批与确认</a>　<a href="controls-fields.md">设置字段与回焦</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　桌面焦点、目标子表单返回、设置快捷键返回、历史确认与配置预览取消还焦已复核。其余控件和跨系统切换另验。<div class="records"><a href="desktop.md">桌面预览与键盘</a>　<a href="discovery.md">双语查找与入口</a>　<a href="controls.md">窄屏审批与确认</a>　<a href="controls-fields.md">设置字段与回焦</a>　<a href="home-entry.md">首页、设置与分叉草稿</a></div></div>
 <details><summary>原条件与 2 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>补文件、Office 预览、演示修订、冲突文件真实按键。方向键仅移焦，激活一次，跳过禁用项，关闭还焦，未保存内容保留。复查行、树和菜单的名称及选中状态。</dd>
 <dt>退出依据</dt><dd>方向键只移动焦点，激活一次，禁用项跳过，关闭还焦，未保存内容仍在。</dd>
@@ -585,7 +586,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/controls/r403/limits.csv</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-03" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="DS-03" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>表单与反馈</span></div>
 <h2><a href="#DS-03">DS-03</a>表单、通知和状态统一</h2>
 <p><b>R403</b>　表单 29 项、168 次探测。状态和通知入口仍需逐项核对。</p>
@@ -603,7 +604,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/controls/r403/review.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-04" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="DS-04" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>弹窗与审批</span></div>
 <h2><a href="#DS-04">DS-04</a>分类处理系统确认与业务审批</h2>
 <p><b>R403</b>　审批等待、操作中接管与未知写入有记录。首轮撤权未进入审批，系统框与业务框的逐项对照不全。</p>
@@ -622,7 +623,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/approval/wait.json</code>　仅有索引摘要 81a56d46611102fbc612c69ce2c143f33fdd85251783742b68b996d74a49c331</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-05" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
+<article id="DS-05" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">汇总记录</b><span>本期</span><span>工程与测试</span></div>
 <h2><a href="#DS-05">DS-05</a>防止样式再次分裂</h2>
 <p><b>R403</b>　原说明记载 203 行登记没有余量，已归档 570 处标记。原 limits 和合并结果文件缺失。</p>
@@ -640,7 +641,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/controls/r403/limits.csv</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="E2E-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>桌面与设计</span></div>
 <h2><a href="#E2E-01">E2E-01</a>逐页签收布局与操作</h2>
 <p><b>R403</b>　已有四项界面抽样，六个设置页的操作轨迹、截图、持久化前后值未齐。</p>
@@ -659,7 +660,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/display/overflow/results.json</code>　仅有索引摘要 c0ca11e9ec82125cc2262d795818fd09c69f3df971fd04b33a6dcc8553c06592</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录">
+<article id="E2E-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="bad">发现失败</b><span>本期</span><span>系统交互</span></div>
 <h2><a href="#E2E-02">E2E-02</a>真机输入、缩放和无障碍</h2>
 <p><b>R403</b>　桌面首轮 86/87，接管 28/29、单步 30/30、教学 28/28。Chrome 冷启动首读 0/3，重开 3/3。撤权单独复跑不覆盖首次失败，实体触摸与读屏仍待实机。</p>
@@ -681,7 +682,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>desktop/r403/core-crosscheck.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-03" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
+<article id="E2E-03" data-scope="本期" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>连接与会话</span></div>
 <h2><a href="#E2E-03">E2E-03</a>真实服务、发送、停止及恢复</h2>
 <p><b>R403</b>　原本机模型 7 套 41 例、165 次请求。另有长对话新题失败。真实厂商、费用及真实中断未验证。</p>
@@ -701,7 +702,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/provider/chat-to-responses.json</code>　仅有索引摘要 ecd93e0bd1af990bdfc905ecfb196f52f7d2501a067c5758baa8b9bc56b3939d</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-04" data-scope="本期" data-grade="发现失败" data-progress="有专项记录">
+<article id="E2E-04" data-scope="本期" data-grade="发现失败" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="bad">发现失败</b><span>本期</span><span>工作台</span></div>
 <h2><a href="#E2E-04">E2E-04</a>文件、工具及自动化闭环</h2>
 <p><b>R403</b>　原 Office 缺 Git 历史，独立副本 44 项通过。Windows 原生文件链接两次 EPERM，38 个补充场景通过，原入口仍未通过。</p>
@@ -723,7 +724,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/team/failure.json</code>　仅有索引摘要 1abf6ceb55b5f90159feff6d5a7d055b9893a7c1fd7f77fbe0664da8aed29a09</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-05" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录">
+<article id="E2E-05" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录" data-originals="原映射未列缺件">
 <div class="tags"><b class="bad">发布阻断</b><span>本期</span><span>构建与性能</span></div>
 <h2><a href="#E2E-05">E2E-05</a>新候选、性能和升级证据</h2>
 <p><b>R403</b>　437 件载荷、184 个编译输出。解包计时与功能检查不覆盖安装升级，原始更新清单仍失败。</p>
@@ -738,7 +739,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><a href="../../handoff/eastgenesis-r4-20261230/packaging/r403-launch.csv"><code>packaging/r403-launch.csv</code></a><code class="hash" title="SHA-256 5fc54c9aa468cdcd0c6282fd4a27b1da37a5df855d897cb6710dae3c7e383e95">5fc54c9aa468</code></li>
 </ul></dd>
 </dl></details></article>
-<article id="NEXT-01" data-scope="后续" data-grade="发现失败" data-progress="有专项记录">
+<article id="NEXT-01" data-scope="后续" data-grade="发现失败" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="bad">发现失败</b><span>后续</span><span>代码 Agent</span></div>
 <h2><a href="#NEXT-01">NEXT-01</a>多文件编辑与逐项撤回</h2>
 <p><b>R403</b>　库存 61/61。画布 78/134，第三个文件未完成。新盲题 2721/3080，三个文件均写入并读回，选择逻辑仍错误。</p>
@@ -756,7 +757,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/gpu/project-local/results.json</code>　仅有索引摘要 5cd2e6965f69c28b17289847e8dc35fe76a8c0334c567a76c51396a520f72ffa</li>
 </ul></dd>
 </dl></details></article>
-<article id="NEXT-02" data-scope="后续" data-grade="部分证据" data-progress="有专项记录">
+<article id="NEXT-02" data-scope="后续" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>后续</span><span>自动化</span></div>
 <h2><a href="#NEXT-02">NEXT-02</a>无头评审与 CI</h2>
 <p><b>R403</b>　本机无头评审命令退出正常，实际 CI、分支保护和人工放行仍待验证。</p>
@@ -771,7 +772,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/logs/git/npm_test_headless-review_required.txt</code>　仅有索引摘要 b7b68e8358b8ae5df1dd942cfc0c0af2c3ffb365a4080e67015803a79d7cc25d</li>
 </ul></dd>
 </dl></details></article>
-<article id="NEXT-03" data-scope="后续" data-grade="部分证据" data-progress="有专项记录">
+<article id="NEXT-03" data-scope="后续" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>后续</span><span>扩展</span></div>
 <h2><a href="#NEXT-03">NEXT-03</a>技能、Hook、MCP 与工作区信任</h2>
 <p><b>R403</b>　效果入口有清单记录。跨工作区重新授权、撤权和缓存清理未全验。</p>
@@ -786,11 +787,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/contracts/effect-entry-inventory.json</code>　仅有索引摘要 c20386e7b43486b60d433ef9c1e41b83fd444f7f765db469760f16fcaaf3a679</li>
 </ul></dd>
 </dl></details></article>
-<article id="NEXT-04" data-scope="后续" data-grade="发现失败" data-progress="有专项记录">
+<article id="NEXT-04" data-scope="后续" data-grade="发现失败" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="bad">发现失败</b><span>后续</span><span>上下文</span></div>
 <h2><a href="#NEXT-04">NEXT-04</a>长上下文与多模态</h2>
 <p><b>R403</b>　固定长对话旧题 4/4，新题 1/4。多模态真实输入、模型容量与外发范围另验。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　截断边界、工具恢复与伪造引用有对照，真实多模态新盲题待测。<div class="records"><a href="context.md">压缩与原文</a>　<a href="continuity.md">重载与交接</a>　<a href="routing.md">路由中断与重试</a>　<a href="project-preview.md">外发与资料版本</a>　<a href="context-recovery.md">摘要故障与原话</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　截断边界、工具恢复与伪造引用有对照，资料截短与超限省略分列。真实多模态新盲题待测。<div class="records"><a href="context.md">压缩与原文</a>　<a href="continuity.md">重载与交接</a>　<a href="routing.md">路由中断与重试</a>　<a href="project-preview.md">外发与资料版本</a>　<a href="context-recovery.md">摘要故障与原话</a>　<a href="resource-budget.md">资料截断与正文范围</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>按图片、长历史和视频逐项验证可用模型、容量、实际输入与外发范围。无法接管时准确说明原因。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -804,11 +805,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/original-gates/context-pack-electron-runtime.json</code>　仅有索引摘要 450bcbe5d1a7bbcf49fc49a01a03296f8348f0be58c878ca31bd77e87a9b6601</li>
 </ul></dd>
 </dl></details></article>
-<article id="IDEA-01" data-scope="待定" data-grade="部分证据" data-progress="待专项复验">
+<article id="IDEA-01" data-scope="待定" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>产品设计</span></div>
 <h2><a href="#IDEA-01">IDEA-01</a>确认首页能力和设置分组</h2>
 <p><b>R403</b>　已有简化工作区回归记录，资料入口及设置分组的范围待定。</p>
-<div class="progress"><b>R404 · 待专项复验</b>　首页与设置分组的产品范围待确认。</div>
+<div class="progress"><b>R404 · 有专项记录</b>　原有 21 个设置入口、中英宽窄 359 项，旧草稿与窗口隔离 37 项。首页新增入口及调整分组仍待决定。<div class="records"><a href="home-entry.md">首页、设置与分叉草稿</a>　<a href="discovery.md">双语查找与入口</a></div></div>
 <details><summary>原条件与 2 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>确定是否扩充新任务资料入口、统一草稿传递和调整分组。保留 21 个入口、旧 office 映射和品牌。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -820,11 +821,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/full/simple-workspace-ui.json</code>　仅有索引摘要 c2b4a81ca5c2f6dcc9c5b2f57ae1d72bcf57d80ad009b6ce2558bd3071f4e024</li>
 </ul></dd>
 </dl></details></article>
-<article id="IDEA-02" data-scope="待定" data-grade="部分证据" data-progress="有专项记录">
+<article id="IDEA-02" data-scope="待定" data-grade="部分证据" data-progress="有专项记录" data-originals="原映射未列缺件">
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>知识库</span></div>
 <h2><a href="#IDEA-02">IDEA-02</a>知识库召回与引用</h2>
 <p><b>R403</b>　知识库 4 组 97 项为模拟检查。另有 24 题开发对照，两种检索在无答案题中都误召回 2/6。最终回答未验证。</p>
-<div class="progress"><b>R404 · 有专项记录</b>　原归档 24 题的两条本地路径均命中 20/20 字段、拒答 6/6。另验会话资料清理和恢复，仍需独立新语料。<div class="records"><a href="knowledge.md">来源、引用与拒答</a>　<a href="knowledge-storage.md">会话资料存取</a></div></div>
+<div class="progress"><b>R404 · 有专项记录</b>　原归档 24 题的两条本地路径均命中 20/20 字段、拒答 6/6。另验缓存、截断和资料清理，仍需独立新语料。<div class="records"><a href="knowledge.md">来源、引用与拒答</a>　<a href="knowledge-storage.md">会话资料存取</a>　<a href="resource-budget.md">资料截断与正文范围</a></div></div>
 <details><summary>原条件与 2 份依据</summary><dl>
 <dt>原验收条件</dt><dd>核查重排、引用和问答接线，评估项目与自由知识库切换、向量召回和重启读回。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -837,7 +838,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><a href="../../handoff/eastgenesis-r4-20261230/ui-probes/knowledge/evidence-lab/coverage/measurement.json"><code>ui-probes/knowledge/evidence-lab/coverage/measurement.json</code></a>　coverage-v1 独立改动。</li>
 </ul></dd>
 </dl></details></article>
-<article id="IDEA-03" data-scope="待定" data-grade="部分证据" data-progress="有专项记录">
+<article id="IDEA-03" data-scope="待定" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>办公与研究</span></div>
 <h2><a href="#IDEA-03">IDEA-03</a>文档示例和跨工具核对</h2>
 <p><b>R403</b>　Office 独立 Git 副本与研究报告回环分开验证，跨工具原文到成稿仍需串联。</p>
@@ -855,7 +856,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/logs/report/npm_test_research-report_required.txt</code>　仅有索引摘要 c7b345bf656a2ed356a0f505aff6d66dbf9156e698341bbcb0c581a0ffa7b6a8</li>
 </ul></dd>
 </dl></details></article>
-<article id="IDEA-04" data-scope="待定" data-grade="部分证据" data-progress="有专项记录">
+<article id="IDEA-04" data-scope="待定" data-grade="部分证据" data-progress="有专项记录" data-originals="有原件缺口">
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>平台集成</span></div>
 <h2><a href="#IDEA-04">IDEA-04</a>本地推理和协作工具</h2>
 <p><b>R403</b>　本机推理、团队调度和协作会话有独立记录。未证明多后端、外部协作平台可用。</p>
@@ -883,7 +884,7 @@ function filter() {
   const q = find('#q').value.toLowerCase().trim()
   const counts = new Map()
   for (const row of rows) {
-    row.hidden = ['scope','grade','progress'].some(k => find('#'+k).value && row.dataset[k] !== find('#'+k).value)
+    row.hidden = ['scope','grade','progress','originals'].some(k => find('#'+k).value && row.dataset[k] !== find('#'+k).value)
       || !row.textContent.toLowerCase().includes(q)
     if (!row.hidden) counts.set(row.dataset.grade, (counts.get(row.dataset.grade)||0)+1)
   }

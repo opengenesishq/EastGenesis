@@ -74,12 +74,13 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <p>真人记录 0/25。签名、安装升级和性能验收仍由 <a href="#REL-02">REL-02</a>、<a href="#QA-02">QA-02</a>、<a href="#E2E-05">E2E-05</a> 阻断。</p>
 </aside>
 <p>43 项均已关联仓库可查资料。原机索引的 526 份记录中，25 份原件可复核，501 份只保留摘要。另附的专项报告单列。汇总记录不能替代原件，单项记录也不代表整机通过。后续修复和模拟试验不计入 R403。</p>
-<p>R404 已为 <b>@DEVELOPED@ 项</b>附上有关的研发记录，另有 @PENDING@ 项待专项复验。记录只覆盖文中列出的场景，所有发布条件仍以原验收表为准。</p>
+<p>R404 有 <b>@DEVELOPED@ 项</b>关联研发记录，@PENDING@ 项尚无研发记录。记录只覆盖文中列出的场景，所有发布条件仍以原验收表为准。通过“原件缺口”可查找原映射中尚未交接的文件。</p>
 <form role="search">
 <input id="q" type="search" placeholder="搜索编号、目标或验收条件" aria-label="搜索条目">
 <select id="scope" aria-label="验收范围"><option value="">全部范围</option><option>本期</option><option>后续</option><option>待定</option></select>
 <select id="grade" aria-label="证据状态"><option value="">全部状态</option><option>发现失败</option><option>发布阻断</option><option>部分证据</option><option>汇总记录</option><option>专项记录</option></select>
-<select id="progress" aria-label="R404 进度"><option value="">全部研发进度</option><option>有专项记录</option><option>待专项复验</option></select>
+<select id="progress" aria-label="R404 进度"><option value="">全部研发进度</option><option value="有专项记录">有研发记录</option><option value="待专项复验">暂无研发记录</option></select>
+<select id="originals" aria-label="原件缺口"><option value="">全部原件情况</option><option>有原件缺口</option><option>原映射未列缺件</option></select>
 <button type="reset">重置</button><button type="button" id="all" aria-expanded="false">展开详情</button>
 </form>
 <output aria-live="polite"></output>
@@ -94,7 +95,7 @@ function filter() {
   const q = find('#q').value.toLowerCase().trim()
   const counts = new Map()
   for (const row of rows) {
-    row.hidden = ['scope','grade','progress'].some(k => find('#'+k).value && row.dataset[k] !== find('#'+k).value)
+    row.hidden = ['scope','grade','progress','originals'].some(k => find('#'+k).value && row.dataset[k] !== find('#'+k).value)
       || !row.textContent.toLowerCase().includes(q)
     if (!row.hidden) counts.set(row.dataset.grade, (counts.get(row.dataset.grade)||0)+1)
   }

@@ -23,9 +23,10 @@ def render(row):
     refs = row["reports"]
     progress = "有专项记录" if refs else "待专项复验"
     links = "　".join(f'<a href="{ref}.md">{escape(title)}</a>' for ref, title in refs.items())
+    originals = "有原件缺口" if row["absent"] else "原映射未列缺件"
     tone = "bad" if grade in ("发布阻断", "发现失败") else "good" if grade == "专项记录" else ""
     lines = [
-        f'<article id="{key}" data-scope="{row["scope"]}" data-grade="{grade}" data-progress="{progress}">',
+        f'<article id="{key}" data-scope="{row["scope"]}" data-grade="{grade}" data-progress="{progress}" data-originals="{originals}">',
         f'<div class="tags"><b class="{tone}">{grade}</b><span>{row["scope"]}'
         + (" · " + row["priority"] if row["priority"] in ("P0", "P1") else "")
         + f'</span><span>{escape(row["owner"])}</span></div>',
