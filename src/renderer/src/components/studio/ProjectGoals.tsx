@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MANAGED_PERSONAL_WORKSPACE_ID, type Goal, type GoalStatus, type ProjectWorkspace, type ProjectWorkspaceKind } from '../../../../shared/project-workspace-types'
 import { EGButton, EGField, EGInput, EGModal, EGSelect } from '../../design-system'
+import { isTopFocusLayer } from '../../hooks/use-focus-trap'
 import ProjectGoalForm from './ProjectGoalForm'
 import GoalTaskStarter from './GoalTaskStarter'
 import { DisclosureSummary } from '../DisclosureSummary'
@@ -28,13 +29,42 @@ export default function ProjectGoals({ zh, initialObjective, onClose }: Props) {
   const [error, setError] = useState('')
   const lock = useRef(false)
   const generation = useRef(0)
+  const panel = useRef<HTMLElement>(null)
+  const returnTo = useRef<'new' | 'project' | { id: string; edit: boolean } | null>(null)
   const api = window.agentDesk
   const back = () => {
     if (lock.current) return
+    if (page === 'project' || page === 'new') returnTo.current = page
+    else if (typeof page === 'object') returnTo.current = { id: page.id, edit: true }
+    else if (confirm) returnTo.current = { id: confirm, edit: false }
     setConfirm('')
     setError('')
     setPage('list')
   }
+  // The same modal hosts child forms. Returning recreates the list, so the
+  // originating element may no longer exist. Never target a different goal.
+  useLayoutEffect(() => {
+    const root = panel.current
+    const origin = returnTo.current
+    if (page !== 'list' || confirm || !root || !origin) return
+    returnTo.current = null
+    if (!isTopFocusLayer(root.closest('[role="dialog"]'))) return
+    const refresh = root.querySelector<HTMLButtonElement>('[data-studio-action="refresh"]')
+    let trigger: HTMLElement | null = null
+    if (typeof origin === 'string') {
+      trigger = root.querySelector(origin === 'new' ? '[data-goal-action="create"]' : '[data-studio-action="create-project"]')
+    } else {
+      const row = Array.from(root.querySelectorAll<HTMLDetailsElement>('details[data-goal-id]'))
+        .find(item => item.dataset.goalId === origin.id)
+      // Editing unmounts the row. Dismissing an inline confirmation must
+      // respect a deliberate collapse while the choice was still open.
+      if (row && origin.edit) row.open = true
+      if (row?.open) trigger = row.querySelector(origin.edit ? '[data-goal-action="edit"]' : '[data-goal-transition]')
+      trigger ??= row?.querySelector('summary') ?? null
+    }
+    const target = trigger?.getClientRects().length && !trigger.matches(':disabled') ? trigger : refresh
+    target?.focus()
+  }, [page, confirm])
   const close = () => {
     if (lock.current) return
     if (page === 'list' && !confirm) onClose()
@@ -111,7 +141,7 @@ export default function ProjectGoals({ zh, initialObjective, onClose }: Props) {
             <small>{zh ? '请在对应任务内修订目标并重新核对计划。' : 'Revise this goal and review its plan in the linked task.'}</small>
           ) : confirm === goal.id ? (
             <>
-              <EGButton onClick={() => setConfirm('')} disabled={pending}>{zh ? '保留草稿' : 'Keep draft'}</EGButton>
+              <EGButton onClick={back} disabled={pending}>{zh ? '保留草稿' : 'Keep draft'}</EGButton>
               <EGButton variant="danger" data-goal-confirm="cancelled" disabled={pending}
                 onClick={() => void mutate(() => api.transitionProjectGoal(goal.id, 'cancelled', revision))}>
                 {zh ? '确认取消目标' : 'Confirm cancellation'}
@@ -133,7 +163,7 @@ export default function ProjectGoals({ zh, initialObjective, onClose }: Props) {
   }
   return createPortal(
     <EGModal open title={title} lang={zh ? 'zh' : 'en'} onClose={close} onCloseOnOverlayClick={page === 'list'}>
-      <section data-project-goals={projectId} className="project-goals" aria-busy={pending}>
+      <section ref={panel} data-project-goals={projectId} className="project-goals" aria-busy={pending}>
         {page === 'list' ? <>
           <div className="project-goal-actions">
             {projects.length > 0 && <EGSelect native data-goal-project aria-label={zh ? '项目' : 'Project'} value={projectId}

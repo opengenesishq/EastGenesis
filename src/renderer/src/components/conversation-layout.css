@@ -184,7 +184,8 @@
 .chat .permission-card {
   width: min(var(--eg-conversation-width), 100%);
   margin-inline: auto;
-  max-height: calc(var(--queue-height) - 2 * var(--queue-padding));
+  --card-height: calc(var(--queue-height) - 2 * var(--queue-padding));
+  max-height: var(--card-height);
   flex: none;
   gap: var(--eg-s2);
   padding: var(--eg-s2) 10px;
@@ -193,7 +194,7 @@
 /* Reserve the first card's actions when the status and retry control appear.
    Additional cards remain independently reachable by scrolling the queue. */
 .chat .permission-sync + .permission-card {
-  max-height: calc(var(--queue-height) - 2 * var(--queue-padding) - var(--eg-h-sm) - 2 * var(--eg-s1) - var(--eg-s2));
+  --card-height: calc(var(--queue-height) - 2 * var(--queue-padding) - var(--eg-h-sm) - 2 * var(--eg-s1) - var(--eg-s2));
 }
 .chat .permission-info { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
 .chat .permission-detail { max-height: none; overflow: visible; }
@@ -207,9 +208,28 @@
 .chat .permission-actions .eg-btn:is(.btn-primary, .btn-ghost) { background: var(--bg-card); color: var(--text); border-color: var(--border); }
 .chat .permission-actions .eg-btn:hover:not(:disabled) { background: var(--eg-bg-hover); border-color: var(--eg-text-faint); }
 @container (width < 660px) {
-  .chat .permission-card { flex-direction: column; gap: 5px; padding: 6px 8px; }
+  /* A wrapped set of decisions can exceed the remaining height, especially
+     alongside a sync error. Scroll the whole queue before hiding the request. */
+  .chat .permission-card {
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px 8px;
+    height: var(--card-height);
+    min-height: min-content;
+  }
+  .chat .permission-info {
+    flex-basis: 0;
+    min-height: calc(1lh + var(--eg-s1));
+  }
   .chat .permission-actions { max-width: 100%; gap: var(--eg-s1); }
   .chat .permission-actions .eg-btn { padding-inline: var(--eg-s2); }
+}
+@container (width < 340px) {
+  .chat .permission-actions .eg-btn { padding-inline: var(--eg-s1); }
+}
+@container (width < 300px) {
+  /* Keep room for the single-use action next to the longer grant label. */
+  .chat .permission-actions .eg-btn[title] { max-width: calc(100% - 5em); }
 }
 .chat > .session-routing-picker {
   width: min(var(--eg-conversation-width), calc(100% - 2 * var(--eg-conversation-gutter)));

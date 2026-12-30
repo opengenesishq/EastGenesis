@@ -181,14 +181,30 @@ function PermissionCard({ id, session, instance, req, blocked, acceptClick }: {
     }
   }, [session])
 
+  function focusTitle({ currentTarget }: React.MouseEvent) {
+    const heading = title.current
+    if (!heading || currentTarget.ownerDocument.activeElement !== currentTarget) return
+    heading.focus({ preventScroll: true })
+    if (heading.ownerDocument.activeElement !== heading) return
+    // Reading a long request can leave its heading far outside the viewport.
+    // Adjust only this card and its queue, never the surrounding conversation.
+    if (heading.parentElement) heading.parentElement.scrollTop = 0
+    const queue = card.current?.parentElement
+    if (!queue) return
+    const box = queue.getBoundingClientRect()
+    const line = heading.getBoundingClientRect()
+    if (line.top < box.top) queue.scrollTop += line.top - box.top
+    else if (line.bottom > box.bottom) queue.scrollTop += line.bottom - box.bottom
+  }
+
   function decide(event: React.MouseEvent, allow: boolean, message?: string) {
     if (blocked || useSubmissions.getState()[id] || !pending(session, req.requestId, instance)) return
     if (!acceptClick(event)) {
-      title.current?.focus({ preventScroll: true })
+      focusTitle(event)
       return
     }
     const unknown = begin(session, req.requestId, id, instance)
-    title.current?.focus({ preventScroll: true })
+    focusTitle(event)
     void useStore.getState().respondPermission(session, req.requestId, allow, message).catch(unknown)
   }
 
@@ -197,7 +213,7 @@ function PermissionCard({ id, session, instance, req, blocked, acceptClick }: {
       useStore.getState().sessions[session]?.permissionSync === 'syncing' || !acceptClick(event)) return
     const current = subscriptions.get(id)
     useSubmissions.setState({ [id]: 'checking' })
-    title.current?.focus({ preventScroll: true })
+    focusTitle(event)
     try {
       const confirmed = await useStore.getState().refreshPermissions(session)
       if (subscriptions.get(id) !== current || useSubmissions.getState()[id] !== 'checking') return
