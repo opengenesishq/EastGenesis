@@ -10,11 +10,13 @@ export interface TaskMemoryPreferences {
   overrides: MemoryOverrides
   effective: MemoryPreferences
   temporary: boolean
+  pending?: boolean
+  revision?: string
 }
 
 export interface MemoryPreferencesApi {
   readTaskMemoryPreferences(sessionId: string): Promise<TaskMemoryPreferences>
-  updateTaskMemoryPreferences(sessionId: string, overrides: MemoryOverrides): Promise<TaskMemoryPreferences>
+  updateTaskMemoryPreferences(sessionId: string, overrides: MemoryOverrides, revision?: string, changedKey?: keyof MemoryPreferences): Promise<TaskMemoryPreferences>
 }
 
 export function normalizeMemoryPreferences(input: unknown): MemoryPreferences {

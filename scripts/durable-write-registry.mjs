@@ -91,6 +91,10 @@ export const DURABLE_WRITE_REGISTRY = [
     'Writes bound MCP grants to a private exclusive temporary file, then renames it over the previous grant store.',
     'Publication omits file and directory synchronization. Unreadable or invalid records can be skipped during startup.'
   ),
+  journal(
+    'src/main/memory/memory-preference-pending.ts', 'Pending task memory restrictions', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Publishes session-bound denial flags before active, history and snapshot writes. An exclusive link creates the first record. A failed update keeps the denial for an explicit retry.'
+  ),
   domain(
     'src/main/memory/memory-retention.ts', 'MemoryRetentionPolicyFile', '1', 'atomic_fsync_rename', 'implemented_unverified',
     'Rechecks the preview digest and scope under the lifecycle lock before replacing the retention policy and sweeping expired entries.'

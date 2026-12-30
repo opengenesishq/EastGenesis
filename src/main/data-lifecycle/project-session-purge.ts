@@ -44,6 +44,7 @@ import {
 } from './preparation-data-files'
 import { taskExecutionAuthorityFiles, taskExecutionAuthorityProjectSessionIds, purgeTaskExecutionAuthorityFiles } from './task-execution-authority-data-files'
 import { contextPackFiles, purgeContextPackFiles } from './context-pack-files'
+import { checkPendingPreferenceOwner, pendingPreferenceFiles, purgeCheckedPreferences } from '../memory/memory-preference-pending'
 import { assertKnowledgeFileCurrent, KnowledgeFileConflict, sessionKnowledgeFiles } from '../knowledge/session-documents'
 
 export interface ProjectSessionInventory {
@@ -153,6 +154,7 @@ export function purgeProjectSessionData(
 
   const removedPaths: string[] = []
   removedPaths.push(...purgeCheckedKnowledge(knowledge.files))
+  removedPaths.push(...purgeCheckedPreferences(root, knowledge.preferences))
   removedPaths.push(...purgePreparationData(root, sessionIds))
   removedPaths.push(...purgeTaskExecutionAuthorityFiles(root, sessionIds))
   removedPaths.push(...purgeProjectSubmissionReceipts(root, project, sessionIds))
@@ -215,7 +217,8 @@ export function scanProjectSessionResiduals(
     taskPlans: countTaskPlanSessions(join(root, 'task-plans', 'task-plan-contracts.json'), sessionIds, project),
     projectTestEvidence: countOwnedProjectTestEvidence(root, project, sessionIds),
     // Preserve the residual schema committed in existing Project deletion proofs.
-    ownedPaths: contextPackFiles(root, sessionIds).length + sessionKnowledgeFiles(root, sessionIds, project).length
+    ownedPaths: contextPackFiles(root, sessionIds).length + sessionKnowledgeFiles(root, sessionIds, project).length +
+      pendingPreferenceFiles(root, sessionIds, project).length
   }
   for (const sessionId of sessionIds) {
     const component = sessionFileComponent(sessionId)
@@ -272,9 +275,26 @@ export function assertProjectSessionPurgeable(
 export function inspectKnowledgePurge(
   root: string, ids: Iterable<string>, projectId?: string, approved?: readonly string[]
 ) {
-  const files = sessionKnowledgeFiles(root, ids, projectId)
+  const sessionIds = new Set(ids)
+  const files = sessionKnowledgeFiles(root, sessionIds, projectId)
+  const preferences = pendingPreferenceFiles(root, sessionIds, projectId)
   const digests = new Set<string>()
   const add = (...fields: unknown[]) => digests.add(createHash('sha256').update(JSON.stringify(fields)).digest('hex'))
+  if (preferences.length) {
+    for (const file of preferences) add('pending-memory-preference', file.sessionId, basename(file.path), file.identity)
+    for (const row of [...historyArrayDocument(join(root, 'sessions.json')), ...activeSessionArrayDocument(join(root, 'active-sessions.json'))]) {
+      const id = sessionIdOf(row)
+      for (const file of preferences) {
+        if (file.sessionId !== id) continue
+        if (!Number.isSafeInteger(row.createdAt)) throw new KnowledgeFileConflict('无法确认待处理记忆设置所属的会话，请先检查原任务。')
+        checkPendingPreferenceOwner(file, row.createdAt as number, stringAt(row, 'workspaceId'))
+      }
+    }
+    const allowed = approved && new Set(approved)
+    if (allowed && [...digests].some(digest => !allowed.has(digest))) {
+      throw new KnowledgeFileConflict('待处理记忆设置缺少原清除授权或版本已变化，清除已暂停。')
+    }
+  }
   if (files.length) {
     const owners = new Map<string, typeof files>()
     for (const file of files) {
@@ -301,7 +321,7 @@ export function inspectKnowledgePurge(
       throw new KnowledgeFileConflict('知识库文件缺少原清除授权或版本已变化，已暂停。请核对原会话与保留文件。')
     }
   }
-  return { files, digests: [...digests].sort() }
+  return { files, preferences, digests: [...digests].sort() }
 }
 
 function purgeCheckedKnowledge(files: ReturnType<typeof sessionKnowledgeFiles>): string[] {
@@ -368,6 +388,7 @@ export function purgeStandaloneSessionFiles(
   const knowledge = inspectKnowledgePurge(root, [sessionId], undefined, knowledgeDigests)
   const removedPaths = purgeContextPackFiles(root, [sessionId])
   removedPaths.push(...purgeCheckedKnowledge(knowledge.files))
+  removedPaths.push(...purgeCheckedPreferences(root, knowledge.preferences))
   removedPaths.push(...purgePreparationData(root, [sessionId]))
   removedPaths.push(...purgeTaskExecutionAuthorityFiles(root, [sessionId]))
   removedPaths.push(...purgeSessionSubmissionReceipts(root, sessionId))
@@ -428,7 +449,8 @@ export function scanStandaloneSessionResiduals(
     sessionCreationJournal: sessionCreationArrayDocument(join(root, 'session-creation-journal.json')).filter((record) =>
       matchesStandaloneSession(record, sessionId, sdkSessionId)).length,
     taskPlans: taskPlans.hasPlan(sessionId) ? 1 : 0,
-    ownedPaths: contextPackFiles(root, [sessionId]).length + sessionKnowledgeFiles(root, [sessionId]).length
+    ownedPaths: contextPackFiles(root, [sessionId]).length + sessionKnowledgeFiles(root, [sessionId]).length +
+      pendingPreferenceFiles(root, [sessionId]).length
   }
   for (const target of [
     codeForgeVerificationDirectory(root, sessionId),

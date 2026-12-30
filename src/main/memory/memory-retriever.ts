@@ -31,7 +31,8 @@ export async function buildLayeredMemoryPrompt(input: BuildMemoryPromptInput): P
   const sharedMemoryAllowed = input.sharedMemoryAllowed ?? defaultSharedMemoryAllowed
   const hits = await retrieveRelevantMemories(input)
   if (hits.length === 0) return ''
-  const blocks = hits.filter(hit => sharedMemoryAllowed() || isTaskOwnedMemory(hit.entry)).map((hit) => {
+  const shared = sharedMemoryAllowed()
+  const blocks = hits.filter(hit => shared || isTaskOwnedMemory(hit.entry)).map((hit) => {
     const entry = hit.entry
     return [
       `### ${entry.title}`,

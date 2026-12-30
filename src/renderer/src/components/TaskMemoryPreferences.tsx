@@ -37,7 +37,7 @@ export function useTaskMemoryPreferences(sessionId: string) {
     })
     return () => { alive.current = false; generation.current++; mutation.current = null; stopSettings(); stopSession() }
   }, [sessionId, refresh])
-  const save = async (overrides: MemoryOverrides): Promise<void> => {
+  const save = async (overrides: MemoryOverrides, changedKey?: keyof MemoryPreferences): Promise<void> => {
     if (!snapshot || snapshot.temporary || mutation.current) return
     const operation = Symbol()
     mutation.current = operation
@@ -46,7 +46,7 @@ export function useTaskMemoryPreferences(sessionId: string) {
     setSaveError('')
     generation.current++
     try {
-      const next = await window.agentDesk.updateTaskMemoryPreferences(sessionId, overrides)
+      const next = await window.agentDesk.updateTaskMemoryPreferences(sessionId, overrides, snapshot.revision, changedKey)
       if (current()) setSnapshot(next)
     } catch (failure) {
       if (current()) setSaveError(String(failure instanceof Error ? failure.message : failure))
@@ -61,7 +61,7 @@ export function useTaskMemoryPreferences(sessionId: string) {
     const overrides: MemoryOverrides = { ...snapshot.overrides }
     if (selection === 'inherit') delete overrides[key]
     else overrides[key] = selection === 'on'
-    await save(overrides)
+    await save(overrides, key)
   }
   const error = [saveError, readError].filter(Boolean).join(' ')
   return { snapshot, error, saving, refresh, update, saveCurrent: () => save({ ...snapshot?.overrides }) }
@@ -82,6 +82,11 @@ export default function TaskMemoryPreferences({ control }: { control: ReturnType
       {control.snapshot && <span className="field-hint">当前生效：{control.snapshot.effective[key] ? '开启' : '关闭'}</span>}
     </label>)}
     {control.snapshot?.temporary && <p className="field-hint">临时资料环境不使用或贡献共享记忆。</p>}
+    {control.snapshot?.pending && <div className="notice" role="status">
+      上次设置尚未保存完成。请核对当前选项，受影响的共享权限保持关闭。
+      <EGButton type="button" size="sm" variant="ghost" disabled={control.saving}
+        onClick={() => void control.saveCurrent()}>保存当前选项</EGButton>
+    </div>}
     {control.error && <div className="notice notice-error" role="alert">{control.error}</div>}
     {control.error && <EGButton type="button" size="sm" variant="ghost" disabled={control.saving}
       onClick={() => void control.refresh()}>重新读取设置</EGButton>}

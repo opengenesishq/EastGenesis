@@ -1,9 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { SessionMeta } from '../../shared/types'
+import { protectMemoryPreferences, type PreferenceMeta as TaskMemoryMeta } from './memory-preference-transaction'
 import { resolveMemoryPreferences, type TaskMemoryPreferences } from '../../shared/memory-preferences-types'
 import { getSettings } from '../settings'
 
-type TaskMemoryMeta = Pick<SessionMeta, 'memoryOverrides'> & Partial<Pick<SessionMeta, 'status'>>
 type MetaSource = TaskMemoryMeta | (() => TaskMemoryMeta)
 const taskContext = new AsyncLocalStorage<MetaSource>()
 
@@ -12,11 +11,12 @@ export function withTaskMemoryPreferences<T>(meta: MetaSource, operation: () => 
   return taskContext.run(meta, operation)
 }
 
-export function currentTaskMemoryPreferences(meta?: TaskMemoryMeta): TaskMemoryPreferences {
+export function currentTaskMemoryPreferences(meta?: TaskMemoryMeta, includeRevision = false): TaskMemoryPreferences {
   const source = taskContext.getStore()
   const task = meta ?? (typeof source === 'function' ? source() : source)
-  return resolveMemoryPreferences(getSettings().memoryPreferences, task?.memoryOverrides,
+  const snapshot = resolveMemoryPreferences(getSettings().memoryPreferences, task?.memoryOverrides,
     Boolean(process.env.CAOGEN_TEMPORARY_PROFILE_ID) || task?.status === 'closed')
+  return task ? protectMemoryPreferences(task, snapshot, includeRevision) : snapshot
 }
 
 export function assertSharedMemoryContributionAllowed(): void {

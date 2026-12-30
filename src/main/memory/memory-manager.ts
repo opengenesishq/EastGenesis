@@ -146,11 +146,12 @@ export async function searchMemories(rootDir: string, input: MemorySearchInput):
     const queryVector = vectorize(input.query)
     const layers = new Set(input.layers ?? ['working', 'project', 'user'])
     const limit = clampLimit(input.limit)
+    const shared = file.entries.length > 0 && input.sharedMemoryAllowed?.() !== false
     const hits = file.entries
       .filter((entry) => layers.has(entry.layer))
       .filter((entry) => input.includeArchived || !entry.archivedAt)
       .filter((entry) => inScope(entry, input))
-      .filter((entry) => input.sharedMemoryAllowed?.() !== false || isTaskOwnedMemory(entry))
+      .filter((entry) => shared || isTaskOwnedMemory(entry))
       .map((entry) => ({ entry, score: memoryScore(queryVector, entry) }))
       .filter((hit) => hit.score > 0)
       .sort((a, b) => b.score - a.score || b.entry.updatedAt.localeCompare(a.entry.updatedAt))
@@ -160,8 +161,9 @@ export async function searchMemories(rootDir: string, input: MemorySearchInput):
       const now = new Date().toISOString()
       for (const hit of hits) hit.entry.lastUsedAt = now
       await writeStore(rootDir, file.entries)
+      if (input.sharedMemoryAllowed?.() === false) return hits.filter((hit) => isTaskOwnedMemory(hit.entry))
     }
-    return hits.filter((hit) => input.sharedMemoryAllowed?.() !== false || isTaskOwnedMemory(hit.entry))
+    return hits
   })
 }
 

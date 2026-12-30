@@ -28,6 +28,7 @@ import {
 import { contentDigest } from '../task/artifact-lifecycle-content'
 import { projectAggregateCanonicalJson } from '../project-aggregate/codec'
 import { collectProjectSessionInventory } from './project-session-purge'
+import { pendingPreferenceFiles } from '../memory/memory-preference-pending'
 import { assertTaskExecutionAuthorityMarkersPortable, portableCreationAuthorityMarkers } from './task-execution-authority-portability'
 import {
   assertPortableProjectTestEvidence,
@@ -56,6 +57,11 @@ export function collectProjectSessionPortableSlice(
   const project = requiredId(projectId, 'projectId')
   const inventory = collectProjectSessionInventory(root, project, knownSessionIds)
   const sessionIds = new Set(inventory.sessionIds)
+  // Private denials are intentionally not exported. A partially persisted
+  // grant must not reappear when the recipient opens another projection.
+  if (pendingPreferenceFiles(root, sessionIds, project).length) {
+    throw new Error('项目中有任务的记忆设置尚未完成保存。请在原任务核对并保存当前选项后再导出。')
+  }
   const sdkSessionIds = new Set(inventory.sdkSessionIds)
   const sessionHistory = historyRecords(root).filter((record) => matchesSessionOrProject(record, sessionIds, project))
   const activeSessions = activeSessionRecords(root).filter((record) => matchesSessionOrProject(record, sessionIds, project))

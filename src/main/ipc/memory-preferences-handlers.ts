@@ -16,13 +16,29 @@ export function registerMemoryPreferencesIpc(options: {
   }
   ipcMain.handle('memory:preferencesRead', (event, id: string) => {
     assertTrustedWorkflowLedgerSender(event)
-    return currentTaskMemoryPreferences(metaFor(id))
+    return currentTaskMemoryPreferences(metaFor(id), true)
   })
-  ipcMain.handle('memory:preferencesUpdate', async (event, id: string, input: unknown) => {
+  ipcMain.handle('memory:preferencesUpdate', async (event, id: string, input: unknown, revision?: string, changedKey?: string) => {
     assertTrustedWorkflowLedgerSender(event)
-    metaFor(id)
-    const overrides = validateMemoryOverrides(input)
+    const meta = metaFor(id)
+    const { createdAt } = meta
+    const current = currentTaskMemoryPreferences(meta, true)
+    if (current.temporary) throw new Error('临时资料环境不能保存共享记忆权限。')
+    let overrides = validateMemoryOverrides(input)
+    if (revision !== undefined && revision !== current.revision) {
+      if (typeof revision !== 'string' || !/^[0-9a-f]{64}\.[0-9a-f]{64}$/.test(revision) ||
+          revision.split('.')[0] !== current.revision?.split('.')[0]) {
+        throw new Error('当前任务的记忆归属已变化，请重新打开原任务。')
+      }
+      // A stale second panel may narrow one permission, never restore the
+      // other from its cached copy or turn a newer denial into inheritance.
+      if ((changedKey !== 'useSharedMemory' && changedKey !== 'contributeSharedMemory') || overrides[changedKey] !== false) {
+        throw new Error('记忆设置已变化，请重新读取并核对后再保存。')
+      }
+      overrides = { ...current.overrides, [changedKey]: false }
+    }
     await options.updateSession(id, overrides)
-    return currentTaskMemoryPreferences(metaFor(id))
+    if (metaFor(id) !== meta || meta.createdAt !== createdAt) throw new Error('处理记忆设置时会话已更换。')
+    return currentTaskMemoryPreferences(meta, true)
   })
 }

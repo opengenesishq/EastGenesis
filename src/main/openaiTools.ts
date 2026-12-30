@@ -1262,7 +1262,8 @@ async function executeCodingToolWithHostPermit(name: string, args: Record<string
           limit: numberArg(args.limit),
           sharedMemoryAllowed
         })
-        return { ok: true, output: clip(JSON.stringify({ hits: hits.filter(hit => sharedMemoryAllowed() || isTaskOwnedMemory(hit.entry)) }, null, 2)) }
+        const shared = hits.length > 0 && sharedMemoryAllowed()
+        return { ok: true, output: clip(JSON.stringify({ hits: shared ? hits : hits.filter(hit => isTaskOwnedMemory(hit.entry)) }, null, 2)) }
       }
       case 'memory_add': {
         const entry = await withTaskMemoryPreferences(options.sessionMeta ?? {}, () =>

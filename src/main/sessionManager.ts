@@ -1,5 +1,7 @@
 import { assertScheduledMessageCurrent } from './routines/scheduled-input-gate'
 import { validateMemoryOverrides, type MemoryOverrides } from '../shared/memory-preferences-types'
+import { persistMemoryPreferences } from './memory/memory-preference-transaction'
+import { currentTaskMemoryPreferences } from './memory/memory-preferences'
 import { assertWorkspaceHandoffReady, restoreWorkspaceHandoff } from './workspace-handoff'
 import { executeWorkspaceHandoffOperation } from './workspace-handoff-operation'
 import { terminalManager } from './terminal'
@@ -2149,11 +2151,22 @@ class SessionManager {
   async updateMemoryOverrides(id: string, input: MemoryOverrides): Promise<void> {
     const session = this.sessions.get(id)
     if (!session || session.meta.status === 'closed') throw new Error('当前任务不存在或已关闭')
-    session.meta.memoryOverrides = validateMemoryOverrides(input)
-    this.persistActiveSessions(true)
-    this.persist(id)
-    await this.writeTaskSnapshot(id, 'important-event', 0, undefined, undefined, true)
-    session.emitSyntheticEvent?.({ kind: 'meta', meta: { ...session.meta } })
+    const { meta } = session
+    if (meta.id !== id) throw new Error('当前任务的记忆归属已变化')
+    const requested = validateMemoryOverrides(input)
+    const current = () => this.sessions.get(id) === session && session.meta === meta && meta.status !== 'closed'
+    try {
+      await persistMemoryPreferences(app.getPath('userData'), meta, requested, {
+        current,
+        active: () => this.persistActiveSessions(true),
+        history: () => this.persist(id),
+        snapshot: () => this.writeTaskSnapshot(id, 'important-event', 0, undefined, undefined, true)
+      })
+    } finally {
+      if (current()) session.emitSyntheticEvent?.({
+        kind: 'meta', meta: { ...meta, memoryOverrides: currentTaskMemoryPreferences(meta).overrides }
+      })
+    }
   }
 
   updateWorktreeState(id: string, state: SessionMeta['worktreeState']): void {
