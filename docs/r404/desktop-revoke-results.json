@@ -1,0 +1,4762 @@
+{
+  "suite": "desktop-revoke",
+  "protocolCommit": "037caeb0",
+  "productCommit": "4e8f0a8a",
+  "sourceSha256": {
+    "docs/r404/desktop-revoke-protocol.md": "cfba02e7797b9b33299e7ad8cc7d1e053746041ff0095ace6725ed0ed32a3a73",
+    "scripts/verify-r404-desktop-revoke.cjs": "83a9de19ead3426e59b22a0bfbd38671a700b09aa33bda4560cbf5020b59497c",
+    "scripts/fixtures/r404-desktop-revoke.cjs": "82b8bd8af4658c57492d8df3722712cf2506426ee0085f1f3d414d7640c3f690",
+    "src/main/sessionManager.ts": "e20d825b2899aef7a6f1abae6d3f637f56fd1ea7ec3ef95126e94f7661239b14"
+  },
+  "scope": "Offline synthetic SSE, fake Electron and controls. Original shared-profile run predates close fix and post-close assertions.",
+  "shared": {
+    "result": {
+      "mode": "full",
+      "work": "tmp\\r404\\desktop-revoke-cHunQn",
+      "passed": 14,
+      "total": 30,
+      "failed": [
+        "responses/revoke",
+        "responses/reenable",
+        "responses/stop",
+        "responses/reject",
+        "responses/receiver",
+        "responses/revoke-submitted",
+        "responses/uncertain",
+        "responses/stop-dispatched",
+        "messages/revoke",
+        "messages/reenable",
+        "messages/stop",
+        "messages/reject",
+        "messages/receiver",
+        "messages/revoke-submitted",
+        "messages/uncertain",
+        "messages/stop-dispatched"
+      ],
+      "durationMs": 690445,
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 30
+      }
+    },
+    "sha256": {
+      "result.json": "5a89edbfafdce44b330833192ef953664332b7f1c1a1fdefd57571968fe0360e",
+      "scenarios.json": "b8f3512ab844cf7796b2034e0ccc7b9874ae6b30f7511a78bad0db101a26ab12"
+    },
+    "totals": {
+      "posts": 42,
+      "decisions": 23,
+      "writes": 14,
+      "priorUnresolved": 16,
+      "terminalEventsObserved": 16,
+      "unpricedRequests": 42
+    },
+    "rows": [
+      {
+        "index": 1,
+        "protocol": "chat",
+        "mode": "revoke",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "reopen": false,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 2,
+        "protocol": "chat",
+        "mode": "reenable",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "reopen": false,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 3,
+        "protocol": "chat",
+        "mode": "stop",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 4,
+        "protocol": "chat",
+        "mode": "reject",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "declined"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 5,
+        "protocol": "chat",
+        "mode": "receiver",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "blocked"
+        ],
+        "engineStatus": "tool-error",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 6,
+        "protocol": "chat",
+        "mode": "revoke-submitted",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "allow"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "reopen": false,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 7,
+        "protocol": "chat",
+        "mode": "uncertain",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "allow"
+        ],
+        "writes": 1,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "unconfirmed"
+        ],
+        "engineStatus": "effect-unknown",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "waiting_approval",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 8,
+        "protocol": "chat",
+        "mode": "stop-dispatched",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "allow"
+        ],
+        "writes": 1,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "session-changed",
+        "replay": false,
+        "receipt": [
+          "unconfirmed"
+        ],
+        "engineStatus": "effect-unknown",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 9,
+        "protocol": "chat",
+        "mode": "midstop",
+        "passed": true,
+        "failed": [],
+        "posts": 2,
+        "decisions": [
+          "allow",
+          "deny"
+        ],
+        "writes": 1,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "value",
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          20,
+          16
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 10,
+        "protocol": "chat",
+        "mode": "approve",
+        "passed": true,
+        "failed": [],
+        "posts": 4,
+        "decisions": [
+          "allow",
+          "allow",
+          "allow"
+        ],
+        "writes": 3,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "value",
+          "toggle",
+          "changed"
+        ],
+        "engineStatus": "success",
+        "engineUsage": [
+          40,
+          32
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 11,
+        "protocol": "responses",
+        "mode": "revoke",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "no reopen",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 12,
+        "protocol": "responses",
+        "mode": "reenable",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "no reopen",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 13,
+        "protocol": "responses",
+        "mode": "stop",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 14,
+        "protocol": "responses",
+        "mode": "reject",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "receipt outcomes",
+          "explicit decline",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 15,
+        "protocol": "responses",
+        "mode": "receiver",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 16,
+        "protocol": "responses",
+        "mode": "revoke-submitted",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "no reopen",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 17,
+        "protocol": "responses",
+        "mode": "uncertain",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "actual write count",
+          "no replay or active authority",
+          "durable receipt",
+          "receipt outcomes",
+          "uncertain operation",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 18,
+        "protocol": "responses",
+        "mode": "stop-dispatched",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "actual write count",
+          "no replay or active authority",
+          "durable receipt",
+          "receipt outcomes",
+          "action already handed to bridge",
+          "stopped callback preserves uncertainty",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 19,
+        "protocol": "responses",
+        "mode": "midstop",
+        "passed": true,
+        "failed": [],
+        "posts": 2,
+        "decisions": [
+          "allow",
+          "deny"
+        ],
+        "writes": 1,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "value",
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          20,
+          16
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 20,
+        "protocol": "responses",
+        "mode": "approve",
+        "passed": true,
+        "failed": [],
+        "posts": 4,
+        "decisions": [
+          "allow",
+          "allow",
+          "allow"
+        ],
+        "writes": 3,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "value",
+          "toggle",
+          "changed"
+        ],
+        "engineStatus": "success",
+        "engineUsage": [
+          40,
+          32
+        ],
+        "supervisorStatus": "waiting_approval",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 21,
+        "protocol": "messages",
+        "mode": "revoke",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "no reopen",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 22,
+        "protocol": "messages",
+        "mode": "reenable",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "no reopen",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 23,
+        "protocol": "messages",
+        "mode": "stop",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 24,
+        "protocol": "messages",
+        "mode": "reject",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "receipt outcomes",
+          "explicit decline",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 25,
+        "protocol": "messages",
+        "mode": "receiver",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 26,
+        "protocol": "messages",
+        "mode": "revoke-submitted",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "no replay or active authority",
+          "durable receipt",
+          "no reopen",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 27,
+        "protocol": "messages",
+        "mode": "uncertain",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "actual write count",
+          "no replay or active authority",
+          "durable receipt",
+          "receipt outcomes",
+          "uncertain operation",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 28,
+        "protocol": "messages",
+        "mode": "stop-dispatched",
+        "passed": false,
+        "failed": [
+          "one request per approval",
+          "actual write count",
+          "no replay or active authority",
+          "durable receipt",
+          "receipt outcomes",
+          "action already handed to bridge",
+          "stopped callback preserves uncertainty",
+          "runtime: Ended before approval 0"
+        ],
+        "posts": 1,
+        "decisions": [],
+        "writes": 0,
+        "unresolvedPrior": true,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 29,
+        "protocol": "messages",
+        "mode": "midstop",
+        "passed": true,
+        "failed": [],
+        "posts": 2,
+        "decisions": [
+          "allow",
+          "deny"
+        ],
+        "writes": 1,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "value",
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          20,
+          16
+        ],
+        "supervisorStatus": "waiting_approval",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "index": 30,
+        "protocol": "messages",
+        "mode": "approve",
+        "passed": true,
+        "failed": [],
+        "posts": 4,
+        "decisions": [
+          "allow",
+          "allow",
+          "allow"
+        ],
+        "writes": 3,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "receipt": [
+          "value",
+          "toggle",
+          "changed"
+        ],
+        "engineStatus": "success",
+        "engineUsage": [
+          40,
+          32
+        ],
+        "supervisorStatus": "running",
+        "observations": 0,
+        "supervisorUsage": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "isolated": [
+    {
+      "scriptLog": "tmp/r404/desktop-chat-after-1bb7e600.txt",
+      "result": {
+        "mode": "protocol",
+        "protocol": "chat",
+        "work": "tmp\\r404\\desktop-revoke-CqICUm",
+        "passed": 10,
+        "total": 10,
+        "failed": [],
+        "durationMs": 93014,
+        "blocked": {
+          "network": 0,
+          "subprocess": 0,
+          "unexpected": 0,
+          "loaderPipe": 1,
+          "repositoryProbe": 10
+        }
+      },
+      "sha256": {
+        "result.json": "abe2f58aaf4841c7924aeb59ee9c17d878062bfe7fcf135925c89ed3fc130116",
+        "scenarios.json": "c9b9d12107f7e49d787e4331e41e07c965d67ae5ec0cd87ea0e99a9efa22c678"
+      },
+      "totals": {
+        "posts": 14,
+        "decisions": 13,
+        "writes": 6,
+        "priorUnresolved": 0,
+        "terminalEventsObserved": 10,
+        "unpricedRequests": 14
+      },
+      "rows": [
+        {
+          "index": 1,
+          "protocol": "chat",
+          "mode": "revoke",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 2,
+          "protocol": "chat",
+          "mode": "reenable",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 3,
+          "protocol": "chat",
+          "mode": "stop",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 4,
+          "protocol": "chat",
+          "mode": "reject",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "declined"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 5,
+          "protocol": "chat",
+          "mode": "receiver",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "blocked"
+          ],
+          "engineStatus": "tool-error",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "failed",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 6,
+          "protocol": "chat",
+          "mode": "revoke-submitted",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 7,
+          "protocol": "chat",
+          "mode": "uncertain",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "unconfirmed"
+          ],
+          "engineStatus": "effect-unknown",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "waiting_reconciliation",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 8,
+          "protocol": "chat",
+          "mode": "stop-dispatched",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "session-changed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "unconfirmed"
+          ],
+          "engineStatus": "effect-unknown",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "waiting_reconciliation",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 9,
+          "protocol": "chat",
+          "mode": "midstop",
+          "passed": true,
+          "failed": [],
+          "posts": 2,
+          "decisions": [
+            "allow",
+            "deny"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "value",
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            20,
+            16
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            20,
+            16
+          ]
+        },
+        {
+          "index": 10,
+          "protocol": "chat",
+          "mode": "approve",
+          "passed": true,
+          "failed": [],
+          "posts": 4,
+          "decisions": [
+            "allow",
+            "allow",
+            "allow"
+          ],
+          "writes": 3,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "engineStatus": "success",
+          "engineUsage": [
+            40,
+            32
+          ],
+          "supervisorStatus": "completed",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            40,
+            32
+          ]
+        }
+      ],
+      "trace": [
+        "Isolated records tmp\\r404\\desktop-revoke-CqICUm",
+        "chat revoke pass 7384",
+        "chat reenable pass 11632",
+        "chat stop pass 17119",
+        "chat reject pass 22902",
+        "chat receiver pass 29417",
+        "chat revoke-submitted pass 36580",
+        "chat uncertain pass 44648",
+        "chat stop-dispatched pass 55243",
+        "chat midstop pass 69707",
+        "chat approve pass 93006",
+        "{\"mode\":\"protocol\",\"protocol\":\"chat\",\"work\":\"tmp\\\\r404\\\\desktop-revoke-CqICUm\",\"passed\":10,\"total\":10,\"failed\":[],\"durationMs\":93014,\"blocked\":{\"network\":0,\"subprocess\":0,\"unexpected\":0,\"loaderPipe\":1,\"repositoryProbe\":10}}"
+      ],
+      "approvalTimeline": [
+        {
+          "ms": 0,
+          "kind": "status",
+          "what": "starting",
+          "seq": 1,
+          "gapMs": 0
+        },
+        {
+          "ms": 16,
+          "kind": "init",
+          "seq": 2,
+          "gapMs": 16
+        },
+        {
+          "ms": 35,
+          "kind": "status",
+          "what": "idle",
+          "seq": 3,
+          "gapMs": 19
+        },
+        {
+          "ms": 894,
+          "kind": "run.created",
+          "gapMs": 859
+        },
+        {
+          "ms": 2166,
+          "kind": "user-message",
+          "seq": 4,
+          "gapMs": 1272
+        },
+        {
+          "ms": 2177,
+          "kind": "status",
+          "what": "running",
+          "seq": 5,
+          "gapMs": 11
+        },
+        {
+          "ms": 2223,
+          "kind": "meta",
+          "seq": 6,
+          "gapMs": 46
+        },
+        {
+          "ms": 3084,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 861
+        },
+        {
+          "ms": 3307,
+          "kind": "budget.0",
+          "what": "reserved",
+          "gapMs": 223
+        },
+        {
+          "ms": 3650,
+          "kind": "hook-event",
+          "seq": 7,
+          "gapMs": 343
+        },
+        {
+          "ms": 3664,
+          "kind": "meta",
+          "seq": 8,
+          "gapMs": 14
+        },
+        {
+          "ms": 3796,
+          "kind": "budget.0",
+          "what": "unknown",
+          "gapMs": 132
+        },
+        {
+          "ms": 3800,
+          "kind": "tool-start",
+          "what": "gui_type",
+          "seq": 9,
+          "gapMs": 4
+        },
+        {
+          "ms": 3813,
+          "kind": "assistant-message",
+          "seq": 10,
+          "gapMs": 13
+        },
+        {
+          "ms": 4292,
+          "kind": "permission-request",
+          "what": "gui_type",
+          "seq": 11,
+          "gapMs": 479
+        },
+        {
+          "ms": 4548,
+          "kind": "run.observed",
+          "what": "executing",
+          "gapMs": 256
+        },
+        {
+          "ms": 4583,
+          "kind": "permission-resolved",
+          "what": "allow",
+          "seq": 12,
+          "gapMs": 35
+        },
+        {
+          "ms": 5261,
+          "kind": "tool-result",
+          "seq": 13,
+          "gapMs": 678
+        },
+        {
+          "ms": 5275,
+          "kind": "hook-event",
+          "seq": 14,
+          "gapMs": 14
+        },
+        {
+          "ms": 5291,
+          "kind": "meta",
+          "seq": 15,
+          "gapMs": 16
+        },
+        {
+          "ms": 8072,
+          "kind": "budget.1",
+          "what": "reserved",
+          "gapMs": 2781
+        },
+        {
+          "ms": 9245,
+          "kind": "run.observed",
+          "what": "waiting_approval",
+          "gapMs": 1173
+        },
+        {
+          "ms": 9719,
+          "kind": "hook-event",
+          "seq": 16,
+          "gapMs": 474
+        },
+        {
+          "ms": 9734,
+          "kind": "meta",
+          "seq": 17,
+          "gapMs": 15
+        },
+        {
+          "ms": 9923,
+          "kind": "budget.1",
+          "what": "unknown",
+          "gapMs": 189
+        },
+        {
+          "ms": 9926,
+          "kind": "tool-start",
+          "what": "gui_click",
+          "seq": 18,
+          "gapMs": 3
+        },
+        {
+          "ms": 9947,
+          "kind": "assistant-message",
+          "seq": 19,
+          "gapMs": 21
+        },
+        {
+          "ms": 10532,
+          "kind": "permission-request",
+          "what": "gui_click",
+          "seq": 20,
+          "gapMs": 585
+        },
+        {
+          "ms": 10560,
+          "kind": "permission-resolved",
+          "what": "allow",
+          "seq": 21,
+          "gapMs": 28
+        },
+        {
+          "ms": 11394,
+          "kind": "tool-result",
+          "seq": 22,
+          "gapMs": 834
+        },
+        {
+          "ms": 11433,
+          "kind": "hook-event",
+          "seq": 23,
+          "gapMs": 39
+        },
+        {
+          "ms": 11466,
+          "kind": "meta",
+          "seq": 24,
+          "gapMs": 33
+        },
+        {
+          "ms": 12205,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 739
+        },
+        {
+          "ms": 12582,
+          "kind": "budget.2",
+          "what": "reserved",
+          "gapMs": 377
+        },
+        {
+          "ms": 12938,
+          "kind": "hook-event",
+          "seq": 25,
+          "gapMs": 356
+        },
+        {
+          "ms": 12956,
+          "kind": "meta",
+          "seq": 26,
+          "gapMs": 18
+        },
+        {
+          "ms": 13153,
+          "kind": "budget.2",
+          "what": "unknown",
+          "gapMs": 197
+        },
+        {
+          "ms": 13157,
+          "kind": "tool-start",
+          "what": "gui_click",
+          "seq": 27,
+          "gapMs": 4
+        },
+        {
+          "ms": 13175,
+          "kind": "assistant-message",
+          "seq": 28,
+          "gapMs": 18
+        },
+        {
+          "ms": 13749,
+          "kind": "permission-request",
+          "what": "gui_click",
+          "seq": 29,
+          "gapMs": 574
+        },
+        {
+          "ms": 13781,
+          "kind": "permission-resolved",
+          "what": "allow",
+          "seq": 30,
+          "gapMs": 32
+        },
+        {
+          "ms": 14597,
+          "kind": "tool-result",
+          "seq": 31,
+          "gapMs": 816
+        },
+        {
+          "ms": 14615,
+          "kind": "hook-event",
+          "seq": 32,
+          "gapMs": 18
+        },
+        {
+          "ms": 14630,
+          "kind": "meta",
+          "seq": 33,
+          "gapMs": 15
+        },
+        {
+          "ms": 14665,
+          "kind": "run.observed",
+          "what": "waiting_approval",
+          "gapMs": 35
+        },
+        {
+          "ms": 16172,
+          "kind": "budget.3",
+          "what": "reserved",
+          "gapMs": 1507
+        },
+        {
+          "ms": 16670,
+          "kind": "hook-event",
+          "seq": 34,
+          "gapMs": 498
+        },
+        {
+          "ms": 16687,
+          "kind": "meta",
+          "seq": 36,
+          "gapMs": 17
+        },
+        {
+          "ms": 16877,
+          "kind": "budget.3",
+          "what": "unknown",
+          "gapMs": 190
+        },
+        {
+          "ms": 16888,
+          "kind": "assistant-message",
+          "seq": 37,
+          "gapMs": 11
+        },
+        {
+          "ms": 16901,
+          "kind": "turn-result",
+          "what": "success",
+          "seq": 38,
+          "gapMs": 13
+        },
+        {
+          "ms": 16921,
+          "kind": "status",
+          "what": "idle",
+          "seq": 39,
+          "gapMs": 20
+        },
+        {
+          "ms": 17188,
+          "kind": "status",
+          "what": "closed",
+          "seq": 40,
+          "gapMs": 267
+        },
+        {
+          "ms": 17636,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 448
+        },
+        {
+          "ms": 17949,
+          "kind": "run.observed",
+          "what": "waiting_approval",
+          "gapMs": 313
+        },
+        {
+          "ms": 18244,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 295
+        },
+        {
+          "ms": 18550,
+          "kind": "run.accounting",
+          "gapMs": 306
+        },
+        {
+          "ms": 18550,
+          "kind": "run.observed",
+          "what": "completed",
+          "gapMs": 0
+        }
+      ]
+    },
+    {
+      "scriptLog": "tmp/r404/desktop-responses-after-f99452d9.txt",
+      "result": {
+        "mode": "protocol",
+        "protocol": "responses",
+        "work": "tmp\\r404\\desktop-revoke-YA00Gq",
+        "passed": 10,
+        "total": 10,
+        "failed": [],
+        "durationMs": 99333,
+        "blocked": {
+          "network": 0,
+          "subprocess": 0,
+          "unexpected": 0,
+          "loaderPipe": 1,
+          "repositoryProbe": 10
+        }
+      },
+      "sha256": {
+        "result.json": "126a73af22cf3376321dc19997bcc57d85b80c88d94452ae31351754bf30b800",
+        "scenarios.json": "4d637ad3708e8a3db351ae008f299ef3c05d96940dde8762a8dff55f64c59eb7"
+      },
+      "totals": {
+        "posts": 14,
+        "decisions": 13,
+        "writes": 6,
+        "priorUnresolved": 0,
+        "terminalEventsObserved": 10,
+        "unpricedRequests": 14
+      },
+      "rows": [
+        {
+          "index": 1,
+          "protocol": "responses",
+          "mode": "revoke",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 2,
+          "protocol": "responses",
+          "mode": "reenable",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 3,
+          "protocol": "responses",
+          "mode": "stop",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 4,
+          "protocol": "responses",
+          "mode": "reject",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "declined"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 5,
+          "protocol": "responses",
+          "mode": "receiver",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "blocked"
+          ],
+          "engineStatus": "tool-error",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "failed",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 6,
+          "protocol": "responses",
+          "mode": "revoke-submitted",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 7,
+          "protocol": "responses",
+          "mode": "uncertain",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "unconfirmed"
+          ],
+          "engineStatus": "effect-unknown",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "waiting_reconciliation",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 8,
+          "protocol": "responses",
+          "mode": "stop-dispatched",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "session-changed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "unconfirmed"
+          ],
+          "engineStatus": "effect-unknown",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "waiting_reconciliation",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 9,
+          "protocol": "responses",
+          "mode": "midstop",
+          "passed": true,
+          "failed": [],
+          "posts": 2,
+          "decisions": [
+            "allow",
+            "deny"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "value",
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            20,
+            16
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            20,
+            16
+          ]
+        },
+        {
+          "index": 10,
+          "protocol": "responses",
+          "mode": "approve",
+          "passed": true,
+          "failed": [],
+          "posts": 4,
+          "decisions": [
+            "allow",
+            "allow",
+            "allow"
+          ],
+          "writes": 3,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "engineStatus": "success",
+          "engineUsage": [
+            40,
+            32
+          ],
+          "supervisorStatus": "completed",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            40,
+            32
+          ]
+        }
+      ],
+      "trace": [
+        "Isolated records tmp\\r404\\desktop-revoke-YA00Gq",
+        "responses revoke pass 8623",
+        "responses reenable pass 13598",
+        "responses stop pass 19694",
+        "responses reject pass 26506",
+        "responses receiver pass 32984",
+        "responses revoke-submitted pass 42875",
+        "responses uncertain pass 51891",
+        "responses stop-dispatched pass 64483",
+        "responses midstop pass 78750",
+        "responses approve pass 99324",
+        "{\"mode\":\"protocol\",\"protocol\":\"responses\",\"work\":\"tmp\\\\r404\\\\desktop-revoke-YA00Gq\",\"passed\":10,\"total\":10,\"failed\":[],\"durationMs\":99333,\"blocked\":{\"network\":0,\"subprocess\":0,\"unexpected\":0,\"loaderPipe\":1,\"repositoryProbe\":10}}"
+      ],
+      "approvalTimeline": [
+        {
+          "ms": 0,
+          "kind": "status",
+          "what": "starting",
+          "seq": 1,
+          "gapMs": 0
+        },
+        {
+          "ms": 25,
+          "kind": "init",
+          "seq": 2,
+          "gapMs": 25
+        },
+        {
+          "ms": 54,
+          "kind": "status",
+          "what": "idle",
+          "seq": 3,
+          "gapMs": 29
+        },
+        {
+          "ms": 355,
+          "kind": "run.created",
+          "gapMs": 301
+        },
+        {
+          "ms": 1683,
+          "kind": "user-message",
+          "seq": 4,
+          "gapMs": 1328
+        },
+        {
+          "ms": 1695,
+          "kind": "status",
+          "what": "running",
+          "seq": 5,
+          "gapMs": 12
+        },
+        {
+          "ms": 2342,
+          "kind": "budget.0",
+          "what": "reserved",
+          "gapMs": 647
+        },
+        {
+          "ms": 2673,
+          "kind": "hook-event",
+          "seq": 6,
+          "gapMs": 331
+        },
+        {
+          "ms": 2688,
+          "kind": "meta",
+          "seq": 7,
+          "gapMs": 15
+        },
+        {
+          "ms": 2707,
+          "kind": "meta",
+          "seq": 8,
+          "gapMs": 19
+        },
+        {
+          "ms": 2889,
+          "kind": "budget.0",
+          "what": "unknown",
+          "gapMs": 182
+        },
+        {
+          "ms": 2893,
+          "kind": "tool-start",
+          "what": "gui_type",
+          "seq": 9,
+          "gapMs": 4
+        },
+        {
+          "ms": 2909,
+          "kind": "assistant-message",
+          "seq": 10,
+          "gapMs": 16
+        },
+        {
+          "ms": 3318,
+          "kind": "permission-request",
+          "what": "gui_type",
+          "seq": 11,
+          "gapMs": 409
+        },
+        {
+          "ms": 3794,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 476
+        },
+        {
+          "ms": 4084,
+          "kind": "run.observed",
+          "what": "executing",
+          "gapMs": 290
+        },
+        {
+          "ms": 4217,
+          "kind": "permission-resolved",
+          "what": "allow",
+          "seq": 12,
+          "gapMs": 133
+        },
+        {
+          "ms": 4822,
+          "kind": "tool-result",
+          "seq": 13,
+          "gapMs": 605
+        },
+        {
+          "ms": 4837,
+          "kind": "hook-event",
+          "seq": 14,
+          "gapMs": 15
+        },
+        {
+          "ms": 5323,
+          "kind": "budget.1",
+          "what": "reserved",
+          "gapMs": 486
+        },
+        {
+          "ms": 5651,
+          "kind": "hook-event",
+          "seq": 15,
+          "gapMs": 328
+        },
+        {
+          "ms": 5664,
+          "kind": "meta",
+          "seq": 16,
+          "gapMs": 13
+        },
+        {
+          "ms": 5687,
+          "kind": "meta",
+          "seq": 17,
+          "gapMs": 23
+        },
+        {
+          "ms": 5951,
+          "kind": "budget.1",
+          "what": "unknown",
+          "gapMs": 264
+        },
+        {
+          "ms": 5955,
+          "kind": "tool-start",
+          "what": "gui_click",
+          "seq": 18,
+          "gapMs": 4
+        },
+        {
+          "ms": 5968,
+          "kind": "assistant-message",
+          "seq": 19,
+          "gapMs": 13
+        },
+        {
+          "ms": 6491,
+          "kind": "permission-request",
+          "what": "gui_click",
+          "seq": 20,
+          "gapMs": 523
+        },
+        {
+          "ms": 6522,
+          "kind": "permission-resolved",
+          "what": "allow",
+          "seq": 21,
+          "gapMs": 31
+        },
+        {
+          "ms": 6564,
+          "kind": "run.observed",
+          "what": "waiting_approval",
+          "gapMs": 42
+        },
+        {
+          "ms": 7309,
+          "kind": "tool-result",
+          "seq": 22,
+          "gapMs": 745
+        },
+        {
+          "ms": 7324,
+          "kind": "hook-event",
+          "seq": 23,
+          "gapMs": 15
+        },
+        {
+          "ms": 7899,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 575
+        },
+        {
+          "ms": 8381,
+          "kind": "budget.2",
+          "what": "reserved",
+          "gapMs": 482
+        },
+        {
+          "ms": 8449,
+          "kind": "run.observed",
+          "what": "waiting_approval",
+          "gapMs": 68
+        },
+        {
+          "ms": 8842,
+          "kind": "hook-event",
+          "seq": 24,
+          "gapMs": 393
+        },
+        {
+          "ms": 8856,
+          "kind": "meta",
+          "seq": 25,
+          "gapMs": 14
+        },
+        {
+          "ms": 8880,
+          "kind": "meta",
+          "seq": 26,
+          "gapMs": 24
+        },
+        {
+          "ms": 9175,
+          "kind": "budget.2",
+          "what": "unknown",
+          "gapMs": 295
+        },
+        {
+          "ms": 9179,
+          "kind": "tool-start",
+          "what": "gui_click",
+          "seq": 27,
+          "gapMs": 4
+        },
+        {
+          "ms": 9196,
+          "kind": "assistant-message",
+          "seq": 28,
+          "gapMs": 17
+        },
+        {
+          "ms": 9785,
+          "kind": "permission-request",
+          "what": "gui_click",
+          "seq": 29,
+          "gapMs": 589
+        },
+        {
+          "ms": 9816,
+          "kind": "permission-resolved",
+          "what": "allow",
+          "seq": 30,
+          "gapMs": 31
+        },
+        {
+          "ms": 10438,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 622
+        },
+        {
+          "ms": 10443,
+          "kind": "tool-result",
+          "seq": 31,
+          "gapMs": 5
+        },
+        {
+          "ms": 10456,
+          "kind": "hook-event",
+          "seq": 32,
+          "gapMs": 13
+        },
+        {
+          "ms": 11381,
+          "kind": "budget.3",
+          "what": "reserved",
+          "gapMs": 925
+        },
+        {
+          "ms": 11439,
+          "kind": "run.observed",
+          "what": "waiting_approval",
+          "gapMs": 58
+        },
+        {
+          "ms": 11773,
+          "kind": "hook-event",
+          "seq": 33,
+          "gapMs": 334
+        },
+        {
+          "ms": 11786,
+          "kind": "meta",
+          "seq": 35,
+          "gapMs": 13
+        },
+        {
+          "ms": 11810,
+          "kind": "meta",
+          "seq": 36,
+          "gapMs": 24
+        },
+        {
+          "ms": 12109,
+          "kind": "budget.3",
+          "what": "unknown",
+          "gapMs": 299
+        },
+        {
+          "ms": 12118,
+          "kind": "assistant-message",
+          "seq": 37,
+          "gapMs": 9
+        },
+        {
+          "ms": 12138,
+          "kind": "turn-result",
+          "what": "success",
+          "seq": 38,
+          "gapMs": 20
+        },
+        {
+          "ms": 12167,
+          "kind": "status",
+          "what": "idle",
+          "seq": 39,
+          "gapMs": 29
+        },
+        {
+          "ms": 12418,
+          "kind": "status",
+          "what": "closed",
+          "seq": 40,
+          "gapMs": 251
+        },
+        {
+          "ms": 12742,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 324
+        },
+        {
+          "ms": 13007,
+          "kind": "run.accounting",
+          "gapMs": 265
+        },
+        {
+          "ms": 13007,
+          "kind": "run.observed",
+          "what": "completed",
+          "gapMs": 0
+        }
+      ]
+    },
+    {
+      "scriptLog": "tmp/r404/desktop-messages-after-36cad872.txt",
+      "result": {
+        "mode": "protocol",
+        "protocol": "messages",
+        "work": "tmp\\r404\\desktop-revoke-IrhqLR",
+        "passed": 9,
+        "total": 10,
+        "failed": [
+          "messages/approve"
+        ],
+        "durationMs": 132159,
+        "blocked": {
+          "network": 0,
+          "subprocess": 0,
+          "unexpected": 0,
+          "loaderPipe": 1,
+          "repositoryProbe": 10
+        }
+      },
+      "sha256": {
+        "result.json": "c99b67590b8d8d4afd7e4d0118b8c50cb1d9ceb4e1d44db0beccec2d10645189",
+        "scenarios.json": "2c45c72838bd6ca83729f9eb776de2e8ea02f2f2ff754143d946773007d148bc"
+      },
+      "totals": {
+        "posts": 12,
+        "decisions": 12,
+        "writes": 5,
+        "priorUnresolved": 0,
+        "terminalEventsObserved": 10,
+        "unpricedRequests": 12
+      },
+      "rows": [
+        {
+          "index": 1,
+          "protocol": "messages",
+          "mode": "revoke",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 2,
+          "protocol": "messages",
+          "mode": "reenable",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 3,
+          "protocol": "messages",
+          "mode": "stop",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 4,
+          "protocol": "messages",
+          "mode": "reject",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "declined"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 5,
+          "protocol": "messages",
+          "mode": "receiver",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "deny"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "blocked"
+          ],
+          "engineStatus": "tool-error",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "failed",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 6,
+          "protocol": "messages",
+          "mode": "revoke-submitted",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 0,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "reopen": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 7,
+          "protocol": "messages",
+          "mode": "uncertain",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "unconfirmed"
+          ],
+          "engineStatus": "effect-unknown",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "waiting_reconciliation",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 8,
+          "protocol": "messages",
+          "mode": "stop-dispatched",
+          "passed": true,
+          "failed": [],
+          "posts": 1,
+          "decisions": [
+            "allow"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "session-changed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "unconfirmed"
+          ],
+          "engineStatus": "effect-unknown",
+          "engineUsage": [
+            10,
+            8
+          ],
+          "supervisorStatus": "waiting_reconciliation",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            10,
+            8
+          ]
+        },
+        {
+          "index": 9,
+          "protocol": "messages",
+          "mode": "midstop",
+          "passed": true,
+          "failed": [],
+          "posts": 2,
+          "decisions": [
+            "allow",
+            "deny"
+          ],
+          "writes": 1,
+          "unresolvedPrior": false,
+          "pending": 0,
+          "late": "already-processed",
+          "replay": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 1,
+          "receipt": [
+            "value",
+            "cancelled"
+          ],
+          "engineStatus": "cancelled",
+          "engineUsage": [
+            20,
+            16
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            20,
+            16
+          ]
+        },
+        {
+          "index": 10,
+          "protocol": "messages",
+          "mode": "approve",
+          "passed": false,
+          "failed": [
+            "requested transfer count",
+            "one request per approval",
+            "actual write count",
+            "no replay or active authority",
+            "one terminal event",
+            "receipt present",
+            "private receipt",
+            "receipt outcomes",
+            "write sequence",
+            "set value and selected controls",
+            "decision sequence",
+            "runtime: Timeout: approval 2",
+            "incomplete accounting at close"
+          ],
+          "posts": 2,
+          "decisions": [
+            "allow",
+            "allow"
+          ],
+          "writes": 2,
+          "unresolvedPrior": false,
+          "terminalObservationPending": false,
+          "verifiedWhileClosing": 0,
+          "receipt": [
+            "value",
+            "toggle"
+          ],
+          "engineStatus": "interrupted",
+          "engineUsage": [
+            20,
+            16
+          ],
+          "supervisorStatus": "cancelled",
+          "observations": 1,
+          "supervisorUsage": [
+            1,
+            20,
+            16
+          ]
+        }
+      ],
+      "trace": [
+        "Isolated records tmp\\r404\\desktop-revoke-IrhqLR",
+        "messages revoke pass 6928",
+        "messages reenable pass 13756",
+        "messages stop pass 19189",
+        "messages reject pass 26924",
+        "messages receiver pass 37220",
+        "messages revoke-submitted pass 48856",
+        "messages uncertain pass 58886",
+        "messages stop-dispatched pass 71182",
+        "messages midstop pass 89872",
+        "Error: Timeout: approval 2",
+        "    at waitFor (scripts\\verify-r404-desktop-revoke.cjs:37:37)",
+        "    at async dispatch (scripts\\verify-r404-desktop-revoke.cjs:75:19)",
+        "    at async run (scripts\\verify-r404-desktop-revoke.cjs:199:15)",
+        "messages approve [",
+        "  'requested transfer count',",
+        "  'one request per approval',",
+        "  'actual write count',",
+        "  'no replay or active authority',",
+        "  'one terminal event',",
+        "  'receipt present',",
+        "  'private receipt',",
+        "  'receipt outcomes',",
+        "  'write sequence',",
+        "  'set value and selected controls',",
+        "  'decision sequence',",
+        "  'runtime: Timeout: approval 2',",
+        "  'incomplete accounting at close'",
+        "] 132140",
+        "{\"mode\":\"protocol\",\"protocol\":\"messages\",\"work\":\"tmp\\\\r404\\\\desktop-revoke-IrhqLR\",\"passed\":9,\"total\":10,\"failed\":[\"messages/approve\"],\"durationMs\":132159,\"blocked\":{\"network\":0,\"subprocess\":0,\"unexpected\":0,\"loaderPipe\":1,\"repositoryProbe\":10}}"
+      ],
+      "approvalTimeline": [
+        {
+          "ms": 0,
+          "kind": "status",
+          "what": "starting",
+          "seq": 1,
+          "gapMs": 0
+        },
+        {
+          "ms": 39,
+          "kind": "init",
+          "seq": 2,
+          "gapMs": 39
+        },
+        {
+          "ms": 84,
+          "kind": "status",
+          "what": "idle",
+          "seq": 3,
+          "gapMs": 45
+        },
+        {
+          "ms": 438,
+          "kind": "run.created",
+          "gapMs": 354
+        },
+        {
+          "ms": 1902,
+          "kind": "user-message",
+          "seq": 4,
+          "gapMs": 1464
+        },
+        {
+          "ms": 1915,
+          "kind": "status",
+          "what": "running",
+          "seq": 5,
+          "gapMs": 13
+        },
+        {
+          "ms": 2795,
+          "kind": "budget.0",
+          "what": "reserved",
+          "gapMs": 880
+        },
+        {
+          "ms": 3337,
+          "kind": "hook-event",
+          "seq": 6,
+          "gapMs": 542
+        },
+        {
+          "ms": 3399,
+          "kind": "budget.0",
+          "what": "unknown",
+          "gapMs": 62
+        },
+        {
+          "ms": 3428,
+          "kind": "tool-start",
+          "what": "gui_type",
+          "seq": 7,
+          "gapMs": 29
+        },
+        {
+          "ms": 3447,
+          "kind": "assistant-message",
+          "seq": 8,
+          "gapMs": 19
+        },
+        {
+          "ms": 3922,
+          "kind": "permission-request",
+          "what": "gui_type",
+          "seq": 9,
+          "gapMs": 475
+        },
+        {
+          "ms": 4095,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 173
+        },
+        {
+          "ms": 4590,
+          "kind": "run.observed",
+          "what": "executing",
+          "gapMs": 495
+        },
+        {
+          "ms": 4659,
+          "kind": "permission-resolved",
+          "what": "allow",
+          "seq": 10,
+          "gapMs": 69
+        },
+        {
+          "ms": 5368,
+          "kind": "tool-result",
+          "seq": 11,
+          "gapMs": 709
+        },
+        {
+          "ms": 6235,
+          "kind": "budget.1",
+          "what": "reserved",
+          "gapMs": 867
+        },
+        {
+          "ms": 6746,
+          "kind": "hook-event",
+          "seq": 12,
+          "gapMs": 511
+        },
+        {
+          "ms": 6815,
+          "kind": "budget.1",
+          "what": "unknown",
+          "gapMs": 69
+        },
+        {
+          "ms": 6838,
+          "kind": "tool-start",
+          "what": "gui_click",
+          "seq": 13,
+          "gapMs": 23
+        },
+        {
+          "ms": 6853,
+          "kind": "assistant-message",
+          "seq": 14,
+          "gapMs": 15
+        },
+        {
+          "ms": 7071,
+          "kind": "run.observed",
+          "what": "waiting_approval",
+          "gapMs": 218
+        },
+        {
+          "ms": 7512,
+          "kind": "permission-request",
+          "what": "gui_click",
+          "seq": 15,
+          "gapMs": 441
+        },
+        {
+          "ms": 7655,
+          "kind": "permission-resolved",
+          "what": "allow",
+          "seq": 16,
+          "gapMs": 143
+        },
+        {
+          "ms": 10952,
+          "kind": "tool-result",
+          "seq": 17,
+          "gapMs": 3297
+        },
+        {
+          "ms": 24865,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 13913
+        },
+        {
+          "ms": 30786,
+          "kind": "turn-result",
+          "what": "interrupted",
+          "seq": 18,
+          "gapMs": 5921
+        },
+        {
+          "ms": 30825,
+          "kind": "status",
+          "what": "error",
+          "seq": 19,
+          "gapMs": 39
+        },
+        {
+          "ms": 33460,
+          "kind": "run.observed",
+          "what": "waiting_approval",
+          "gapMs": 2635
+        },
+        {
+          "ms": 34496,
+          "kind": "status",
+          "what": "closed",
+          "seq": 20,
+          "gapMs": 1036
+        },
+        {
+          "ms": 34810,
+          "kind": "run.observed",
+          "what": "running",
+          "gapMs": 314
+        },
+        {
+          "ms": 35809,
+          "kind": "run.accounting",
+          "gapMs": 999
+        },
+        {
+          "ms": 35809,
+          "kind": "run.observed",
+          "what": "cancelled",
+          "gapMs": 0
+        }
+      ]
+    }
+  ],
+  "messagesRepeat": {
+    "scriptLog": "tmp/r404/desktop-messages-after-00255314.txt",
+    "result": {
+      "mode": "protocol",
+      "protocol": "messages",
+      "work": "tmp\\r404\\desktop-revoke-GnaEl4",
+      "passed": 10,
+      "total": 10,
+      "failed": [],
+      "durationMs": 111468,
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 10
+      }
+    },
+    "sha256": {
+      "result.json": "0fbd2f73bdd072144c7cf3a60792bad9a4432b8c52229a340aec2b011a75a764",
+      "scenarios.json": "a75f8e2f9212a8f91f70cb47b14af719c1d5ea05d88ff3764501b69a0912c307"
+    },
+    "totals": {
+      "posts": 14,
+      "decisions": 13,
+      "writes": 6,
+      "priorUnresolved": 0,
+      "terminalEventsObserved": 10,
+      "unpricedRequests": 14
+    },
+    "rows": [
+      {
+        "index": 1,
+        "protocol": "messages",
+        "mode": "revoke",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "reopen": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 2,
+        "protocol": "messages",
+        "mode": "reenable",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "reopen": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 3,
+        "protocol": "messages",
+        "mode": "stop",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 4,
+        "protocol": "messages",
+        "mode": "reject",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "declined"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 5,
+        "protocol": "messages",
+        "mode": "receiver",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "deny"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "blocked"
+        ],
+        "engineStatus": "tool-error",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "failed",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 6,
+        "protocol": "messages",
+        "mode": "revoke-submitted",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "allow"
+        ],
+        "writes": 0,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "reopen": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 7,
+        "protocol": "messages",
+        "mode": "uncertain",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "allow"
+        ],
+        "writes": 1,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "unconfirmed"
+        ],
+        "engineStatus": "effect-unknown",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "waiting_reconciliation",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 8,
+        "protocol": "messages",
+        "mode": "stop-dispatched",
+        "passed": true,
+        "failed": [],
+        "posts": 1,
+        "decisions": [
+          "allow"
+        ],
+        "writes": 1,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "session-changed",
+        "replay": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "unconfirmed"
+        ],
+        "engineStatus": "effect-unknown",
+        "engineUsage": [
+          10,
+          8
+        ],
+        "supervisorStatus": "waiting_reconciliation",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          10,
+          8
+        ]
+      },
+      {
+        "index": 9,
+        "protocol": "messages",
+        "mode": "midstop",
+        "passed": true,
+        "failed": [],
+        "posts": 2,
+        "decisions": [
+          "allow",
+          "deny"
+        ],
+        "writes": 1,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "value",
+          "cancelled"
+        ],
+        "engineStatus": "cancelled",
+        "engineUsage": [
+          20,
+          16
+        ],
+        "supervisorStatus": "cancelled",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          20,
+          16
+        ]
+      },
+      {
+        "index": 10,
+        "protocol": "messages",
+        "mode": "approve",
+        "passed": true,
+        "failed": [],
+        "posts": 4,
+        "decisions": [
+          "allow",
+          "allow",
+          "allow"
+        ],
+        "writes": 3,
+        "unresolvedPrior": false,
+        "pending": 0,
+        "late": "already-processed",
+        "replay": false,
+        "terminalObservationPending": false,
+        "verifiedWhileClosing": 1,
+        "receipt": [
+          "value",
+          "toggle",
+          "changed"
+        ],
+        "engineStatus": "success",
+        "engineUsage": [
+          40,
+          32
+        ],
+        "supervisorStatus": "completed",
+        "observations": 1,
+        "supervisorUsage": [
+          1,
+          40,
+          32
+        ]
+      }
+    ],
+    "trace": [
+      "Isolated records tmp\\r404\\desktop-revoke-GnaEl4",
+      "messages revoke pass 13401",
+      "messages reenable pass 20025",
+      "messages stop pass 25906",
+      "messages reject pass 35779",
+      "messages receiver pass 44999",
+      "messages revoke-submitted pass 54324",
+      "messages uncertain pass 63993",
+      "messages stop-dispatched pass 75558",
+      "messages midstop pass 92074",
+      "messages approve pass 111462",
+      "{\"mode\":\"protocol\",\"protocol\":\"messages\",\"work\":\"tmp\\\\r404\\\\desktop-revoke-GnaEl4\",\"passed\":10,\"total\":10,\"failed\":[],\"durationMs\":111468,\"blocked\":{\"network\":0,\"subprocess\":0,\"unexpected\":0,\"loaderPipe\":1,\"repositoryProbe\":10}}"
+    ],
+    "approvalTimeline": [
+      {
+        "ms": 0,
+        "kind": "status",
+        "what": "starting",
+        "seq": 1,
+        "gapMs": 0
+      },
+      {
+        "ms": 16,
+        "kind": "init",
+        "seq": 2,
+        "gapMs": 16
+      },
+      {
+        "ms": 36,
+        "kind": "status",
+        "what": "idle",
+        "seq": 3,
+        "gapMs": 20
+      },
+      {
+        "ms": 343,
+        "kind": "run.created",
+        "gapMs": 307
+      },
+      {
+        "ms": 1575,
+        "kind": "user-message",
+        "seq": 4,
+        "gapMs": 1232
+      },
+      {
+        "ms": 1584,
+        "kind": "status",
+        "what": "running",
+        "seq": 5,
+        "gapMs": 9
+      },
+      {
+        "ms": 2610,
+        "kind": "budget.0",
+        "what": "reserved",
+        "gapMs": 1026
+      },
+      {
+        "ms": 2688,
+        "kind": "run.observed",
+        "what": "running",
+        "gapMs": 78
+      },
+      {
+        "ms": 3114,
+        "kind": "hook-event",
+        "seq": 6,
+        "gapMs": 426
+      },
+      {
+        "ms": 3162,
+        "kind": "budget.0",
+        "what": "unknown",
+        "gapMs": 48
+      },
+      {
+        "ms": 3182,
+        "kind": "tool-start",
+        "what": "gui_type",
+        "seq": 7,
+        "gapMs": 20
+      },
+      {
+        "ms": 3194,
+        "kind": "assistant-message",
+        "seq": 8,
+        "gapMs": 12
+      },
+      {
+        "ms": 3640,
+        "kind": "permission-request",
+        "what": "gui_type",
+        "seq": 9,
+        "gapMs": 446
+      },
+      {
+        "ms": 3969,
+        "kind": "run.observed",
+        "what": "executing",
+        "gapMs": 329
+      },
+      {
+        "ms": 4011,
+        "kind": "permission-resolved",
+        "what": "allow",
+        "seq": 10,
+        "gapMs": 42
+      },
+      {
+        "ms": 4678,
+        "kind": "tool-result",
+        "seq": 11,
+        "gapMs": 667
+      },
+      {
+        "ms": 5290,
+        "kind": "run.observed",
+        "what": "waiting_approval",
+        "gapMs": 612
+      },
+      {
+        "ms": 5559,
+        "kind": "budget.1",
+        "what": "reserved",
+        "gapMs": 269
+      },
+      {
+        "ms": 5804,
+        "kind": "run.observed",
+        "what": "running",
+        "gapMs": 245
+      },
+      {
+        "ms": 6059,
+        "kind": "hook-event",
+        "seq": 12,
+        "gapMs": 255
+      },
+      {
+        "ms": 6113,
+        "kind": "budget.1",
+        "what": "unknown",
+        "gapMs": 54
+      },
+      {
+        "ms": 6129,
+        "kind": "tool-start",
+        "what": "gui_click",
+        "seq": 13,
+        "gapMs": 16
+      },
+      {
+        "ms": 6141,
+        "kind": "assistant-message",
+        "seq": 14,
+        "gapMs": 12
+      },
+      {
+        "ms": 6620,
+        "kind": "permission-request",
+        "what": "gui_click",
+        "seq": 15,
+        "gapMs": 479
+      },
+      {
+        "ms": 6652,
+        "kind": "permission-resolved",
+        "what": "allow",
+        "seq": 16,
+        "gapMs": 32
+      },
+      {
+        "ms": 7447,
+        "kind": "tool-result",
+        "seq": 17,
+        "gapMs": 795
+      },
+      {
+        "ms": 8299,
+        "kind": "budget.2",
+        "what": "reserved",
+        "gapMs": 852
+      },
+      {
+        "ms": 8382,
+        "kind": "run.observed",
+        "what": "waiting_approval",
+        "gapMs": 83
+      },
+      {
+        "ms": 9813,
+        "kind": "hook-event",
+        "seq": 18,
+        "gapMs": 1431
+      },
+      {
+        "ms": 9878,
+        "kind": "budget.2",
+        "what": "unknown",
+        "gapMs": 65
+      },
+      {
+        "ms": 9895,
+        "kind": "tool-start",
+        "what": "gui_click",
+        "seq": 19,
+        "gapMs": 17
+      },
+      {
+        "ms": 9912,
+        "kind": "assistant-message",
+        "seq": 20,
+        "gapMs": 17
+      },
+      {
+        "ms": 10495,
+        "kind": "permission-request",
+        "what": "gui_click",
+        "seq": 21,
+        "gapMs": 583
+      },
+      {
+        "ms": 10523,
+        "kind": "permission-resolved",
+        "what": "allow",
+        "seq": 22,
+        "gapMs": 28
+      },
+      {
+        "ms": 11257,
+        "kind": "tool-result",
+        "seq": 23,
+        "gapMs": 734
+      },
+      {
+        "ms": 11820,
+        "kind": "run.observed",
+        "what": "running",
+        "gapMs": 563
+      },
+      {
+        "ms": 12250,
+        "kind": "budget.3",
+        "what": "reserved",
+        "gapMs": 430
+      },
+      {
+        "ms": 12475,
+        "kind": "run.observed",
+        "what": "waiting_approval",
+        "gapMs": 225
+      },
+      {
+        "ms": 12851,
+        "kind": "hook-event",
+        "seq": 24,
+        "gapMs": 376
+      },
+      {
+        "ms": 12901,
+        "kind": "budget.3",
+        "what": "unknown",
+        "gapMs": 50
+      },
+      {
+        "ms": 12922,
+        "kind": "assistant-message",
+        "seq": 26,
+        "gapMs": 21
+      },
+      {
+        "ms": 12939,
+        "kind": "turn-result",
+        "what": "success",
+        "seq": 27,
+        "gapMs": 17
+      },
+      {
+        "ms": 12965,
+        "kind": "status",
+        "what": "idle",
+        "seq": 28,
+        "gapMs": 26
+      },
+      {
+        "ms": 13242,
+        "kind": "status",
+        "what": "closed",
+        "seq": 29,
+        "gapMs": 277
+      },
+      {
+        "ms": 13577,
+        "kind": "run.observed",
+        "what": "running",
+        "gapMs": 335
+      },
+      {
+        "ms": 13872,
+        "kind": "run.accounting",
+        "gapMs": 295
+      },
+      {
+        "ms": 13872,
+        "kind": "run.observed",
+        "what": "completed",
+        "gapMs": 0
+      }
+    ]
+  },
+  "timing": {
+    "preloadHash": "bf69c35db6148c68fa36ee7171d08ef9347041c61631c927b69aa86214ad092f",
+    "traceHash": "4c3420a2785e8d71924cc401ced60cf5723b342d9f84874b97bd43e914e57ad7",
+    "result": {
+      "mode": "probe",
+      "protocol": "messages",
+      "work": "tmp\\r404\\desktop-revoke-4lk2BU",
+      "passed": 1,
+      "total": 1,
+      "failed": [],
+      "durationMs": 14775,
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 1
+      }
+    },
+    "timingUnit": "milliseconds rounded using monotonic time, nested and concurrent intervals, never sum as elapsed time",
+    "totalEvents": 5606,
+    "selectedEvents": [
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 5636,
+        "duration": 283,
+        "phase": "user-message"
+      },
+      {
+        "kind": "messages.executeMessageAttempt",
+        "ms": 5654,
+        "duration": 1081
+      },
+      {
+        "kind": "messages.tracker",
+        "ms": 5773,
+        "duration": 962
+      },
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 6121,
+        "duration": 216,
+        "phase": "status"
+      },
+      {
+        "kind": "mock.fetch",
+        "ms": 6666,
+        "duration": 18
+      },
+      {
+        "kind": "tool-start",
+        "ms": 6759,
+        "duration": 0
+      },
+      {
+        "kind": "messages.executeNativeTool",
+        "ms": 6776,
+        "duration": 545
+      },
+      {
+        "kind": "permission-request",
+        "ms": 6948,
+        "duration": 0
+      },
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 6952,
+        "duration": 1573,
+        "phase": "permission-request"
+      },
+      {
+        "kind": "permission-resolved",
+        "ms": 6978,
+        "duration": 0
+      },
+      {
+        "kind": "tool-result",
+        "ms": 7276,
+        "duration": 0
+      },
+      {
+        "kind": "messages.executeMessageAttempt",
+        "ms": 7322,
+        "duration": 2185
+      },
+      {
+        "kind": "messages.tracker",
+        "ms": 7791,
+        "duration": 1716
+      },
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 8832,
+        "duration": 316,
+        "phase": "permission-resolved"
+      },
+      {
+        "kind": "mock.fetch",
+        "ms": 9461,
+        "duration": 1
+      },
+      {
+        "kind": "tool-start",
+        "ms": 9531,
+        "duration": 0
+      },
+      {
+        "kind": "messages.executeNativeTool",
+        "ms": 9551,
+        "duration": 503
+      },
+      {
+        "kind": "permission-request",
+        "ms": 9737,
+        "duration": 0
+      },
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 9741,
+        "duration": 650,
+        "phase": "permission-request"
+      },
+      {
+        "kind": "permission-resolved",
+        "ms": 9771,
+        "duration": 0
+      },
+      {
+        "kind": "tool-result",
+        "ms": 10047,
+        "duration": 0
+      },
+      {
+        "kind": "messages.executeMessageAttempt",
+        "ms": 10054,
+        "duration": 876
+      },
+      {
+        "kind": "messages.tracker",
+        "ms": 10135,
+        "duration": 795
+      },
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 10624,
+        "duration": 379,
+        "phase": "permission-resolved"
+      },
+      {
+        "kind": "mock.fetch",
+        "ms": 10883,
+        "duration": 0
+      },
+      {
+        "kind": "tool-start",
+        "ms": 10950,
+        "duration": 0
+      },
+      {
+        "kind": "messages.executeNativeTool",
+        "ms": 10967,
+        "duration": 505
+      },
+      {
+        "kind": "permission-request",
+        "ms": 11155,
+        "duration": 0
+      },
+      {
+        "kind": "permission-resolved",
+        "ms": 11190,
+        "duration": 0
+      },
+      {
+        "kind": "tool-result",
+        "ms": 11465,
+        "duration": 0
+      },
+      {
+        "kind": "messages.executeMessageAttempt",
+        "ms": 11472,
+        "duration": 2207
+      },
+      {
+        "kind": "messages.tracker",
+        "ms": 11562,
+        "duration": 2117
+      },
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 11926,
+        "duration": 182,
+        "phase": "permission-request"
+      },
+      {
+        "kind": "mock.fetch",
+        "ms": 13554,
+        "duration": 0
+      },
+      {
+        "kind": "turn-result",
+        "ms": 13736,
+        "duration": 0
+      },
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 13915,
+        "duration": 181,
+        "phase": "permission-resolved"
+      },
+      {
+        "kind": "supervisor.snapshot",
+        "ms": 14190,
+        "duration": 106,
+        "phase": "turn-result"
+      }
+    ],
+    "secondResultToThirdApprovalMs": 1108,
+    "scopesStartingInThatInterval": [
+      {
+        "k": "messages.requestMessage ",
+        "n": 1,
+        "sum": 889,
+        "max": 889
+      },
+      {
+        "k": "messages.executeMessageAttempt ",
+        "n": 1,
+        "sum": 876,
+        "max": 876
+      },
+      {
+        "k": "messages.tracker ",
+        "n": 1,
+        "sum": 795,
+        "max": 795
+      },
+      {
+        "k": "snapshot assistant-message",
+        "n": 1,
+        "sum": 756,
+        "max": 756
+      },
+      {
+        "k": "snapshot tool-start",
+        "n": 1,
+        "sum": 530,
+        "max": 530
+      },
+      {
+        "k": "messages.executeNativeTool ",
+        "n": 1,
+        "sum": 505,
+        "max": 505
+      },
+      {
+        "k": "snapshot permission-resolved",
+        "n": 1,
+        "sum": 379,
+        "max": 379
+      },
+      {
+        "k": "supervisor.snapshot permission-resolved",
+        "n": 1,
+        "sum": 379,
+        "max": 379
+      },
+      {
+        "k": "snapshot tool-result",
+        "n": 1,
+        "sum": 168,
+        "max": 168
+      },
+      {
+        "k": "timer.gap ",
+        "n": 2,
+        "sum": 211,
+        "max": 147
+      },
+      {
+        "k": "mkdir other",
+        "n": 20,
+        "sum": 205,
+        "max": 146
+      },
+      {
+        "k": "readFile other",
+        "n": 129,
+        "sum": 579,
+        "max": 101
+      },
+      {
+        "k": "handle.sync workspace",
+        "n": 20,
+        "sum": 156,
+        "max": 60
+      },
+      {
+        "k": "handle.sync other",
+        "n": 26,
+        "sum": 195,
+        "max": 37
+      },
+      {
+        "k": "open other",
+        "n": 57,
+        "sum": 51,
+        "max": 33
+      },
+      {
+        "k": "readFile workspace",
+        "n": 148,
+        "sum": 222,
+        "max": 17
+      },
+      {
+        "k": "supervisor.observeRun ",
+        "n": 1,
+        "sum": 17,
+        "max": 17
+      },
+      {
+        "k": "openSync other",
+        "n": 69,
+        "sum": 108,
+        "max": 8
+      },
+      {
+        "k": "readFile snapshots",
+        "n": 16,
+        "sum": 20,
+        "max": 7
+      },
+      {
+        "k": "readFile supervisor",
+        "n": 8,
+        "sum": 10,
+        "max": 7
+      },
+      {
+        "k": "readFileSync transcript",
+        "n": 21,
+        "sum": 21,
+        "max": 6
+      },
+      {
+        "k": "handle.sync snapshots",
+        "n": 11,
+        "sum": 29,
+        "max": 5
+      },
+      {
+        "k": "handle.sync supervisor",
+        "n": 2,
+        "sum": 7,
+        "max": 5
+      },
+      {
+        "k": "rename snapshots",
+        "n": 11,
+        "sum": 11,
+        "max": 2
+      },
+      {
+        "k": "handle.writeFile other",
+        "n": 26,
+        "sum": 5,
+        "max": 1
+      },
+      {
+        "k": "open snapshots",
+        "n": 11,
+        "sum": 4,
+        "max": 1
+      },
+      {
+        "k": "handle.writeFile snapshots",
+        "n": 11,
+        "sum": 5,
+        "max": 1
+      },
+      {
+        "k": "handle.close snapshots",
+        "n": 11,
+        "sum": 2,
+        "max": 1
+      },
+      {
+        "k": "handle.close other",
+        "n": 26,
+        "sum": 3,
+        "max": 1
+      },
+      {
+        "k": "renameSync other",
+        "n": 40,
+        "sum": 31,
+        "max": 1
+      },
+      {
+        "k": "readFileSync other",
+        "n": 13,
+        "sum": 1,
+        "max": 1
+      },
+      {
+        "k": "open workspace",
+        "n": 20,
+        "sum": 1,
+        "max": 1
+      },
+      {
+        "k": "handle.writeFile workspace",
+        "n": 20,
+        "sum": 5,
+        "max": 1
+      },
+      {
+        "k": "handle.close workspace",
+        "n": 20,
+        "sum": 6,
+        "max": 1
+      },
+      {
+        "k": "open supervisor",
+        "n": 2,
+        "sum": 1,
+        "max": 1
+      },
+      {
+        "k": "rename supervisor",
+        "n": 1,
+        "sum": 1,
+        "max": 1
+      },
+      {
+        "k": "rename other",
+        "n": 1,
+        "sum": 1,
+        "max": 1
+      },
+      {
+        "k": "tool-result ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "readFileSync supervisor",
+        "n": 4,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "readFileSync budget",
+        "n": 4,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "handle.writeFile supervisor",
+        "n": 2,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "handle.close supervisor",
+        "n": 2,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "mock.fetch ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "openSync transcript",
+        "n": 8,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "hook-event ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "tool-start ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "assistant-message ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      }
+    ],
+    "aggregate": [
+      {
+        "k": "messages.requestMessage ",
+        "n": 4,
+        "sum": 6420,
+        "max": 2233
+      },
+      {
+        "k": "messages.executeMessageAttempt ",
+        "n": 4,
+        "sum": 6349,
+        "max": 2207
+      },
+      {
+        "k": "messages.tracker ",
+        "n": 4,
+        "sum": 5590,
+        "max": 2117
+      },
+      {
+        "k": "snapshot assistant-message",
+        "n": 3,
+        "sum": 3386,
+        "max": 2013
+      },
+      {
+        "k": "snapshot permission-resolved",
+        "n": 6,
+        "sum": 3598,
+        "max": 1786
+      },
+      {
+        "k": "snapshot permission-request",
+        "n": 6,
+        "sum": 4641,
+        "max": 1573
+      },
+      {
+        "k": "supervisor.snapshot permission-request",
+        "n": 3,
+        "sum": 2405,
+        "max": 1573
+      },
+      {
+        "k": "mkdir other",
+        "n": 188,
+        "sum": 1587,
+        "max": 1264
+      },
+      {
+        "k": "timer.gap ",
+        "n": 21,
+        "sum": 3856,
+        "max": 1264
+      },
+      {
+        "k": "snapshot tool-result",
+        "n": 3,
+        "sum": 1499,
+        "max": 1163
+      },
+      {
+        "k": "snapshot tool-start",
+        "n": 3,
+        "sum": 1557,
+        "max": 633
+      },
+      {
+        "k": "messages.executeNativeTool ",
+        "n": 3,
+        "sum": 1553,
+        "max": 545
+      },
+      {
+        "k": "readFile other",
+        "n": 838,
+        "sum": 9512,
+        "max": 505
+      },
+      {
+        "k": "openSync other",
+        "n": 397,
+        "sum": 1829,
+        "max": 452
+      },
+      {
+        "k": "supervisor.snapshot permission-resolved",
+        "n": 3,
+        "sum": 876,
+        "max": 379
+      },
+      {
+        "k": "snapshot turn-result",
+        "n": 2,
+        "sum": 405,
+        "max": 299
+      },
+      {
+        "k": "snapshot other",
+        "n": 2,
+        "sum": 303,
+        "max": 295
+      },
+      {
+        "k": "snapshot user-message",
+        "n": 2,
+        "sum": 489,
+        "max": 283
+      },
+      {
+        "k": "supervisor.snapshot user-message",
+        "n": 1,
+        "sum": 283,
+        "max": 283
+      },
+      {
+        "k": "snapshot status",
+        "n": 3,
+        "sum": 643,
+        "max": 244
+      },
+      {
+        "k": "supervisor.snapshot status",
+        "n": 1,
+        "sum": 216,
+        "max": 216
+      },
+      {
+        "k": "readFile workspace",
+        "n": 833,
+        "sum": 2929,
+        "max": 193
+      },
+      {
+        "k": "readFile supervisor",
+        "n": 67,
+        "sum": 471,
+        "max": 175
+      },
+      {
+        "k": "handle.sync workspace",
+        "n": 180,
+        "sum": 947,
+        "max": 141
+      },
+      {
+        "k": "handle.sync snapshots",
+        "n": 87,
+        "sum": 347,
+        "max": 126
+      },
+      {
+        "k": "handle.sync other",
+        "n": 229,
+        "sum": 1614,
+        "max": 107
+      },
+      {
+        "k": "handle.writeFile snapshots",
+        "n": 87,
+        "sum": 176,
+        "max": 107
+      },
+      {
+        "k": "supervisor.snapshot turn-result",
+        "n": 1,
+        "sum": 106,
+        "max": 106
+      },
+      {
+        "k": "snapshot init",
+        "n": 1,
+        "sum": 101,
+        "max": 101
+      },
+      {
+        "k": "readFileSync transcript",
+        "n": 148,
+        "sum": 258,
+        "max": 86
+      },
+      {
+        "k": "supervisor.observeRun ",
+        "n": 9,
+        "sum": 247,
+        "max": 86
+      },
+      {
+        "k": "readFile snapshots",
+        "n": 170,
+        "sum": 546,
+        "max": 79
+      },
+      {
+        "k": "handle.close other",
+        "n": 229,
+        "sum": 89,
+        "max": 60
+      },
+      {
+        "k": "readFileSync other",
+        "n": 96,
+        "sum": 65,
+        "max": 51
+      },
+      {
+        "k": "open other",
+        "n": 394,
+        "sum": 275,
+        "max": 38
+      },
+      {
+        "k": "handle.sync supervisor",
+        "n": 23,
+        "sum": 120,
+        "max": 36
+      },
+      {
+        "k": "renameSync other",
+        "n": 223,
+        "sum": 187,
+        "max": 27
+      },
+      {
+        "k": "handle.writeFile other",
+        "n": 229,
+        "sum": 129,
+        "max": 26
+      },
+      {
+        "k": "mock.fetch ",
+        "n": 4,
+        "sum": 19,
+        "max": 18
+      },
+      {
+        "k": "rename workspace",
+        "n": 30,
+        "sum": 41,
+        "max": 9
+      },
+      {
+        "k": "handle.writeFile workspace",
+        "n": 150,
+        "sum": 37,
+        "max": 7
+      },
+      {
+        "k": "rename snapshots",
+        "n": 87,
+        "sum": 78,
+        "max": 3
+      },
+      {
+        "k": "rename other",
+        "n": 72,
+        "sum": 47,
+        "max": 2
+      },
+      {
+        "k": "handle.close workspace",
+        "n": 180,
+        "sum": 34,
+        "max": 2
+      },
+      {
+        "k": "open snapshots",
+        "n": 87,
+        "sum": 19,
+        "max": 1
+      },
+      {
+        "k": "handle.close snapshots",
+        "n": 87,
+        "sum": 15,
+        "max": 1
+      },
+      {
+        "k": "open supervisor",
+        "n": 23,
+        "sum": 5,
+        "max": 1
+      },
+      {
+        "k": "handle.writeFile supervisor",
+        "n": 23,
+        "sum": 3,
+        "max": 1
+      },
+      {
+        "k": "handle.close supervisor",
+        "n": 23,
+        "sum": 2,
+        "max": 1
+      },
+      {
+        "k": "open workspace",
+        "n": 180,
+        "sum": 29,
+        "max": 1
+      },
+      {
+        "k": "mkdir workspace",
+        "n": 30,
+        "sum": 4,
+        "max": 1
+      },
+      {
+        "k": "openSync transcript",
+        "n": 55,
+        "sum": 4,
+        "max": 1
+      },
+      {
+        "k": "rename supervisor",
+        "n": 10,
+        "sum": 5,
+        "max": 1
+      },
+      {
+        "k": "readFileSync budget",
+        "n": 16,
+        "sum": 1,
+        "max": 1
+      },
+      {
+        "k": "status starting",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "init ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "status idle",
+        "n": 2,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "user-message ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "status running",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "readFileSync supervisor",
+        "n": 17,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "hook-event ",
+        "n": 4,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "tool-start ",
+        "n": 3,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "assistant-message ",
+        "n": 4,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "permission-request ",
+        "n": 3,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "permission-resolved ",
+        "n": 3,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "tool-result ",
+        "n": 3,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "text-delta ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "turn-result ",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      },
+      {
+        "k": "status closed",
+        "n": 1,
+        "sum": 0,
+        "max": 0
+      }
+    ]
+  }
+}
