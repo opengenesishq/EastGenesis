@@ -1,5 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import type { HistoryEntry, OfflineHistoryView, TranscriptSearchResult } from '../../../shared/types'
+import type { HistoryEntry, OfflineHistoryView, SessionMeta, TranscriptSearchResult } from '../../../shared/types'
+import {
+  matchesSessionConversationSource, sessionConversationSource, SESSION_SOURCE_CHANGED
+} from '../../../shared/session-conversation-source'
 import { useT } from '../i18n'
 import { useStore } from '../store'
 import { useActivityStore } from '../store/activity-store'
@@ -12,6 +15,18 @@ function sameHistory(entry: HistoryEntry, view: OfflineHistoryView): boolean {
 function offlineSource(history: HistoryEntry[], view: OfflineHistoryView): HistoryEntry | null {
   const matches = history.filter(item => item.id === view.sessionId || item.sdkSessionId === view.sdkSessionId)
   return matches.length === 1 && sameHistory(matches[0], view) ? matches[0] : null
+}
+
+/** Legacy navigation may have only one live alias. It cannot create or resume a session. */
+function matchesLiveHistory(entry: HistoryEntry, live: SessionMeta, history: HistoryEntry[]): boolean {
+  if (live.status === 'closed' || live.providerId !== entry.providerId || !entry.sdkSessionId?.trim()) return false
+  const expected = sessionConversationSource(entry)
+  if (live.id === entry.id) return matchesSessionConversationSource(expected, live)
+  if (entry.unassigned !== undefined || live.unassigned !== undefined || entry.workspaceId || entry.personalWorkspaceId ||
+      entry.projectId || entry.goalId || entry.workItemId || entry.parentSessionId || entry.taskMemorySessionId ||
+      live.parentSessionId || live.taskMemorySessionId || !Number.isFinite(entry.createdAt) || !entry.cwd ||
+      history.filter(item => item.sdkSessionId === entry.sdkSessionId).length !== 1) return false
+  return matchesSessionConversationSource({ ...expected, id: live.id }, live)
 }
 
 interface NavigationRequest {
@@ -127,28 +142,42 @@ export function useHistoryNavigation(language: 'zh' | 'en', onFinish: () => void
     { key: `history:${entry.id}`, sdkSessionId: entry.sdkSessionId },
     zh ? '任务暂时无法打开，请刷新后重试。' : 'This task could not be opened. Refresh and try again.',
     async isCurrent => {
-      // Main may already own a live run after restart. Sync before selecting
-      // an exact match, otherwise accept only one live match by SDK identity.
+      // Main may already own a live run after restart. Recheck both projections
+      // around sync because either may change while an IPC call is outstanding.
+      entry = { ...entry }
       const live = (await window.agentDesk.listSessions()).filter(meta => meta.status !== 'closed')
+      const changed = (): void => setStatusMessage(zh
+        ? '这条历史或所属任务已变更，请重新选择。' : 'This entry or its owner changed. Select it again.')
       const stillListed = (): boolean => {
         if (!isCurrent()) return false
         const records = useStore.getState().history.filter(item => item.id === entry.id)
-        if (records.length === 1 && records[0].sdkSessionId === entry.sdkSessionId &&
+        if (records.length === 1 && matchesSessionConversationSource(sessionConversationSource(entry), records[0]) &&
             records[0].providerId === entry.providerId) return true
-        setStatusMessage(zh ? '这条历史已变更，请重新选择。' : 'This history entry changed. Select it again.')
+        changed()
         return false
       }
       if (!stillListed()) return
-      const selectLive = async (id: string): Promise<boolean> => {
+      const selectLive = async (candidate: SessionMeta): Promise<boolean> => {
+        const { id } = candidate
+        if (!matchesLiveHistory(entry, candidate, useStore.getState().history)) {
+          changed()
+          return true
+        }
         const synced = await useStore.getState().syncSession(id)
         if (!stillListed()) return true
         if (!synced) return false
+        const state = useStore.getState()
+        const current = state.sessions[id]?.meta
+        if (!current || current.id !== id || !matchesLiveHistory(entry, current, state.history)) {
+          changed()
+          return true
+        }
         useStore.getState().selectSession(id)
         showConversation()
         return true
       }
       const exact = entry.id && live.find(meta => meta.id === entry.id)
-      if (exact && await selectLive(exact.id)) return
+      if (exact && await selectLive(exact)) return
       if (!stillListed()) return
       const sdkMatches = entry.sdkSessionId?.trim() ? live.filter(meta => meta.sdkSessionId === entry.sdkSessionId) : []
       if (sdkMatches.length > 1) {
@@ -156,11 +185,15 @@ export function useHistoryNavigation(language: 'zh' | 'en', onFinish: () => void
           'Several runs match this conversation. Choose a task in Activity.')
         return
       }
-      if (sdkMatches.length === 1 && await selectLive(sdkMatches[0].id)) return
+      if (sdkMatches.length === 1 && await selectLive(sdkMatches[0])) return
       if (!stillListed()) return
       try {
         await useStore.getState().resumeFromHistory(entry, isCurrent)
       } catch (error) {
+        if (error instanceof Error && error.message.includes(SESSION_SOURCE_CHANGED)) {
+          if (isCurrent()) changed()
+          return
+        }
         if (await showOffline(entry, isCurrent)) return
         throw error
       }

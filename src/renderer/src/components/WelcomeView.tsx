@@ -17,6 +17,7 @@ import { useExperienceProjection } from './experience/ExperienceProjection'
 import { startWelcomeLocalPlan, startWelcomeTask, useWelcomeReceiptOrigin, welcomeTaskStrategy } from './experience/welcome-personal-task'
 import PersonalTaskRecoveryPanel from './experience/PersonalTaskRecoveryPanel'
 import { PersonalTaskSubmissionError } from '../lib/personal-task-submission'
+import { LEGACY_FORK_EXISTS, SESSION_SOURCE_CHANGED } from '../../../shared/session-conversation-source'
 import AssistantStartNotice from './experience/AssistantStartNotice'
 import FirstLaunchProviderOnboarding from './experience/FirstLaunchProviderOnboarding'
 import { useAutosizeTextarea } from './useAutosizeTextarea'
@@ -32,6 +33,7 @@ import {
   type WelcomeSessionDraft
 } from './experience/welcome-session-projection'
 import { useWelcomeDraftController } from './experience/useWelcomeDraft'
+import { WelcomeLegacyDraftNotice } from './experience/WelcomeLegacyDraftNotice'
 import {
   patchFirstTaskOnboardingRecord,
   runFirstTaskSubmissionExclusive
@@ -195,8 +197,18 @@ function useWelcomeSubmitAction(
       } catch (err) {
         if (!isCurrent()) return
         const safeKey = err instanceof PersonalTaskSubmissionError ? null : assistantSafeStartError(input.projection, err)
-        feedback.setError(safeKey ? t(safeKey) : err instanceof Error ? err.message : String(err))
-        feedback.setRecoveryKind(safeStartRecoveryKind(safeKey))
+        const zh = useStore.getState().settings.language === 'zh'
+        const sourceChanged = err instanceof Error && err.message.includes(SESSION_SOURCE_CHANGED)
+        const legacyTask = err instanceof Error && err.message.includes(LEGACY_FORK_EXISTS)
+        feedback.setError(legacyTask
+          ? zh
+            ? '旧版本已创建一份个人任务，无法确认是否属于这次分叉。草稿已保留，请先在任务列表核对原任务，勿重复提交。'
+            : 'An earlier version created a personal task whose source cannot be verified. Your draft was kept. Check the original task in your task list before trying again.'
+          : sourceChanged ? zh
+            ? '原任务、工作区或检查点已变更或存在冲突。草稿已保留，请核对历史记录后重试。'
+            : 'The source task, workspace or checkpoint changed or conflicts with another record. Your draft was kept. Check your history and retry.'
+          : safeKey ? t(safeKey) : err instanceof Error ? err.message : String(err))
+        feedback.setRecoveryKind(sourceChanged || legacyTask ? null : safeStartRecoveryKind(safeKey))
         feedback.setComputeReason(null)
       } finally {
         feedback.setBusy(false)
@@ -468,6 +480,7 @@ function WelcomeComposer({
   const t = useT()
   const zh = useStore(state => state.settings.language === 'zh')
   const shortcuts = useStore(state => state.settings.desktopShortcuts)
+  const pendingFork = useStore(state => state.welcomeForkPending)
   const issue = welcomeCredentialIssue(providers, welcome.providerId, welcome.routingMode)
   const awaitingModel = !!issue || (!computeAvailable && localComputeStatus !== 'ready')
   const busy = actions.busy || (!actions.localPlan && !computeAvailable && localComputeStatus === 'checking')
@@ -487,6 +500,7 @@ function WelcomeComposer({
   return (
     <div className="welcome-compose-dock">
       <ComposerSurface surface="welcome">
+        {pendingFork && <WelcomeLegacyDraftNotice zh={zh} />}
         {welcomeDraft.forkFromSdkSessionId ? <div className="welcome-fork-source">{t('conversationForkSource', { title: welcomeDraft.forkSourceTitle ?? t('conversation') })}</div> : null}
         <EGTextarea
           ref={textareaRef}

@@ -8,13 +8,19 @@ import { getSettings } from '../settings'
 import { resolveSelectedBusinessLine } from '../../shared/business-line-types'
 import { openProjectWorkspaceStore } from '../project-workspace/store'
 import type { ManagedSessionCreationOptions } from '../session-manager-support'
-import { parseSessionConversationSource } from '../session-conversation-source'
+import { pinSessionConversationSource, resolveSessionConversationHistory } from '../session-conversation-source'
+import { LEGACY_FORK_EXISTS, SESSION_SOURCE_CHANGED } from '../../shared/session-conversation-source'
+import { goalTaskIds } from '../project-workspace/goal-task-service'
+import { restoreConversationLedgerJsonlFromArchive } from '../task/conversation-ledger-archive'
+import { transcriptForkSeedEntries } from '../transcript'
+import { getTaskSnapshot, listTaskRuns } from '../task/task-snapshot'
+import { checkpointRestoreEffectBoundary } from '../checkpoint-effect-boundary'
 import { TaskKernel } from '../task/task-kernel'
 
 export async function createUnassignedSession(
   options: CreateSessionOptions
 ): ReturnType<typeof sessionManager.createManaged> {
-  parseSessionConversationSource(options)
+  options = pinSessionConversationSource(options, listHistory)
   const managed = await ensureManagedPersonalWorkspace(app.getPath('userData'))
   const canonical = await canonicalOwnership(options, managed.workspace.id, managed.cwd)
   return sessionManager.createManaged({
@@ -50,9 +56,7 @@ interface CanonicalOwnership {
 async function canonicalOwnership(options: CreateSessionOptions, workspaceId: string, cwd: string): Promise<CanonicalOwnership> {
   const resumeId = options.resumeSdkSessionId?.trim()
   const forkId = options.forkFromSdkSessionId?.trim()
-  const history = resumeId || forkId
-    ? listHistory().find((entry) => entry.sdkSessionId === (resumeId ?? forkId))
-    : undefined
+  const history = resolveSessionConversationHistory(options, listHistory)?.history
   // The legacy no-project entrypoint used to omit this field when creating the
   // canonical task. `createProjectGoalTask` then defaulted it to `studio`, while
   // Session routing resolved the selected line (or the source line on a fork).
@@ -87,6 +91,10 @@ async function canonicalOwnership(options: CreateSessionOptions, workspaceId: st
     // the failed request cannot orphan a Goal/WorkItem in Personal Workspace.
     throw new Error('无法分叉无项目会话：来源会话属于其他 Workspace')
   }
+  if (forkId && history && (Boolean(history.goalId) !== Boolean(history.workItemId) ||
+      (history.personalWorkspaceId && history.personalWorkspaceId !== workspaceId))) {
+    throw new Error(`${SESSION_SOURCE_CHANGED} 分叉来源的个人工作区或任务归属不完整，请核对原记录。`)
+  }
 
   // A fork of an already-canonical personal conversation remains in the same
   // Goal/WorkItem. The Session/Run is still new, while reusing the immutable
@@ -95,11 +103,40 @@ async function canonicalOwnership(options: CreateSessionOptions, workspaceId: st
     return { goalId: history.goalId, workItemId: history.workItemId, businessLineId: persistedBusinessLineId ?? history.businessLineId, lifecycle: {} }
   }
 
+  // This is the sole fork path that publishes a task before SessionManager
+  // runs. Validate the portable ledger and effects first. SessionManager must
+  // still recheck the source after the asynchronous task reservation.
+  if (forkId && history) {
+    if (history.desktopAssistMode || history.sideChat) {
+      throw new Error(`${SESSION_SOURCE_CHANGED} 桌面协作和只读侧聊不能作为个人任务分叉来源。`)
+    }
+    const legacyKey = unassignedRequestId(`fork:${forkId}:${options.forkCheckpointId?.trim() ?? 'root'}`)
+    const legacy = goalTaskIds(workspaceId, legacyKey)
+    const store = await openProjectWorkspaceStore(app.getPath('userData'))
+    if (await store.getGoal(legacy.goalId) || await store.getWorkItem(legacy.workItemId)) {
+      throw new Error(`${LEGACY_FORK_EXISTS} 旧版本已创建个人任务，无法确认是否同源。请在任务列表核对原任务，勿重复提交。`)
+    }
+    resolveSessionConversationHistory(options, listHistory)
+    await restoreConversationLedgerJsonlFromArchive(forkId, app.getPath('userData'))
+    if (options.forkCheckpointId) {
+      const snapshot = await getTaskSnapshot(history.id)
+      const runs = snapshot?.run ? [snapshot.run] : await listTaskRuns(history.id)
+      const latest = runs.sort((left, right) => right.updatedAt - left.updatedAt)[0]
+      const boundary = checkpointRestoreEffectBoundary(latest, false)
+      if (!boundary.allowed) throw new Error(boundary.reason)
+    }
+    resolveSessionConversationHistory(options, listHistory)
+    transcriptForkSeedEntries(forkId, options.forkCheckpointId)
+  }
+
   const reservedSessionId = randomUUID()
-  const requestSeed = forkId
-    ? `fork:${forkId}:${options.forkCheckpointId?.trim() ?? 'root'}`
+  // The old SDK-only key could alias an unrelated imported or recycled
+  // record. Keep retries stable across renames, route changes and archiving.
+  const requestSeed = forkId && history
+    ? JSON.stringify(['fork.v2', forkId, history.id, history.createdAt, history.cwd, history.projectId,
+      history.workspaceId, history.personalWorkspaceId, options.forkCheckpointId?.trim() ?? null])
     : `session:${reservedSessionId}`
-  const requestId = `unassigned:${createHash('sha256').update(requestSeed).digest('hex')}`
+  const requestId = unassignedRequestId(requestSeed)
   const rawObjective = options.initialPrompt?.trim() || options.title?.trim() || 'Assistant session'
   const objective = rawObjective.length >= 20 ? rawObjective : `Assistant conversation: ${rawObjective}`
   const kernel = new TaskKernel(app.getPath('userData'))
@@ -119,6 +156,10 @@ async function canonicalOwnership(options: CreateSessionOptions, workspaceId: st
     businessLineId: planned.businessLineId,
     lifecycle: forkId ? {} : { reservedSessionId }
   }
+}
+
+function unassignedRequestId(seed: string): string {
+  return `unassigned:${createHash('sha256').update(seed).digest('hex')}`
 }
 
 function assertHistoricalBusinessLine(

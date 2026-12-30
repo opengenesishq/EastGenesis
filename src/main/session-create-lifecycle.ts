@@ -10,7 +10,7 @@ import { assertBusinessLineTaskStrategy } from './business-line-execution-policy
 import { getProject, touchProject } from './projects'
 import { getSettings } from './settings'
 import { listHistory } from './history'
-import { parseSessionConversationSource } from './session-conversation-source'
+import { resolveSessionConversationHistory } from './session-conversation-source'
 import { getProvider, listProviders, providerIsReady, resolveProviderEngine } from './providers'
 import { assertLocalPlanResumeRequest, isUnroutedLocalPlan } from './session-local-plan'
 import { executeManagedWorktreeCreateEffect } from './ipc/worktree-operation-handlers'
@@ -773,20 +773,9 @@ export function assertUsableSessionCwd(rawCwd: string): string {
 function sessionConversationHistory(
   opts: CreateSessionOptions
 ): { history: HistoryEntry; mode: 'resume' | 'fork' } | undefined {
-  const source = parseSessionConversationSource(opts)
+  const source = resolveSessionConversationHistory(opts, listHistory)
   if (!source) return undefined
-  const { mode, sdkSessionId } = source
-  const entries = listHistory()
-  const matches = entries.filter((entry) => entry.sdkSessionId === sdkSessionId)
-  const history = matches[0]
-  if (!history) throw new Error(`未找到 sdkSessionId 对应的历史会话:${sdkSessionId}`)
-  if (matches.length !== 1 || entries.some((entry) => entry !== history && entry.id === history.id)) {
-    throw new Error('历史会话身份有冲突，请在恢复中心核对原任务记录。')
-  }
-  if (typeof history.id !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(history.id) ||
-      !Number.isFinite(history.createdAt)) {
-    throw new Error('历史会话身份或创建时间无效，请在恢复中心核对原任务记录。')
-  }
+  const { history, mode } = source
   return { history: reconcileTaskExecutionAuthorityMarker(history, app.getPath('userData')), mode }
 }
 

@@ -848,6 +848,8 @@ export interface CreateSessionOptions extends BusinessLineBinding {
   permissionMode?: PermissionModeId
   /** 传入历史会话的 sdkSessionId 可恢复上下文 */
   resumeSdkSessionId?: string
+  /** UI 选择的来源快照，只用于核对主进程历史，不能授权或覆盖历史身份。 */
+  conversationSource?: import('./session-conversation-source').SessionConversationSource
   /** 从历史账本创建全新会话；与 resumeSdkSessionId 互斥，不复用任何 Provider 服务端上下文。 */
   forkFromSdkSessionId?: string
   /** 可选的消息级分叉边界；只能与 forkFromSdkSessionId 同时使用。 */

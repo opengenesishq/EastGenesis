@@ -50,7 +50,8 @@ import {
 import { prepareSessionIdentityForActivation } from './session-domain-activation'
 import { prepareIdentifiedSessionDraft } from './session-creation-identity'
 import { SessionResumeCreationGuard } from './session-resume-guard'
-import { parseSessionConversationSource } from './session-conversation-source'
+import { pinSessionConversationSource, resolveSessionConversationHistory } from './session-conversation-source'
+import { listHistory } from './history'
 import { authorizeOfficeRevisionSend } from './office-revision/intent'
 import { configureDigitalWorkerActionPolicyRoot } from './digital-worker/action-policy'
 import { digitalWorkerSendPolicyError } from './digital-worker/session-action-policy'
@@ -253,7 +254,7 @@ type CheckpointOperationAttempt<T extends { error?: string }> = {
 class SessionManager {
   private readonly sessions = new Map<string, Engine>()
   private readonly resumeCreationGuard = new SessionResumeCreationGuard(() =>
-    [...this.sessions.values()].map((session) => session.meta))
+    [...this.sessions.values()].map((session) => session.meta), listHistory)
   private readonly sessionStarts = new SessionStartCoordinator((id) =>
     this.preservingSnapshotsOnDispose || this.closingSessions.has(id) ? undefined : this.sessions.get(id))
   private readonly taskPlans = new TaskPlanSessionCoordinator(
@@ -1197,8 +1198,9 @@ class SessionManager {
   }
 
   private async validatedSessionCreationDraft(opts: CreateSessionOptions, reservedSessionId?: string, localPlanOnly?: true): Promise<SessionCreationDraft> {
+    opts = pinSessionConversationSource(opts, listHistory)
     await restoreConversationLedgerJsonlFromArchive(
-      parseSessionConversationSource(opts)?.sdkSessionId,
+      opts.conversationSource?.sdkSessionId,
       app.getPath('userData')
     )
     const draft = prepareIdentifiedSessionDraft({ options: opts, reservedSessionId, localPlanOnly,
@@ -1285,6 +1287,7 @@ class SessionManager {
     draft: SessionCreationDraft,
     worktree: SessionWorktreePlacement
   ): { meta: SessionMeta; session: Engine } {
+    resolveSessionConversationHistory(draft.opts, listHistory)
     const id = draft.baseMeta.id
     const sdk = draft.opts.resumeSdkSessionId
     // The preflight checked identity before awaiting placement and canonical

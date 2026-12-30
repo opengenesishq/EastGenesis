@@ -58,6 +58,67 @@ export function persistWelcomeDraft(
   }
 }
 
+/** A pre-migration fork may be parked beside a newer home draft. Never add a new fork here. */
+export interface PendingWelcomeFork { draft: WelcomeDraftState; ambiguous: boolean; owners?: string }
+
+function readLegacySlot(storage: Storage): { pending: PendingWelcomeFork; home?: WelcomeDraftState } | undefined {
+  const raw = storage.getItem(WELCOME_DRAFT_STORAGE_KEY)
+  if (!raw) return undefined
+  const payload = JSON.parse(raw)
+  if (payload?.schemaVersion !== WELCOME_DRAFT_SCHEMA_VERSION) return undefined
+  const draft = parseDraft(payload.draft, false)
+  if (!draft) return undefined
+  const parked = draft.forkFromSdkSessionId ? draft : parseDraft(payload.pendingFork, false)
+  if (!parked?.forkFromSdkSessionId) return undefined
+  return {
+    pending: {
+      draft: parked, ambiguous: payload.ambiguousFork === true,
+      owners: validString(payload.forkOwners, 64_000) ? payload.forkOwners : undefined
+    },
+    home: draft.forkFromSdkSessionId ? undefined : draft
+  }
+}
+
+export function pendingWelcomeFork(): PendingWelcomeFork | undefined {
+  const storage = resolveStorage()
+  try { return storage ? readLegacySlot(storage)?.pending : undefined } catch { return undefined }
+}
+
+export function persistWelcomeHome(draft: WelcomeDraftState): void {
+  const storage = resolveStorage()
+  if (!storage || draft.forkFromSdkSessionId) return
+  try {
+    const pending = readLegacySlot(storage)?.pending
+    if (!pending) return persistWelcomeDraft(draft, storage)
+    storage.setItem(WELCOME_DRAFT_STORAGE_KEY, JSON.stringify({
+      schemaVersion: WELCOME_DRAFT_SCHEMA_VERSION, draft, pendingFork: pending.draft,
+      ambiguousFork: pending.ambiguous, forkOwners: pending.owners
+    }))
+  } catch { /* Keep the earlier slot intact on read, quota or serialization failure. */ }
+}
+
+/** Only retire the exact legacy record this window resolved. Never overwrite a newer home. */
+export function settleWelcomeFork(
+  expected: WelcomeDraftState, action: 'ambiguous' | 'bind' | 'retire', owners?: string
+): void {
+  const storage = resolveStorage()
+  if (!storage) return
+  try {
+    const record = readLegacySlot(storage)
+    if (!record || JSON.stringify(record.pending.draft) !== JSON.stringify(expected)) return
+    if (action !== 'retire') {
+      if (action === 'bind' && (record.pending.ambiguous || record.pending.owners)) return
+      storage.setItem(WELCOME_DRAFT_STORAGE_KEY, JSON.stringify({
+        schemaVersion: WELCOME_DRAFT_SCHEMA_VERSION, draft: record.home ?? expected,
+        ...(record.home ? { pendingFork: expected } : {}), ambiguousFork: action === 'ambiguous', forkOwners: owners
+      }))
+    } else if (!record.pending.ambiguous) {
+      if (record.home) persistWelcomeDraft(record.home, storage)
+      else storage.removeItem(WELCOME_DRAFT_STORAGE_KEY)
+    }
+  } catch { /* A failed cleanup must not erase another draft. */ }
+}
+
 function resolveStorage(): Storage | null {
   if (typeof window === 'undefined') return null
   try { return window.localStorage } catch { return null }

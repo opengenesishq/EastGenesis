@@ -1,4 +1,5 @@
 import type { CreateSessionOptions, HistoryEntry, SessionMeta } from '../../../shared/types'
+import { sessionConversationSource } from '../../../shared/session-conversation-source'
 import { nextStudioSessionNonce } from './project-workspace-actions'
 
 type SessionOwnership = Pick<
@@ -45,6 +46,7 @@ export function historyResumeOptions(entry: HistoryEntry): CreateSessionOptions 
     engine: entry.engine,
     taskStrategy: entry.taskStrategy,
     resumeSdkSessionId: entry.sdkSessionId,
+    conversationSource: sessionConversationSource(entry),
     resumeSessionAt: entry.resumeSessionAt,
     title: entry.title
   }

@@ -1,5 +1,7 @@
-import type { CreateSessionOptions, SessionMeta } from '../shared/types'
-import { parseSessionConversationSource } from './session-conversation-source'
+import type { CreateSessionOptions, HistoryEntry, SessionMeta } from '../shared/types'
+import {
+  assertSelectedSessionConversation, parseSessionConversationSource, resolveSessionConversationHistory
+} from './session-conversation-source'
 
 /**
  * Claim a conversation before archive restore, placement or journal writes.
@@ -13,7 +15,10 @@ import { parseSessionConversationSource } from './session-conversation-source'
 export class SessionResumeCreationGuard {
   private readonly pending = new Set<string>()
 
-  constructor(private readonly activeSessions: () => Iterable<SessionMeta>) {}
+  constructor(
+    private readonly activeSessions: () => Iterable<SessionMeta>,
+    private readonly history?: () => HistoryEntry[]
+  ) {}
 
   async run(options: CreateSessionOptions, create: () => Promise<SessionMeta>): Promise<SessionMeta> {
     const source = parseSessionConversationSource(options)
@@ -28,7 +33,11 @@ export class SessionResumeCreationGuard {
     // returning the existing session's id for the renderer to select.
     const active = [...this.activeSessions()].filter((meta) => meta.status !== 'closed' && meta.sdkSessionId === sdkSessionId)
     if (active.length > 1) throw new Error('该历史会话有多个活动任务，请从任务列表选择具体任务')
-    if (active.length === 1) return { ...active[0] }
+    if (active.length === 1) {
+      if (options.conversationSource && this.history) resolveSessionConversationHistory(options, this.history)
+      assertSelectedSessionConversation(options, active[0])
+      return { ...active[0] }
+    }
     this.pending.add(sdkSessionId)
     try { return await create() }
     finally { this.pending.delete(sdkSessionId) }

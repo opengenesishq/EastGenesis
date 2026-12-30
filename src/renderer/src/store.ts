@@ -1987,9 +1987,8 @@ export const useStore = create<AppStore>((set, get) => {
   async startSessionWithPrompt(opts, prompt) {
     const text = prompt.trim()
     const draft = get().welcomeDraft
-    const confirm = opts.forkFromSdkSessionId && draft.forkFromSdkSessionId === opts.forkFromSdkSessionId &&
-      draft.forkCheckpointId === opts.forkCheckpointId && draft.text.trim() === text &&
-      (draft.cwd ?? '').trim() === (opts.cwd ?? '').trim() ? get().captureWelcomeForkReceipt(draft) : undefined
+    opts = get().bindWelcomeFork(opts, draft, text)
+    const confirm = opts.forkFromSdkSessionId ? get().captureWelcomeForkReceipt(draft) : undefined
     const sessionId = await get().createSession(opts)
     if (text) {
       await get().sendMessage(text, sessionId)
@@ -2127,10 +2126,11 @@ export const useStore = create<AppStore>((set, get) => {
     if (!entry.sdkSessionId?.trim()) throw new Error('这条历史缺少会话标识，已保留原记录。')
     // A slow creation can finish after a newer click. Registering its engine
     // must not take the user back to the old conversation or clear a draft.
-    const key = JSON.stringify([entry.id, entry.sdkSessionId])
+    const options = historyResumeOptions(entry)
+    const key = JSON.stringify(options.conversationSource)
     let opening = historyOpens.get(key)
     if (!opening) {
-      opening = get().createSession(historyResumeOptions(entry), { activate: false })
+      opening = get().createSession(options, { activate: false })
       historyOpens.set(key, opening)
     }
     try {
