@@ -1,0 +1,245 @@
+{
+  "pins": [
+    "e6808de842971180f6420a1aa56d126d200f7ce1b6947be5643ab5cf7c97b592",
+    "153969aa8508a9036c2e0ed18b530c797ee1083d830a6b7aaca8ef35ea01148c",
+    "0232f7fd7d717f91fce4dfb7de5fd218379cce2640cc94f481d7484e0479a1d7",
+    "6f982386450be3fe402e6240233d915dccbc44d6c73361eda63d696d377e2180"
+  ],
+  "modules": {
+    "before": {
+      "src/shared/knowledge-corpus.ts": "1d67712c13f24429a9e9b0587d1041db202de9df8c0f108306fff3b1bfe9821f",
+      "src/shared/knowledge-passages.ts": "bdb8bfe62ac7312e82cb6166211662e7309e83beb4ce1bb8b243e107dec66e71",
+      "src/shared/knowledge-selectors.ts": "f77acd22eecc16030981139060274e30a2e4a10d42f096fdb8c99e17e757abc6",
+      "src/shared/knowledge-focus.ts": "07217d1439bc77afc0808d3de6768e8e3862e5018f38bf028ba58753dc303cc9",
+      "src/shared/knowledge-query.ts": "0af42de42dce7478e9d4d92d321188d2a54cabbe47d58e480ebf38569be28576",
+      "src/shared/knowledge-facts.ts": "d482d277b960145a45c6c17be57b1d96467508984825d7b2999646bcfbb21daa",
+      "src/shared/knowledge-relations.ts": "9e61879b41ee19b02b4dc4c7ca5a18c663cfb06ae56ab7fdb301a652000c3553"
+    },
+    "current": {
+      "src/shared/knowledge-corpus.ts": "1d67712c13f24429a9e9b0587d1041db202de9df8c0f108306fff3b1bfe9821f",
+      "src/shared/knowledge-passages.ts": "bdb8bfe62ac7312e82cb6166211662e7309e83beb4ce1bb8b243e107dec66e71",
+      "src/shared/knowledge-selectors.ts": "f77acd22eecc16030981139060274e30a2e4a10d42f096fdb8c99e17e757abc6",
+      "src/shared/knowledge-focus.ts": "07217d1439bc77afc0808d3de6768e8e3862e5018f38bf028ba58753dc303cc9",
+      "src/shared/knowledge-query.ts": "0af42de42dce7478e9d4d92d321188d2a54cabbe47d58e480ebf38569be28576",
+      "src/shared/knowledge-facts.ts": "d482d277b960145a45c6c17be57b1d96467508984825d7b2999646bcfbb21daa",
+      "src/shared/knowledge-relations.ts": "ec8f9c02ebed7d98e26007b515158046c1767d2a33516b3e585185608c7d65f9"
+    }
+  },
+  "baseline": {
+    "checks": 218,
+    "passed": 140,
+    "failed": [
+      "L01",
+      "L02",
+      "L07",
+      "L08",
+      "L09",
+      "L10",
+      "L15",
+      "L18",
+      "L26",
+      "L27",
+      "L32",
+      "L33",
+      "L34",
+      "L35",
+      "L38",
+      "L39",
+      "L40",
+      "L50",
+      "L51",
+      "L53",
+      "L55",
+      "L57",
+      "L58",
+      "X07",
+      "X08",
+      "X10",
+      "X15",
+      "X16",
+      "X18",
+      "R01",
+      "R04",
+      "R06",
+      "R07",
+      "R10",
+      "R11",
+      "K07",
+      "K08",
+      "K15",
+      "K16"
+    ],
+    "falseEmpty": [
+      "L50",
+      "L51",
+      "L55",
+      "L57",
+      "L58",
+      "X10",
+      "X16"
+    ]
+  },
+  "after": {
+    "checks": 218,
+    "passed": 218,
+    "failed": [],
+    "falseEmpty": []
+  },
+  "changes": {
+    "B": [
+      {
+        "id": "B23",
+        "route": "session",
+        "quotes": [
+          {
+            "docId": "pond-else",
+            "snippet": "钟苔园的预约不可撤销，…"
+          }
+        ]
+      },
+      {
+        "id": "B23",
+        "route": "project",
+        "quotes": [
+          {
+            "docId": "pond-else",
+            "snippet": "钟苔园的预约不可撤销，..."
+          }
+        ]
+      }
+    ],
+    "C": [],
+    "D": [],
+    "E": []
+  },
+  "priorChanges": {
+    "B": [
+      {
+        "id": "B23",
+        "route": "session",
+        "quotes": [
+          {
+            "docId": "pond-else",
+            "snippet": "钟苔园的预约不可撤销，…"
+          }
+        ]
+      },
+      {
+        "id": "B23",
+        "route": "project",
+        "quotes": [
+          {
+            "docId": "pond-else",
+            "snippet": "钟苔园的预约不可撤销，..."
+          }
+        ]
+      }
+    ],
+    "C": [],
+    "D": [
+      {
+        "id": "D05",
+        "route": "session",
+        "quotes": [
+          {
+            "docId": "cedar",
+            "snippet": "栗花船屋西岸客人可以推迟出发时间，…"
+          }
+        ]
+      },
+      {
+        "id": "D05",
+        "route": "project",
+        "quotes": [
+          {
+            "docId": "cedar",
+            "snippet": "栗花船屋西岸客人可以推迟出发时间，..."
+          }
+        ]
+      }
+    ],
+    "E": []
+  },
+  "comparisons": [
+    {"id":"L01","route":"session","old":["琥珀书所的排版员可以借用图板，琥珀书所的编辑获准借用相机。"],"now":[]},
+    {"id":"L01","route":"projectPassages","old":["琥珀书所的排版员可以借用图板，琥珀书所的编辑获准借用相机。"],"now":[]},
+    {"id":"L02","route":"session","old":["琥珀书所的编辑可以借用图板，琥珀书所的排版员不可借用相机。"],"now":["…琥珀书所的排版员不可借用相机。"]},
+    {"id":"L02","route":"projectPassages","old":["琥珀书所的编辑可以借用图板，琥珀书所的排版员不可借用相机。"],"now":["...琥珀书所的排版员不可借用相机。"]},
+    {"id":"L07","route":"session","old":["琥珀书所的排版员可以借用图板 琥珀书所的编辑获准借用相机。"],"now":[]},
+    {"id":"L07","route":"projectPassages","old":["琥珀书所的排版员可以借用图板 琥珀书所的编辑获准借用相机。"],"now":[]},
+    {"id":"L08","route":"session","old":["琥珀书所的编辑可以借用图板 琥珀书所的排版员不可借用相机。"],"now":["…琥珀书所的排版员不可借用相机。"]},
+    {"id":"L08","route":"projectPassages","old":["琥珀书所的编辑可以借用图板 琥珀书所的排版员不可借用相机。"],"now":["...琥珀书所的排版员不可借用相机。"]},
+    {"id":"L09","route":"session","old":["琥珀书所的排版员可以借用图板 琥珀书所的编辑获准借用相机。"],"now":[]},
+    {"id":"L09","route":"projectPassages","old":["琥珀书所的排版员可以借用图板 琥珀书所的编辑获准借用相机。"],"now":[]},
+    {"id":"L10","route":"session","old":["琥珀书所的编辑可以借用图板 琥珀书所的排版员不可借用相机。"],"now":["…琥珀书所的排版员不可借用相机。"]},
+    {"id":"L10","route":"projectPassages","old":["琥珀书所的编辑可以借用图板 琥珀书所的排版员不可借用相机。"],"now":["...琥珀书所的排版员不可借用相机。"]},
+    {"id":"L15","route":"session","old":["琥珀书所的排版员可以借用图板，编辑获准借用相机。"],"now":[]},
+    {"id":"L15","route":"projectPassages","old":["琥珀书所的排版员可以借用图板，编辑获准借用相机。"],"now":[]},
+    {"id":"L18","route":"session","old":["琥珀书所的排版员可以借用图板，只有主管可以借用相机。"],"now":[]},
+    {"id":"L18","route":"projectPassages","old":["琥珀书所的排版员可以借用图板，只有主管可以借用相机。"],"now":[]},
+    {"id":"L26","route":"session","old":["Linden laboratory assistants may use printers, Linden laboratory analysts may reserve microscopes."],"now":[]},
+    {"id":"L26","route":"projectPassages","old":["Linden laboratory assistants may use printers, Linden laboratory analysts may reserve microscopes."],"now":[]},
+    {"id":"L27","route":"session","old":["Linden laboratory analysts may use printers, Linden laboratory assistants must not reserve microscopes."],"now":["…Linden laboratory assistants must not reserve microscopes."]},
+    {"id":"L27","route":"projectPassages","old":["Linden laboratory analysts may use printers, Linden laboratory assistants must not reserve microscopes."],"now":["...Linden laboratory assistants must not reserve microscopes."]},
+    {"id":"L32","route":"session","old":["Linden laboratory assistants may use printers Linden laboratory analysts may reserve microscopes."],"now":[]},
+    {"id":"L32","route":"projectPassages","old":["Linden laboratory assistants may use printers Linden laboratory analysts may reserve microscopes."],"now":[]},
+    {"id":"L33","route":"session","old":["Linden laboratory analysts may use printers Linden laboratory assistants must not reserve microscopes."],"now":["…Linden laboratory assistants must not reserve microscopes."]},
+    {"id":"L33","route":"projectPassages","old":["Linden laboratory analysts may use printers Linden laboratory assistants must not reserve microscopes."],"now":["...Linden laboratory assistants must not reserve microscopes."]},
+    {"id":"L34","route":"session","old":["Linden laboratory assistants may use printers Linden laboratory analysts may reserve microscopes."],"now":[]},
+    {"id":"L34","route":"projectPassages","old":["Linden laboratory assistants may use printers Linden laboratory analysts may reserve microscopes."],"now":[]},
+    {"id":"L35","route":"session","old":["Linden laboratory analysts may use printers Linden laboratory assistants must not reserve microscopes."],"now":["…Linden laboratory assistants must not reserve microscopes."]},
+    {"id":"L35","route":"projectPassages","old":["Linden laboratory analysts may use printers Linden laboratory assistants must not reserve microscopes."],"now":["...Linden laboratory assistants must not reserve microscopes."]},
+    {"id":"L38","route":"session","old":["Linden laboratory assistants may use printers. linden laboratory analysts may reserve microscopes."],"now":[]},
+    {"id":"L38","route":"projectPassages","old":["Linden laboratory assistants may use printers. linden laboratory analysts may reserve microscopes."],"now":[]},
+    {"id":"L39","route":"session","old":["Linden laboratory assistants may use printers, while analysts may reserve microscopes."],"now":[]},
+    {"id":"L39","route":"projectPassages","old":["Linden laboratory assistants may use printers, while analysts may reserve microscopes."],"now":[]},
+    {"id":"L40","route":"session","old":["Linden laboratory assistants may use printers, but only analysts may reserve microscopes."],"now":[]},
+    {"id":"L40","route":"projectPassages","old":["Linden laboratory assistants may use printers, but only analysts may reserve microscopes."],"now":[]},
+    {"id":"L44","route":"session","old":["Linden laboratory assistants may reserve supplies, microscopes, and lockers."],"now":["Linden laboratory assistants may reserve supplies, microscopes,…"]},
+    {"id":"L44","route":"projectPassages","old":["Linden laboratory assistants may reserve supplies, microscopes, and lockers."],"now":["Linden laboratory assistants may reserve supplies, microscopes,..."]},
+    {"id":"L50","route":"session","old":[],"now":["泽园北馆的观众可以领手环。也允许暂存羽绒服。"]},
+    {"id":"L50","route":"projectPassages","old":[],"now":["泽园北馆的观众可以领手环。也允许暂存羽绒服。"]},
+    {"id":"L51","route":"session","old":[],"now":["泽园北馆的观众可以领手环。但不能暂存羽绒服。"]},
+    {"id":"L51","route":"projectPassages","old":[],"now":["泽园北馆的观众可以领手环。但不能暂存羽绒服。"]},
+    {"id":"L53","route":"session","old":["泽园南馆的观众可以领手环，泽园北馆的观众不得暂存羽绒服。"],"now":["…泽园北馆的观众不得暂存羽绒服。"]},
+    {"id":"L53","route":"projectPassages","old":["泽园南馆的观众可以领手环，泽园北馆的观众不得暂存羽绒服。"],"now":["...泽园北馆的观众不得暂存羽绒服。"]},
+    {"id":"L55","route":"session","old":[],"now":["泽园北馆的观众可以领手环。 也可暂放羽绒服。"]},
+    {"id":"L55","route":"projectPassages","old":[],"now":["泽园北馆的观众可以领手环。 也可暂放羽绒服。"]},
+    {"id":"L57","route":"session","old":[],"now":["Iris hall guests may collect a pass. They may carry umbrellas inside the terrace."]},
+    {"id":"L57","route":"projectPassages","old":[],"now":["Iris hall guests may collect a pass. They may carry umbrellas inside the terrace."]},
+    {"id":"L58","route":"session","old":[],"now":["Iris hall guests may collect a pass. They must not carry umbrellas inside the terrace."]},
+    {"id":"L58","route":"projectPassages","old":[],"now":["Iris hall guests may collect a pass. They must not carry umbrellas inside the terrace."]},
+    {"id":"X07","route":"session","old":["Birch park guides may deliver lanterns, but staff may handle lanterns."],"now":[]},
+    {"id":"X07","route":"projectPassages","old":["Birch park guides may deliver lanterns, but staff may handle lanterns."],"now":[]},
+    {"id":"X08","route":"session","old":["Birch park guides may handle lanterns, and may wear gloves."],"now":["Birch park guides may handle lanterns,…"]},
+    {"id":"X08","route":"projectPassages","old":["Birch park guides may handle lanterns, and may wear gloves."],"now":["Birch park guides may handle lanterns,..."]},
+    {"id":"X10","route":"session","old":[],"now":["Dr. Lima may reserve a locker."]},
+    {"id":"X10","route":"projectPassages","old":[],"now":["Dr. Lima may reserve a locker."]},
+    {"id":"X15","route":"session","old":["青羽院门卫允许保管钥匙，但不能保管旧书。"],"now":["青羽院门卫允许保管钥匙，…"]},
+    {"id":"X15","route":"projectPassages","old":["青羽院门卫允许保管钥匙，但不能保管旧书。"],"now":["青羽院门卫允许保管钥匙，..."]},
+    {"id":"X16","route":"session","old":[],"now":["青羽院门卫允许保管旧书。 也可保管钥匙。"]},
+    {"id":"X16","route":"projectPassages","old":[],"now":["青羽院门卫允许保管旧书。 也可保管钥匙。"]},
+    {"id":"X18","route":"session","old":["青羽院门卫可以登记钥匙，但其他员工才允许保管钥匙。"],"now":[]},
+    {"id":"X18","route":"projectPassages","old":["青羽院门卫可以登记钥匙，但其他员工才允许保管钥匙。"],"now":[]},
+    {"id":"R01","route":"session","old":["柏林馆的导游可以借用耳机。…"],"now":["柏林馆的导游可以借用耳机。但不得借用耳机。"]},
+    {"id":"R01","route":"projectPassages","old":["柏林馆的导游可以借用耳机。..."],"now":["柏林馆的导游可以借用耳机。但不得借用耳机。"]},
+    {"id":"R04","route":"session","old":["柏林馆的导游可以暂存手袋。…"],"now":["柏林馆的导游可以暂存手袋。但不得寄存手袋。"]},
+    {"id":"R04","route":"projectPassages","old":["柏林馆的导游可以暂存手袋。..."],"now":["柏林馆的导游可以暂存手袋。但不得寄存手袋。"]},
+    {"id":"R06","route":"session","old":["Cedar guides may borrow cameras.…"],"now":["Cedar guides may borrow cameras. They must not borrow cameras."]},
+    {"id":"R06","route":"projectPassages","old":["Cedar guides may borrow cameras...."],"now":["Cedar guides may borrow cameras. They must not borrow cameras."]},
+    {"id":"R07","route":"session","old":["Cedar guides cannot borrow cameras.…"],"now":["Cedar guides cannot borrow cameras. They may borrow cameras."]},
+    {"id":"R07","route":"projectPassages","old":["Cedar guides cannot borrow cameras...."],"now":["Cedar guides cannot borrow cameras. They may borrow cameras."]},
+    {"id":"R10","route":"session","old":["Cedar guides may carry bags inside the park.…"],"now":["Cedar guides may carry bags inside the park. They cannot bring bags into the park."]},
+    {"id":"R10","route":"projectPassages","old":["Cedar guides may carry bags inside the park...."],"now":["Cedar guides may carry bags inside the park. They cannot bring bags into the park."]},
+    {"id":"R11","route":"session","old":["Cedar guides may not bring bags into the park.…"],"now":["Cedar guides may not bring bags into the park. They may carry bags inside the park."]},
+    {"id":"R11","route":"projectPassages","old":["Cedar guides may not bring bags into the park...."],"now":["Cedar guides may not bring bags into the park. They may carry bags inside the park."]},
+    {"id":"K07","route":"session","old":["雾岛基地队员可以推迟出发，其他基地最迟到午夜。"],"now":["雾岛基地队员可以推迟出发，…"]},
+    {"id":"K07","route":"projectPassages","old":["雾岛基地队员可以推迟出发，其他基地最迟到午夜。"],"now":["雾岛基地队员可以推迟出发，..."]},
+    {"id":"K08","route":"session","old":["雾岛基地队员可以推迟出发，主管必须按时出发。"],"now":["雾岛基地队员可以推迟出发，…"]},
+    {"id":"K08","route":"projectPassages","old":["雾岛基地队员可以推迟出发，主管必须按时出发。"],"now":["雾岛基地队员可以推迟出发，..."]},
+    {"id":"K15","route":"session","old":["Arbor crews may postpone departure, but only managers may request lodging."],"now":["Arbor crews may postpone departure,…"]},
+    {"id":"K15","route":"projectPassages","old":["Arbor crews may postpone departure, but only managers may request lodging."],"now":["Arbor crews may postpone departure,..."]},
+    {"id":"K16","route":"session","old":["Arbor crews may postpone departure, other sites have no restrictions."],"now":["Arbor crews may postpone departure,…"]},
+    {"id":"K16","route":"projectPassages","old":["Arbor crews may postpone departure, other sites have no restrictions."],"now":["Arbor crews may postpone departure,..."]}
+  ]
+}

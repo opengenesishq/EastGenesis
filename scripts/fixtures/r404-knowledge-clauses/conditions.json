@@ -1,0 +1,18 @@
+[
+  {"id":"K01","query":"雾岛基地的队员能否延后启程？","document":"雾岛基地队员可以推迟出发，最迟到午餐前。","expected":["雾岛基地队员可以推迟出发，最迟到午餐前。"],"exclude":""},
+  {"id":"K02","query":"雾岛基地的队员能否延后启程？","document":"雾岛基地队员可以推迟出发，仅限工作日。","expected":["雾岛基地队员可以推迟出发，仅限工作日。"],"exclude":""},
+  {"id":"K03","query":"雾岛基地的队员能否延后启程？","document":"雾岛基地队员可以推迟出发，前提是先报备。","expected":["雾岛基地队员可以推迟出发，前提是先报备。"],"exclude":""},
+  {"id":"K04","query":"雾岛基地的队员能否延后启程？","document":"雾岛基地队员可以推迟出发，但不得超过两小时。","expected":["雾岛基地队员可以推迟出发，但不得超过两小时。"],"exclude":""},
+  {"id":"K05","query":"雾岛基地的队员能否延后启程？","document":"雾岛基地队员可以推迟出发，每人限一次。","expected":["雾岛基地队员可以推迟出发，每人限一次。"],"exclude":""},
+  {"id":"K06","query":"雾岛基地的队员能否延后启程？","document":"雾岛基地队员可以推迟出发。\n\n仅限领队出发。","expected":["雾岛基地队员可以推迟出发"],"exclude":"仅限"},
+  {"id":"K07","query":"雾岛基地的队员能否延后启程？","document":"雾岛基地队员可以推迟出发，其他基地最迟到午夜。","expected":["雾岛基地队员可以推迟出发"],"exclude":"其他基地"},
+  {"id":"K08","query":"雾岛基地的队员能否延后启程？","document":"雾岛基地队员可以推迟出发，主管必须按时出发。","expected":["雾岛基地队员可以推迟出发"],"exclude":"主管"},
+  {"id":"K09","query":"Can Arbor crews postpone departure?","document":"Arbor crews may postpone departure, only if they have a signed pass.","expected":["Arbor crews may postpone departure, only if they have a signed pass."],"exclude":""},
+  {"id":"K10","query":"Can Arbor crews postpone departure?","document":"Arbor crews may postpone departure, but only until noon.","expected":["Arbor crews may postpone departure, but only until noon."],"exclude":""},
+  {"id":"K11","query":"Can Arbor crews postpone departure?","document":"Arbor crews may postpone departure, provided that the supervisor agrees.","expected":["Arbor crews may postpone departure, provided that the supervisor agrees."],"exclude":""},
+  {"id":"K12","query":"Can Arbor crews postpone departure?","document":"Arbor crews may postpone departure, unless a storm is forecast.","expected":["Arbor crews may postpone departure, unless a storm is forecast."],"exclude":""},
+  {"id":"K13","query":"Can Arbor crews postpone departure?","document":"Arbor crews may postpone departure, no later than 17:00.","expected":["Arbor crews may postpone departure, no later than 17:00."],"exclude":""},
+  {"id":"K14","query":"Can Arbor crews postpone departure?","document":"Arbor crews may postpone departure.\n\nOnly if the head office requests it.","expected":["Arbor crews may postpone departure"],"exclude":"head office"},
+  {"id":"K15","query":"Can Arbor crews postpone departure?","document":"Arbor crews may postpone departure, but only managers may request lodging.","expected":["Arbor crews may postpone departure"],"exclude":"managers"},
+  {"id":"K16","query":"Can Arbor crews postpone departure?","document":"Arbor crews may postpone departure, other sites have no restrictions.","expected":["Arbor crews may postpone departure"],"exclude":"other sites"}
+]

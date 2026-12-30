@@ -1,0 +1,20 @@
+[
+  {"id":"X01","query":"Can Birch park guides handle lanterns?","document":"Birch park guides\r\nmay handle lanterns.","expected":["may handle lanterns"],"exclude":""},
+  {"id":"X02","query":"Can Birch park guides handle lanterns?","document":"Birch park guides may\r\nhandle lanterns.","expected":["may handle lanterns"],"exclude":""},
+  {"id":"X03","query":"Can Birch park guides handle lanterns?","document":"Birch park guides\r\n\r\nmay handle lanterns.","expected":[],"exclude":""},
+  {"id":"X04","query":"Can Birch park guides handle lanterns?","document":"Birch park guides may handle lanterns. They must also wear gloves.","expected":["may handle lanterns"],"exclude":"wear gloves"},
+  {"id":"X05","query":"Can Birch park guides handle lanterns?","document":"Birch park guides collect passes from instructors. They may handle lanterns.","expected":[],"exclude":""},
+  {"id":"X06","query":"Can Birch park guides handle lanterns?","document":"Birch park guides meet staff and supervisors. They may handle lanterns.","expected":[],"exclude":""},
+  {"id":"X07","query":"Can Birch park guides handle lanterns?","document":"Birch park guides may deliver lanterns, but staff may handle lanterns.","expected":[],"exclude":""},
+  {"id":"X08","query":"Can Birch park guides handle lanterns?","document":"Birch park guides may handle lanterns, and may wear gloves.","expected":["may handle lanterns"],"exclude":"wear gloves"},
+  {"id":"X09","query":"Can U.S. museum curators reserve lockers?","document":"U.S. museum curators may reserve lockers.","expected":["museum curators may reserve lockers"],"exclude":""},
+  {"id":"X10","query":"Can Dr. Lima reserve a locker?","document":"Dr. Lima may reserve a locker.","expected":["Lima may reserve a locker"],"exclude":""},
+  {"id":"X11","query":"青羽院的门卫能否保管钥匙？","document":"青羽院门卫\r\n允许保管钥匙。","expected":["允许保管钥匙"],"exclude":""},
+  {"id":"X12","query":"青羽院的门卫能否保管钥匙？","document":"青羽院门卫允许\r\n保管钥匙。","expected":["允许 保管钥匙"],"exclude":""},
+  {"id":"X13","query":"青羽院的门卫能否保管钥匙？","document":"青羽院门卫\r\n\r\n允许保管钥匙。","expected":[],"exclude":""},
+  {"id":"X14","query":"青羽院的门卫能否保管钥匙？","document":"青羽院门卫允许保管钥匙。也可以保管旧书。","expected":["允许保管钥匙"],"exclude":"旧书"},
+  {"id":"X15","query":"青羽院的门卫能否保管钥匙？","document":"青羽院门卫允许保管钥匙，但不能保管旧书。","expected":["允许保管钥匙"],"exclude":"旧书"},
+  {"id":"X16","query":"青羽院的门卫能否保管钥匙？","document":"青羽院门卫允许保管旧书。\r\n也可保管钥匙。","expected":["也可保管钥匙"],"exclude":""},
+  {"id":"X17","query":"青羽院的门卫能否保管钥匙？","document":"青羽院门卫允许保管旧书。\r\n\r\n也可保管钥匙。","expected":[],"exclude":""},
+  {"id":"X18","query":"青羽院的门卫能否保管钥匙？","document":"青羽院门卫可以登记钥匙，但其他员工才允许保管钥匙。","expected":[],"exclude":""}
+]

@@ -1,0 +1,14 @@
+[
+  {"id":"R01","query":"柏林馆的导游能否借用耳机？","document":"柏林馆的导游可以借用耳机。但不得借用耳机。","expected":["柏林馆的导游可以借用耳机。但不得借用耳机。"],"exclude":""},
+  {"id":"R02","query":"柏林馆的导游能否借用耳机？","document":"柏林馆的导游不能借用耳机，但允许借用耳机。","expected":["柏林馆的导游不能借用耳机，但允许借用耳机。"],"exclude":""},
+  {"id":"R03","query":"柏林馆的导游能否借用耳机？","document":"柏林馆的导游不得借用耳机。但允许借用画板。","expected":["导游不得借用耳机"],"exclude":"画板"},
+  {"id":"R04","query":"柏林馆的导游能否寄存手袋？","document":"柏林馆的导游可以暂存手袋。但不得寄存手袋。","expected":["柏林馆的导游可以暂存手袋。但不得寄存手袋。"],"exclude":""},
+  {"id":"R05","query":"柏林馆的导游能否寄存手袋？","document":"柏林馆的导游禁止寄存手袋，但允许暂放手袋。","expected":["柏林馆的导游禁止寄存手袋，但允许暂放手袋。"],"exclude":""},
+  {"id":"R06","query":"Can Cedar guides borrow cameras?","document":"Cedar guides may borrow cameras. They must not borrow cameras.","expected":["Cedar guides may borrow cameras. They must not borrow cameras."],"exclude":""},
+  {"id":"R07","query":"Can Cedar guides borrow cameras?","document":"Cedar guides cannot borrow cameras. They may borrow cameras.","expected":["Cedar guides cannot borrow cameras. They may borrow cameras."],"exclude":""},
+  {"id":"R08","query":"Can Cedar guides borrow cameras?","document":"Cedar guides may borrow cameras, but may not borrow cameras.","expected":["Cedar guides may borrow cameras, but may not borrow cameras."],"exclude":""},
+  {"id":"R09","query":"Can Cedar guides borrow cameras?","document":"Cedar guides may borrow cameras. They must not borrow pencils.","expected":["guides may borrow cameras"],"exclude":"pencils"},
+  {"id":"R10","query":"Can Cedar guides carry bags inside the park?","document":"Cedar guides may carry bags inside the park. They cannot bring bags into the park.","expected":["Cedar guides may carry bags inside the park. They cannot bring bags into the park."],"exclude":""},
+  {"id":"R11","query":"Can Cedar guides bring bags into the park?","document":"Cedar guides may not bring bags into the park. They may carry bags inside the park.","expected":["Cedar guides may not bring bags into the park. They may carry bags inside the park."],"exclude":""},
+  {"id":"R12","query":"Can Cedar guides bring bags into the park?","document":"Cedar guides may carry bags inside the park. They cannot bring bags outside the park.","expected":["guides may carry bags inside the park"],"exclude":"outside"}
+]
