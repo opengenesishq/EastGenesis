@@ -158,8 +158,12 @@ export class WindowsAssistBridge implements WindowBridge {
     this.pending?.fail(this.pending.mutating ? 'unconfirmed' : code)
     this.buffer = ''
     if (code === 'unavailable') this.disconnect.abort()
-    this.child.stdin.destroy()
-    if (this.child.exitCode === null) this.child.kill()
+    // A closed input pipe must not skip shutdown. Use only this instance's
+    // original child handle, never a PID or a process-name lookup.
+    try { this.child.stdin.destroy() } catch { /* detached pipe */ }
+    if (this.child.exitCode === null && this.child.signalCode == null && !this.child.killed) {
+      try { this.child.kill() } catch { /* already revoked, never replay an uncertain write */ }
+    }
   }
   private request<T>(data: Record<string, unknown>, mutating?: NativeOperation): Promise<T> {
     if (this.dead || this.compiled || this.pending) return Promise.reject(new DesktopBridgeError('unavailable'))

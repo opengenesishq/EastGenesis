@@ -456,10 +456,14 @@ async function exercise(ref) {
     worker.fail()
     await f.time.advance(400)
     const next=f.workers[1]
-    next.start()
-    next.reply()
+    // The pinned implementation started a worker even though less than
+    // 500 ms remained. Still inject its late frame when that worker exists.
+    if(next){next.start();next.reply()}
     await flush()
-    expect([read.status,f.traces[0]?.outcome,f.traces[0]?.elapsedMs,next.ops.length],
+    assert.equal(f.workers.length,ref?2:1)
+    assert.deepEqual(worker.ops.map(op=>op.op),['list','observe','observe'])
+    const later=f.workers.slice(1).reduce((n,w)=>n+w.ops.length,0)
+    expect([read.status,f.traces[0]?.outcome,f.traces[0]?.elapsedMs,later],
       ['cancelled','timeout',8500,0])
   })
   await check('failed compilation after confirmation but before 500 ms',async(f,expect)=>{

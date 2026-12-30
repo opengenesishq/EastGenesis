@@ -324,6 +324,17 @@ async function initialChromePreview(picker: Picker, choice: Choice, window: Brow
         clearTimeout(deadline)
         deadline = setTimeout(timeout, Math.max(0, expiresAt - now))
       }
+      // At equality the read would already be out of time. Keep the user's
+      // original cancellation window and timeout, but do not launch another
+      // process when even the mandatory wait cannot fit.
+      const remaining = Math.min(expiresAt-performance.now(), wallDeadline-Date.now())
+      if (delay && remaining <= delay) {
+        try {
+          if (remaining > 0) await pause(Math.ceil(remaining), undefined, {signal:token.signal})
+        } catch { throw new DesktopBridgeError('cancelled') }
+        timeout()
+        throw new DesktopBridgeError('cancelled')
+      }
       if (attempt === 2) {
         // After two empty documents, start only the replacement UIA process
         // during the existing wait. Read after the delay and fresh checks.
