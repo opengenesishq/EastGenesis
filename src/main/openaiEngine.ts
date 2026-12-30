@@ -44,7 +44,8 @@ import { resolveOpenAiSessionTurnRoute, nativeSessionRecoveryContext, assertNati
 import { frozenRetryAllows, frozenSameTargetRetryAllows } from './model/native-recovery-session'
 import { runHasUnresolvedEffects } from './task/effect-runtime'
 import { nativeHttpRefusalEvidence } from './model/native-http-refusal'
-import { runtimeConversationReplay, validateRuntimeContinuationContext, runtimeContinuationContextItems } from './session-runtime-continuation-context'
+import { validateRuntimeContinuationContext, runtimeContinuationContextItems } from './session-runtime-continuation-context'
+import { recentOpenAiEvents, replayOpenAiHistory, selectOpenAiHistory } from './openai-recovery-history'
 import { historyFromContextPack, projectedSummaryHistory, isSummaryMessage, packHistorySummary, projectRetainedTurns, rebuildOpenAiTextHistory, retainedTurnIndex, summaryMessage } from './openai-text-history'
 import { guardSummaryFigures } from './agent/context-summary-figures'
 import { persistContextPack, restoreContextPack } from './agent/context-pack-persistence'
@@ -240,18 +241,19 @@ export class OpenAIEngine implements Engine {
       emit(entry.event, entry.seq, entry)
     }
     this.nativeToolRuntime = new NativeToolRuntime(this.meta, (event) => this.emit(event))
-    validateRuntimeContinuationContext(meta, this.transcript.readAll())
-    this.restoreResponsesContext()
+    // One verified view for this synchronous reopen. Never cache it across turns.
+    const entries = this.transcript.readAll()
+    validateRuntimeContinuationContext(meta, entries)
+    this.restoreResponsesContext(meta.runtimeContinuation ? entries : recentOpenAiEvents(entries))
     if (resumeSdkSessionId && meta.runtimeContinuation?.state !== 'prepared') {
       this.meta.sdkSessionId = resumeSdkSessionId
-      this.rebuildChatHistory()
+      this.rebuildChatHistory(entries)
       this.emit({ kind: 'init', sdkSessionId: resumeSdkSessionId, model: this.effectiveModel() })
     }
   }
 
-  private rebuildChatHistory(): void {
+  private rebuildChatHistory(entries = this.transcript.readAll()): void {
     this.restoredChatTarget = undefined
-    const entries = this.transcript.readAll()
     // Cross-engine continuations have their own validated replay boundary.
     if (!this.meta.runtimeContinuation) {
       let pack: ReturnType<typeof restoreContextPack>
@@ -268,17 +270,21 @@ export class OpenAIEngine implements Engine {
           if (hasLegacyMemorySummary(entries, pack)) {
             // Do not re-summarize the untrusted text even as a source. Keep
             // the existing recovery bound and start at a complete user turn.
-            const recent = entries.slice(-1000)
+            const { history: recent, omittedPrefix } = selectOpenAiHistory(entries)
             const first = recent.findIndex(({ event }) => event.kind === 'user-message')
             this.chatHistory = first < 0 ? [] : projectRetainedTurns(recent.slice(first))
             this.emit({ kind: 'hook-event', event: 'context-pack-ignored', detail: '旧摘要可能含历史记忆，已使用会话原文恢复。' })
+            // Use the portable replay with its explicit gap notice when only
+            // part of the original ledger fits. Do not trust the old summary.
+            if (omittedPrefix) return
           } else this.chatHistory = history
           this.restoredChatTarget = { providerId: this.meta.providerId, model: this.effectiveModel(), targetDigest: pack.targetDigest }
           return
         }
       }
     }
-    this.chatHistory = rebuildOpenAiTextHistory(entries.slice(-1000))
+    this.chatHistory = rebuildOpenAiTextHistory(this.meta.runtimeContinuation
+      ? recentOpenAiEvents(entries) : selectOpenAiHistory(entries).history)
   }
 
   async start(): Promise<void> {
@@ -490,9 +496,9 @@ export class OpenAIEngine implements Engine {
     return targets
   }
 
-  private refreshConfirmedToolReplay(messageId?: string): void {
+  private refreshConfirmedToolReplay(messageId?: string, entries?: TranscriptEntry[]): void {
     const confirmed = buildConfirmedToolReplayIndex(
-      this.transcript.read(),
+      entries ? recentOpenAiEvents(entries) : this.transcript.read(),
       messageId,
       this.confirmedEffectReplayTargets()
     )
@@ -774,7 +780,8 @@ export class OpenAIEngine implements Engine {
       taskRuntimeRegistry.get(this.meta.id),
       app.getPath('userData')
     )
-    const modelHandoff = sessionModelHandoffPrompt(this.meta.modelChange?.handoff, this.meta, this.transcript.readAll())
+    const modelHandoff = this.meta.modelChange?.handoff
+      ? sessionModelHandoffPrompt(this.meta.modelChange.handoff, this.meta, this.transcript.readAll()) : ''
     let nameReference = ''
     let revision: SummaryRevisionSource | undefined
     const requirements = await buildSessionRequirementContext(this.meta, app.getPath('userData'), source => {
@@ -797,7 +804,8 @@ export class OpenAIEngine implements Engine {
         handoffContext,
         this.chatHistory.length > 0 || Boolean(this.lastResponseId),
         layered.hasMemoryContext
-      ), ...runtimeContinuationContextItems(this.meta, this.transcript.readAll(), this.responsesReplayRequired)]
+      ), ...(this.meta.runtimeContinuation?.contextMode === 'completed_tools_v1'
+        ? runtimeContinuationContextItems(this.meta, this.transcript.readAll(), this.responsesReplayRequired) : [])]
     })
     const projectResources = outbound.resourceContext.prompt
     const documentPrompt = documentAttachmentsToPrompt(
@@ -836,9 +844,8 @@ export class OpenAIEngine implements Engine {
    * 恢复前一轮 Responses 链时做严格身份校验。
    * AUTO 模型会把已落盘的实际模型带回本轮，避免重启后错误地从 Provider 首模型续链。
    */
-  private restoreResponsesContext(): void {
+  private restoreResponsesContext(entries: TranscriptEntry[]): void {
     const context = this.meta.responsesContext
-    const entries = this.meta.runtimeContinuation ? this.transcript.readAll() : this.transcript.read()
     if (isResponsesConversationContext(context)) {
       if (this.meta.model === AUTO_MODEL && context.providerId === this.meta.providerId) this.routedModel = context.model
       // A crash during a tool call can leave an intermediate cursor on disk.
@@ -982,20 +989,14 @@ export class OpenAIEngine implements Engine {
     const currentInput = { role: 'user', content: buildInputContent(payload, this.meta.id) }
     const statelessInput: unknown[] = [currentInput]
     const prependHistory = (retry = false) => {
-      const entries = this.meta.runtimeContinuation ? this.transcript.readAll() : this.transcript.read()
-      // The structured call/output pairs for this turn are already in statelessInput.
-      // Recover the earlier ledger only if the server actually refused our cursor.
-      const start = retry && payload.messageId
-        ? entries.findLastIndex(({ event }) => event.kind === 'user-message' && event.messageId === payload.messageId)
-        : -1
-      const history = start >= 0 ? entries.slice(0, start) : entries
-      const replay = runtimeConversationReplay(this.meta, history, payload.messageId)
+      const entries = this.transcript.readAll()
+      const { history, replay } = replayOpenAiHistory(this.meta, entries, payload.messageId, retry)
       if (!replay) return null
       if (retry && this.activeOutboundContext && this.meta.runtimeContinuation?.contextMode === 'completed_tools_v1') {
         this.activeOutboundContext = appendOutboundContextItems(
           this.activeOutboundContext, runtimeContinuationContextItems(this.meta, history, true))
       }
-      this.refreshConfirmedToolReplay(payload.messageId)
+      this.refreshConfirmedToolReplay(payload.messageId, entries)
       statelessInput.unshift({ role: 'user', content: [{ type: 'input_text', text: replay.text }] })
       this.emit({
         kind: 'hook-event',
@@ -1458,11 +1459,8 @@ export class OpenAIEngine implements Engine {
     revision?: SummaryRevisionSource
   ): Promise<void> {
     const replayRequired = this.responsesReplayRequired
-    const replayEntries = replayRequired ? (this.meta.runtimeContinuation ? this.transcript.readAll() : this.transcript.read()) : []
-    if (replayRequired) this.refreshConfirmedToolReplay(payload.messageId)
-    const confirmedToolReplay = this.activeConfirmedToolReplay
     // A same-target Chat restart already has the verified summary and tail.
-    // Keep the effect index above, but do not overwrite the pack with the
+    // Keep the effect index, but do not overwrite the pack with the
     // portable replay reserved for a missing or changed target.
     const restored = this.restoredChatTarget
     this.restoredChatTarget = undefined
@@ -1473,7 +1471,9 @@ export class OpenAIEngine implements Engine {
       // A connection can be edited in place while the app is closed. Never
       // send the previous recipient's summary, even if replay has no text.
       this.chatHistory = []
-      const replay = runtimeConversationReplay(this.meta, replayEntries, payload.messageId)
+      const entries = this.transcript.readAll()
+      this.refreshConfirmedToolReplay(payload.messageId, entries)
+      const { replay } = replayOpenAiHistory(this.meta, entries, payload.messageId)
       if (replay) {
         replayMessage = this.meta.runtimeContinuation?.contextMode
           ? { role: 'user', content: replay.text }
@@ -1486,7 +1486,8 @@ export class OpenAIEngine implements Engine {
           detail: portableConversationReplayDetail(replay)
         })
       }
-    }
+    } else if (replayRequired) this.refreshConfirmedToolReplay(payload.messageId)
+    const confirmedToolReplay = this.activeConfirmedToolReplay
     this.responsesReplayRequired = false
     const userMessage: ChatMessage = { role: 'user', content: buildChatContent(payload, this.meta.id) }
     const idFields = !desktopTools(this.meta.id) ? requestedIds(originalText) : new Set<string>()

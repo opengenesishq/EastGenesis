@@ -91,7 +91,7 @@ function validContinuationRecord(record: NonNullable<SessionMeta['runtimeContinu
 }
 
 export function runtimeConversationReplay(meta: SessionMeta, entries: TranscriptEntry[], currentMessageId?: string,
-  onExactUser?: (digest: string) => void) {
+  onExactUser?: (digest: string) => void, omittedPrefix = false) {
   validateRuntimeContinuationContext(meta, entries)
   let currentMessageSeq: number | undefined
   if (currentMessageId) {
@@ -113,7 +113,7 @@ export function runtimeConversationReplay(meta: SessionMeta, entries: Transcript
     return { text, characters: text.length, attachmentCount: later.attachmentCount, eventCount: source.eventCount + later.eventCount, toolResultsIncluded: true }
   }
   return buildPortableConversationReplay(entries, currentMessageId,
-    { providerNeutral: Boolean(meta.runtimeContinuation), currentMessageSeq, onExactUser })
+    { providerNeutral: Boolean(meta.runtimeContinuation), currentMessageSeq, onExactUser, omittedPrefix: !meta.runtimeContinuation && omittedPrefix })
 }
 
 /** Register the additional historical tool data in the same outbound gate used

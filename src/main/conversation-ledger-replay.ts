@@ -23,13 +23,16 @@ export interface PortableConversationReplay {
   characters: number
   toolResultsIncluded?: boolean
   /** Local diagnostic only. It never expands the selected body or changes the neutral digest. */
-  omissions?: { turns: number; units: number; clippedUserSeqs: number[] }
+  omissions?: { turns: number; units: number; clippedUserSeqs: number[]; prefix?: true }
 }
 
 export interface PortableConversationReplayOptions {
   /** A continuation may reuse an ID from a completed turn. When available,
    * omit only the current message's exact ledger position. */
   currentMessageSeq?: number
+  /** Earlier records fell outside same-engine recovery. Do not claim a
+   * complete history, even if none of the surviving turns has a body. */
+  omittedPrefix?: boolean
   /** In-process provenance only. Never count hidden, clipped or altered text. */
   onExactUser?: (digest: string) => void
   /** Exclude Provider routing identity so the same semantic ledger hashes equally across adapters. */
@@ -254,7 +257,7 @@ export function buildPortableConversationReplay(
   const serialized = turns
     .map(serializePortableReplayTurn)
     .filter((turn): turn is NonNullable<typeof turn> => turn !== null)
-  if (serialized.length === 0) return null
+  if (serialized.length === 0 && !options.omittedPrefix) return null
   const selected: typeof serialized = []
   let characters = 0
   for (let index = serialized.length - 1; index >= 0; index -= 1) {
@@ -265,6 +268,7 @@ export function buildPortableConversationReplay(
     characters += cost
   }
   const omissions = {
+    ...(options.omittedPrefix ? { prefix: true as const } : {}),
     turns: serialized.length - selected.length,
     units: selected.reduce((n, turn) => n + turn.omittedUnits, 0),
     clippedUserSeqs: selected.flatMap(turn => turn.clippedUserSeq === undefined ? [] : [turn.clippedUserSeq])
@@ -273,7 +277,7 @@ export function buildPortableConversationReplay(
     if (turn.exactUserDigest) options.onExactUser(turn.exactUserDigest)
   }
   const body = selected.map((turn) => turn.text).join('\n\n')
-  const incomplete = Boolean(omissions.turns || omissions.units || omissions.clippedUserSeqs.length)
+  const incomplete = Boolean(omissions.prefix || omissions.turns || omissions.units || omissions.clippedUserSeqs.length)
   const text = [
     PORTABLE_REPLAY_HEADER,
     // Keep the warning shorter than the ordinary header. Sequence numbers
@@ -368,7 +372,12 @@ function appendPortableReplayRoutingEvent(
 export function portableConversationReplayDetail(replay: PortableConversationReplay): string {
   if (replay.toolResultsIncluded) return `从本地账本交接 ${replay.eventCount} 条历史记录，携带 ${replay.characters} 字符上下文；包含脱敏工具结果与历史权限决定，不转移权限、附件字节或协议专属思考。`
   const gap = replay.omissions
-  const warning = gap ? ` 回放有省略（${gap.turns} 轮、${gap.units} 个片段${gap.clippedUserSeqs.length ? '，原文被截短 #' + gap.clippedUserSeqs.join('、#') : ''}），执行前请核对原文。` : ''
+  const details = gap ? [
+    gap.prefix ? '较早的会话记录' : '',
+    !gap.prefix || gap.turns || gap.units ? `${gap.turns} 轮、${gap.units} 个片段` : '',
+    gap.clippedUserSeqs.length ? '原文被截短 #' + gap.clippedUserSeqs.join('、#') : ''
+  ].filter(Boolean).join('，') : ''
+  const warning = details ? ` 回放有省略（${details}），执行前请核对原文。` : ''
   return `从本地会话账本恢复 ${replay.eventCount} 条脱敏语义事件、${replay.attachmentCount} 个附件引用，携带 ${replay.characters} 字符可移植上下文；原始工具输出和附件字节未外发。${warning}`
 }
 
