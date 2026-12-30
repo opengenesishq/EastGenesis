@@ -119,6 +119,47 @@ function fixture(hooks = {}) {
   return { m, parent, dag, input, created, sent, interrupted, published, rejected, saved, finished,
     graph, launch, settle, childEvent, pause, resume, prepare, register, run, meta }
 }
+// Exercise the same approval and recipient checks as the real parent.
+// Only the engine write and the provider catalogue are in-memory doubles.
+function approvals(f) {
+  const { TaskPlanSessionCoordinator } = require('../src/main/task/task-plan-session-coordinator.ts')
+  const { TaskPlanContractStore } = require('../src/main/task/task-plan-contract-store.ts')
+  const store = new TaskPlanContractStore(() => root)
+  Object.assign(f.meta, { model: 'mini', routingScope: 'fixed' })
+  const provider = { id: f.meta.providerId, name: 'Synthetic', engine: 'openai', models: ['mini'],
+    openaiProtocol: 'chat', ready: true, baseUrl: 'https://example.invalid/v1' }
+  let revision = 1
+  const catalogue = {
+    list: () => [provider],
+    identities: ids => new Map(ids.map(id => {
+      assert.equal(id, provider.id)
+      return [id, { generationId: 'temporary-review-profile', revision }]
+    }))
+  }
+  const plans = f.m.taskPlans = new TaskPlanSessionCoordinator(id => f.m.sessions.get(id), () => root, catalogue)
+  f.m.sessions.get(f.parent).setTaskStrategy = async value => { f.meta.taskStrategy = value }
+  const token = () => ({ expectedApprovalEventId: plans.get(f.parent).approvalEvents.at(-1)?.id ?? null })
+  return {
+    draft(label) {
+      const { currentVersion } = store.createVersion({ sessionId: f.parent }, {
+        objective: 'review ' + label, source: 'manual', riskLevel: 'low', estimatedCostUsd: null,
+        changeReason: label, dataEgress: [], expectedArtifacts: ['result'], acceptanceCriteria: ['verified'],
+        steps: [{ id: 'a', title: 'step', description: 'review', dependsOn: [], expectedArtifacts: ['result'],
+          estimatedCostUsd: null, dataEgress: [], executionRole: 'general', riskLevel: 'low' }]
+      }, 'local-user')
+      return { version: currentVersion.version, digest: currentVersion.digest }
+    },
+    async approve(input) {
+      const state = await plans.approve(f.parent, { ...input, ...token() })
+      const event = state.approvalEvents.at(-1)
+      assert(event.id && event.recipientDigest)
+      return { ...input, ...token(), expectedRecipientDigest: event.recipientDigest }
+    },
+    revoke: input => plans.revoke(f.parent, input),
+    dispatch: input => f.m.dispatchApprovedTaskPlan(f.parent, input),
+    rotate: () => { revision++ }
+  }
+}
 async function stopped() {
   const f = fixture()
   await f.launch()
@@ -251,33 +292,54 @@ async function main() {
   }
   await check('manual recovery requires new approval and never replays a stopped version', async () => {
     const f = fixture()
-    let approved = 1
-    const request = version => ({ version, digest: 'digest-' + version })
-    f.m.taskPlans.requireApprovedVersion = async (id, input) => {
-      assert.equal(id, f.parent)
-      if (input.version !== approved || input.digest !== request(approved).digest) throw Error('approval required')
-      return { version: { ...request(approved), createdAt: approved, objective: 'review',
-        steps: [{ id: 'a', title: 'step', description: 'review', dependsOn: [], expectedArtifacts: ['result'],
-          dataEgress: [], executionRole: 'general', riskLevel: 'low' }] } }
-    }
-    f.m.taskPlans.setStrategy = (id, strategy) => { assert.equal(id, f.parent); assert.equal(strategy, 'execute') }
-    const dispatch = version => f.m.dispatchApprovedTaskPlan(f.parent, request(version))
-    const first = await dispatch(1)
+    const gate = approvals(f)
+    const one = gate.draft('initial')
+    const reviewed = await gate.approve(one)
+    const first = await gate.dispatch(reviewed)
     await f.m.interrupt(f.parent)
     await f.childEvent(f.created[0], bad)
-    const reused = await dispatch(1)
+    const reused = await gate.dispatch(reviewed)
     assert.equal(reused.executionId, first.executionId)
     assert.equal(reused.reused, true)
     assert.equal(reused.status, 'failed')
-    await assert.rejects(dispatch(2), /approval required/)
+    const two = gate.draft('review after a manual stop')
+    assert.equal(two.version, 2)
+    await assert.rejects(gate.dispatch(two), /尚未批准|未通过批准/)
     assert.equal(f.sent.length, 1)
-    approved = 2
-    const [second, repeated] = await Promise.all([dispatch(2), dispatch(2)])
+    const replacement = await gate.approve(two)
+    const [second, repeated] = await Promise.all([gate.dispatch(replacement), gate.dispatch(replacement)])
     assert.notEqual(second.executionId, first.executionId)
     assert.equal(second.executionId, repeated.executionId)
     assert.equal(f.sent.length, 2)
     assert.equal(new Set(f.sent).size, 2)
   })
+  for (const change of ['connection', 'approval', 'version', 'parent']) {
+    await check('block ' + change + ' drift during strategy write before spawning any child', async () => {
+      const f = fixture()
+      const gate = approvals(f)
+      const original = gate.draft('initial')
+      const reviewed = await gate.approve(original)
+      f.meta.taskStrategy = 'plan'
+      let changed = false
+      f.m.sessions.get(f.parent).setTaskStrategy = async value => {
+        assert.equal(value, 'execute')
+        f.meta.taskStrategy = value
+        if (change === 'connection') gate.rotate()
+        if (change === 'approval') {
+          await gate.revoke(reviewed)
+          await gate.approve(original)
+        }
+        if (change === 'version') gate.draft('another objective')
+        if (change === 'parent') await f.m.interrupt(f.parent)
+        changed = true
+      }
+      await assert.rejects(gate.dispatch(reviewed), /接收方|批准已变化|父任务已停止|计划或批准/)
+      assert(changed)
+      assert.equal(f.created.length, 0)
+      assert.equal(f.sent.length, 0)
+      assert.equal(f.m.approvedPlanDispatches.size, 0)
+    })
+  }
   for (const phase of ['authorize', 'creating', 'sending']) {
     await check('cancel while awaiting ' + phase, async () => {
       const ready = Promise.withResolvers(), release = Promise.withResolvers()

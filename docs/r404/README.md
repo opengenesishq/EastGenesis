@@ -6,7 +6,7 @@
 
 ## 当前交接要点
 
-完整离线计划已扩展至 132 项。`fa8c117` [通过 131 项](runs/fa8c1170c7eb.failed.json)，项目目标准备在 Windows 上有两次回执改名失败，原 15 个场景通过 13 个。`8721ead` [通过 130 项](runs/8721ead2c4ee.failed.json)，该轮两个入口问题在下一轮复验通过。较早的 `23afb66` [完成当时全部 90 项](runs/23afb66e91a0.json)。每份记录只覆盖指定提交及对应计划，专项结果另列。
+`69b84a7` 的完整离线复验[通过 162/164 项](runs/69b84a7ea5a3.failed.json)。失败的两项分别涉及脚本加载参数、审批测试替身。单项复跑已通过，详见[复验记录](verification.md)。此前 132 项的两轮结果继续保留。`fa8c117` [通过 131 项](runs/fa8c1170c7eb.failed.json)，项目目标准备在 Windows 上有两次回执改名失败，原 15 个场景通过 13 个。`8721ead` [通过 130 项](runs/8721ead2c4ee.failed.json)，该轮两个入口问题在下一轮复验通过。较早的 `23afb66` [完成当时全部 90 项](runs/23afb66e91a0.json)。每份记录只覆盖指定提交及对应计划，专项结果另列。
 
 换机请先检查当前分支和远端提交，保留本机未提交的修改。按[隔离复跑说明](verification.md)执行 `npm run test:r404 -- --list` 确认范围。日常测试可用 `npm run test:r404 -- --group coding --group routing`。需要固定源码时使用 `--snapshot`，不得将工作区结果登记为其他提交的证据。
 
