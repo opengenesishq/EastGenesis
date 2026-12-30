@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SendMessagePayload, SessionMeta } from '../../shared/types'
 import type { SessionInputRecord } from '../../shared/session-input-types'
-import { writeDurableFileSync } from '../durable-file'
+import { writeDurableFile, writeDurableFileSync } from '../durable-file'
 import { stableValueDigest } from './tool-idempotency'
 import { withDataLifecycleMutation } from '../data-lifecycle/data-lifecycle-mutation-lock'
 import { messagePayloadDigest } from '../message-payload-digest'
@@ -272,7 +272,7 @@ export class SessionInputService {
         throw new Error('补充要求回执已变化，已停止写入')
       }
       const next = { ...current, ...patch, revision: current.revision! + 1, updatedAt: Date.now() }
-      writeDurableFileSync(this.path(record.sessionId, record.id), JSON.stringify(next))
+      await writeDurableFile(this.path(record.sessionId, record.id), JSON.stringify(next), { requireUnchangedTarget: true })
       return next
     })
   }
