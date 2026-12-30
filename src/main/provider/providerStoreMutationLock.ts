@@ -67,6 +67,28 @@ interface HeldLock {
 }
 
 const heldLocks = new Map<string, HeldLock>()
+// A synchronous caller can finish mutating the store but fail to move its
+// lock directory. Only this exact lease is eligible for a later release.
+const deferredReleases = new Map<string, LockLease>()
+const sharingBackoffMs = [3, 7, 14, 24]
+
+function isSharingViolation(error: unknown): boolean {
+  const cause = error instanceof ProviderStoreMutationLockError && error.code === 'LOCK_IO' ? error.cause : error
+  return process.platform === 'win32' && isNodeError(cause) &&
+    (cause.code === 'EPERM' || cause.code === 'EACCES' || cause.code === 'EBUSY')
+}
+
+/** Retry only individual lock file operations. The mutation callback and
+ * writes to the Provider Store itself must never be repeated here. */
+function retrySharingViolation<T>(step: () => T): T {
+  for (let attempt = 0; ; attempt++) {
+    try { return step() } catch (error) {
+      const delay = sharingBackoffMs[attempt]
+      if (delay === undefined || !isSharingViolation(error)) throw error
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay)
+    }
+  }
+}
 
 export function providerStoreMutationLockPaths(userDataDirectory: string): {
   rootDirectory: string
@@ -136,6 +158,12 @@ function runReentrant<T>(held: HeldLock, operation: () => T): T {
 
 function acquireLease(paths: ReturnType<typeof providerStoreMutationLockPaths>): LockLease {
   ensureLockRoot(paths.rootDirectory)
+  const previous = deferredReleases.get(paths.lockDirectory)
+  if (previous) {
+    const owner = retrySharingViolation(() => readContendedLockOwner(paths.lockDirectory))
+    if (owner?.ownerId === previous.owner.ownerId && owner.pid === previous.owner.pid) releaseLease(previous)
+    deferredReleases.delete(paths.lockDirectory)
+  }
   pruneLockArtifacts(paths.rootDirectory, paths.lockDirectory)
   const owner = buildLockOwner()
   const candidateDirectory = `${paths.lockDirectory}.candidate-${owner.ownerId}`
@@ -144,7 +172,7 @@ function acquireLease(paths: ReturnType<typeof providerStoreMutationLockPaths>):
   let acquired = false
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (tryAcquireCandidate(paths, candidateDirectory)) {
+      if (retrySharingViolation(() => tryAcquireCandidate(paths, candidateDirectory))) {
         acquired = true
         return { rootDirectory: paths.rootDirectory, lockDirectory: paths.lockDirectory, owner }
       }
@@ -166,6 +194,9 @@ function tryAcquireCandidate(
   } catch (error) {
     const existing = readContendedLockOwner(paths.lockDirectory)
     if (!existing) {
+      if (isSharingViolation(error)) {
+        throw new ProviderStoreMutationLockError('LOCK_IO', 'Provider Store lock publication failed', { cause: error })
+      }
       if (isRenameContentionError(error)) return false
       throw lockIo('Unable to acquire Provider Store mutation lock', error)
     }
@@ -219,7 +250,7 @@ function createLockCandidate(
   try {
     mkdirSync(candidateDirectory, { mode: 0o700 })
     if (process.platform !== 'win32') chmodSync(candidateDirectory, 0o700)
-    descriptor = openSync(candidateOwnerFile, 'wx', 0o600)
+    descriptor = retrySharingViolation(() => openSync(candidateOwnerFile, 'wx', 0o600))
     writeFileSync(descriptor, `${JSON.stringify(owner)}\n`, 'utf8')
     fsyncSync(descriptor)
     closeSync(descriptor)
@@ -357,13 +388,22 @@ function recoverDeadLock(
 }
 
 function releaseLease(lease: LockLease): void {
-  const current = readLockOwner(lease.lockDirectory)
-  if (current.ownerId !== lease.owner.ownerId || current.pid !== lease.owner.pid) {
-    throw lockCorrupt('Provider Store mutation lock ownership changed before release')
-  }
   const releasedDirectory = `${lease.lockDirectory}.released-${lease.owner.ownerId}`
   try {
-    renameSync(lease.lockDirectory, releasedDirectory)
+    retrySharingViolation(() => {
+      const current = readLockOwner(lease.lockDirectory)
+      if (current.ownerId !== lease.owner.ownerId || current.pid !== lease.owner.pid) {
+        throw lockCorrupt('Provider Store mutation lock ownership changed before release')
+      }
+      renameSync(lease.lockDirectory, releasedDirectory)
+    })
+  } catch (error) {
+    if (isSharingViolation(error)) deferredReleases.set(lease.lockDirectory, lease)
+    if (error instanceof ProviderStoreMutationLockError) throw error
+    throw lockIo('Unable to release Provider Store mutation lock', error)
+  }
+  deferredReleases.delete(lease.lockDirectory)
+  try {
     syncDirectory(lease.rootDirectory)
     removeLockDirectory(releasedDirectory, join(releasedDirectory, LOCK_OWNER_FILE_NAME))
   } catch (error) {

@@ -1,0 +1,259 @@
+{
+  "scope": "isolated-provider-lock",
+  "releaseApproved": false,
+  "frozen": "aff5f1a9b5da7cef545b52d64c0cb273a95260d2",
+  "observations": [
+    {
+      "local": "run-TyhJaV",
+      "sha256": "d3344504a5073275ea1e4f3eda52158598afa7e00a165f9fb36b971676322f74",
+      "total": 54,
+      "passed": 52,
+      "network": 0,
+      "attempts": 175,
+      "failed": [
+        "fault disconnected",
+        "reopen disconnected"
+      ]
+    },
+    {
+      "local": "fault-old-1",
+      "sha256": "c2616a1357df770b0bec0c69ba7b1852a1915c71f521fd9e5e1c074d3045ed58",
+      "total": 54,
+      "passed": 54,
+      "network": 0,
+      "attempts": 182,
+      "failed": []
+    },
+    {
+      "local": "lock-reg1",
+      "sha256": "5c711ab9f894c2664d244f8466730b7b57f780311fa1db241a649a1b8484d139",
+      "total": 54,
+      "passed": 54,
+      "network": 0,
+      "attempts": 182,
+      "failed": []
+    }
+  ],
+  "locks": [
+    {
+      "id": "provider-lock-d4nb6e",
+      "sha256": "eee077e71203882c50a9999b41eba8723dbcb9ac79fdc32a1005ee98fb41d57a",
+      "total": 34,
+      "passed": 12,
+      "failed": [
+        {
+          "name": "candidate-EPERM-3",
+          "callbacks": 0,
+          "attempts": 1,
+          "elapsedMs": 1,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "candidate-EACCES-3",
+          "callbacks": 0,
+          "attempts": 1,
+          "elapsedMs": 1,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "candidate-EBUSY-3",
+          "callbacks": 0,
+          "attempts": 1,
+          "elapsedMs": 1,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "acquire-EPERM-3",
+          "callbacks": 0,
+          "attempts": 3,
+          "elapsedMs": 6,
+          "code": "LOCK_HELD",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "acquire-EPERM-99",
+          "callbacks": 0,
+          "attempts": 3,
+          "elapsedMs": 6,
+          "code": "LOCK_HELD",
+          "failed": "persistent failure classification",
+          "next": null
+        },
+        {
+          "name": "acquire-EACCES-3",
+          "callbacks": 0,
+          "attempts": 3,
+          "elapsedMs": 6,
+          "code": "LOCK_HELD",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "acquire-EACCES-99",
+          "callbacks": 0,
+          "attempts": 3,
+          "elapsedMs": 6,
+          "code": "LOCK_HELD",
+          "failed": "persistent failure classification",
+          "next": null
+        },
+        {
+          "name": "acquire-EBUSY-3",
+          "callbacks": 0,
+          "attempts": 1,
+          "elapsedMs": 8,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "read-EPERM-3",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 8,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "read-EPERM-99",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 6,
+          "code": "LOCK_IO",
+          "next": "LOCK_HELD",
+          "failed": "blocked after recovery"
+        },
+        {
+          "name": "read-EACCES-3",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 8,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "read-EACCES-99",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 6,
+          "code": "LOCK_IO",
+          "next": "LOCK_HELD",
+          "failed": "blocked after recovery"
+        },
+        {
+          "name": "read-EBUSY-3",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 8,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "read-EBUSY-99",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 6,
+          "code": "LOCK_IO",
+          "next": "LOCK_HELD",
+          "failed": "blocked after recovery"
+        },
+        {
+          "name": "release-EPERM-3",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 13,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "release-EPERM-99",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 13,
+          "code": "LOCK_IO",
+          "next": "LOCK_HELD",
+          "failed": "blocked after recovery"
+        },
+        {
+          "name": "release-EACCES-3",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 22,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "release-EACCES-99",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 19,
+          "code": "LOCK_IO",
+          "next": "LOCK_HELD",
+          "failed": "blocked after recovery"
+        },
+        {
+          "name": "release-EBUSY-3",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 35,
+          "code": "LOCK_IO",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "release-EBUSY-99",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 12,
+          "code": "LOCK_IO",
+          "next": "LOCK_HELD",
+          "failed": "blocked after recovery"
+        },
+        {
+          "name": "release-EACCES-3-throws",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 65,
+          "code": "AggregateError",
+          "failed": "temporary failure"
+        },
+        {
+          "name": "release-EACCES-99-throws",
+          "callbacks": 1,
+          "attempts": 1,
+          "elapsedMs": 541,
+          "code": "AggregateError",
+          "next": "LOCK_HELD",
+          "failed": "blocked after recovery"
+        }
+      ],
+      "bounded": 3,
+      "repeated": []
+    },
+    {
+      "id": "provider-lock-icQClv",
+      "sha256": "a4ce4bf9f3eef27062f9313127ff35e58d6f83a28703fc2c361b594052f9c225",
+      "total": 34,
+      "passed": 34,
+      "failed": [],
+      "bounded": 5,
+      "repeated": []
+    },
+    {
+      "id": "provider-lock-fnY0iC",
+      "sha256": "051fc723308e50a1659378c8598aaaf1349b062c203f697ec7c31a4a17bd6403",
+      "total": 34,
+      "passed": 34,
+      "failed": [],
+      "bounded": 5,
+      "repeated": []
+    }
+  ],
+  "turnover": {
+    "sha256": "9fa112b0b194b63250787c0e8076c80696397741c93e8d68842a69effe62451a",
+    "suite": "r404-provider-lock-turnover",
+    "checked": 6,
+    "passed": 6,
+    "failed": []
+  }
+}
