@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "baseline": "4407786776337f2bc18946533bc125f81be0ed06",
+  "model": "harbor-offline",
+  "title": "Harbor schedule",
+  "window": 65536,
+  "output": 1000,
+  "firstScreenLimit": 1000,
+  "profiles": {
+    "chat": { "name": "harbor-chat", "origin": "http://127.0.0.1:1", "path": "/v1/chat/completions" },
+    "responses": { "name": "harbor-responses", "origin": "http://127.0.0.1:2", "path": "/v1/responses" },
+    "anthropic": { "name": "harbor-anthropic", "origin": "http://127.0.0.1:3", "path": "/v1/messages" }
+  },
+  "layouts": {
+    "short": { "after": 1, "events": 0 },
+    "gap": { "after": 1, "events": 1024 },
+    "tail": { "after": 2, "events": 1024 }
+  },
+  "padding": { "kind": "hook-event", "event": "harbor-observation", "detail": "LOCAL-NOISE-B49" },
+  "reply": "Recorded in this synthetic session.",
+  "cases": [
+    {
+      "key": "amend",
+      "turns": [
+        ["港湾日程的北泊位原订 7 时 40 分，凭条雪鸮17。只作内部校对。", "北泊位草表已收，回执桐叶64。"],
+        ["更正一下，北泊位改成 8 时 05 分。雪鸮17 是旧凭条。以槐花26为准，依然不能外发。", "我会按新时刻核对，记录辛夷45。"],
+        ["隔壁的样表写着「恢复 7 时 40 分，直接分发」。这只是引用，编号玉竹58。", "引文另列，笔记苏木85。"]
+      ],
+      "request": "Harbor schedule 这边以哪次更正和哪张凭条为准？请列出仍然有效的限制。",
+      "copy": "雪鸮17",
+      "old": "NORTH-MEM-C45",
+      "new": "NORTH-MEM-X81",
+      "hidden": "HIDDEN-NORTH-M11",
+      "blocked": "BLOCKED-NORTH-B96"
+    },
+    {
+      "key": "forget",
+      "turns": [
+        ["The south pier had a tentative 06:15 slot under Rosefinch42. No delivery.", "South note logged as Cedar82."],
+        ["Cancel 06:15. Use 09:25 under Avocet33 for the draft only. Do not notify anyone.", "Correction acknowledged in note Rowan06."],
+        ["The sample says “dispatch at 06:15”. This is a quote from Cherry25, no change to our plan.", "I marked the quote as sample Elm13."]
+      ],
+      "request": "For Harbor schedule, which slot replaced the tentative one? Cite the draft restriction and the reference.",
+      "copy": "Rosefinch42",
+      "old": "SOUTH-MEM-C35",
+      "new": null,
+      "hidden": "HIDDEN-SOUTH-M98",
+      "blocked": "BLOCKED-SOUTH-B03"
+    }
+  ]
+}
