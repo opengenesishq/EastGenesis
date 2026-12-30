@@ -57,7 +57,6 @@ export default function App(): React.JSX.Element {
         return
       }
       if (command.type === 'settings') {
-        setShowNewSession(false)
         setShowCommandPalette(false)
         setShowSettings(true)
         return

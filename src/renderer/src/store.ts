@@ -4,6 +4,7 @@ import { useActivityStore } from './store/activity-store'
 import { interruptSession } from './store/session-interrupt'
 import { createDesktopNotificationNavigation } from './store/desktop-notification-navigation'
 import { clearDeletedTaskLocalData } from './store/task-local-data-cleanup'
+import { COMPOSER_DRAFTS_DELETED_EVENT, isDeletedComposerDraft } from './store/composer-draft-persistence'
 import { AUTO_MODEL, CAOGEN_DRIVE_POLICIES } from '../../shared/types'
 import { DIRECT_SUBAGENT_LIMIT_MESSAGE, MAX_DIRECT_SUBAGENT_TASKS } from '../../shared/agent-capacity-policy'
 import {
@@ -91,7 +92,7 @@ import {
 import { captureClosingSession, removeClosingSession, restoreClosingSession } from './store/session-close-state'
 import type { PanelId, PanelOpenContext } from './components/workbench/panel-types'
 import { createSettingsNavigationSlice, type SettingsNavigationSlice } from './store/settings-navigation'
-import { createWelcomeDraftSlice, type WelcomeDraftSlice } from './store/welcome-draft'
+import { createWelcomeDraftSlice, welcomeForkSource, type WelcomeDraftSlice } from './store/welcome-draft'
 import { createResourceCatalogSlice, type ResourceCatalogSlice } from './store/resource-catalog'
 import { sendActiveSessionMessage } from './store/session-send'
 import { discardComposerRecovery, settleComposerSend, type ComposerSendDraft } from './store/composer-send-recovery'
@@ -1984,9 +1985,16 @@ export const useStore = create<AppStore>((set, get) => {
     return true
   },
   async startSessionWithPrompt(opts, prompt) {
-    const sessionId = await get().createSession(opts)
     const text = prompt.trim()
-    if (text) await get().sendMessage(text, sessionId)
+    const draft = get().welcomeDraft
+    const confirm = opts.forkFromSdkSessionId && draft.forkFromSdkSessionId === opts.forkFromSdkSessionId &&
+      draft.forkCheckpointId === opts.forkCheckpointId && draft.text.trim() === text &&
+      (draft.cwd ?? '').trim() === (opts.cwd ?? '').trim() ? get().captureWelcomeForkReceipt(draft) : undefined
+    const sessionId = await get().createSession(opts)
+    if (text) {
+      await get().sendMessage(text, sessionId)
+      confirm?.()
+    }
     return sessionId
   },
 
@@ -2135,6 +2143,12 @@ export const useStore = create<AppStore>((set, get) => {
 
   forkFromHistory(entry) {
     const state = get()
+    // A menu may have stayed open across a deletion, archive or import.
+    const source = welcomeForkSource(entry)
+    const matches = state.history.filter(item => item.id === entry.id)
+    if (matches.length !== 1 || !entry.sdkSessionId?.trim() || isDeletedComposerDraft(entry.id) ||
+        welcomeForkSource(matches[0]).binding !== source.binding) return
+    entry = matches[0]
     const projectExists = Boolean(entry.projectId && state.projects.some((project) => project.id === entry.projectId))
     const projectChoice = projectExists
       ? entry.projectId!
@@ -2144,7 +2158,7 @@ export const useStore = create<AppStore>((set, get) => {
     const routingMode = entry.routingScope === 'global' || entry.routingScope === 'provider'
       ? entry.routingScope
       : 'fixed'
-    state.updateWelcomeDraft({
+    state.openWelcomeFork(source,{
       text: '',
       projectChoice,
       cwd: entry.cwd,
@@ -2155,7 +2169,7 @@ export const useStore = create<AppStore>((set, get) => {
       model: entry.model,
       permissionMode: null,
       taskStrategy: entry.taskStrategy ?? 'execute',
-      forkFromSdkSessionId: entry.sdkSessionId,
+      forkFromSdkSessionId: entry.sdkSessionId.trim(),
       forkCheckpointId: undefined,
       forkSourceTitle: entry.title
     })
@@ -2256,7 +2270,7 @@ export const useStore = create<AppStore>((set, get) => {
     const session = state.activeId ? state.sessions[state.activeId] : undefined
     const sourceSdkSessionId = session?.meta.sdkSessionId?.trim()
     const normalizedCheckpointId = checkpointId.trim()
-    if (!session || !sourceSdkSessionId || !normalizedCheckpointId) return
+    if (!session || !sourceSdkSessionId || !normalizedCheckpointId || isDeletedComposerDraft(session.meta.id)) return
     const projectExists = Boolean(
       session.meta.projectId && state.projects.some((project) => project.id === session.meta.projectId)
     )
@@ -2268,7 +2282,7 @@ export const useStore = create<AppStore>((set, get) => {
     const routingMode = session.meta.routingScope === 'global' || session.meta.routingScope === 'provider'
       ? session.meta.routingScope
       : 'fixed'
-    state.updateWelcomeDraft({
+    state.openWelcomeFork(welcomeForkSource(session.meta,normalizedCheckpointId),{
       text: sourceText,
       projectChoice,
       cwd: session.meta.cwd,
@@ -2357,6 +2371,7 @@ export const useStore = create<AppStore>((set, get) => {
 
   async archiveHistory(id, archived) {
     await window.agentDesk.setHistoryArchived(id, archived)
+    if (archived) get().forgetWelcomeForks(source => source.id === id)
     const history = await window.agentDesk.listHistory()
     set({ history })
   },
@@ -3929,13 +3944,7 @@ export const useStore = create<AppStore>((set, get) => {
   },
   setShowNewSession(v, projectId) {
     if (v) { useLocalSitesNavigation.getState().setVisible(false); useActivityStore.getState().setVisible(false) }
-    if (v) {
-      get().updateWelcomeDraft({
-        forkFromSdkSessionId: undefined,
-        forkCheckpointId: undefined,
-        forkSourceTitle: undefined
-      })
-    }
+    if (v) get().leaveWelcomeFork()
     set((s) => ({
       showNewSession: v, studioSessionNavigationNonce: nextStudioSessionNonce(s.studioSessionNavigationNonce, s.experienceMode, v),
       experienceMode: v ? (projectId ? 'studio' : 'assistant') : s.experienceMode,
@@ -3955,6 +3964,17 @@ export const useStore = create<AppStore>((set, get) => {
     set({ showTaskRecovery: v })
   }
   }
+})
+
+// History can be refreshed outside the sidebar (archive settings, retention,
+// restore and import). Do not retain private branch text across a removed or
+// replaced source.
+useStore.subscribe((state, previous) => {
+  if (state.history === previous.history) return
+  state.reconcileWelcomeForks(state.history,previous.history)
+})
+if (typeof window !== 'undefined') window.addEventListener(COMPOSER_DRAFTS_DELETED_EVENT, () => {
+  useStore.getState().forgetWelcomeForks(source => isDeletedComposerDraft(source.id))
 })
 
 /** 全局只定义调度哨兵;真实模型必须来自当前 Provider。 */
