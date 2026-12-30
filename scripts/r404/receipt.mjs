@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sha256 } from './source.mjs'
-import { suites } from './suites.mjs'
+import { fullOptions as options, labelsHash, lockPath } from './plan-lock.mjs'
 
 const repo = resolve(fileURLToPath(new URL('../../', import.meta.url)))
 const [id, action, ...rest] = process.argv.slice(2)
@@ -14,11 +14,23 @@ assert(/^run-[a-zA-Z0-9]{6}$/.test(id), 'Supply a run ID from test-results/r404'
 assert(!rest.length && [undefined, '--write', '--test'].includes(action))
 const folder = join(repo, 'test-results/r404', id)
 const source = JSON.parse(readFileSync(join(folder, 'results.json'), 'utf8'))
-const options = { snapshot: true, extended: true, build: true, benchmark: true, browser: true, list: false, group: [] }
-const plan = suites(options)
-const expected = [{ id: 'install-offline', group: 'setup' }, ...plan]
 const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', windowsHide: true })
 const checked = new Map()
+const first = '23afb66e91a0da53db63039d9360933dc02de528'
+const locks = new Map([[first, { schema: 1, checks: 90, labels: 'af228a470b566e4784da90f8e6b228662c8a561826d6ef8fbcde0bdeca9aad08' }]])
+function checkPlan(commit, jobs) {
+  assert.match(commit, /^[0-9a-f]{40}$/)
+  if (!locks.has(commit)) locks.set(commit, JSON.parse(git('cat-file', 'blob', commit + ':' + lockPath)))
+  const lock = locks.get(commit)
+  assert.equal(lock.schema, 1)
+  assert.equal(jobs.length, lock.checks)
+  assert.equal(labelsHash(jobs), lock.labels)
+  assert.equal(new Set(jobs.map(job => job.id)).size, jobs.length)
+  for (const { id, group } of jobs) {
+    assert.match(id, /^[a-z0-9][a-z0-9_-]+(?:\.spec)?$/)
+    assert.match(group, /^[a-z0-9][a-z0-9_-]+$/)
+  }
+}
 function verifySource(commit, files) {
   if (!checked.has(commit)) {
     const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
@@ -31,8 +43,9 @@ function verifySource(commit, files) {
 function receipt(data) {
   assert(data.schema === 1 && data.scope === 'snapshot' && data.passed === true && data.sourceRechecked === true)
   assert.deepEqual(data.options, options)
+  const plan = data.steps.slice(1)
+  checkPlan(data.source.commit, plan)
   assert.deepEqual(data.plan, plan.map(x => x.id))
-  assert.equal(data.steps.length, expected.length)
   assert.equal(new Date(data.started).toISOString(), data.started)
   assert.equal(new Date(data.finished).toISOString(), data.finished)
   assert(data.finished > data.started)
@@ -44,9 +57,10 @@ function receipt(data) {
   assert.equal(verifySource(commit, files), digest, 'Source digest does not match Git objects')
   assert.match(data.node, /^v\d+\.\d+\.\d+$/)
   for (const value of [data.arch, data.platform]) assert.match(value, /^[a-z0-9_-]{1,16}$/)
-  const jobs = data.steps.map((step, i) => {
-    const { id, group } = expected[i]
-    assert(step.id === id && step.group === group && step.exit === 0 && step.signal === null &&
+  assert(data.steps[0]?.id === 'install-offline' && data.steps[0].group === 'setup')
+  const jobs = data.steps.map((step) => {
+    const { id, group } = step
+    assert((commit === first || step.complete === true) && step.exit === 0 && step.signal === null &&
       !step.error && step.passed === true, 'Invalid step ' + id)
     assert(Number.isSafeInteger(step.elapsedMs) && step.elapsedMs >= 0)
     const logSha256 = sha256(readFileSync(join(folder, id + '.log')))
@@ -71,8 +85,12 @@ if (action === '--write') {
     d => { d.sourceRechecked = false }, d => { d.source.files-- }, d => { d.source.tree = '0'.repeat(40) },
     d => { d.source.sha256 = '0'.repeat(64) }, d => { d.plan.pop() }, d => { d.steps.pop() }, d => { d.steps[2] = d.steps[3] },
     d => { d.steps[1].exit = 1 }, d => { d.steps[0].error = 'ETIMEDOUT' },
-    d => { d.steps.at(-1).signal = 'SIGTERM' }, d => { d.steps[4].logSha256 = '0'.repeat(64) }
+    d => { d.steps.at(-1).signal = 'SIGTERM' }, d => { d.steps[4].logSha256 = '0'.repeat(64) },
+    d => { d.steps[0].group = 'context' }, d => { d.steps.at(-1).group = 'setup' },
+    d => { d.steps.pop(); d.plan.pop() },
+    d => { d.steps[1].id = d.plan[0] = '../other' }
   ]
+  if (source.source.commit !== first) changes.push(d => { d.steps[2].complete = false })
   for (const change of changes) {
     const copy = structuredClone(source)
     change(copy)

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "checks": 132,
+  "labels": "5584c66f12527935be28c946151e026282a993bc49cb1d2443a1994531102305",
+  "commands": "bcb9b155a1a06e4c806984bbb7752e0b9c0d5c3777b60d1842f3d06d5a8c7457",
+  "runner": {
+    "scripts/verify-r404.mjs": "4094b0d14a6bf13754e8fa6f4f2ffe1e27ce39cb08ad08c75397d54581f7fa79",
+    "scripts/r404/suites.mjs": "110bad605c415511f1141609d91dcb356a946a35f8078e8f29d3db54d38e8310",
+    "scripts/r404/source.mjs": "d1bbc26b86a6f15e7702326f632f69e932f38fb1c5e150b0199b40d955dd5422",
+    "scripts/r404/completion.mjs": "01c3759d0520cc6cebeb9a55df67b100ab57ad1f36b71f0307afd1495f9283aa",
+    "scripts/r404/plan-lock.mjs": "93047aeb7dba9da0b1f4f19ac2d08fa258bf59b45dff908594e4711281481eef"
+  }
+}

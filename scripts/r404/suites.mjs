@@ -17,6 +17,9 @@ current('context', ['context', 'continuity', 'continuity-limits'])
 inherited('context', ['source-revisions', 'review-boundaries', 'revision-language', 'decision-sources',
   'choice-scope', 'local-decision', 'refusal-identity', 'deferred-choice'].map(x => 'context-' + x))
 inherited('context', ['session-model-handoff', 'completed-tool-handoff', 'context-source-projection'], 'mjs', [])
+inherited('context', ['context-pack-persistence', 'context-pack-lifecycle'], 'ts')
+current('context', ['project-preview'], tsx)
+inherited('context', ['outbound-context-policy', 'side-chat'], 'mjs', [])
 
 current('memory', ['memory'])
 inherited('memory', ['memory-management', 'memory-preferences', 'legacy-memory-import', 'memory-retention',
@@ -24,11 +27,30 @@ inherited('memory', ['memory-management', 'memory-preferences', 'legacy-memory-i
 inherited('memory', ['memory-management-bridge'], 'mjs', [])
 
 current('coding', ['coding', 'coding-selectors', 'coding-protocol', 'coding-ui', 'coding-turns'], tsx)
+current('coding', ['semantic', 'semantic-tools'], tsx)
 inherited('coding', ['code-edit-review', 'return-expression-review', 'return-parameter-review',
   'file-turn-receipt', 'provider-context-boundary', 'file-continuation', 'permission-snapshot'])
 inherited('coding', ['limited-file-execution', 'task-effect-recovery', 'preparation-permission',
   'preparation-permission-lifecycle'], 'ts')
 inherited('coding', ['effect-entry-inventory'], 'mjs', [])
+
+current('review', ['git-scratch', 'hunk-text', 'multifile'], tsx)
+for (const item of ['project-git-review', 'headless-review', 'discard-source-review', 'project-test-lifetime']) {
+  add('review', item + '-required.cjs', { loader: tsx, extended: true, timeout: 360 })
+}
+
+current('composer', ['drafts'])
+inherited('composer', ['session-input', 'session-follow-up', 'task-local-data-cleanup'], 'ts')
+current('render', ['render'])
+current('storage', ['draft-storage', 'code-forge-receipts'])
+add('storage', 'verify-r404-durable-inventory.mjs')
+inherited('storage', ['durable-write-inventory'], 'mjs', [])
+add('storage', 'verify-r404-draft-storage.cjs', { id: 'session-follow-up-rounds', extended: true, extra: ['--rounds'] })
+
+inherited('planning', ['plan-confirmation-contract'], 'mjs', [])
+inherited('planning', ['goal-intake', 'goal-objective-boundary', 'goal-request-requirements',
+  'session-goal-revision', 'goal-continuation', 'project-goal-submission', 'project-goal-start', 'project-goal-preparation'], 'ts')
+inherited('planning', ['goal-due-inheritance'])
 
 current('knowledge', ['knowledge', 'knowledge-labels', 'knowledge-evidence'])
 for (const name of ['corpus', 'merge', 'qa', 'rerank']) {
@@ -55,6 +77,7 @@ for (const name of ['project-workspace-shadow-lock-required', 'project-workspace
   add('parallel', name + '.cjs')
 }
 for (const name of ['team-capacity', 'team-dag']) add('parallel', name + '-required.cjs', { loader: tsx })
+current('parallel', ['parallel', 'parallel-manager', 'parallel-graph'], tsx)
 
 add('update', 'verify-r404-update-manifest.mjs')
 for (const mode of ['', '--windows-release', '--windows-preview']) {
@@ -75,11 +98,20 @@ export function suites({ group, extended, browser, benchmark, build }) {
     }
     selected.push({ id: 'build', group: 'build', timeout: 600, args: ['node_modules/electron-vite/bin/electron-vite.js', 'build'] })
   }
-  if (benchmark) selected.push({ id: 'capacity-benchmark', group: 'benchmark', timeout: 1200, args: ['scripts/r404-capacity-benchmark.cjs'] })
+  if (benchmark) {
+    selected.push({ id: 'capacity-benchmark', group: 'benchmark', timeout: 1200, args: ['scripts/r404/historical-capacity.mjs'] })
+    selected.push({ id: 'parallel-load', group: 'benchmark', timeout: 1200, args: ['scripts/verify-r404-parallel-load.cjs'] })
+  }
   if (browser) {
     for (const name of ['expiry', 'keyboard', 'rotate', 'transitions', 'knowledge', 'charges']) {
       selected.push({ id: 'browser-' + name, group: 'browser', timeout: 210, args: ['scripts/verify-r404-browser.mjs', name] })
     }
+    for (const [id, entry, timeout] of [
+      ['render-selection', 'verify-r404-render-selection', 240],
+      ['welcome-task-strategy', 'welcome-task-strategy-required', 360],
+      ['outbound-preview', 'composer-outbound-preview-required', 360],
+      ['discovery', 'verify-r404-discovery', 1200]
+    ]) selected.push({ id, group: 'browser', timeout, args: ['scripts/' + entry + '.mjs'] })
     selected.push({ id: 'board', group: 'browser', timeout: 210, args: ['scripts/r403/check-board.cjs'] })
   }
   if (!selected.length || new Set(selected.map(test => test.id)).size !== selected.length) throw new Error('Empty or duplicate test plan')

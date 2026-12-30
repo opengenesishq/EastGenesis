@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { suites } from './r404/suites.mjs'
 import { exportSource, fingerprint, readTree, sha256 } from './r404/source.mjs'
+import { hasCompletion } from './r404/completion.mjs'
+import { lockPath, runnerFiles, verifyLock } from './r404/plan-lock.mjs'
 
 const repo = resolve(fileURLToPath(new URL('../', import.meta.url)))
 const flags = ['extended', 'browser', 'benchmark', 'build', 'snapshot', 'list']
@@ -15,6 +17,7 @@ const { values } = parseArgs({ options: {
   group: { type: 'string', multiple: true, default: [] }
 } })
 const plan = suites(values)
+verifyLock()
 if (values.list) {
   for (const item of plan) console.log(item.group, item.id, 'node', ...item.args)
   console.log(plan.length, 'checks')
@@ -54,6 +57,7 @@ function isolated(label) {
     XDG_CONFIG_HOME: home, XDG_CACHE_HOME: temp, ELECTRON_OVERRIDE_DIST_PATH: join(temp, 'no-electron'),
     ELECTRON_SKIP_BINARY_DOWNLOAD: '1', GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'Never',
     GIT_CONFIG_GLOBAL: join(root, 'empty-gitconfig'), GIT_CONFIG_NOSYSTEM: '1', GOMAXPROCS: '2',
+    NPM_CONFIG_OFFLINE: 'true', NPM_CONFIG_UPDATE_NOTIFIER: 'false',
     NO_PROXY: '127.0.0.1,localhost,::1', PYTHONUTF8: '1', NODE_OPTIONS: '--max-old-space-size=6144'
   }
 }
@@ -71,9 +75,12 @@ function execute({ id, group, timeout, args }, env = isolated('j' + steps.length
   } finally {
     closeSync(fd)
   }
+  const bytes = readFileSync(log)
+  const complete = hasCompletion(id, bytes)
   const step = { id, group, elapsedMs: Math.round(performance.now() - start),
-    exit: result.status, signal: result.signal, error: result.error?.code,
-    passed: result.status === 0 && !result.error && !result.signal, logSha256: sha256(readFileSync(log)) }
+    exit: result.status, signal: result.signal, complete,
+    error: result.error?.code ?? (result.status === 0 && !complete ? 'INCOMPLETE_LOG' : undefined),
+    passed: result.status === 0 && !result.error && !result.signal && complete, logSha256: sha256(bytes) }
   steps.push(step)
   console.log(step.passed ? 'PASS' : 'FAIL', id, step.elapsedMs + 'ms', step.error || '')
   save()
@@ -96,7 +103,7 @@ try {
     tree = readTree(repo)
     console.log('Export', tree.commit)
     exportSource(repo, tree.commit, cwd, isolated('export'))
-    for (const file of ['scripts/verify-r404.mjs', 'scripts/r404/suites.mjs', 'scripts/r404/source.mjs']) {
+    for (const file of [...runnerFiles, lockPath]) {
       assert(readFileSync(join(repo, file)).equals(readFileSync(join(cwd, file))), 'Commit the changed runner first: ' + file)
     }
     report.source = fingerprint(cwd, tree)
