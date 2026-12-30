@@ -15,7 +15,42 @@ const exact = (count, extra) => terminalObject(result =>
   result.passed === count && result.total === count && extra(result))
 const noFailures = r => none(r.failures)
 const noTransport = r => r.network === 0 && none(r.failed)
+const offlineRenderer = (r, panes) => r.panes === panes && r.network === 0 && r.rendererErrors === 0 && r.shutdown === 'normal'
+const singleRenderer = r => offlineRenderer(r, 1)
 const completion = new Map(Object.entries({
+  'verify-r404-resource-budget': [exact(32, r => noFailures(r) && r.network === 0 && r.requests === 3)],
+  'verify-r404-resource-limits': [exact(13366, r => r.sections === 1214 && r.prefixes === 12150)],
+  'resource-panel': [exact(42, r => noFailures(r) && singleRenderer(r))],
+  'verify-r404-home-store': [exact(37, r => none(r.failed))],
+  'verify-r404-session-source': [exact(168, r => none(r.failed))],
+  'session-source-ui': [terminalObject(r => r.passed === 20 && singleRenderer(r))],
+  'session-source-drafts': [terminalObject(r => r.passed === 27 && offlineRenderer(r, 2))],
+  'home-entry': [exact(359, r => noFailures(r) && none(r.issues) && none(r.forbidden) && singleRenderer(r.renderer))],
+  'verify-r404-context-attribution': [terminalObject(r =>
+    r.revision === 'worktree' && r.processes === 3 && r.network === 0 && none(r.diagnostics) &&
+    r.total === 32 && r.counts.traceable === 32 && r.counts.misattributed === 0 && r.counts.indeterminate === 0 &&
+    r.counts.omitted === 0 && r.expected === 106 && r.found === 106 && r.unknown === 0 && r.missing === 0 &&
+    r.maxMeasured > 0 && r.maxMeasured <= 12288 && r.windowTokens === 12288)],
+  'verify-r404-context-attribution-transfer': [exact(60, r => noTransport(r) && r.revision === 'worktree')],
+  'verify-r404-context-attribution-budget': [exact(5, r => noTransport(r) && r.revision === 'worktree' &&
+    r.results.length === 5 && r.results.every(example => example.ok === true))],
+  'verify-r404-context-attribution-review': [exact(16, r => noTransport(r) && r.revision === 'worktree')],
+  'verify-r404-merge-rollback': [exact(24, noFailures)],
+  'verify-r404-merge-worktree-identity': [exact(20, noFailures)],
+  'verify-r404-bindings-oracle': [terminalObject(r => r.projects === 144 && r.wrappers === 288 &&
+    r.examplesPerPhase === 14976 && r.twins === 24 && r.beforeFailed === 288 && r.afterFailed === 48 && r.correct === 240)],
+  'verify-r404-circuit': [exact(25, noFailures)],
+  'verify-r404-circuit-runtime': [exact(49, r => noFailures(r) && r.network === 0)],
+  'verify-r404-route-restart': [exact(16, r => noFailures(r) && r.rows.length === 16 &&
+    new Set(r.rows.map(row => row.name + '/' + row.phase)).size === 16 &&
+    r.rows.every(row => row.network === 0 && row.unexpected === 0 && row.actions === 0 &&
+      row.automatic === 0 && row.audit === true && row.sealed === true && row.redacted === true))],
+  'provider-credential-eligibility-required': [/PASS provider-credential-eligibility 20$/],
+  'frozen-continuation-eligibility-required': [/PASS frozen-continuation-eligibility 27$/],
+  'provider-capability-card-required': [terminalObject(r => r.status === 'passed' && r.checks.length === 7 &&
+    r.checks.every(test => test.status === 'passed'))],
+  'verify-r404-parallel-manager-approval': [terminalObject(r => r.suite === 'r404-parallel-manager' &&
+    r.passed === 37 && none(r.failed) && r.prohibited === 0)],
   'verify-r404-context-recovery-scopes': [exact(30, r => noTransport(r) && r.chat === 26 && r.overflow === 5)],
   'verify-r404-context-recovery-faults': [exact(54, r => noTransport(r) && r.processes === 4 &&
     r.maxMeasured > 0 && r.maxMeasured <= r.windowTokens)],

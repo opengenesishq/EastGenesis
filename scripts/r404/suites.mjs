@@ -18,9 +18,11 @@ inherited('context', ['source-revisions', 'review-boundaries', 'revision-languag
   'choice-scope', 'local-decision', 'refusal-identity', 'deferred-choice'].map(x => 'context-' + x))
 inherited('context', ['session-model-handoff', 'completed-tool-handoff', 'context-source-projection'], 'mjs', [])
 inherited('context', ['context-pack-persistence', 'context-pack-lifecycle'], 'ts')
-current('context', ['project-preview'], tsx)
+current('context', ['project-preview', 'resource-budget', 'resource-limits'], tsx)
 inherited('context', ['outbound-context-policy', 'side-chat'], 'mjs', [])
 current('context', ['context-recovery-scopes', 'context-recovery-faults'])
+add('context', 'verify-r404-context-attribution.cjs', { timeout: 540 })
+current('context', ['context-attribution-transfer', 'context-attribution-budget', 'context-attribution-review'])
 
 current('memory', ['memory'])
 inherited('memory', ['memory-management', 'memory-preferences', 'legacy-memory-import', 'memory-retention',
@@ -29,6 +31,7 @@ inherited('memory', ['memory-management-bridge'], 'mjs', [])
 
 current('coding', ['coding', 'coding-selectors', 'coding-protocol', 'coding-ui', 'coding-turns'], tsx)
 current('coding', ['semantic', 'semantic-tools'], tsx)
+current('coding', ['bindings-oracle'])
 add('coding', 'verify-r404-project-feedback.cjs', { loader: tsx, timeout: 360 })
 current('coding', ['project-feedback-races'], tsx)
 current('extensions', ['extensions'], tsx)
@@ -40,11 +43,14 @@ inherited('coding', ['effect-entry-inventory'], 'mjs', [])
 
 current('review', ['git-scratch', 'hunk-text', 'multifile'], tsx)
 add('review', 'verify-r404-refactor.cjs', { loader: tsx, timeout: 600 })
+for (const job of ['merge-rollback', 'merge-worktree-identity']) {
+  add('review', 'verify-r404-' + job + '.cjs', { loader: tsx, timeout: 600 })
+}
 for (const item of ['project-git-review', 'headless-review', 'discard-source-review', 'project-test-lifetime']) {
   add('review', item + '-required.cjs', { loader: tsx, extended: true, timeout: 360 })
 }
 
-current('composer', ['drafts'])
+current('composer', ['drafts', 'home-store', 'session-source'])
 inherited('composer', ['session-input', 'session-follow-up', 'task-local-data-cleanup'], 'ts')
 current('render', ['render'])
 current('storage', ['draft-storage', 'code-forge-receipts'])
@@ -57,7 +63,7 @@ add('storage', 'verify-r404-draft-storage.cjs', { id: 'session-follow-up-rounds'
 
 inherited('planning', ['plan-confirmation-contract'], 'mjs')
 current('planning', ['plan-recipient', 'plan-host'], tsx)
-add('planning', 'verify-r404-goal-publication.cjs', { timeout: 360 })
+add('planning', 'verify-r404-goal-publication.cjs', { loader: tsx, timeout: 360 })
 inherited('planning', ['local-plan-dispatch', 'local-plan-first-binding'])
 inherited('planning', ['council-lifecycle', 'mission-execution-source'], 'mjs', [])
 inherited('planning', ['automatic-task-plan', 'task-plan-institutions', 'session-requirement-revision',
@@ -79,7 +85,10 @@ inherited('desktop', ['desktop-takeover', 'desktop-practice-handoff', 'desktop-c
   'desktop-practice-plan', 'desktop-practice-frames', 'desktop-assist-evidence'])
 inherited('desktop', ['desktop-control-inventory'], 'mjs', [])
 
-current('routing', ['routing-wait', 'routing'], tsx)
+current('routing', ['routing-wait', 'routing', 'circuit', 'circuit-runtime'], tsx)
+add('routing', 'verify-r404-route-restart.cjs', { loader: tsx, timeout: 600 })
+inherited('routing', ['provider-credential-eligibility', 'frozen-continuation-eligibility'])
+inherited('routing', ['provider-capability-card'], 'ts')
 inherited('routing', ['provider-identity-rotation'], 'ts')
 inherited('routing', ['session-routing-recovery', 'model-attempt-usage'], 'mjs', [])
 current('budget', ['budget-index', 'charges'])
@@ -93,7 +102,10 @@ for (const name of ['project-workspace-shadow-lock-required', 'project-workspace
   add('parallel', name + '.cjs')
 }
 for (const name of ['team-capacity', 'team-dag']) add('parallel', name + '-required.cjs', { loader: tsx })
-current('parallel', ['parallel', 'parallel-manager', 'parallel-graph'], tsx)
+current('parallel', ['parallel'], tsx)
+// Keep the prior 33-case identifier reserved for historical log verification.
+add('parallel', 'verify-r404-parallel-manager.cjs', { id: 'verify-r404-parallel-manager-approval', loader: tsx })
+current('parallel', ['parallel-graph'], tsx)
 
 add('update', 'verify-r404-update-manifest.mjs')
 for (const mode of ['', '--windows-release', '--windows-preview']) {
@@ -126,12 +138,17 @@ export function suites({ group, extended, browser, benchmark, build }) {
       ['render-selection', 'verify-r404-render-selection', 240],
       ['welcome-task-strategy', 'welcome-task-strategy-required', 360],
       ['outbound-preview', 'composer-outbound-preview-required', 360],
+      ['resource-panel', 'verify-r404-resource-panel', 240],
+      ['home-entry', 'verify-r404-home-entry', 360],
+      ['session-source-ui', 'verify-r404-session-source-ui', 240],
       ['plan-pages', 'verify-r404-plan', 480],
       ['preparation-panel', 'verify-r404-preparation-panel', 240],
       ['controls', 'verify-r404-controls', 1200],
       ['control-fields', 'verify-r404-controls-fields', 240],
       ['discovery', 'verify-r404-discovery', 1200]
     ]) selected.push({ id, group: 'browser', timeout, args: ['scripts/' + entry + '.mjs'] })
+    selected.push({ id: 'session-source-drafts', group: 'browser', timeout: 240,
+      args: ['scripts/verify-r404-session-source-ui.mjs', '--drafts'] })
     selected.push({ id: 'board', group: 'browser', timeout: 210, args: ['scripts/r403/check-board.cjs'] })
   }
   if (!selected.length || new Set(selected.map(test => test.id)).size !== selected.length) throw new Error('Empty or duplicate test plan')
