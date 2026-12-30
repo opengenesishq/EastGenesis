@@ -3219,10 +3219,10 @@ class SessionManager {
     const owner = this.taskRuns.get(sessionId)?.id
     await this.writeTaskSnapshot(sessionId, reason, seq, eventKind, eventId, true)
     if (this.hasStoppedDag(sessionId) || this.council.snapshots(sessionId).length > 0) return
-    // Terminal cleanup may race the observer even before close() is called.
-    // A failed final observation still needs the snapshot and original event ID.
-    await this.supervisor?.settleAcceptedSend(sessionId)
-    if (this.workflow?.recoveryBlocks().has(sessionId)) return
+    // Background cleanup can wait. Interrupt must return even while the
+    // observer is stalled. Leave that snapshot until close() drains the queue.
+    if (reason === 'important-event') await this.supervisor?.settleAcceptedSend(sessionId)
+    if (this.supervisor?.hasPendingObservation(sessionId) || this.workflow?.recoveryBlocks().has(sessionId)) return
     const current = this.taskRuns.get(sessionId)
     if (current?.id !== owner) return
     await deleteTaskSnapshot(sessionId, undefined, current)

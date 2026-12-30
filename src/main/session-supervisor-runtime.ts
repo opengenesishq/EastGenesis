@@ -173,6 +173,10 @@ export class SessionSupervisorRuntime {
     await this.observationTasks.get(sessionId)
   }
 
+  hasPendingObservation(sessionId: string): boolean {
+    return this.observationTasks.has(sessionId)
+  }
+
   async settleAllObservations(): Promise<void> {
     while (this.observationTasks.size > 0) {
       await Promise.all([...this.observationTasks.values()])
