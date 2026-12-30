@@ -448,16 +448,13 @@ export class AnthropicEngine implements Engine {
         payload.documents,
         sessionImageAttachmentsRoot(app.getPath('userData'), this.meta.id)
       )
-      const enrichedPayload = handoffContext || projectResources || documentPrompt
-        ? {
-            ...payload,
-            text: [projectResources, handoffContext, documentPrompt, '## Current User Request', layeredPayload.text]
-              .filter(Boolean)
-              .join('\n\n')
-          }
-        : layeredPayload
-      const userContent = buildAnthropicUserContent(enrichedPayload, this.dependencies.resolveImageAttachment)
-      await this.runMessagesLoop(target, userContent, controller)
+      const compose = (text: string) => handoffContext || projectResources || documentPrompt
+        ? [projectResources, handoffContext, documentPrompt, '## Current User Request', text].filter(Boolean).join('\n\n')
+        : text
+      const userContent = buildAnthropicUserContent({ ...layeredPayload, text: compose(layeredPayload.text) },
+        this.dependencies.resolveImageAttachment)
+      const retained = layered.historyText === undefined ? undefined : compose(layered.historyText)
+      await this.runMessagesLoop(target, userContent, controller, retained)
     } catch (error) {
       this.finishTurnError(error, controller)
     } finally {
@@ -468,9 +465,16 @@ export class AnthropicEngine implements Engine {
   private async runMessagesLoop(
     target: AnthropicMessagesTarget,
     userContent: AnthropicMessagesContentBlock[],
-    controller: AbortController
+    controller: AbortController,
+    historyText?: string
   ): Promise<void> {
     const turnMessages: AnthropicMessagesMessage[] = [{ role: 'user', content: userContent }]
+    // Keep the original image blocks and the complete tool exchange. Only the
+    // current request may carry the memory retrieved for this turn.
+    const retained: AnthropicMessagesContentBlock[] | undefined = historyText === undefined ? undefined : [
+      ...(historyText ? [{ type: 'text' as const, text: historyText }] : []),
+      ...userContent.filter(block => block.type !== 'text')
+    ]
     let activeTarget = target
     for (let requestIndex = 0; requestIndex < MAX_MESSAGES_REQUESTS_PER_TURN; requestIndex += 1) {
       if (controller.signal.aborted) throw new Error('已中断')
@@ -483,7 +487,8 @@ export class AnthropicEngine implements Engine {
         response.offered,
         requestIndex,
         turnMessages,
-        controller
+        controller,
+        retained
       )
       if (finished) return
     }
@@ -801,14 +806,15 @@ export class AnthropicEngine implements Engine {
     offered: ReadonlySet<string>,
     requestIndex: number,
     turnMessages: AnthropicMessagesMessage[],
-    controller: AbortController
+    controller: AbortController,
+    retained?: AnthropicMessagesContentBlock[]
   ): Promise<boolean> {
     const assistantContent = assistantHistoryContent(result, this.dependencies.requiresThinkingSignature(target))
     const toolUses = assistantContent.filter(
       (block): block is AnthropicMessagesToolUseBlock => block.type === 'tool_use'
     )
     if (assistantContent.length > 0) turnMessages.push({ role: 'assistant', content: assistantContent })
-    if (toolUses.length === 0) return this.completeFinalResponse(result, turnMessages)
+    if (toolUses.length === 0) return this.completeFinalResponse(result, turnMessages, retained)
     if (result.stopReason !== 'tool_use') return this.rejectInvalidToolResponse(result, toolUses)
     if (requestIndex === MAX_MESSAGES_REQUESTS_PER_TURN - 1) {
       return this.rejectToolLoopLimit(result, toolUses)
@@ -824,7 +830,8 @@ export class AnthropicEngine implements Engine {
 
   private completeFinalResponse(
     result: AnthropicMessagesResult,
-    turnMessages: AnthropicMessagesMessage[]
+    turnMessages: AnthropicMessagesMessage[],
+    retained?: AnthropicMessagesContentBlock[]
   ): true {
     this.emitAssistantResult(result)
     const stopFailure = finalStopFailure(result.stopReason)
@@ -837,6 +844,7 @@ export class AnthropicEngine implements Engine {
       this.finishTurn(true, fileProblem, 'tool-error')
       return true
     }
+    if (retained) turnMessages[0] = { role: 'user', content: retained }
     this.history.push(...turnMessages)
     this.finishTurn(false, result.text || undefined, result.stopReason)
     return true

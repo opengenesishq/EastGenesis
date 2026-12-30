@@ -16,6 +16,8 @@ export interface PersistedContextPack {
   model?: string
   /** Recipient and account selection when this derived summary was produced. */
   targetDigest?: string
+  /** Only set when injected memory was removed before generating the summary. */
+  memoryProjection?: 'excluded-v1'
   summary: string
   recent: ChatMessage[]
   digest: string
@@ -41,6 +43,7 @@ export function persistContextPack(
     ...(input.providerId ? { providerId: input.providerId } : {}),
     ...(input.model ? { model: input.model } : {}),
     ...(input.targetDigest ? { targetDigest: input.targetDigest } : {}),
+    ...(input.memoryProjection ? { memoryProjection: input.memoryProjection } : {}),
     summary: required(input.summary, 'summary'),
     recent: input.recent.map(cloneMessage),
     savedAt: Date.now()
@@ -67,6 +70,7 @@ export function restoreContextPack(rootDir: string, sessionId: string): Persiste
         (typeof value !== 'string' || !value.trim())) ||
       (parsed.targetDigest !== undefined && (typeof parsed.targetDigest !== 'string' ||
         !/^sha256:[a-f0-9]{64}$/.test(parsed.targetDigest))) ||
+      (parsed.memoryProjection !== undefined && parsed.memoryProjection !== 'excluded-v1') ||
       typeof parsed.summary !== 'string' || !parsed.summary.trim() ||
       !Array.isArray(parsed.recent) || typeof parsed.savedAt !== 'number' ||
       typeof parsed.digest !== 'string') {
@@ -84,6 +88,7 @@ export function restoreContextPack(rootDir: string, sessionId: string): Persiste
     ...(parsed.providerId ? { providerId: parsed.providerId } : {}),
     ...(parsed.model ? { model: parsed.model } : {}),
     ...(parsed.targetDigest ? { targetDigest: parsed.targetDigest } : {}),
+    ...(parsed.memoryProjection === 'excluded-v1' ? { memoryProjection: parsed.memoryProjection } : {}),
     summary: parsed.summary,
     recent: parsed.recent.map(parseMessage),
     digest: savedDigest,

@@ -13,6 +13,8 @@ import { bindMemoryOwner } from './memory/memory-session-lifecycle'
 
 export interface LayeredPayloadResult {
   payload: StableMessagePayload
+  /** Text for later turns, composed before adding retrieved memory. */
+  historyText?: string
   hasMemoryContext: boolean
   hasIdeContext?: boolean
 }
@@ -75,13 +77,13 @@ export async function augmentNativePayloadWithLayeredMemory(
   if (!environmentPrompt && !workerExecution.trim() && !hasMemoryContext && !skillPrompt.trim() && !ideDocumentContext.trim()) {
     return { payload, hasMemoryContext: false }
   }
+  const retained = [environmentPrompt, workerExecution, skillPrompt, ideDocumentContext]
+  const compose = (...references: string[]) => [...retained, ...references, '## Current User Request', payload.text]
+    .filter(item => item.trim().length > 0)
+    .join('\n\n')
   return {
-    payload: {
-      ...payload,
-      text: [environmentPrompt, workerExecution, skillPrompt, ideDocumentContext, memory, workerMemory, '## Current User Request', payload.text]
-        .filter((item) => item.trim().length > 0)
-        .join('\n\n')
-    },
+    payload: { ...payload, text: compose(memory, workerMemory) },
+    ...(hasMemoryContext ? { historyText: retained.some(item => item.trim()) ? compose() : payload.text } : {}),
     hasMemoryContext,
     hasIdeContext: Boolean(ideDocumentContext.trim())
   }

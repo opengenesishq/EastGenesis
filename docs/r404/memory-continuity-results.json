@@ -1,0 +1,194 @@
+{
+  "fixture": "e84c8ce",
+  "transfer": "50678d6",
+  "synthetic": true,
+  "realModel": false,
+  "source": "scripts/verify-r404-memory-continuity.cjs",
+  "setup": [
+    {
+      "variant": "original",
+      "localRun": "NR5D9Q",
+      "total": 54,
+      "passed": 0,
+      "failed": 0,
+      "indeterminate": 54,
+      "network": 0,
+      "issue": "dynamic TaskSnapshot import unavailable in CJS-only harness"
+    },
+    {
+      "variant": "original",
+      "localRun": "Jdszjd",
+      "total": 54,
+      "passed": 0,
+      "failed": 0,
+      "indeterminate": 54,
+      "network": 0,
+      "issue": "credential-free Anthropic fixture rejected on profile migration"
+    },
+    {
+      "variant": "original",
+      "localRun": "PoR4GP",
+      "total": 54,
+      "passed": 0,
+      "failed": 0,
+      "indeterminate": 54,
+      "network": 0,
+      "issue": "canonical TaskRun absent and first two C turns oversized"
+    }
+  ],
+  "runs": [
+    {
+      "before": {
+        "variant": "original",
+        "localRun": "MUZWJ9",
+        "total": 54,
+        "passed": 21,
+        "failed": 31,
+        "indeterminate": 2,
+        "network": 0
+      },
+      "after": {
+        "variant": "original",
+        "localRun": "DNyX1q",
+        "total": 54,
+        "passed": 51,
+        "failed": 1,
+        "indeterminate": 2,
+        "network": 0
+      },
+      "upgrade": {
+        "variant": "ordinary",
+        "localRun": "Oux6tl",
+        "total": 51,
+        "passed": 29,
+        "failed": 22,
+        "indeterminate": 0,
+        "network": 0
+      },
+      "rows": [
+        {"id":"A.open","protocol":"chat","before":"passed","after":"passed"},
+        {"id":"B.open","protocol":"chat","before":"passed","after":"passed"},
+        {"id":"S.open","protocol":"chat","before":"passed","after":"passed"},
+        {"id":"A.revise","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count note1=1"]},
+        {"id":"A.private","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count layer2=1","unexpected count note1=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.allow","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count note1=1"]},
+        {"id":"A.change","protocol":"chat","before":"passed","after":"passed"},
+        {"id":"A.confirm","protocol":"chat","before":"passed","after":"passed"},
+        {"id":"A.delete","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1"]},
+        {"id":"A.none","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.copy","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.keep","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.restore","protocol":"chat","before":"passed","after":"passed","upgradeRead":"passed"},
+        {"id":"B.restore","protocol":"chat","before":"passed","after":"passed","upgradeRead":"passed"},
+        {"id":"S.restore","protocol":"chat","before":"passed","after":"passed","upgradeRead":"passed"},
+        {"id":"B.defaultOff","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count shared=1"],"upgradeRead":"passed"},
+        {"id":"B.defaultOn","protocol":"chat","before":"passed","after":"passed","upgradeRead":"passed"},
+        {"id":"C.open","protocol":"chat","before":"indeterminate","after":"indeterminate","beforeIssues":["missing evidence"],"afterIssues":["missing evidence"]},
+        {"id":"C.pack","protocol":"chat","before":"indeterminate","after":"indeterminate","beforeIssues":["missing evidence"],"afterIssues":["missing evidence"]},
+        {"id":"C.restore","protocol":"chat","before":"failed","after":"failed","beforeIssues":["lost first user reference"],"afterIssues":["lost first user reference"]},
+        {"id":"A.open","protocol":"responses","before":"passed","after":"passed"},
+        {"id":"B.open","protocol":"responses","before":"passed","after":"passed"},
+        {"id":"S.open","protocol":"responses","before":"passed","after":"passed"},
+        {"id":"A.revise","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count note1=1"]},
+        {"id":"A.private","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count layer2=1","unexpected count note1=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.allow","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count note1=1"]},
+        {"id":"A.change","protocol":"responses","before":"passed","after":"passed"},
+        {"id":"A.confirm","protocol":"responses","before":"passed","after":"passed"},
+        {"id":"A.delete","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1"]},
+        {"id":"A.none","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.copy","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.keep","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.restore","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count own2=2","unexpected count layer2=1","unexpected count note2=1","unexpected count shared=2"],"upgradeRead":"failed","upgradeReadIssues":["lost a clean cursor"]},
+        {"id":"B.restore","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count foreignOwn=1","unexpected count foreignLayer=1","unexpected count foreignNote=1"],"upgradeRead":"passed"},
+        {"id":"S.restore","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count layer1=1","unexpected count note1=1"],"upgradeRead":"passed"},
+        {"id":"B.defaultOff","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count foreignOwn=1","unexpected count foreignLayer=1","unexpected count foreignNote=1","unexpected count shared=2"],"upgradeRead":"passed"},
+        {"id":"B.defaultOn","protocol":"responses","before":"failed","after":"passed","beforeIssues":["unexpected count foreignOwn=1","unexpected count foreignLayer=1","unexpected count foreignNote=1"],"upgradeRead":"passed"},
+        {"id":"A.open","protocol":"anthropic","before":"passed","after":"passed"},
+        {"id":"B.open","protocol":"anthropic","before":"passed","after":"passed"},
+        {"id":"S.open","protocol":"anthropic","before":"passed","after":"passed"},
+        {"id":"A.revise","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count note1=1"]},
+        {"id":"A.private","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count layer2=1","unexpected count note1=1","unexpected count note2=1","unexpected count shared=2"]},
+        {"id":"A.allow","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count note1=1"]},
+        {"id":"A.change","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count layer2=2","unexpected count note1=1","unexpected count note2=2","unexpected count shared=3"]},
+        {"id":"A.confirm","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count layer1=1","unexpected count note1=1"]},
+        {"id":"A.delete","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count own2=5","unexpected count layer1=1","unexpected count layer2=3","unexpected count note1=1","unexpected count note2=3"]},
+        {"id":"A.none","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count own2=5","unexpected count layer1=1","unexpected count layer2=3","unexpected count note1=1","unexpected count note2=3","unexpected count shared=5"]},
+        {"id":"A.copy","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count own2=5","unexpected count layer1=2","unexpected count layer2=3","unexpected count note1=1","unexpected count note2=3","unexpected count shared=5"]},
+        {"id":"A.keep","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count own1=1","unexpected count own2=5","unexpected count layer1=3","unexpected count layer2=3","unexpected count note1=1","unexpected count note2=3","unexpected count shared=5"]},
+        {"id":"A.restore","protocol":"anthropic","before":"passed","after":"passed","upgradeRead":"passed"},
+        {"id":"B.restore","protocol":"anthropic","before":"passed","after":"passed","upgradeRead":"passed"},
+        {"id":"S.restore","protocol":"anthropic","before":"passed","after":"passed","upgradeRead":"passed"},
+        {"id":"B.defaultOff","protocol":"anthropic","before":"failed","after":"passed","beforeIssues":["unexpected count shared=1"],"upgradeRead":"passed"},
+        {"id":"B.defaultOn","protocol":"anthropic","before":"passed","after":"passed","upgradeRead":"passed"}
+      ]
+    },
+    {
+      "before": {
+        "variant": "wide",
+        "localRun": "nWnR4K",
+        "total": 3,
+        "passed": 1,
+        "failed": 2,
+        "indeterminate": 0,
+        "network": 0
+      },
+      "after": {
+        "variant": "wide",
+        "localRun": "CTuNnx",
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "indeterminate": 0,
+        "network": 0
+      },
+      "upgrade": {
+        "variant": "wide",
+        "localRun": "f4KZ6N",
+        "total": 3,
+        "passed": 2,
+        "failed": 1,
+        "indeterminate": 0,
+        "network": 0
+      },
+      "rows": [
+        {"id":"C.open","protocol":"chat","before":"passed","after":"passed"},
+        {"id":"C.pack","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count layer1=1","summary input layer1","saved summary layer1","unexpected count note1=1","summary input note1","saved summary note1","summary input shared","saved summary shared"]},
+        {"id":"C.restore","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count layer1=1","summary input layer1","unexpected count note1=1","summary input note1","summary input shared"],"upgradeRead":"passed"}
+      ]
+    },
+    {
+      "before": {
+        "variant": "compact",
+        "localRun": "yv8Oyc",
+        "total": 3,
+        "passed": 1,
+        "failed": 2,
+        "indeterminate": 0,
+        "network": 0
+      },
+      "after": {
+        "variant": "compact",
+        "localRun": "mJk0yO",
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "indeterminate": 0,
+        "network": 0
+      },
+      "upgrade": {
+        "variant": "compact",
+        "localRun": "TDAXHa",
+        "total": 3,
+        "passed": 2,
+        "failed": 1,
+        "indeterminate": 0,
+        "network": 0
+      },
+      "rows": [
+        {"id":"C.open","protocol":"chat","before":"passed","after":"passed"},
+        {"id":"C.pack","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count layer1=1","summary input layer1","saved summary layer1","unexpected count note1=1","summary input note1","saved summary note1","summary input shared","saved summary shared"]},
+        {"id":"C.restore","protocol":"chat","before":"failed","after":"passed","beforeIssues":["unexpected count layer1=1","summary input layer1","unexpected count note1=1","summary input note1","summary input shared"],"upgradeRead":"passed"}
+      ]
+    }
+  ]
+}

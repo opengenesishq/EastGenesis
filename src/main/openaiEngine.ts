@@ -71,6 +71,7 @@ import { ChoiceToolBlocked, NativeToolRuntime, type NativeToolExecutionResult } 
 import { modelCodeEditOutput } from './agent/code-edit-output'
 import { buildProjectContextSystemAppendSync } from './agent/context-loader'
 import { augmentNativePayloadWithLayeredMemory } from './native-layered-prompt'
+import { hasLegacyMemorySummary, memoryFreeResponseChain } from './memory/memory-context-projection'
 import { nativeAdditionalContextItems, withNativeRequestSources } from './anthropic-outbound-context'
 import {
   adaptChatCompletionRequest, buildChinaProviderPromptAppend, type ProviderAdapterContext
@@ -264,7 +265,14 @@ export class OpenAIEngine implements Engine {
           (!pack.model || pack.model === this.effectiveModel())) {
         const history = historyFromContextPack(entries, pack)
         if (history) {
-          this.chatHistory = history
+          if (hasLegacyMemorySummary(entries, pack)) {
+            // Do not re-summarize the untrusted text even as a source. Keep
+            // the existing recovery bound and start at a complete user turn.
+            const recent = entries.slice(-1000)
+            const first = recent.findIndex(({ event }) => event.kind === 'user-message')
+            this.chatHistory = first < 0 ? [] : projectRetainedTurns(recent.slice(first))
+            this.emit({ kind: 'hook-event', event: 'context-pack-ignored', detail: '旧摘要可能含历史记忆，已使用会话原文恢复。' })
+          } else this.chatHistory = history
           this.restoredChatTarget = { providerId: this.meta.providerId, model: this.effectiveModel(), targetDigest: pack.targetDigest }
           return
         }
@@ -787,25 +795,15 @@ export class OpenAIEngine implements Engine {
       payload.documents ?? [],
       sessionImageAttachmentsRoot(app.getPath('userData'), this.meta.id)
     )
-    const enriched = handoffContext.trim() || projectResources.trim() || documentPrompt.trim()
-      ? {
-        ...layered.payload,
-        text: [
-          projectResources,
-          handoffContext,
-          documentPrompt,
-          '## Current User Request',
-          layered.payload.text
-        ]
-          .filter((item) => item.trim().length > 0)
-          .join('\n\n')
-      }
-      : layered.payload
+    const compose = (text: string, handoff: string) => handoff.trim() || projectResources.trim() || documentPrompt.trim()
+      ? [projectResources, handoff, documentPrompt, '## Current User Request', text].filter(item => item.trim()).join('\n\n')
+      : text
+    const enriched = { ...layered.payload, text: compose(layered.payload.text, handoffContext) }
     this.turnHasIdeContext = Boolean(layered.hasIdeContext)
-    // The transmitted handoff (including the quote) is accounted for above.
-    // Keep only the original requirements when this turn becomes history.
-    const historyText = nameReference ? [projectResources, retainedHandoff, documentPrompt, '## Current User Request',
-      layered.payload.text].filter(item => item.trim()).join('\n\n') : undefined
+    // Build history from the separate source fields. A user may themselves
+    // have quoted memory, including all of its formatting and delimiters.
+    const historyText = nameReference || layered.historyText !== undefined
+      ? compose(layered.historyText ?? layered.payload.text, retainedHandoff) : undefined
     return { payload: enriched, manifest: outbound.manifest, boundRequirements: Boolean(requirements), historyText, revision }
   }
 
@@ -840,6 +838,7 @@ export class OpenAIEngine implements Engine {
       const result = entries.findLast(({ event }) => event.kind === 'turn-result')
       if (context.userMessageId && user?.event.kind === 'user-message' && context.userMessageId === user.event.messageId &&
           result?.event.kind === 'turn-result' && result.seq > user.seq && !result.event.isError &&
+          memoryFreeResponseChain(entries, context, user.seq, result.seq) &&
           !entries.some(entry => entry.seq > result.seq && entry.event.kind === 'checkpoint-restore' && entry.event.mode === 'chat') &&
           this.protocol() === 'responses' && this.matchesResponsesTarget(context, this.authConfig(), this.effectiveModel())) {
         this.lastResponseId = context.responseId
@@ -873,7 +872,8 @@ export class OpenAIEngine implements Engine {
     if (changed) this.previousResponseIdUnsupported = false
     const context = this.meta.responsesContext
     const hadCursor = Boolean(this.lastResponseId || context)
-    const stale = hadCursor && (protocol !== 'responses' || !context || this.lastResponseId !== context.responseId ||
+    const stale = hadCursor && (protocol !== 'responses' || !context || context.memoryProjection === 'transient-v1' ||
+      this.lastResponseId !== context.responseId ||
       !this.matchesResponsesTarget(context, auth, model))
     if (!changed && !stale && !(protocol === 'responses' && !hadCursor && this.chatHistory.length)) return
 
@@ -898,7 +898,11 @@ export class OpenAIEngine implements Engine {
   private rememberResponsesContext(responseId: string | undefined, auth: OpenAIAuthConfig, model: string): void {
     const normalized = responseId?.trim()
     const identity = auth.provider?.connectionIdentity
-    if (!normalized || this.previousResponseIdUnsupported || !identity || !this.canStoreResponses(auth)) {
+    const memory = this.activeOutboundContext?.items.some(item => item.kind === 'memory_context' && item.decision === 'included')
+    // A tool continuation may still need this server reference inside the
+    // active turn. Never publish its completed chain for a later request.
+    const memoryComplete = memory && !this.pendingResponseCalls.some(call => call.name && call.callId)
+    if (memoryComplete || !normalized || this.previousResponseIdUnsupported || !identity || !this.canStoreResponses(auth)) {
       const hadCursor = Boolean(this.meta.responsesContext)
       this.clearResponsesContext(true)
       if (hadCursor) this.emit({ kind: 'meta', meta: { ...this.meta } })
@@ -913,6 +917,7 @@ export class OpenAIEngine implements Engine {
       providerId: auth.providerId,
       model,
       protocol: 'responses',
+      memoryProjection: memory ? 'transient-v1' : 'excluded-v1',
       connectionIdentity: { generationId: identity.generationId, revision: identity.revision },
       ...(this.activeMessageId ? { userMessageId: this.activeMessageId } : {}),
       ...(auth.keyId ? { keyId: auth.keyId } : {}),
@@ -1663,7 +1668,11 @@ export class OpenAIEngine implements Engine {
       if (idx !== -1) this.chatHistory.length = idx
       throw err
     } finally {
-      if (historyText !== undefined) userMessage.content = historyText
+      if (historyText !== undefined) {
+        userMessage.content = Array.isArray(userMessage.content)
+          ? [...(historyText ? [{ type: 'text', text: historyText }] : []), ...userMessage.content.filter(block => block.type !== 'text')]
+          : historyText
+      }
     }
   }
 
@@ -1861,7 +1870,7 @@ export class OpenAIEngine implements Engine {
     persistContextPack(app.getPath('userData'), this.meta.id, {
       sourceMessageCount: older.length, boundarySeq: anchor.seq, boundaryDigest: anchor.digest,
       recentFromSeq: entries[retained].seq, providerId: this.meta.providerId, model: this.effectiveModel(),
-      targetDigest: chatPackTarget(auth), summary, recent: projectRetainedTurns(entries.slice(retained))
+      targetDigest: chatPackTarget(auth), memoryProjection: 'excluded-v1', summary, recent: projectRetainedTurns(entries.slice(retained))
     })
 
     this.chatHistory = compacted
