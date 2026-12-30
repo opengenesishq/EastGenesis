@@ -190,6 +190,10 @@ export function buildPortableConversationReplay(
 ): PortableConversationReplay | null {
   const turns: PortableReplayTurn[] = []
   const rejected = rejectedDraftSequences(entries)
+  // A projection may append an interruption notice to a copy of an entry.
+  // Only the untouched source can attest its text. A later user can quote
+  // the very same notice, so matching the words or event ID is insufficient.
+  const sources = options.onExactUser && new Set(entries)
   let current: PortableReplayTurn | undefined
   const ensureTurn = (): PortableReplayTurn => {
     if (!current) {
@@ -214,7 +218,7 @@ export function buildPortableConversationReplay(
         const suffix = attachments.length > 0 ? `\n[attachments] ${attachments.join(', ')}` : ''
         const projected = portableUserExcerpt(event.text)
         if (projected.clipped) current.clippedUserSeq = entry.seq
-        else if (projected.text === event.text && entry.digest) current.exactUserDigest = entry.digest
+        else if (sources?.has(entry) && projected.text === event.text && entry.digest) current.exactUserDigest = entry.digest
         const question = '[user]\n' + projected.text + (projected.clipped ? '\n[truncated]' : '')
         if (question.length + suffix.length > PORTABLE_REPLAY_TURN_MAX_CHARS) {
           // Never cut attachment identities in half or displace the question.

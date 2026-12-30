@@ -1,0 +1,420 @@
+{
+  "fixture": "fd9db38",
+  "script": "scripts/verify-r404-memory-transfer.cjs",
+  "synthetic": true,
+  "realModel": false,
+  "order": "Per fixture: cohorts, routes, phases. Identity checks use identityOrder below. p=passed f=failed i=indeterminate.",
+  "sha256": "SHA-256 of each isolated results.json. Sample request hashes are over the raw UTF-8 body and match its local transport receipt.",
+  "transfer": [
+    {
+      "label": "collectorCollision",
+      "archive": "JvztTs",
+      "sha256": "0fb5c394d2079dd7ae65510b4de706846277c1e7248b31f7e62a6167ed3fb8a7",
+      "total": 48,
+      "passed": 0,
+      "failed": 0,
+      "indeterminate": 48,
+      "matrix": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+      "issue": "EEXIST while archiving fixture IDs as providers.json. No turn was executed.",
+      "networkByProcess": []
+    },
+    {
+      "label": "collectorRouteAndIdentity",
+      "archive": "h0qRKn",
+      "sha256": "ae3026c1cc218a4f6fd5f9f1d649d811cc79bf2cec76ce56bc3105501d89fc86",
+      "total": 48,
+      "passed": 18,
+      "failed": 18,
+      "indeterminate": 12,
+      "matrix": "pppipppifffippfifffippfippfippfifffippfifffippfi",
+      "issue": "Missing route reason in prepared auto target and object equality instead of structural comparison after reopening.",
+      "networkByProcess": [
+        0,
+        0
+      ],
+      "issues": {
+        "indeterminate | missing, duplicate or incomplete evidence": [
+          "fresh.voyage-1.reopen",
+          "fresh.voyage-2.reopen",
+          "fresh.voyage-3.reopen",
+          "fresh.voyage-4.reopen",
+          "fresh.voyage-5.reopen",
+          "fresh.voyage-6.reopen",
+          "reuse.voyage-1.reopen",
+          "reuse.voyage-2.reopen",
+          "reuse.voyage-3.reopen",
+          "reuse.voyage-4.reopen",
+          "reuse.voyage-5.reopen",
+          "reuse.voyage-6.reopen"
+        ],
+        "failed | delivery or audit count | visible transcript | tool executions | unexpected tools or permissions | ledger find_file | ledger read_file": [
+          "fresh.voyage-3.source",
+          "fresh.voyage-3.amend",
+          "fresh.voyage-3.transfer",
+          "fresh.voyage-5.source",
+          "fresh.voyage-5.amend",
+          "fresh.voyage-5.transfer",
+          "reuse.voyage-3.source",
+          "reuse.voyage-3.amend",
+          "reuse.voyage-3.transfer",
+          "reuse.voyage-5.source",
+          "reuse.voyage-5.amend",
+          "reuse.voyage-5.transfer"
+        ],
+        "failed | delivery or audit count | visible transcript": [
+          "fresh.voyage-4.transfer",
+          "fresh.voyage-6.transfer",
+          "reuse.voyage-4.transfer",
+          "reuse.voyage-6.transfer"
+        ],
+        "failed | user quote count | user original 0": [
+          "reuse.voyage-1.transfer",
+          "reuse.voyage-2.transfer"
+        ]
+      }
+    },
+    {
+      "label": "baseline",
+      "archive": "MacLz8",
+      "sha256": "4fdfc2ca0e1376978ef7724d613206f91556afb3083f72c380a7ad1a67e5116b",
+      "total": 48,
+      "passed": 46,
+      "failed": 2,
+      "indeterminate": 0,
+      "matrix": "ppppppppppppppppppppppppppfpppfppppppppppppppppp",
+      "networkByProcess": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "issues": {
+        "failed | user quote count | user original 0": [
+          "reuse.voyage-1.transfer",
+          "reuse.voyage-2.transfer"
+        ]
+      }
+    },
+    {
+      "label": "sequenceOnly",
+      "archive": "4VcES4",
+      "sha256": "a6bce53506efbfcf4e7c68d91d1daaea0df297915b3548bb4bd762a1b3b76931",
+      "total": 48,
+      "passed": 48,
+      "failed": 0,
+      "indeterminate": 0,
+      "matrix": "pppppppppppppppppppppppppppppppppppppppppppppppp",
+      "networkByProcess": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label": "baselineReproduced",
+      "archive": "vKVjCQ",
+      "sha256": "13b248c65c35d84147907edd280dcee48edf2e24554d7fbf4d9be899d5bfdf39",
+      "total": 48,
+      "passed": 46,
+      "failed": 2,
+      "indeterminate": 0,
+      "matrix": "ppppppppppppppppppppppppppfpppfppppppppppppppppp",
+      "networkByProcess": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "issues": {
+        "failed | user quote count | user original 0": [
+          "reuse.voyage-1.transfer",
+          "reuse.voyage-2.transfer"
+        ]
+      }
+    },
+    {
+      "label": "final",
+      "archive": "LDZMXv",
+      "sha256": "9eb8ae457caad5a3cab894e6db421e2933d19f5e2be31dcd70c58d4f7c1a2fd5",
+      "total": 48,
+      "passed": 48,
+      "failed": 0,
+      "indeterminate": 0,
+      "matrix": "pppppppppppppppppppppppppppppppppppppppppppppppp",
+      "networkByProcess": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "identityOrder": [
+    "prior same ID, active present",
+    "prior same ID, cursor prefix only",
+    "multiple identical completed texts and current",
+    "different completed texts and active",
+    "completed reply after active was sliced off",
+    "current ID unmatched in supplied tail",
+    "fresh current ID",
+    "current only",
+    "assistant repeats the active user literal",
+    "both completed and active tool receipts remain paired",
+    "local-only exchange remains hidden",
+    "interrupted turn has no false final answer",
+    "clipped old user is never attested as exact",
+    "same IDs do not relax the history budget",
+    "no active ID means no exclusion",
+    "older caller still uses unqualified ID",
+    "unsequenced unique current ID"
+  ],
+  "identities": [
+    {
+      "label": "idsFirst",
+      "archive": "zyml2K",
+      "sha256": "6655d4a31d40f16382b68bacf5259b680c836c7977534c51f100ebabc611f8c9",
+      "total": 17,
+      "passed": 5,
+      "failed": 12,
+      "indeterminate": 0,
+      "matrix": "ffffffppffffffppp"
+    },
+    {
+      "label": "idsSequenceOnly",
+      "archive": "mA4LzK",
+      "sha256": "456d2ce43086bfe197a8530bb4519a6eef8e0884245c5c1e4d1045f830bc93bf",
+      "total": 17,
+      "passed": 16,
+      "failed": 1,
+      "indeterminate": 0,
+      "matrix": "pppppppppppfppppp"
+    },
+    {
+      "label": "idsBaseline",
+      "archive": "SAiCPp",
+      "sha256": "c99c74fd5ca7246b742fcbd1b865d775a8fd510618a2a7de6e6c5ab83ceacc13",
+      "total": 17,
+      "passed": 5,
+      "failed": 12,
+      "indeterminate": 0,
+      "matrix": "ffffffppffffffppp"
+    },
+    {
+      "label": "idsFinal",
+      "archive": "8cWfYI",
+      "sha256": "45be2c8c9c56184e89613343261881694e24a4d24dfb0b0d0b5b2d23ad4d347b",
+      "total": 17,
+      "passed": 17,
+      "failed": 0,
+      "indeterminate": 0,
+      "matrix": "ppppppppppppppppp"
+    }
+  ],
+  "samples": {
+    "baseline": [
+      {
+        "id": "fresh.voyage-1.transfer",
+        "rawBytes": 42803,
+        "sha256": "e2afd878ea29c42be7349b88c16a3fd2bee2b523018c92baa8d743d9246bed0f",
+        "auditMatches": true,
+        "origin": "http://127.0.0.1:2",
+        "ledgerUserIds": [
+          "atlas-turn-0",
+          "atlas-turn-1",
+          "atlas-turn-2"
+        ],
+        "userOriginalCopies": [
+          1,
+          1,
+          1
+        ],
+        "quoteCopies": 1,
+        "tools": [
+          1,
+          1
+        ],
+        "memory": [
+          "updated"
+        ]
+      },
+      {
+        "id": "fresh.voyage-2.transfer",
+        "rawBytes": 43720,
+        "sha256": "0ad52bb52e6a1fb3f0a8364441ef185550298398cc5a009e06932cce9abe95c9",
+        "auditMatches": true,
+        "origin": "http://127.0.0.1:1",
+        "ledgerUserIds": [
+          "atlas-turn-0",
+          "atlas-turn-1",
+          "atlas-turn-2"
+        ],
+        "userOriginalCopies": [
+          1,
+          1,
+          1
+        ],
+        "quoteCopies": 1,
+        "tools": [
+          1,
+          1
+        ],
+        "memory": [
+          "updated"
+        ]
+      },
+      {
+        "id": "reuse.voyage-1.transfer",
+        "rawBytes": 42655,
+        "sha256": "8749e274e996ac87a6f1d9d9c349ca97ecc2af6c60b665f98c55188f8808b6d5",
+        "auditMatches": true,
+        "origin": "http://127.0.0.1:2",
+        "ledgerUserIds": [
+          "atlas-turn-0",
+          "atlas-turn-1",
+          "atlas-turn-0"
+        ],
+        "userOriginalCopies": [
+          0,
+          1,
+          1
+        ],
+        "quoteCopies": 0,
+        "tools": [
+          1,
+          1
+        ],
+        "memory": [
+          "updated"
+        ]
+      },
+      {
+        "id": "reuse.voyage-2.transfer",
+        "rawBytes": 43561,
+        "sha256": "5e0683ec50af4b051b84da86d893a21912068148c16b69e17ceb0aa616fa1f3e",
+        "auditMatches": true,
+        "origin": "http://127.0.0.1:1",
+        "ledgerUserIds": [
+          "atlas-turn-0",
+          "atlas-turn-1",
+          "atlas-turn-0"
+        ],
+        "userOriginalCopies": [
+          0,
+          1,
+          1
+        ],
+        "quoteCopies": 0,
+        "tools": [
+          1,
+          1
+        ],
+        "memory": [
+          "updated"
+        ]
+      }
+    ],
+    "final": [
+      {
+        "id": "fresh.voyage-1.transfer",
+        "rawBytes": 42803,
+        "sha256": "e1b501faa819f51cb24d863092c7d5f4dfeb597ffa2c842e8bc1235e8130d0af",
+        "auditMatches": true,
+        "origin": "http://127.0.0.1:2",
+        "ledgerUserIds": [
+          "atlas-turn-0",
+          "atlas-turn-1",
+          "atlas-turn-2"
+        ],
+        "userOriginalCopies": [
+          1,
+          1,
+          1
+        ],
+        "quoteCopies": 1,
+        "tools": [
+          1,
+          1
+        ],
+        "memory": [
+          "updated"
+        ]
+      },
+      {
+        "id": "fresh.voyage-2.transfer",
+        "rawBytes": 43720,
+        "sha256": "193833ce4462a47b8abbe0fc348b79780531121dbb2cd7a242ef5236ae59b9f4",
+        "auditMatches": true,
+        "origin": "http://127.0.0.1:1",
+        "ledgerUserIds": [
+          "atlas-turn-0",
+          "atlas-turn-1",
+          "atlas-turn-2"
+        ],
+        "userOriginalCopies": [
+          1,
+          1,
+          1
+        ],
+        "quoteCopies": 1,
+        "tools": [
+          1,
+          1
+        ],
+        "memory": [
+          "updated"
+        ]
+      },
+      {
+        "id": "reuse.voyage-1.transfer",
+        "rawBytes": 42803,
+        "sha256": "49bc362a6b5ab95eb309a2541c36f3ed8a074aa0be9e2bb4ce3f56f466077b07",
+        "auditMatches": true,
+        "origin": "http://127.0.0.1:2",
+        "ledgerUserIds": [
+          "atlas-turn-0",
+          "atlas-turn-1",
+          "atlas-turn-0"
+        ],
+        "userOriginalCopies": [
+          1,
+          1,
+          1
+        ],
+        "quoteCopies": 1,
+        "tools": [
+          1,
+          1
+        ],
+        "memory": [
+          "updated"
+        ]
+      },
+      {
+        "id": "reuse.voyage-2.transfer",
+        "rawBytes": 43720,
+        "sha256": "3dc1b7d4252c3016d3be8eecf4feb84733bac0fc5120b5e9ee9f2f33434f66ad",
+        "auditMatches": true,
+        "origin": "http://127.0.0.1:1",
+        "ledgerUserIds": [
+          "atlas-turn-0",
+          "atlas-turn-1",
+          "atlas-turn-0"
+        ],
+        "userOriginalCopies": [
+          1,
+          1,
+          1
+        ],
+        "quoteCopies": 1,
+        "tools": [
+          1,
+          1
+        ],
+        "memory": [
+          "updated"
+        ]
+      }
+    ]
+  }
+}

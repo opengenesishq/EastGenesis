@@ -88,12 +88,13 @@ export function runtimeConversationReplay(meta: SessionMeta, entries: Transcript
   onExactUser?: (digest: string) => void) {
   validateRuntimeContinuationContext(meta, entries)
   let currentMessageSeq: number | undefined
-  if (meta.runtimeContinuation && currentMessageId) {
-    // A cursor retry may already have sliced off the active user turn.
-    // A matching ID in the completed prefix is still historical evidence.
+  if (currentMessageId) {
+    // Changing a connection within one engine also replays the ledger.
+    // IDs can recur across completed turns. A cursor retry may already
+    // have sliced off the active one, in which case nothing is excluded.
     const last = entries.findLast(({ event }) => event.kind === 'user-message' || event.kind === 'turn-result')
     if (last?.event.kind !== 'user-message' || last.event.messageId !== currentMessageId ||
-        last.seq <= meta.runtimeContinuation.boundarySeq) currentMessageId = undefined
+        (meta.runtimeContinuation && last.seq <= meta.runtimeContinuation.boundarySeq)) currentMessageId = undefined
     else currentMessageSeq = last.seq
   }
   if (meta.runtimeContinuation?.contextMode === 'completed_tools_v1') {
