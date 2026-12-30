@@ -1,5 +1,6 @@
 import { FileCheck2, FileWarning } from 'lucide-react'
 import type { FileTurnReceipt, DecisionProof, DecisionKind } from '../../../shared/file-turn-receipt'
+import { argumentMoveNotice } from '../../../shared/argument-moves'
 import { useStore } from '../store'
 import { EGButton } from '../design-system'
 import { DisclosureSummary } from './DisclosureSummary'
@@ -58,6 +59,8 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
       ? review : undefined
   const partial=progress && progress.verified<progress.total
   const sameSelection=r.outputs.some(row=>row.unchangedSelection===true)
+  const argumentNotes=r.outputs.slice(0,32).map(row=>Array.isArray(row.argumentMoves)
+    ? argumentMoveNotice(row.argumentMoves,zh) : undefined)
   const adjusted=r.outputs.some(row=>row.decision && row.decision.finding!==row.decision.modelFinding)
   const caution=Boolean(adjusted || unread || incomplete || changed || partial || sameSelection || r.pending || r.failed ||
     r.outputs.some(row=>row.laterError))
@@ -82,6 +85,7 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
         {zh?'读回一致 ':'Matched readbacks '}{progress.verified}/{progress.total}
       </span>}
       {flag && <strong>{flag}</strong>}
+      {!flag && argumentNotes.some(Boolean) && <span>{zh?'· 查看参数来源变化':'· View argument changes'}</span>}
       {!flag && r.outputs.some(row=>row.decision) && <span>{zh?'· 查看判断依据':'· View decision sources'}</span>}
     </DisclosureSummary>
     <div className="file-turn-body">
@@ -99,6 +103,9 @@ export function FileTurnReceiptView({receipt:r,sessionId}:{receipt:FileTurnRecei
             ? (zh?'写后重读一致':'Read back and matched')
             : (zh?'重读内容有变化':'Reread differs')}</span>}
           {row.readbackRequired && !row.readback && <strong>{zh?'未完成重读':'Readback missing'}</strong>}
+          {argumentNotes[i] && <p data-argument-changes>
+            {zh?'第 '+(i+1)+' 次写入 · ':'Write '+(i+1)+' · '}{argumentNotes[i]}
+          </p>}
           {row.unchangedSelection===true && <strong>{zh?'静态检查未发现返回选择有变化，请复核。':
             'Static analysis found no change in the returned value selection. Please review.'}</strong>}
           {row.laterError && <strong>{zh?'写入后有异常':'Error after write'}</strong>}

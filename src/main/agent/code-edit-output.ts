@@ -1,5 +1,6 @@
 import type { NativeToolExecutionResult } from '../native-tool-runtime'
 import { redactSensitiveText } from '../security/secret-redaction'
+import { checkedArgumentMoves } from '../../shared/argument-moves'
 
 /** Model input only. The local ledger and failover index retain the exact
  * output. Never infer a write from tool arguments, success text or a read.
@@ -18,10 +19,13 @@ export function modelCodeEditOutput(
       redactSensitiveText(file) !== receipt.source || !Number.isSafeInteger(receipt.bytes) ||
       !Number.isSafeInteger(receipt.line) || receipt.line < 1 || receipt.line > receipt.bytes ||
       typeof receipt.fingerprint !== 'string' || !/^[a-f0-9]{12}$/.test(receipt.fingerprint)) return result.output
+  const argumentMoves = checkedArgumentMoves(receipt.argumentMoves)
   return JSON.stringify({
     tool: 'search_replace', status: 'confirmed', file: receipt.source, line: receipt.line, bytes: receipt.bytes,
     sha256Prefix: receipt.fingerprint, readbackRequired: true, testsRun: false,
     ...(receipt.unchangedSelection === true ? { selectorReview: 'no_change_detected' } : {}),
+    ...(argumentMoves ? { argumentMoves,
+      mappingReview: 'Targets now use expressions from source positions. Original argument and field indices start at 1. Check intent. Behavior is unverified.' } : {}),
     ...(result.permissionOutcome.auditWriteFailed ? { auditWriteFailed: true } : {})
   })
 }

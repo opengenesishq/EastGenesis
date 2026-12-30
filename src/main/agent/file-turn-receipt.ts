@@ -3,10 +3,12 @@ import { createHash } from 'node:crypto'
 import type { EffectStatus, EffectTarget } from '../../shared/effect-types'
 import type { CodeEditReceipt, FileTurnReceipt, DecisionProof } from '../../shared/file-turn-receipt'
 import { redactSensitiveText } from '../security/secret-redaction'
+import { checkedArgumentMoves } from '../../shared/argument-moves'
 
 type Row = FileTurnReceipt['outputs'][number]
 type Write = { row: Row; sha256: string }
-type Settlement = { ok: boolean; effectStatus?: EffectStatus; returnLine?: number; unchangedSelection?: boolean }
+type Settlement = { ok: boolean; effectStatus?: EffectStatus; returnLine?: number; unchangedSelection?: boolean;
+  argumentMoves?: CodeEditReceipt['argumentMoves'] }
 const writers = new Set(['write_file','edit_file','search_replace',
   'create_document','create_spreadsheet','create_presentation','create_pdf'])
 
@@ -108,7 +110,10 @@ export class FileTurnEvidence {
     const line = result.returnLine
     if (source && this.reviews.size >= 2 && this.reviews.size <= 8 && tool === 'search_replace' &&
         result.ok && target.kind === 'file_content' && line !== undefined && Number.isSafeInteger(line) && line >= 1 && line <= bytes) {
+      const moves = checkedArgumentMoves(result.argumentMoves)
+      if (moves) row.argumentMoves = moves
       return { source: redactSensitiveText(source), line, bytes, fingerprint: row.fingerprint,
+        ...(moves ? { argumentMoves: structuredClone(moves) } : {}),
         ...(row.unchangedSelection ? { unchangedSelection: true } : {}) }
     }
   }

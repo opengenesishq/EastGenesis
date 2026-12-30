@@ -1,3 +1,5 @@
+import type { ArgumentMove } from './argument-moves'
+
 export type DecisionKind = 'met' | 'below_threshold' | 'incomplete' | 'failed_check' | 'missing_data' | 'conflict' | 'unknown'
 
 /** Main-process projection of a confirmed ordered edit. The source is the
@@ -8,6 +10,7 @@ export interface CodeEditReceipt {
   bytes: number
   fingerprint: string
   unchangedSelection?: true
+  argumentMoves?: ArgumentMove[]
 }
 
 /** Derived from the exact, already authorized historical record. No paths,
@@ -43,6 +46,8 @@ export interface FileTurnReceipt {
     laterError?: true
     /** A static comparison of a pure selector, never a project test result. */
     unchangedSelection?: true
+    /** Static source positions at write time. Not a test or a correctness verdict. */
+    argumentMoves?: ArgumentMove[]
     decision?: DecisionProof
   }>
 }

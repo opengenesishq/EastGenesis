@@ -1,0 +1,177 @@
+{
+  "baseline": "ac7b1ea8aa12cd4047b51c6db6c09f6af1ba5544",
+  "sha256": {
+    "src/main/agent/return-argument-review.ts": "590182b74e156b9f5409d66760e463a89a75a63bf4d186be611b35a94a746668",
+    "src/main/agent/return-expression-review.ts": "344b85c7c8b4c1dc17344d7a860293baac32ccc5d0ae6105832ad9aea5a3e6db",
+    "src/main/agent/file-turn-receipt.ts": "e38afe752d461ae41faa1e6d82f334320b8c7b408b69a0619499388291f52f81",
+    "src/main/agent/code-edit-output.ts": "bb649148e698b5c20f7bc6dac20972d318456b64d8f86151e07c71989102557d",
+    "src/main/native-tool-runtime.ts": "5d7cf09d94985290c9cb1a50d7ad8968c79b6b54bdb8b182798aac66ca9d46a1",
+    "src/shared/file-turn-receipt.ts": "8fb238c786d89d9d5f7fd0b387b7ffeaf8ee4e7db9ae26f1b00c8c4f60b2745d",
+    "src/shared/argument-moves.ts": "01c06fc9e2461b6f6dca0bdc564c7cc0a399b3596a61b1ac7b2ddf59d909f2ed",
+    "src/renderer/src/components/FileTurnReceiptView.tsx": "7224df165b02045eb8ac45dd6db66d431a824dc055ef2d1bc8bbb30aec1e5ce9",
+    "scripts/verify-r404-bindings-tools.cjs": "151568b4ff7af6f155470b8b6b89cf07de303be3d983c0e4356583e71f1d6ab8",
+    "scripts/verify-r404-bindings-guards.cjs": "9bb77cc9f015bcfb8ca30473321c9adadad1f243915cfc3e1ec0807909516a4d",
+    "scripts/verify-r404-bindings-read.cjs": "1436cd868c50d14cbaa55223bbb8fdd5d9b0a478cd2bca639dd9fb62a5da4f23"
+  },
+  "before": {
+    "tools": {
+      "proposals": {
+        "tested": 288,
+        "accepted": 288,
+        "correctRejected": 0,
+        "exact": 216,
+        "missed": 120,
+        "unexpected": 0,
+        "faulty": 48,
+        "faultyHints": 0,
+        "intended": 24,
+        "intendedHints": 0,
+        "other": 216,
+        "otherHints": 0
+      },
+      "receipts": {
+        "tested": 144,
+        "accepted": 144,
+        "correctRejected": 0,
+        "exact": 108,
+        "missed": 60,
+        "unexpected": 0,
+        "faulty": 24,
+        "faultyHints": 0,
+        "intended": 12,
+        "intendedHints": 0,
+        "other": 108,
+        "otherHints": 0
+      },
+      "projection": {
+        "tested": 144,
+        "accepted": 144,
+        "correctRejected": 0,
+        "exact": 108,
+        "missed": 60,
+        "unexpected": 0,
+        "faulty": 24,
+        "faultyHints": 0,
+        "intended": 12,
+        "intendedHints": 0,
+        "other": 108,
+        "otherHints": 0
+      },
+      "runs": {
+        "projects": 72,
+        "attempted": 144,
+        "confirmed": 144,
+        "readback": 144,
+        "unverified": 0,
+        "beforeFailed": 144,
+        "afterPassed": 120,
+        "afterFailed": 24,
+        "afterWrong": 672,
+        "examples": 7488
+      },
+      "failures": []
+    },
+    "read": {
+      "baseline": true,
+      "distinctFiles": 48,
+      "matched": 48,
+      "newHints": 0,
+      "controls": 25,
+      "falseHints": 0,
+      "actualToolReads": 24,
+      "actualToolHints": 0,
+      "actualToolReadbackHints": 0,
+      "maxHintBytes": 125,
+      "extraBytes": 4504,
+      "additionalPositive": 5
+    }
+  },
+  "after": {
+    "tools": {
+      "proposals": {
+        "tested": 288,
+        "accepted": 288,
+        "correctRejected": 0,
+        "exact": 288,
+        "missed": 0,
+        "unexpected": 0,
+        "faulty": 48,
+        "faultyHints": 48,
+        "intended": 24,
+        "intendedHints": 24,
+        "other": 216,
+        "otherHints": 0
+      },
+      "receipts": {
+        "tested": 144,
+        "accepted": 144,
+        "correctRejected": 0,
+        "exact": 144,
+        "missed": 0,
+        "unexpected": 0,
+        "faulty": 24,
+        "faultyHints": 24,
+        "intended": 12,
+        "intendedHints": 12,
+        "other": 108,
+        "otherHints": 0
+      },
+      "projection": {
+        "tested": 144,
+        "accepted": 144,
+        "correctRejected": 0,
+        "exact": 144,
+        "missed": 0,
+        "unexpected": 0,
+        "faulty": 24,
+        "faultyHints": 24,
+        "intended": 12,
+        "intendedHints": 12,
+        "other": 108,
+        "otherHints": 0
+      },
+      "runs": {
+        "projects": 72,
+        "attempted": 144,
+        "confirmed": 144,
+        "readback": 144,
+        "unverified": 0,
+        "beforeFailed": 144,
+        "afterPassed": 120,
+        "afterFailed": 24,
+        "afterWrong": 672,
+        "examples": 7488
+      },
+      "failures": []
+    },
+    "read": {
+      "baseline": false,
+      "distinctFiles": 48,
+      "matched": 48,
+      "newHints": 48,
+      "controls": 25,
+      "falseHints": 0,
+      "actualToolReads": 24,
+      "actualToolHints": 24,
+      "actualToolReadbackHints": 0,
+      "maxHintBytes": 334,
+      "extraBytes": 14120,
+      "additionalPositive": 5
+    },
+    "guards": {
+      "ast": 40,
+      "malformed": 16,
+      "scenarios": [
+        "confirmed",
+        "revoked",
+        "stale",
+        "preview",
+        "changed"
+      ],
+      "rendering": [
+        "zh",
+        "en"
+      ]
+    }
+  }
+}

@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { planSearchReplace, searchReplacementArgs } from './tools/search-replace'
 import { formatSelectionExample, mixedNullishOperators, reviewReturnSelection, type SelectionExample } from './return-selector-review'
 import { returnSyntaxIssue, type ReturnSyntaxIssue } from './return-js-syntax'
+import { directArgumentSources, reviewReturnArguments } from './return-argument-review'
+import type { ArgumentMove } from '../../shared/argument-moves'
 
 // A small glossary for common no-argument calls, conditional on the receiver
 // being an ordinary string. Method names alone do not prove runtime types.
@@ -102,6 +104,13 @@ export function returnLineReview(file: string, output: string, digest: string,
     const fileProgress = step && Number.isSafeInteger(step.verified) && Number.isSafeInteger(step.total) &&
       step.total >= 2 && step.total <= 8 && step.verified >= 0 && step.verified < step.total
         ? { current: step.verified + 1, total: step.total, verified: step.verified } : undefined
+    const argumentSources = directArgumentSources(found[0].expression)
+    if (argumentSources) {
+      const mapped = JSON.stringify({ ...page, fileProgress, currentFunction: {
+        ...currentFunction, argumentSources, argumentScope: 'Original direct references only. Positions start at 1. Check intent.'
+      } })
+      if (Buffer.byteLength(mapped) - Buffer.byteLength(output) <= 400) return { output: mapped }
+    }
     const enriched = currentFunction && JSON.stringify({ ...page, fileProgress, currentFunction })
     return { output: enriched && Buffer.byteLength(enriched) - Buffer.byteLength(output) <= 400 ? enriched : output }
   } catch { return }
@@ -220,7 +229,7 @@ function expressionProblem(expression: ts.Expression, parametersOnly: boolean): 
 }
 
 type ReturnReview =
-  | { kind: 'valid'; line: number; sameSelection?: boolean; example?: SelectionExample }
+  | { kind: 'valid'; line: number; sameSelection?: boolean; example?: SelectionExample; argumentMoves?: ArgumentMove[] }
   | { kind: 'syntax'; issue?: ReturnSyntaxIssue }
   | { kind: 'shape' | 'unverified' }
   | { kind: 'scope'; position: number }
@@ -316,7 +325,8 @@ export async function inspectSingleReturn(
       const selection = reviewReturnSelection(change.before, change.after)
       if (selection) return { kind: 'valid', line, sameSelection: true, ...selection }
     }
-    return { kind: 'valid', line }
+    const argumentMoves = reviewReturnArguments(change.before, change.after)
+    return argumentMoves ? { kind: 'valid', line, argumentMoves } : { kind: 'valid', line }
   } catch { return { kind: 'unverified' } }
 }
 
