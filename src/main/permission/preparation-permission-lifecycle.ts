@@ -1,8 +1,25 @@
+import { lstatSync } from 'node:fs'
 import type { SessionMeta } from '../../shared/types'
 import { withDataLifecycleMutation } from '../data-lifecycle/data-lifecycle-mutation-lock'
 import { ProjectDeletionJournal } from '../data-lifecycle/project-deletion-journal'
 import { SessionDeletionJournal } from '../data-lifecycle/session-deletion-journal'
 import { hasVerifiedPreparationRestoreAfter } from '../data-lifecycle/preparation-restore-evidence'
+import { projectWorkspaceFile } from '../project-workspace/persistence'
+
+/** Workspace archival uses a separate lock. Pin the file checked by the
+ * ownership lookup, without rereading the whole aggregate on every retry. */
+export function guardPreparationWorkspace(root: string): () => void {
+  const file = projectWorkspaceFile(root)
+  const identity = (): string => {
+    const info = lstatSync(file, { bigint: true, throwIfNoEntry: false })
+    if (!info?.isFile() || info.ino === 0n || info.nlink !== 1n) throw new Error('无法确认工作区记录归属，未授权。')
+    return [info.dev, info.ino, info.birthtimeNs, info.ctimeNs, info.mtimeNs, info.size, info.mode].join('/')
+  }
+  const verified = identity()
+  return () => {
+    if (identity() !== verified) throw new Error('工作区记录已变化，请刷新项目归属后重新授权。')
+  }
+}
 
 /** Call while holding the lifecycle lock; both pending and completed purges are final for queued work. */
 export function assertPreparationSessionNotDeleted(root: string, meta: SessionMeta): void {
@@ -24,7 +41,7 @@ export function withActivePreparationSession<T>(
   sessionId: string,
   readMeta: (id: string) => SessionMeta,
   assertOwnership: (meta: SessionMeta) => Promise<unknown>,
-  operation: (meta: SessionMeta) => T
+  operation: (meta: SessionMeta, revalidate: () => SessionMeta) => T | Promise<T>
 ): Promise<T> {
   return withDataLifecycleMutation(root, async () => {
     const before = { ...readMeta(sessionId) }
@@ -33,14 +50,17 @@ export function withActivePreparationSession<T>(
     await assertOwnership(before)
     // Ownership reads may yield. Never reuse their stale Session when the task
     // was closed or rebound meanwhile; completed journal receipts can compact.
-    const current = readMeta(sessionId)
-    if (binding(current) !== binding(before)) throw new Error('任务归属已变化，请重新打开当前任务。')
-    assertPreparationSessionNotDeleted(root, current)
-    return operation(current)
+    const revalidate = (): SessionMeta => {
+      const current = readMeta(sessionId)
+      if (preparationSessionBinding(current) !== preparationSessionBinding(before)) throw new Error('任务归属已变化，请重新打开当前任务。')
+      assertPreparationSessionNotDeleted(root, current)
+      return current
+    }
+    return operation(revalidate(), revalidate)
   })
 }
 
-function binding(meta: SessionMeta): string {
+export function preparationSessionBinding(meta: SessionMeta): string {
   return JSON.stringify([meta.id, meta.createdAt, meta.cwd, meta.workspaceId, meta.goalId,
     meta.workItemId, meta.businessLineId, meta.personalWorkspaceId, meta.parentSessionId])
 }

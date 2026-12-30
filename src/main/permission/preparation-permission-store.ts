@@ -3,9 +3,14 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { PREPARATION_WRITE_TOOLS, type PreparationPermissionMutation, type PreparationPermissionView, type PreparationWriteTool } from '../../shared/preparation-permission-types'
 import type { SessionMeta } from '../../shared/types'
-import { writeDurableFileSync } from '../durable-file'
+import { writeDurableFile, writeDurableFileSync } from '../durable-file'
 
 interface DirectoryIdentity { device: string; inode: string }
+interface PermissionSnapshot { record: PreparationPermissionRecord; identity: string }
+interface PermissionChange {
+  previous: PermissionSnapshot | undefined
+  next: Omit<PreparationPermissionRecord, 'digest'>
+}
 export interface PreparationPermissionRecord {
   schemaVersion: 1
   sessionId: string
@@ -43,13 +48,34 @@ export class PreparationPermissionStore {
   }
 
   grant(meta: SessionMeta, raw: PreparationPermissionMutation, actorId: string): PreparationPermissionView {
-    assertIdle(meta); assertActor(actorId)
-    if (meta.taskStrategy === 'view') throw new Error('查看策略不能申请写入准备区；请先明确选择规划或执行。')
-    const current = this.read(meta.id)
+    return this.persistSync(meta, this.prepareGrant(meta, raw, actorId))
+  }
+
+  revoke(meta: SessionMeta, raw: PreparationPermissionMutation, actorId: string): PreparationPermissionView {
+    return this.persistSync(meta, this.prepareRevocation(meta, raw, actorId))
+  }
+
+  /** The IPC caller holds the lifecycle lock until publication and audit finish. */
+  async mutateUnderLifecycleLock(
+    meta: SessionMeta, operation: 'grant' | 'revoke', raw: PreparationPermissionMutation,
+    actorId: string, revalidate: () => SessionMeta
+  ): Promise<PreparationPermissionView> {
+    const change = operation === 'grant'
+      ? this.prepareGrant(meta, raw, actorId)
+      : this.prepareRevocation(meta, raw, actorId)
+    if (!change?.previous || process.platform !== 'win32') return this.persistSync(meta, change, revalidate)
+    const { file, bytes, beforePublish } = this.publication(change, revalidate)
+    await writeDurableFile(file, bytes, { requireUnchangedTarget: true, beforePublish })
+    return this.get(meta)
+  }
+
+  private prepareGrant(meta: SessionMeta, raw: PreparationPermissionMutation, actorId: string): PermissionChange | undefined {
+    assertGrantable(meta); assertActor(actorId)
+    const previous = this.snapshot(meta.id), current = previous?.record
     assertRevision(raw, current?.revision ?? 0, true)
     const allowedWriteTools = normalizeWriteTools(raw.allowedWriteTools ?? (current?.status === 'granted' ? current.allowedWriteTools : undefined) ?? ['write_file'])
     if (current && !current.importedNeedsReauthorization) this.assertCurrent(meta, current)
-    if (current?.status === 'granted' && JSON.stringify(allowedWriteTools) === JSON.stringify(current.allowedWriteTools ?? ['write_file'])) return this.get(meta)
+    if (current?.status === 'granted' && JSON.stringify(allowedWriteTools) === JSON.stringify(current.allowedWriteTools ?? ['write_file'])) return undefined
     const directory = this.directory(meta.id)
     const sourceCwd = realpathSync(meta.cwd)
     if (inside(sourceCwd, directory) || inside(directory, sourceCwd)) throw new Error('准备区必须与正式工作目录分离。')
@@ -60,20 +86,18 @@ export class PreparationPermissionStore {
       directory, directoryIdentity: directoryIdentity(directory), grantedAt: now,
       events: [...(current?.events ?? []), { revision, status: 'granted', actorId, at: now, allowedWriteTools }]
     }
-    this.persist(record)
-    return this.get(meta)
+    return { previous, next: record }
   }
 
-  revoke(meta: SessionMeta, raw: PreparationPermissionMutation, actorId: string): PreparationPermissionView {
+  private prepareRevocation(meta: SessionMeta, raw: PreparationPermissionMutation, actorId: string): PermissionChange | undefined {
     assertActor(actorId)
-    const current = this.read(meta.id)
+    const previous = this.snapshot(meta.id), current = previous?.record
     assertRevision(raw, current?.revision ?? 0)
-    if (!current || current.status === 'revoked') return this.get(meta)
+    if (!current || current.status === 'revoked') return undefined
     const now = Date.now(), revision = current.revision + 1
     const { digest: _digest, ...record } = current
-    this.persist({ ...record, revision, status: 'revoked', revokedAt: now,
-      events: [...record.events, { revision, status: 'revoked', actorId, at: now }] })
-    return this.get(meta)
+    return { previous, next: { ...record, revision, status: 'revoked', revokedAt: now,
+      events: [...record.events, { revision, status: 'revoked', actorId, at: now }] } }
   }
 
   /** Read and validate the current durable revision again immediately before a write. */
@@ -99,21 +123,46 @@ export class PreparationPermissionStore {
   }
 
   private read(sessionId: string): PreparationPermissionRecord | undefined {
-    const file = this.file(sessionId)
-    let raw: string
-    try {
-      assertPrivateDirectory(this.root, dirname(file))
-      const info = lstatSync(file)
-      if (info.isSymbolicLink() || !info.isFile()) throw new Error('准备区授权记录必须是普通文件。')
-      raw = readFileSync(file, 'utf8')
-    } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error }
-    return parsePreparationPermissionRecord(JSON.parse(raw), sessionId, this.directory(sessionId))
+    return this.snapshot(sessionId)?.record
   }
 
-  private persist(record: Omit<PreparationPermissionRecord, 'digest'>): void {
-    const file = this.file(record.sessionId)
+  private snapshot(sessionId: string): PermissionSnapshot | undefined {
+    const file = this.file(sessionId)
+    let identity: string
+    try {
+      assertPrivateDirectory(this.root, dirname(file))
+      identity = recordIdentity(file)
+    } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error }
+    const raw = readFileSync(file, 'utf8')
+    if (identity !== recordIdentity(file)) throw new Error('准备区授权记录读取期间发生变化。')
+    return { identity, record: parsePreparationPermissionRecord(JSON.parse(raw), sessionId, this.directory(sessionId)) }
+  }
+
+  private persistSync(meta: SessionMeta, change: PermissionChange | undefined, revalidate = () => meta): PreparationPermissionView {
+    if (change) {
+      const { file, bytes, beforePublish } = this.publication(change, revalidate)
+      writeDurableFileSync(file, bytes, { replace: !!change.previous, beforePublish })
+    }
+    return this.get(meta)
+  }
+
+  private publication({ previous, next }: PermissionChange, revalidate: () => SessionMeta) {
+    const file = this.file(next.sessionId)
     ensurePrivateDirectory(this.root, dirname(file))
-    writeDurableFileSync(file, JSON.stringify({ ...record, digest: hash(record) }))
+    const record = { ...next, digest: hash(next) }
+    const beforePublish = (): undefined => {
+      const live = revalidate()
+      if (live.id !== next.sessionId) throw new Error('当前会话身份不一致。')
+      if (record.status === 'granted') {
+        assertGrantable(live)
+        this.assertCurrent(live, record)
+      }
+      const actual = this.snapshot(next.sessionId)
+      if (actual?.identity !== previous?.identity || actual?.record.digest !== previous?.record.digest) {
+        throw new Error('准备区授权记录已变化，旧操作不得覆盖。')
+      }
+    }
+    return { file, bytes: JSON.stringify(record), beforePublish }
   }
   private file(sessionId: string): string { return join(this.root, 'private', 'preparation-permissions', `${sessionKey(sessionId)}.json`) }
   private directory(sessionId: string): string { return join(this.root, 'preparation-drafts', sessionKey(sessionId), 'files') }
@@ -156,9 +205,16 @@ function directoryIdentity(directory: string): DirectoryIdentity {
   if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('准备区或正式目录不是实际目录。')
   return { device: info.dev.toString(), inode: info.ino.toString() }
 }
-function assertRevision(raw: PreparationPermissionMutation, current: number, grant = false): void {
+/** Reject malformed input before it can participate in lifecycle queue ordering. */
+export function preparationMutationRevision(raw: PreparationPermissionMutation, grant: boolean): number {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).some((key) => key !== 'expectedRevision' && !(grant && key === 'allowedWriteTools')) ||
-    !Number.isSafeInteger(raw.expectedRevision) || raw.expectedRevision < 0 || raw.expectedRevision !== current) {
+    !Number.isSafeInteger(raw.expectedRevision) || raw.expectedRevision < 0) {
+    throw new Error('准备区授权版本已变化，请刷新当前授权后重试。')
+  }
+  return raw.expectedRevision
+}
+function assertRevision(raw: PreparationPermissionMutation, current: number, grant = false): void {
+  if (preparationMutationRevision(raw, grant) !== current) {
     throw new Error('准备区授权版本已变化，请刷新当前授权后重试。')
   }
 }
@@ -168,9 +224,17 @@ function normalizeWriteTools(value: unknown): PreparationWriteTool[] {
   }
   return PREPARATION_WRITE_TOOLS.filter(tool => value.includes(tool))
 }
-function assertIdle(meta: SessionMeta): void {
+function recordIdentity(path: string): string {
+  const info = lstatSync(path, { bigint: true })
+  if (!info.isFile() || info.isSymbolicLink() || info.ino === 0n || info.nlink !== 1n) {
+    throw new Error('准备区授权记录必须是独立的普通文件。')
+  }
+  return [info.dev, info.ino, info.birthtimeNs, info.ctimeNs, info.mtimeNs, info.size, info.mode].join('/')
+}
+function assertGrantable(meta: SessionMeta): void {
   if (meta.status === 'running' || meta.status === 'starting') throw new Error('请先暂停并等待当前操作结束，再变更准备区授权。')
   if (meta.status === 'closed') throw new Error('已关闭会话不能变更准备区授权。')
+  if (meta.taskStrategy === 'view') throw new Error('查看策略不能申请写入准备区；请先明确选择规划或执行。')
 }
 function assertActor(value: string): void { if (!value.startsWith('local-user:')) throw new Error('准备区授权必须来自已验证的本地用户。') }
 export function sessionKey(value: string): string {

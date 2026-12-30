@@ -44,8 +44,8 @@ function retryableRename(error: unknown): boolean {
 // Only re-publish the already flushed file. Never restart the caller's work,
 // remove the target, retry an unknown error or switch to a non-atomic copy.
 const RENAME_DELAYS_MS = [4, 16, 40, 100, 180]
-// Only the existing receipt updater opts into this guarded path. Real Windows
-// sharing failures persisted past 1 s. Keep timers referenced while the
+// Only an existing record under a lifecycle lock opts into this guarded path.
+// Real Windows sharing failures persisted past 1 s. Keep timers referenced while the
 // lifecycle lock is held and stop after 1.9 s of requested waits.
 const GUARDED_UPDATE_DELAYS_MS = [10, 40, 150, 500, 1200]
 
@@ -53,7 +53,7 @@ const GUARDED_UPDATE_DELAYS_MS = [10, 40, 150, 500, 1200]
 export async function writeDurableFile(
   targetPath: string,
   content: string | Uint8Array,
-  options: DurableFileWriteOptions & { requireUnchangedTarget?: boolean } = {}
+  options: DurableFileWriteOptions & { requireUnchangedTarget?: boolean; beforePublish?: () => undefined } = {}
 ): Promise<void> {
   const target = resolve(targetPath)
   const parent = dirname(target)
@@ -62,6 +62,10 @@ export async function writeDurableFile(
   // Callers updating an existing version under a lifecycle lock can also
   // guard the asynchronous preparation interval before the first rename.
   const guard = replace && options.requireUnchangedTarget
+  const beforePublish = options.beforePublish
+  if (beforePublish !== undefined && (!guard || typeof beforePublish !== 'function')) {
+    throw new Error('异步发布前检查仅适用于已有文件的受保护更新。')
+  }
   const expected = guard ? pathIdentity(target) : undefined
   if (guard && !expected) throw new Error('无法确认待更新文件的版本，未覆盖。')
   await mkdir(parent, { recursive: true, mode: 0o700 })
@@ -73,13 +77,14 @@ export async function writeDurableFile(
     created = true
     try {
       await handle.writeFile(content)
+      if (beforePublish && process.platform !== 'win32') await handle.chmod(mode)
       await handle.sync()
-      if (replace && process.platform === 'win32') source = fileIdentity(await handle.stat({ bigint: true }))
+      if (beforePublish || (replace && process.platform === 'win32')) source = fileIdentity(await handle.stat({ bigint: true }))
     } finally {
       await handle.close()
     }
-    if (process.platform !== 'win32') await chmod(temporary, mode)
-    await publishFile(temporary, target, replace, source, expected)
+    if (!beforePublish && process.platform !== 'win32') await chmod(temporary, mode)
+    await publishFile(temporary, target, replace, source, expected, beforePublish)
     await syncDirectory(parent)
   } catch (error) {
     if (created && (source === null || (source && pathIdentity(temporary) === source))) {
@@ -160,17 +165,30 @@ export function writeDurableFileSync(
   }
 }
 
-async function publishFile(temporary: string, target: string, replace: boolean, source: Identity, expected: Identity): Promise<void> {
+async function publishFile(
+  temporary: string, target: string, replace: boolean, source: Identity, expected: Identity,
+  beforePublish?: () => undefined
+): Promise<void> {
   if (replace) {
     const previous = expected ?? (source ? pathIdentity(target) : undefined)
+    const recheck = (): void => {
+      // Invoke outside the rename catch. A denial by the owner, even one
+      // carrying a rename-shaped error, must never schedule another attempt.
+      if (!beforePublish) return
+      if (beforePublish() !== undefined) throw new Error('发布前检查必须同步完成。')
+      assertSourceCurrent(temporary, source)
+      if (!unchanged(temporary, target, source, previous)) throw new Error('待更新文件已变化，未覆盖。')
+    }
     assertSourceCurrent(temporary, source)
     if (expected && pathIdentity(target) !== expected) throw new Error('待更新文件已变化，未覆盖。')
+    recheck()
     try { await rename(temporary, target) }
     catch (first) {
       if (!retryableRename(first) || !unchanged(temporary, target, source, previous)) throw first
       for (const delay of expected ? GUARDED_UPDATE_DELAYS_MS : RENAME_DELAYS_MS) {
         await new Promise<void>(resolve => setTimeout(resolve, delay))
         if (!unchanged(temporary, target, source, previous)) break
+        recheck()
         try { await rename(temporary, target); return }
         catch (error) { if (!retryableRename(error)) break }
       }
