@@ -1,0 +1,2563 @@
+{
+  "protocol": "12b2988a",
+  "originalCheck": "11d10076",
+  "calibratedCheck": "abdf787f",
+  "firstProduct": "397aabf6",
+  "sourceSha256": {
+    "scripts/verify-r404-desktop-restart.cjs": "1025de678defa3148f464462e21ee4d3d96fea13d06c2eb64933f8afbf6fd8ce",
+    "scripts/verify-r404-desktop-interrupt.cjs": "d0b70ab6b9942344a1a56611c9bfac684f407e784580c991e87c49724410902a",
+    "src/main/sessionManager.ts": "8de143d893d716e7807fb13e28359258aa158808533474a7db43f3902aa6424f",
+    "src/main/session-manager-support.ts": "9be3d67b53c3c931f24c71cd27b040c1866fa0b3933b70610d8807b0b8d5ce79",
+    "src/main/session-supervisor-runtime.ts": "25e5bcee0ad4cc51c9bc12b81616da0ca58cfd294ad2bf90ed5b85d99a35cd49"
+  },
+  "strictBefore": {
+    "files": {
+      "result": "2d5f10e42c94a0b63c1b54da6940f31b81831f830767b8a92eec5a494c2bcf98",
+      "seed": "23477f4f765ecfa9d6fb82e11f09c54faac8302ba8ac34e36468eda2f0589d56",
+      "first": "0ba9364481f553f0d5c478b26cbc8b273d6995589f4bb58187eb1cfd404d6020",
+      "second": "5e887d67395bafdf5971959121cb38cf16624291178e552ed676e8e14608b6f1"
+    },
+    "result": {
+      "work": "tmp\\r404\\desktop-restart-IGPEWX",
+      "phases": 3,
+      "passed": 2,
+      "total": 6,
+      "failed": [
+        "snapshot",
+        "accounting",
+        "interrupted",
+        "uncertain"
+      ],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0
+      },
+      "durationMs": 63515
+    },
+    "seed": {
+      "phase": "seed",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [],
+          "actions": {
+            "posts": 4,
+            "approvals": 3,
+            "writes": 3,
+            "receipt": [
+              "value",
+              "toggle",
+              "changed"
+            ]
+          },
+          "taskStatus": "completed",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 1,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 1,
+            "receipt": [
+              "unconfirmed"
+            ]
+          },
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 6
+      },
+      "injected": [
+        "snapshot",
+        "accounting",
+        "acknowledged",
+        "interrupted",
+        "uncertain"
+      ],
+      "durationMs": 56219
+    },
+    "first": {
+      "phase": "first",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "taskStatus": "completed",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [
+            "injected fault was not hit once"
+          ],
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [
+            "effects changed"
+          ],
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "waiting_reconciliation",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 0
+      },
+      "injected": [],
+      "durationMs": 2984
+    },
+    "second": {
+      "phase": "second",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "taskStatus": "completed",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [
+            "effects changed"
+          ],
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "waiting_reconciliation",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 0
+      },
+      "injected": [],
+      "durationMs": 3951
+    }
+  },
+  "before": {
+    "files": {
+      "result": "e46c45896996556ba37ac4e86129867ec7928523ff22a4f01e5fd1a40923c9ae",
+      "seed": "8897439897daca341bc615efe22d567d6b27028142872f112f36f39aa4a8f958",
+      "first": "11e6f4f4bc9341a0a2b684506b84b9a969cea50fdca7856526491f99f9d85020",
+      "second": "732b0fa0b738ad209e8cf40ba4a7d15a775d9ede6ed6114ce43790ac398a3cd4"
+    },
+    "result": {
+      "work": "tmp\\r404\\desktop-restart-v2gFoJ",
+      "phases": 3,
+      "passed": 3,
+      "total": 6,
+      "failed": [
+        "snapshot",
+        "accounting",
+        "interrupted"
+      ],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0
+      },
+      "durationMs": 69576
+    },
+    "seed": {
+      "phase": "seed",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [],
+          "actions": {
+            "posts": 4,
+            "approvals": 3,
+            "writes": 3,
+            "receipt": [
+              "value",
+              "toggle",
+              "changed"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 1,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 1,
+            "receipt": [
+              "unconfirmed"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 6
+      },
+      "injected": [
+        "snapshot",
+        "accounting",
+        "acknowledged",
+        "interrupted",
+        "uncertain"
+      ],
+      "durationMs": 63809
+    },
+    "first": {
+      "phase": "first",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [
+            "injected fault was not hit once"
+          ],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "strictEffectMatch": false,
+          "unresolvedOnly": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "waiting_reconciliation",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 0
+      },
+      "injected": [],
+      "durationMs": 2404
+    },
+    "second": {
+      "phase": "second",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [
+            "supervisor did not reach expected status",
+            "missing or duplicate terminal observation"
+          ],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "strictEffectMatch": false,
+          "unresolvedOnly": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "waiting_reconciliation",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 0
+      },
+      "injected": [],
+      "durationMs": 2993
+    }
+  },
+  "retained": {
+    "files": {
+      "result": "a3aab35312b2e7fcdf91e91c8b0109ed69150f94951a89be20e71a1068f1f199",
+      "seed": "43dff4c1e96c088add17487f0cf8747d8453e018e609f6cae75a8c6a806cfaaa",
+      "first": "021abc6208d4f261de4bddc22a635239ec249dbc6cf43cd786cf6384ca61b05a",
+      "second": "5d44da1d131eb70ca858b4e6a8ead8016f3ee37e0169071a205670a9e8dbf567"
+    },
+    "result": {
+      "work": "tmp\\r404\\desktop-restart-aJTCOx",
+      "phases": 3,
+      "passed": 6,
+      "total": 6,
+      "failed": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0
+      },
+      "durationMs": 70571
+    },
+    "seed": {
+      "phase": "seed",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [],
+          "actions": {
+            "posts": 4,
+            "approvals": 3,
+            "writes": 3,
+            "receipt": [
+              "value",
+              "toggle",
+              "changed"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 1,
+            "receipt": [
+              "unconfirmed"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 6
+      },
+      "injected": [
+        "snapshot",
+        "accounting",
+        "acknowledged",
+        "interrupted",
+        "uncertain"
+      ],
+      "durationMs": 63536
+    },
+    "first": {
+      "phase": "first",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "completed",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            40,
+            32
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "strictEffectMatch": false,
+          "unresolvedOnly": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "waiting_reconciliation",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 0
+      },
+      "injected": [
+        "interrupted"
+      ],
+      "durationMs": 3577
+    },
+    "second": {
+      "phase": "second",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "completed",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            40,
+            32
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "strictEffectMatch": false,
+          "unresolvedOnly": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "waiting_reconciliation",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 0
+      },
+      "injected": [],
+      "durationMs": 3174
+    }
+  },
+  "incompleteClose": {
+    "log": "tmp/r404/desktop-close-after-f1a4629e.txt",
+    "work": "tmp/r404/desktop-revoke-kSpsuv",
+    "exitCode": 0,
+    "output": [
+      "Isolated records tmp\\r404\\desktop-revoke-kSpsuv",
+      "drained pass",
+      "immediate pass"
+    ],
+    "files": {
+      "close": "5a55efa7b2f5b6f87139d2db5c6e50c4cc95e160801ed1d58ab68caf90c62c1d"
+    },
+    "result": null,
+    "close": [
+      {
+        "mode": "drained",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "immediate",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      }
+    ]
+  },
+  "after": {
+    "files": {
+      "result": "c20537fd386d6c196b57ee862b03e0a6066d85c7e2794d39ca7e8a75407ccbdc",
+      "seed": "c372cc0eb87c7c3f350b02a57ee751c331de0f827ab84f174ac40cdb393b0d57",
+      "first": "463c384dd5736db5357badcc4fe23153d9fbfd134ff84565e94ad78e0a87b79e",
+      "second": "8ee26461e90881c29e05dff2e07f71b4222b9b9a7f04b76ef3142991d69b285b"
+    },
+    "result": {
+      "work": "tmp\\r404\\desktop-restart-gV6M3A",
+      "phases": 3,
+      "passed": 6,
+      "total": 6,
+      "failed": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0
+      },
+      "durationMs": 69087
+    },
+    "seed": {
+      "phase": "seed",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [],
+          "actions": {
+            "posts": 4,
+            "approvals": 3,
+            "writes": 3,
+            "receipt": [
+              "value",
+              "toggle",
+              "changed"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 0,
+            "receipt": [
+              "cancelled"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "actions": {
+            "posts": 1,
+            "approvals": 1,
+            "writes": 1,
+            "receipt": [
+              "unconfirmed"
+            ]
+          },
+          "strictEffectMatch": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 6
+      },
+      "injected": [
+        "snapshot",
+        "accounting",
+        "acknowledged",
+        "interrupted",
+        "uncertain"
+      ],
+      "durationMs": 62984
+    },
+    "first": {
+      "phase": "first",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "completed",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            40,
+            32
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "running",
+          "finalObservations": 0,
+          "snapshot": true,
+          "faults": 1,
+          "usage": [
+            0,
+            0,
+            0
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "strictEffectMatch": false,
+          "unresolvedOnly": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "waiting_reconciliation",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 0
+      },
+      "injected": [
+        "interrupted"
+      ],
+      "durationMs": 2451
+    },
+    "second": {
+      "phase": "second",
+      "rows": [
+        {
+          "name": "normal",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "snapshot",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "accounting",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "completed",
+          "supervisorStatus": "completed",
+          "finalObservations": 1,
+          "snapshot": false,
+          "faults": 0,
+          "usage": [
+            1,
+            40,
+            32
+          ],
+          "receipt": [
+            "value",
+            "toggle",
+            "changed"
+          ],
+          "budget": {
+            "requests": 4,
+            "unpriced": 0,
+            "confirmed": 0.000104
+          }
+        },
+        {
+          "name": "acknowledged",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "interrupted",
+          "failures": [],
+          "strictEffectMatch": true,
+          "taskStatus": "cancelled",
+          "supervisorStatus": "cancelled",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "cancelled"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        },
+        {
+          "name": "uncertain",
+          "failures": [],
+          "strictEffectMatch": false,
+          "unresolvedOnly": true,
+          "taskStatus": "waiting_reconciliation",
+          "supervisorStatus": "waiting_reconciliation",
+          "finalObservations": 1,
+          "snapshot": true,
+          "faults": 0,
+          "usage": [
+            1,
+            10,
+            8
+          ],
+          "receipt": [
+            "unconfirmed"
+          ],
+          "budget": {
+            "requests": 1,
+            "unpriced": 1
+          }
+        }
+      ],
+      "failures": [],
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 0
+      },
+      "injected": [],
+      "durationMs": 3417
+    }
+  },
+  "afterClose": {
+    "files": {
+      "result": "1bda848284ce2db7546c5f6dfed75aa4b2c9493b6cb75c940aa2a82b083f8959",
+      "close": "acdc5eb8445dad36d9b7c0e83a0862d6c9b0d961b76c76b85a8720dba15f7618"
+    },
+    "result": {
+      "work": "tmp\\r404\\desktop-revoke-cfbqON",
+      "passed": 5,
+      "total": 5,
+      "failed": [],
+      "durationMs": 36851,
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 5
+      }
+    },
+    "close": [
+      {
+        "mode": "drained",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "immediate",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "pending",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "closedEarly": false,
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "unrelated",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "independent": true,
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "failed",
+        "failures": [],
+        "diagnostics": [
+          "injected"
+        ],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "running",
+          "turns": 0
+        },
+        "queuedAtReturn": false,
+        "status": "running",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 0
+        },
+        "matchingEvents": 0,
+        "attempts": 1
+      }
+    ]
+  },
+  "firstInterrupt": {
+    "files": {
+      "result": "49bad6ed334fdb3e391402431af991ff82d60d1af60a70de97522d40d8bf3375",
+      "interrupt": "0eb1e33b6ba73ec347eab8da39ce8f35bfed78ffad1bb67694dea40828d1af66"
+    },
+    "result": {
+      "work": "tmp\\r404\\desktop-revoke-LUEib1",
+      "passed": 1,
+      "total": 3,
+      "failed": [
+        "revoke",
+        "stop"
+      ],
+      "durationMs": 23708,
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 3
+      }
+    },
+    "interrupt": [
+      {
+        "mode": "revoke",
+        "failures": [
+          "scenario ended without a pending terminal observation"
+        ]
+      },
+      {
+        "mode": "stop",
+        "failures": [
+          "scenario ended without a pending terminal observation"
+        ]
+      },
+      {
+        "mode": "stop-dispatched",
+        "failures": [],
+        "immediate": {
+          "writes": 1,
+          "posts": 1,
+          "pending": 0,
+          "stopped": true,
+          "active": false,
+          "late": "session-changed",
+          "observing": true
+        },
+        "atClose": {
+          "attempts": 1,
+          "observations": 1,
+          "receipt": [
+            "unconfirmed"
+          ],
+          "status": "waiting_reconciliation",
+          "protected": false,
+          "snapshot": true
+        }
+      }
+    ]
+  },
+  "afterInterrupt": {
+    "files": {
+      "result": "ee887253792fa713c574ee21fb2d1925aaa0af87047542ebb7dfd7c7adaaa771",
+      "interrupt": "11bf39ec7d224f781b069ab87ba7ddba64ac17225476515af70f34fdfe21518c"
+    },
+    "result": {
+      "work": "tmp\\r404\\desktop-revoke-k5pvCS",
+      "passed": 3,
+      "total": 3,
+      "failed": [],
+      "durationMs": 18091,
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 3
+      }
+    },
+    "interrupt": [
+      {
+        "mode": "revoke",
+        "failures": [],
+        "immediate": {
+          "writes": 0,
+          "posts": 1,
+          "pending": 0,
+          "stopped": true,
+          "active": false,
+          "late": "already-processed",
+          "observing": true
+        },
+        "returnedBeforeObservation": false,
+        "interruptReturned": true,
+        "snapshotBeforeClose": true,
+        "atClose": {
+          "attempts": 1,
+          "observations": 1,
+          "receipt": [
+            "cancelled"
+          ],
+          "status": "cancelled",
+          "protected": false,
+          "snapshot": false
+        }
+      },
+      {
+        "mode": "stop",
+        "failures": [],
+        "returnedBeforeObservation": true,
+        "immediate": {
+          "writes": 0,
+          "posts": 1,
+          "pending": 0,
+          "stopped": true,
+          "active": false,
+          "late": "already-processed",
+          "observing": true
+        },
+        "interruptReturned": true,
+        "snapshotBeforeClose": true,
+        "atClose": {
+          "attempts": 1,
+          "observations": 0,
+          "receipt": [
+            "cancelled"
+          ],
+          "status": "running",
+          "protected": true,
+          "snapshot": true
+        }
+      },
+      {
+        "mode": "stop-dispatched",
+        "failures": [],
+        "immediate": {
+          "writes": 1,
+          "posts": 1,
+          "pending": 0,
+          "stopped": true,
+          "active": false,
+          "late": "session-changed",
+          "observing": true
+        },
+        "returnedBeforeObservation": false,
+        "atClose": {
+          "attempts": 1,
+          "observations": 1,
+          "receipt": [
+            "unconfirmed"
+          ],
+          "status": "waiting_reconciliation",
+          "protected": false,
+          "snapshot": true
+        }
+      }
+    ]
+  }
+}
