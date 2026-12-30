@@ -116,6 +116,8 @@ export interface ToolExecutionOptions {
   assertSearchAuthorized?: (query: string) => void
   /** Main-owned live rule check; propagated into the final file/Office writer. */
   assertFormalWriteAuthorized?: () => void
+  /** Revalidate the originating user turn after asynchronous edit preparation. */
+  assertFileTurn?: () => void
   /** Main-owned version captured before approval; never supplied by model tool input. */
   taskExecutionAuthorityRevision?: number
   /** Main-owned immutable input digest captured before command approval. */
@@ -1400,6 +1402,7 @@ async function localFileWrite(
     sessionMeta: options.sessionMeta, taskExecutionAuthorityRevision: options.taskExecutionAuthorityRevision
   })
   const assertPreparation = () => {
+    options.assertFileTurn?.()
     options.assertFormalWriteAuthorized?.()
     assertResolvedTarget()
     options.assertCitations?.()

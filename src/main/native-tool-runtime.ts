@@ -26,7 +26,7 @@ import { allowedByChoice, choiceToolScope, type ChoiceToolScope } from './agent/
 import { assertPreparationToolScope, isPreparationWriteTool, resolvePreparationToolScope, type PreparationToolScope } from './permission/preparation-tool-scope'
 import { settingsForCaoGenDrive } from './model/drive'
 import { getSettings } from './settings'
-import { EDIT_TOOLS, executeCodingTool, type ToolExecResult } from './openaiTools'
+import { EDIT_TOOLS, executeCodingTool, type ToolExecResult, type ToolExecutionOptions } from './openaiTools'
 import {
   GUI_TEMPORARY_GRANT_MESSAGE,
   TOOL_TEMPORARY_GRANT_MESSAGE,
@@ -123,6 +123,11 @@ interface PendingPermission {
 
 /** Snapshot owned by one invocation, never shared across concurrent prompts or Runs. */
 interface ToolAttempt {
+  /** Local turn identity. A single Run can span multiple user messages. */
+  turn: symbol
+  /** Callbacks may run before the remainder of the tool (and its delivery) succeeds. */
+  fileRead?: { cwd: string; data: Parameters<NonNullable<ToolExecutionOptions['onFileRead']>> }
+  decisionRead?: Parameters<NonNullable<ToolExecutionOptions['onDecisionRead']>>
   desktop?: DesktopAttempt
   owner: Pick<SessionMeta, 'id' | 'cwd' | 'taskStrategy'>
   toolName: string
@@ -149,10 +154,10 @@ function safeRuntimeMessage(error: unknown): string {
   return redactSensitiveText(error instanceof Error ? error.message : String(error))
 }
 
-function toolAttempt(meta: SessionMeta, toolName: string, toolUseId: string, run?: TaskRunRecord): ToolAttempt {
+function toolAttempt(meta: SessionMeta, toolName: string, toolUseId: string, turn: symbol, run?: TaskRunRecord): ToolAttempt {
   const { id, cwd, taskStrategy } = meta
   return {
-    owner: { id, cwd, taskStrategy }, toolName, toolUseId,
+    owner: { id, cwd, taskStrategy }, toolName, toolUseId, turn,
     runId: run?.id,
     executionId: run?.toolExecutions?.find(item => item.toolUseId === toolUseId)?.id
   }
@@ -178,6 +183,7 @@ export class ChoiceToolBlocked extends Error {
 }
 
 export class NativeToolRuntime {
+  private currentTurn = Symbol()
   private readonly pendingPerms = new Map<string, PendingPermission>()
   private readonly fileReads=new RunFileReads()
   private readonly decisions=new DecisionIndex()
@@ -232,6 +238,10 @@ export class NativeToolRuntime {
   }
 
   beginFileTurn(text:string, history?:()=>import('../shared/types').TranscriptEntry[]):void {
+    // Reset before clearing read evidence. Late callbacks must never populate
+    // the new turn, even for identical instructions and an unchanged Run id.
+    this.currentTurn = Symbol()
+    if (this.pendingPerms.size) this.rejectAllPending('对话轮次已变化，原操作已取消。')
     this.desktopEvidence = this.meta.desktopAssistMode ? new DesktopEvidence(this.meta.desktopAssistMode) : undefined
     this.fileReads.clear()
     this.decisions.clear()
@@ -586,7 +596,7 @@ export class NativeToolRuntime {
     toolUseId: string,
     effectHandle?: EffectExecutionHandle,
     executionScope?: PreparationToolScope,
-    attempt = toolAttempt(this.meta, name, toolUseId, taskRuntimeRegistry.get(this.meta.id))
+    attempt = toolAttempt(this.meta, name, toolUseId, this.currentTurn, taskRuntimeRegistry.get(this.meta.id))
   ): Promise<NativeToolPermissionDecision> {
     attempt.effectId = effectHandle?.effectId
     const effectScope = effectHandle?.target && effectHandle.targetDigest
@@ -688,7 +698,7 @@ export class NativeToolRuntime {
     })
     const deny = (source: ToolPermissionOutcome['source'], message: string): NativeToolPreflightDecision => {
       if (attempt !== null) {
-        this.audit(attempt ?? toolAttempt(this.meta, name, toolUseId, taskRuntimeRegistry.get(this.meta.id)), {
+        this.audit(attempt ?? toolAttempt(this.meta, name, toolUseId, this.currentTurn, taskRuntimeRegistry.get(this.meta.id)), {
           stage: 'preflight', action: 'deny', source, message, input, reasonKind: 'policy', finalDecision: 'denied',
           riskLevel: policy.risk.level, riskReasons: policy.risk.reasons, capabilities: policy.risk.capabilities
         })
@@ -771,7 +781,7 @@ export class NativeToolRuntime {
     toolUseId: string,
     signal?: AbortSignal
   ): Promise<NativeToolExecutionResult> {
-    const attempt = toolAttempt(this.meta, name, toolUseId, taskRuntimeRegistry.get(this.meta.id))
+    const attempt = toolAttempt(this.meta, name, toolUseId, this.currentTurn, taskRuntimeRegistry.get(this.meta.id))
     const evidence=this.evidence
     const proposal=input
     let proof:DecisionProof|undefined
@@ -794,6 +804,36 @@ export class NativeToolRuntime {
             allow: false, reasonKind: 'runtime-interrupted', message: safeRuntimeMessage(error)
           })
     }
+    // Do not pass a late file payload to a new turn. A dispatched write must
+    // still settle against the original effect, including uncertain outcomes.
+    if (name === 'read_file') {
+      const review = result.ok && attempt.fileRead && this.singleReturn && this.currentFileAttempt(attempt)
+        ? await import('./agent/return-expression-review').then(module => module.returnLineReview, () => undefined)
+        : undefined
+      if (!this.currentFileAttempt(attempt)) {
+        result = { ok: false, reasonKind: 'runtime-interrupted', output: '读取已中断或对话轮次已变化，未返回文件内容。' }
+      } else if (result.ok && attempt.runId && attempt.fileRead) {
+        // No more awaits between validating ownership and returning these bytes.
+        const { cwd, data } = attempt.fileRead
+        const [file, digest, complete] = data
+        if (attempt.decisionRead) this.decisions.record(attempt.runId, ...attempt.decisionRead)
+        this.fileReads.record(attempt.runId, cwd, ...data)
+        evidence?.read(file, digest, complete || Boolean(this.codeFiles &&
+          this.fileReads.get(attempt.runId, cwd, file) === digest))
+        const step = review && this.editStep()
+        if (review && step?.action === 'change' && step.singleReturn && input.path === step.path &&
+            this.fileReads.get(attempt.runId, cwd, step.path) === digest) {
+          const verified = evidence?.receipt()?.outputs.filter(item => item.readback === 'same').length ?? 0
+          const progress = this.codeFiles?.indexOf(step.path) === verified
+            ? { verified, total: this.codeFiles.length } : undefined
+          const hint = review(step.path, result.output, digest, progress)
+          if (hint) {
+            this.returnAnchor = { path: step.path, run: attempt.runId, digest }
+            result = { ...result, output: hint.output }
+          }
+        }
+      }
+    }
     const decision = attempt.decision
     const denied = !attempt.dispatched
     const reasonKind = denied ? result.reasonKind ?? 'unknown' : undefined
@@ -813,8 +853,10 @@ export class NativeToolRuntime {
     })
     if (attempt.auditWriteFailed) outcome.auditWriteFailed = true
     attempt.desktop?.settle(decision?.reasonKind ?? reasonKind)
-    if (!result.ok) this.noteRejectedFileCall()
-    if (this.evidence === evidence) this.returnCorrection = attempt.returnCorrection
+    if (this.currentFileAttempt(attempt)) {
+      if (!result.ok) this.noteRejectedFileCall()
+      this.returnCorrection = attempt.returnCorrection
+    }
     const codeEdit = evidence?.settle(name,input.dry_run===true,attempt.handle?.target,
       { ...result, returnLine: attempt.returnLine, unchangedSelection: attempt.unchangedSelection },
       proof && compiledDecision ? {proof,text:input.content as string} : undefined)
@@ -824,6 +866,12 @@ export class NativeToolRuntime {
       ...(codeEdit && this.evidence === evidence ? { codeEdit } : {}),
       ...(compiledDecision && result.ok && result.effectStatus==='confirmed'
         ? {decisionText:input.content as string} : {}) }
+  }
+
+  private currentFileAttempt(attempt: ToolAttempt): boolean {
+    return attempt.turn === this.currentTurn && !attempt.signal?.aborted && this.meta.status !== 'closed' &&
+      this.meta.id === attempt.owner.id && this.meta.cwd === attempt.owner.cwd && this.meta.taskStrategy === attempt.owner.taskStrategy &&
+      taskRuntimeRegistry.get(this.meta.id)?.id === attempt.runId
   }
 
   private async runAttempt(attempt: ToolAttempt, input: Record<string, unknown>): Promise<NativeToolExecutionResult> {
@@ -910,7 +958,7 @@ export class NativeToolRuntime {
       const lost = (message: string): NativeToolPreflightDecision => ({
         allow: false, source: 'runtime', reasonKind: 'authorization-lost', message
       })
-      if (signal?.aborted || this.meta.status === 'closed') {
+      if (attempt.turn !== this.currentTurn || signal?.aborted || this.meta.status === 'closed') {
         return { allow: false, source: 'runtime', reasonKind: 'runtime-interrupted', message: '操作已中断，外部执行未开始。' }
       }
       try {
@@ -944,7 +992,7 @@ export class NativeToolRuntime {
     const gate = await this.gateTool(name, input, toolUseId, handle, executionScope, attempt)
     attempt.decision = gate
     if (!gate.allow) {
-      if(this.reviewBeforeWrite && !isLimitedFileExecutionReadOnlyCall(name,input))this.writeDeclined=true
+      if (attempt.turn === this.currentTurn && this.reviewBeforeWrite && !isLimitedFileExecutionReadOnlyCall(name,input)) this.writeDeclined=true
       return this.settlePermissionDenial(handle, { ...gate, message: gate.message && redactSensitiveText(gate.message) })
     }
     const assertSearchAuthorized = name === 'web_search' ? (query: string) => {
@@ -1013,7 +1061,7 @@ export class NativeToolRuntime {
     allowTemporaryGrant = true,
     riskLevel?: ToolRiskLevel,
     effectScope?: PermissionEffectScopeView,
-    attempt = toolAttempt(this.meta, name, toolUseId)
+    attempt = toolAttempt(this.meta, name, toolUseId, this.currentTurn)
   ): Promise<NativeToolPermissionDecision> {
     const requestId = attempt.requestId ??= randomUUID()
     const desktopApproval = this.meta.desktopAssistMode
@@ -1112,28 +1160,22 @@ export class NativeToolRuntime {
         taskExecutionAuthorityRevision,
         commandInputDigest,
         fileReadSha256: effectInput.fileReadSha256,
+        assertFileTurn: () => {
+          if (!this.currentFileAttempt(attempt)) throw new Error('对话轮次已变化或操作已中断，未提交文件修改。')
+        },
         assertCitations: name==='write_file' && (this.citations || this.priorFile || this.layout) && !executionScope.preparation && (this.evidence || settings.limitedFileExecutionEnabled)
           ? ()=>{ if(!attempt.liveGate?.(attempt.decision).allow)throw new Error('写入前来源或授权已变化。') } : undefined,
         acceptFileRead: (this.priorFile || this.evidence) && !executionScope.preparation
-          ? (file,digest) => (!this.priorFile ||
+          ? (file,digest) => this.currentFileAttempt(attempt) && (!this.priorFile ||
             resolveFile(executionScope.cwd,this.priorFile.file)!==file || digest===this.priorFile.digest) &&
             this.evidence?.acceptsReview(file,digest)!==false
           : undefined,
         citationFiles: settings.limitedFileExecutionEnabled && !executionScope.preparation
           ? this.citations?.inputs ?? this.codeFiles ?? (this.reread ? [this.reread] : undefined) : undefined,
         onDecisionRead: this.evidence && this.citations?.decision && !this.layout && !executionScope.preparation
-          ? (file,digest,rows)=>{
-            if(attempt.runId && taskRuntimeRegistry.get(this.meta.id)?.id===attempt.runId && !signal?.aborted)
-              this.decisions.record(attempt.runId,file,digest,rows)
-          } : undefined,
-        onFileRead: (file,sha256,complete,page,repeatedCode) => {
-          if (name==='read_file' && attempt.runId && taskRuntimeRegistry.get(this.meta.id)?.id===attempt.runId &&
-            !signal?.aborted && !executionScope.preparation) {
-            this.fileReads.record(attempt.runId,executionScope.cwd,file,sha256,complete,page,repeatedCode)
-            this.evidence?.read(file,sha256,complete || Boolean(this.codeFiles &&
-              this.fileReads.get(attempt.runId,executionScope.cwd,file) === sha256))
-          }
-        },
+          ? (...data) => { attempt.decisionRead = data } : undefined,
+        onFileRead: name === 'read_file' && !executionScope.preparation
+          ? (...data) => { attempt.fileRead = { cwd: executionScope.cwd, data } } : undefined,
         assertSearchAuthorized,
         signal,
         sandboxMode: settings.sandboxMode,
@@ -1165,26 +1207,6 @@ export class NativeToolRuntime {
       }
     }
     finishGuiPreviewTool(guiPreviewInvocation, exec)
-    if (exec.ok && name === 'read_file' && this.singleReturn && attempt.runId && !signal?.aborted) {
-      const step = this.editStep()
-      if (step?.action === 'change' && step.singleReturn && input.path === step.path) {
-        const digest = this.fileReads.get(attempt.runId, executionScope.cwd, step.path)
-        if (digest) {
-          const evidence = this.evidence
-          const { returnLineReview } = await import('./agent/return-expression-review')
-          const verified = evidence?.receipt()?.outputs.filter(item => item.readback === 'same').length ?? 0
-          const progress = this.codeFiles?.indexOf(step.path) === verified
-            ? { verified, total: this.codeFiles.length } : undefined
-          const review = returnLineReview(step.path, exec.output, digest, progress)
-          if (review && !signal?.aborted && this.evidence === evidence &&
-              taskRuntimeRegistry.get(this.meta.id)?.id === attempt.runId &&
-              this.fileReads.get(attempt.runId, executionScope.cwd, step.path) === digest) {
-            this.returnAnchor = { path: step.path, run: attempt.runId, digest }
-            exec = { ...exec, output: review.output }
-          }
-        }
-      }
-    }
     attempt.execution = {
       ...attempt.execution,
       sandboxMode: exec.sandboxMode,
