@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { knowledgePassages, knowledgeTerms } from '../../shared/knowledge-passages'
 import { knowledgeSelector, type KnowledgeSelector } from '../../shared/knowledge-selectors'
+import { knowledgeFocus, preferKnowledgeMatches } from '../../shared/knowledge-focus'
 import type {
   ProjectKnowledgePreviewConnector,
   ProjectKnowledgeSearchConnectorError,
@@ -59,7 +60,8 @@ export async function searchProjectKnowledge(
     `${evidenceScope.goalId ?? ''}\0${evidenceScope.workItemId ?? ''}\0${evidenceScope.runId ?? ''}`
   )
   const searchedAt = Date.now()
-  const terms = knowledgeTerms(query)
+  const focus = knowledgeFocus(query)
+  const terms = focus?.parallel ? focus.terms : knowledgeTerms(query)
   const selector = knowledgeSelector(query)
   const limit = normalizeLimit(input.limit)
   if (!terms.length) {
@@ -72,9 +74,8 @@ export async function searchProjectKnowledge(
     .filter((source) => readableSource(workspace, source.resourceId))
     .flatMap(source => sourcePassages(source.content, terms, limit, selector, basename(source.path), query, source.truncated)
       .map(passage => ({ source, ...passage })))
-  const fullLocal = localCandidates.some(row => row.score >= terms.length)
-  const sources = localCandidates
-    .filter(row => !fullLocal || row.score >= terms.length)
+  const sources = preferKnowledgeMatches(localCandidates, focus,
+    row => row.score >= terms.length, row => row.snippet)
     .sort((left, right) => right.score - left.score || left.source.path.localeCompare(right.source.path))
     .slice(0, limit)
 
@@ -234,15 +235,14 @@ export async function searchProjectKnowledge(
     throw new Error('Project resources changed during search; results were discarded')
   }
   const candidates = [...localResults, ...connectorResults]
-  const complete = candidates.some(result => result.score >= terms.length)
   return {
     projectId: workspace.id,
     projectRevision: connectorWorkspace.revision,
     query,
     queryDigest,
     searchedAt,
-    results: candidates
-      .filter(result => !complete || result.score >= terms.length)
+    results: preferKnowledgeMatches(candidates, focus,
+      result => result.score >= terms.length, result => result.snippet)
       .sort((left, right) => right.score - left.score || left.path.localeCompare(right.path))
       .slice(0, limit),
     connectors: connectorViews(connectorWorkspace),

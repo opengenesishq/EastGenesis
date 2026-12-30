@@ -14,6 +14,7 @@
  */
 import { forEachKnowledgeTerm, knowledgePassages, knowledgeTerms, minimumCoverage, tokenize } from './knowledge-passages'
 import { cutsKnowledgeToken, knowledgeSelector, type KnowledgeTextEdges } from './knowledge-selectors'
+import { knowledgeFocus, preferKnowledgeMatches } from './knowledge-focus'
 export { tokenize } from './knowledge-passages'
 
 export interface KnowledgeDoc {
@@ -188,7 +189,8 @@ export function retrieve(
 ): RetrievalHit[] {
   const limit = clampInt(options?.limit ?? 5, 0, Number.MAX_SAFE_INTEGER)
   const snippetLength = clampInt(options?.snippetLength ?? 160, 20, 2_000)
-  const queryTokens = knowledgeTerms(query)
+  const focus = knowledgeFocus(query)
+  const queryTokens = focus?.parallel ? focus.terms : knowledgeTerms(query)
   if (!limit || !queryTokens.length || !chunks.length) return []
 
   const minimum = minimumCoverage(queryTokens)
@@ -208,7 +210,7 @@ export function retrieve(
   const scored = new Map<string, { hit: RetrievalHit; coverage: number }>()
   let complete = 0
   for (const { chunk, score, upperBound } of candidates) {
-    if (complete >= limit || (complete && upperBound < queryTokens.length)) break
+    if ((!focus?.parallel && complete >= limit) || (!focus && complete && upperBound < queryTokens.length)) break
     for (const passage of knowledgePassages(chunk.text, queryTokens, snippetLength, limit, '…', selector, chunk)) {
       const { coverage, first, last, snippet } = passage
       // Adjacent chunks overlap. Cite a given word span once, while retaining
@@ -223,8 +225,8 @@ export function retrieve(
 
   // A quotation covering the whole question supersedes partial topic matches.
   // Keep equally complete sources and complementary matches for multipart asks.
-  return [...scored.values()]
-    .filter(row => !complete || row.coverage === queryTokens.length)
+  return preferKnowledgeMatches([...scored.values()], focus,
+    row => row.coverage === queryTokens.length, row => row.hit.snippet)
     .sort((a, b) => b.coverage - a.coverage || b.hit.score - a.hit.score)
     .slice(0, limit)
     .map(row => row.hit)
