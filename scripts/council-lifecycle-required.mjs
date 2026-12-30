@@ -108,7 +108,9 @@ try {
   console.log('PASS real startup terminal reconciliation preserves parent Council snapshot, opinions and budget binding')
 
   const terminalCleanup = method('src/main/sessionManager.ts', 'SessionManager', 'persistBindAndDeleteActiveTaskSnapshot', { deleteTaskSnapshot: async () => { deleted++ } })
-  await terminalCleanup.call({ writeTaskSnapshot: async () => undefined, council: service, taskRuns: new Map() }, 'parent', 'shutdown', 0)
+  const hasStoppedDag = method('src/main/sessionManager.ts', 'SessionManager', 'hasStoppedDag', {})
+  await terminalCleanup.call({ writeTaskSnapshot: async () => undefined, council: service, taskRuns: new Map(),
+    dagSchedulers: new Map(), hasStoppedDag }, 'parent', 'shutdown', 0)
   assert.equal(deleted, 0)
   metas.clear()
   const history = await service.get({ sessionId: 'parent' })

@@ -37,16 +37,20 @@ async function followUpChecks() {
   const owner = source.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === 'SessionManager')
   const method = 'persistBindAndDeleteActiveTaskSnapshot'
   const member = owner.members.find(node => node.name?.getText(source) === method)
-  const js = ts.transpileModule('class Subject { ' + member.getText(source) + ' }',
+  const barrier = owner.members.find(node => node.name?.getText(source) === 'hasStoppedDag')
+  const js = ts.transpileModule('class Subject { ' + member.getText(source) + '\n' + barrier.getText(source) + ' }',
     { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
   const deletions = []
-  const cleanup = new Function('deleteTaskSnapshot', js + ';return Subject.prototype.' + method)(
+  const subject = new Function('deleteTaskSnapshot', js + ';return Subject.prototype')(
     async (_id, _root, run) => deletions.push(run?.id))
+  const cleanup = subject[method]
   const id = 'same-session'
   const taskRuns = new Map([[id, { id: 'completed' }]])
   let finish
   const pending = new Promise(resolve => { finish = resolve })
-  const manager = { taskRuns, writeTaskSnapshot: () => pending, council: { snapshots: () => [] } }
+  const manager = { taskRuns, writeTaskSnapshot: () => pending, council: { snapshots: () => [] },
+    hasStoppedDag: subject.hasStoppedDag, dagSchedulers: new Map(), stoppedDagOwners: new WeakMap(),
+    sessions: new Map([[id, { meta: { createdAt: 101 } }]]) }
   const earlier = cleanup.call(manager, id, 'important-event', 4, 'turn-result')
   taskRuns.set(id, { id: 'successor' })
   finish()
@@ -55,6 +59,15 @@ async function followUpChecks() {
   await cleanup.call(manager, id, 'important-event', 8, 'turn-result')
   assert.deepEqual(deletions, ['successor'], 'A matching cleanup must still work')
 
+  const graph = { parentSessionId: id, isStopped: () => true }
+  manager.dagSchedulers.set('retained', graph)
+  manager.stoppedDagOwners.set(graph, { parentCreatedAt: 101, parentRunId: 'successor' })
+  await cleanup.call(manager, id, 'important-event', 9, 'turn-result')
+  assert.deepEqual(deletions, ['successor'], 'A stopped DAG must retain its own parent snapshot')
+  taskRuns.set(id, { id: 'next-run' })
+  await cleanup.call(manager, id, 'important-event', 10, 'turn-result')
+  assert.deepEqual(deletions, ['successor', 'next-run'], 'A stopped DAG must not retain an unrelated newer Run')
+
   const { verifySequentialRunReplacement } = await import('./lib/task-snapshot-sequential-run-checks.mjs')
   const dir = mkdtempSync(join(tmpdir(), 'eg-sequential-runs-'))
   await verifySequentialRunReplacement(snapshotStore, dir, (id, status) => ({
@@ -62,7 +75,8 @@ async function followUpChecks() {
     permissionMode: 'default', taskStrategy: 'view', engine: 'openai', costUsd: 0, contextTokens: 0,
     usage: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }
   }), assert.equal)
-  return { delayedCleanupSkipped: true, matchingCleanupAllowed: true, successorSnapshotRetained: true }
+  return { delayedCleanupSkipped: true, matchingCleanupAllowed: true, successorSnapshotRetained: true,
+    stoppedDagSnapshotRetained: true, newerRunCleanupAllowed: true }
 }
 
 async function main() {
