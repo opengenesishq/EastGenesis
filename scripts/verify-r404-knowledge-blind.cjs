@@ -12,11 +12,18 @@ const { execFileSync } = require('node:child_process')
 const { join, resolve } = path
 const repo = resolve(__dirname, '..')
 const focus = process.argv.includes('--focus')
-const base = focus ? 'e106ef00a9ec304fd009387dcfaebe4a9b12161f' : '77e9d92c87a137770c23765306b787395fcc3e1f'
+const absence = process.argv.includes('--absence')
+assert.ok(!focus || !absence, 'Choose only one independent library per process')
+const group = absence ? 'D' : focus ? 'C' : 'B'
+const [name, base] = {
+  B: ['blind', '77e9d92c87a137770c23765306b787395fcc3e1f'],
+  C: ['focus', 'e106ef00a9ec304fd009387dcfaebe4a9b12161f'],
+  D: ['absence', '3ca905483ccb1f7031ff23181842d01e13a8d4e8']
+}[group]
 const before = process.argv.includes('--before')
 const temp = join(repo, 'tmp', 'r404')
 fs.mkdirSync(temp, { recursive: true })
-const work = fs.realpathSync(fs.mkdtempSync(join(temp, focus ? 'knowledge-focus-' : 'knowledge-blind-')))
+const work = fs.realpathSync(fs.mkdtempSync(join(temp, 'knowledge-' + name + '-')))
 assert.equal(path.dirname(work), fs.realpathSync(temp))
 assert.equal(fs.realpathSync(temp), temp)
 for (const key of ['USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'TMPDIR',
@@ -36,9 +43,15 @@ global.fetch = require('node:net').Socket.prototype.connect = () => {
   throw Error('No network permitted in this fixture')
 }
 const original = join(__dirname, 'fixtures', 'r404-knowledge-blind')
-const fixtures = focus ? join(__dirname, 'fixtures', 'r404-knowledge-focus') : original
+const fixtures = join(__dirname, 'fixtures', 'r404-knowledge-' + name)
 const sha = text => createHash('sha256').update(text).digest('hex')
-const pins = focus ? {
+const pins = absence ? {
+  'library.json': '4659c9960cbc08a4b54d64bbfbc41fe0e0469d5b8ef4dfcfeb0427a48c9a494a',
+  'questions.json': 'baec278358a857f7ee0b4e9dc4923a99921a68a077bfe6f35da24be59bd6b06e',
+  'protocol.md': 'e684c502dd705f923f83776061ef0cd52375433700c72df0c1bcfcf5e937a0c2',
+  'gold.json': '95796da59ec6c502930d4a7a072012a68cb4a9b20c599d58e4249d93df5fe58e',
+  'score.cjs': 'c997989323669225a99feaa80bdced615e0f7605d97b0fc47d333562a551ab62'
+} : focus ? {
   'library.json': 'd17b95fe763792c0bd5c0389e70e7b5ae43ed34ab60230534e98ab61b5726ef5',
   'questions.json': 'db62f6bc589bc292cf62e93b402f4a56b6b1d22e3b625c64df39ad68cd396ec5',
   'protocol.md': '8521973c3a094f6b1e7da3f6480299e73c3231ca5aada871bf795f94603d4212',
@@ -68,8 +81,12 @@ const forbidden = new Set(isolated.map(pathFor))
 
 const modules = new Set(['src/shared/knowledge-passages.ts', 'src/shared/knowledge-corpus.ts',
   'src/main/project-workspace/project-knowledge-search.ts'])
-if (!before || focus) modules.add('src/shared/knowledge-selectors.ts')
-if (!before) modules.add('src/shared/knowledge-focus.ts')
+if (!before || group !== 'B') modules.add('src/shared/knowledge-selectors.ts')
+if (!before || group === 'D') modules.add('src/shared/knowledge-focus.ts')
+if (!before) {
+  modules.add('src/shared/knowledge-facts.ts')
+  modules.add('src/shared/knowledge-query.ts')
+}
 const seen = {}
 const ts = Module._extensions['.ts']
 Module._extensions['.ts'] = (mod, file) => {
@@ -194,16 +211,16 @@ async function run() {
   save('raw.json', { pins, seen, rows, ledger })
   verify('gold.json')
   const scorer = verify('score.cjs')
-  // C uses the unmodified B evaluator. Only relative fixture paths differ.
+  // C and D use the unmodified B evaluator. Only relative fixture paths differ.
   const binding = {}
-  if (focus) compileFunction(fs.readFileSync(scorer, 'utf8'), ['require', 'module'], { filename: scorer })(
+  if (group !== 'B') compileFunction(fs.readFileSync(scorer, 'utf8'), ['require', 'module'], { filename: scorer })(
     createRequire(join(fixtures, 'questions.json')), binding)
-  const score = focus ? binding.exports : require(scorer)
+  const score = group !== 'B' ? binding.exports : require(scorer)
   const session = score(rows, 'session')
   const project = score(rows, 'project')
   save('scores.json', { session, project })
   const errors = result => result.evaluated.filter(row => row.expected && !row.quotes).map(row => row.id)
-  console.log(JSON.stringify({ status: 'measured', before, group: focus ? 'C' : 'B',
+  console.log(JSON.stringify({ status: 'measured', before, group,
     falseEmpty: { session: errors(session), project: errors(project) }, work: path.relative(repo, work), queries: rows.length,
     sends: sent.length, evidence: ledger.length, network, rejectedReads: rejectedReads.length,
     session: session.summary, project: project.summary }))

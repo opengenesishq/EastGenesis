@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
-import { knowledgePassages, knowledgeTerms } from '../../shared/knowledge-passages'
-import { knowledgeSelector, type KnowledgeSelector } from '../../shared/knowledge-selectors'
-import { knowledgeFocus, preferKnowledgeMatches } from '../../shared/knowledge-focus'
+import { preferKnowledgeMatches } from '../../shared/knowledge-focus'
+import { knowledgeQuery, type KnowledgeQuery } from '../../shared/knowledge-query'
 import type {
   ProjectKnowledgePreviewConnector,
   ProjectKnowledgeSearchConnectorError,
@@ -60,9 +59,8 @@ export async function searchProjectKnowledge(
     `${evidenceScope.goalId ?? ''}\0${evidenceScope.workItemId ?? ''}\0${evidenceScope.runId ?? ''}`
   )
   const searchedAt = Date.now()
-  const focus = knowledgeFocus(query)
-  const terms = focus?.parallel ? focus.terms : knowledgeTerms(query)
-  const selector = knowledgeSelector(query)
+  const request = knowledgeQuery(query)
+  const { terms, focus } = request
   const limit = normalizeLimit(input.limit)
   if (!terms.length) {
     return {
@@ -72,7 +70,7 @@ export async function searchProjectKnowledge(
   }
   const localCandidates = discoverProjectKnowledgeSources(workspace)
     .filter((source) => readableSource(workspace, source.resourceId))
-    .flatMap(source => sourcePassages(source.content, terms, limit, selector, basename(source.path), query, source.truncated)
+    .flatMap(source => sourcePassages(source.content, request, limit, basename(source.path), query, source.truncated)
       .map(passage => ({ source, ...passage })))
   const sources = preferKnowledgeMatches(localCandidates, focus,
     row => row.score >= terms.length, row => row.snippet)
@@ -178,7 +176,7 @@ export async function searchProjectKnowledge(
         throw new Error('Project connector cache changed during read; result was discarded')
       }
       connectorWorkspace = current
-      const passages = sourcePassages(read.data, terms, limit, selector)
+      const passages = sourcePassages(read.data, request, limit)
       if (!passages.length || !read.citation.contentDigest) continue
       const evidenceId = `connector-search:${workspace.id}:${resource.id}:${queryDigest.slice(7)}:${evidenceScopeDigest.slice(7)}:${read.citation.contentDigest.slice(7)}:${read.citation.retrievedAt}`
       await createWorkflowEvidence({
@@ -330,10 +328,10 @@ function normalizeLimit(value: unknown): number {
 }
 
 function sourcePassages(
-  content: string, terms: string[], limit: number, selector?: KnowledgeSelector, file?: string, query?: string,
+  content: string, request: KnowledgeQuery, limit: number, file?: string, query?: string,
   truncated?: boolean
 ) {
-  const passages = knowledgePassages(content, terms, MAX_SNIPPET_CHARS, limit, '...', selector, { cutsTokenAfter: truncated })
+  const passages = request.passages(content, MAX_SNIPPET_CHARS, limit, '...', { cutsTokenAfter: truncated })
   // Keep explicit filename lookup, without matching unrelated parent directory
   // names or letting a repeated term outrank a more complete quotation.
   const name = file?.normalize('NFC').toLowerCase()
@@ -341,7 +339,7 @@ function sourcePassages(
   if (!passages.length && name && (name === lookup || name.replace(/\.[^.]+$/, '') === lookup)) {
     const end = MAX_SNIPPET_CHARS - Number(/[\uD800-\uDBFF]/.test(content[MAX_SNIPPET_CHARS - 1]))
     const snippet = content.slice(0, end).replace(/\s+/g, ' ').trim() + (content.length > end ? '...' : '')
-    return [{ snippet, score: terms.length }]
+    return [{ snippet, score: request.terms.length }]
   }
   // Compactness only breaks ties, never outweighing one additional distinct term.
   return passages.map(({ snippet, coverage, first, last }) => ({

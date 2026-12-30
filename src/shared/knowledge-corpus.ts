@@ -12,9 +12,10 @@
  *   - CJK character tokens and whole words with source offsets.
  *   - Okapi BM25 ranking with bounded, evidence-bearing quotations.
  */
-import { forEachKnowledgeTerm, knowledgePassages, knowledgeTerms, minimumCoverage, tokenize } from './knowledge-passages'
-import { cutsKnowledgeToken, knowledgeSelector, type KnowledgeTextEdges } from './knowledge-selectors'
-import { knowledgeFocus, preferKnowledgeMatches } from './knowledge-focus'
+import { forEachKnowledgeTerm, tokenize } from './knowledge-passages'
+import { cutsKnowledgeToken, type KnowledgeTextEdges } from './knowledge-selectors'
+import { preferKnowledgeMatches } from './knowledge-focus'
+import { knowledgeQuery } from './knowledge-query'
 export { tokenize } from './knowledge-passages'
 
 export interface KnowledgeDoc {
@@ -189,12 +190,9 @@ export function retrieve(
 ): RetrievalHit[] {
   const limit = clampInt(options?.limit ?? 5, 0, Number.MAX_SAFE_INTEGER)
   const snippetLength = clampInt(options?.snippetLength ?? 160, 20, 2_000)
-  const focus = knowledgeFocus(query)
-  const queryTokens = focus?.parallel ? focus.terms : knowledgeTerms(query)
+  const { terms: queryTokens, focus, minimum, passages } = knowledgeQuery(query)
   if (!limit || !queryTokens.length || !chunks.length) return []
 
-  const minimum = minimumCoverage(queryTokens)
-  const selector = knowledgeSelector(query)
   const candidates: { chunk: KnowledgeChunk; score: number; upperBound: number }[] = []
   for (const chunk of chunks) {
     const perChunk = stats.tokenCountsPerChunk.get(chunk.id)
@@ -211,7 +209,7 @@ export function retrieve(
   let complete = 0
   for (const { chunk, score, upperBound } of candidates) {
     if ((!focus?.parallel && complete >= limit) || (!focus && complete && upperBound < queryTokens.length)) break
-    for (const passage of knowledgePassages(chunk.text, queryTokens, snippetLength, limit, '…', selector, chunk)) {
+    for (const passage of passages(chunk.text, snippetLength, limit, '…', chunk)) {
       const { coverage, first, last, snippet } = passage
       // Adjacent chunks overlap. Cite a given word span once, while retaining
       // independent passages in the same source (even in the same chunk).
