@@ -479,6 +479,8 @@ function isMcpToolCallTarget(record: Record<string, unknown>): boolean {
     isOptionalString(record.pluginContentDigest),
     isOptionalString(record.pluginCapabilityDigest),
     isOptionalString(record.pluginServerId),
+    (record.pluginWorkspaceDigest === undefined && record.pluginApprovalDigest === undefined) ||
+      (isSha256(record.pluginWorkspaceDigest) && isSha256(record.pluginApprovalDigest)),
     isString(record.discoveryDigest),
     isString(record.toolName),
     isString(record.toolArgumentsDigest),

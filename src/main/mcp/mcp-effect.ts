@@ -1,11 +1,15 @@
+import { realpathSync } from 'node:fs'
 import type { EffectTarget } from '../../shared/types'
 import { looksLikeProviderCredentialValue } from '../providerCredentialBroker'
 import { confirmed, unresolved, type EffectReconciliationResult } from '../task/effect-reconciliation-result'
 import { stableValueDigest } from '../task/tool-idempotency'
+import { wslBindingForCwd } from '../wsl/binding'
 import { mcpAuthorizationContext } from './mcp-oauth-runtime'
 import {
   callMcpTool,
   discoverMcpServer,
+  guardMcpDispatch,
+  MCP_AUTHORIZATION_CHANGED,
   type McpCallToolResult,
   type McpDiscoveryResult,
   type McpServerConfig,
@@ -15,16 +19,19 @@ import {
 import {
   authorizeMcpRuntimeBinding,
   authorizeMcpRuntimeConfig,
-  publicMcpRuntimeConfig,
-  type PluginRuntimeBinding
+  type AuthorizedMcpRuntimeConfig
 } from '../plugin/plugin-runtime-authorization'
 
 type McpEffectTarget = Extract<EffectTarget, { kind: 'mcp_tool_call' }>
 
 interface ApprovedDiscovery {
-  discovery: McpDiscoveryResult
+  tools: McpToolDefinition[]
   discoveryDigest: string
-  binding: PluginRuntimeBinding
+  approvalDigest: string
+}
+
+interface McpRuntime extends Pick<AuthorizedMcpRuntimeConfig, 'config' | 'assertCurrent'> {
+  invalidateDiscovery?: () => void
 }
 
 interface McpReconciliationInput {
@@ -41,7 +48,7 @@ export interface McpEffectExecutionResult {
   error?: string
 }
 
-const approvedDiscoveries = new Map<string, ApprovedDiscovery>()
+const approvedDiscoveries = new Map<string, ApprovedDiscovery | symbol>()
 const MAX_CONFIG_TEXT = 8_192
 const MAX_QUERY_JSON = 64 * 1024
 const SENSITIVE_FIELD = /(?:^|[-_.])(?:api.?key|authorization|cookie|credential|password|private.?key|secret|signature|token)(?:$|[-_.])/i
@@ -64,24 +71,69 @@ export function mcpServerConfigFromToolInput(input: Record<string, unknown>): Mc
   return config
 }
 
-export function recordApprovedMcpDiscovery(
-  config: McpServerConfig,
-  binding: PluginRuntimeBinding,
-  discovery: McpDiscoveryResult
-): void {
-  const normalized = effectSafeConfig(publicMcpRuntimeConfig(config))
-  const serverIdentityDigest = mcpServerIdentityDigest(normalized)
-  approvedDiscoveries.set(serverIdentityDigest, {
-    discovery: cloneDiscovery(discovery),
-    discoveryDigest: mcpDiscoveryDigest(discovery),
-    binding: { ...binding }
-  })
+function workspaceDigest(projectRoot?: string): string {
+  return stableValueDigest({ workspace: projectRoot ? realpathSync(projectRoot) : null })
+}
+
+function discoveryKey(projectDigest: string, authorized: AuthorizedMcpRuntimeConfig): string {
+  return stableValueDigest({ projectDigest, registryItemKey: authorized.binding.registryItemKey })
+}
+
+function discoveryGuard(
+  authorized: AuthorizedMcpRuntimeConfig,
+  projectRoot: string | undefined,
+  projectDigest: string,
+  key: string,
+  expected: ApprovedDiscovery | symbol
+): () => void {
+  return () => {
+    authorized.assertCurrent()
+    if (approvedDiscoveries.get(key) !== expected || workspaceDigest(projectRoot) !== projectDigest) {
+      throw new Error(MCP_AUTHORIZATION_CHANGED)
+    }
+  }
+}
+
+export async function discoverApprovedMcpServer(
+  projectRoot: string,
+  authorized: AuthorizedMcpRuntimeConfig,
+  timeoutMs?: number
+): Promise<McpDiscoveryResult> {
+  const projectDigest = workspaceDigest(projectRoot)
+  const key = discoveryKey(projectDigest, authorized)
+  // A refresh immediately supersedes the old snapshot, even if it fails or completes out of order.
+  const pending = Symbol()
+  approvedDiscoveries.set(key, pending)
+  const assertCurrent = discoveryGuard(authorized, projectRoot, projectDigest, key, pending)
+  try {
+    const discovery = await discoverMcpServer(authorized.config, timeoutMs, assertCurrent)
+    assertCurrent()
+    if (discovery.authorizationContext !== mcpAuthorizationContext(authorized.config)) {
+      throw new Error(MCP_AUTHORIZATION_CHANGED)
+    }
+    effectSafeConfig(authorized.publicConfig)
+    approvedDiscoveries.set(key, {
+      tools: discovery.tools.map(tool => ({ name: tool.name, annotations: { readOnlyHint: tool.annotations?.readOnlyHint } })),
+      discoveryDigest: mcpDiscoveryDigest(discovery),
+      approvalDigest: authorized.approvalDigest
+    })
+    return discovery
+  } finally {
+    if (approvedDiscoveries.get(key) === pending) approvedDiscoveries.delete(key)
+  }
 }
 
 export function buildMcpEffectTarget(
   input: Record<string, unknown>,
   projectRoot?: string
 ): McpEffectTarget | undefined {
+  return prepareMcpEffect(input, projectRoot)?.target
+}
+
+function prepareMcpEffect(
+  input: Record<string, unknown>,
+  projectRoot?: string
+): { target: McpEffectTarget; runtime: McpRuntime } | undefined {
   const raw = input.reconciliation
   if (raw === undefined) return undefined
   if (!isRecord(raw)) throw new Error('MCP reconciliation 必须是对象')
@@ -95,35 +147,35 @@ export function buildMcpEffectTarget(
   })
   const config = authorized.publicConfig
   const serverIdentityDigest = mcpServerIdentityDigest(config)
-  const approved = approvedDiscoveries.get(serverIdentityDigest)
-  if (!approved) {
-    throw new Error('可查询 MCP 调用要求先对同一服务器显式执行 mcp_discover 并获得批准')
+  const projectDigest = workspaceDigest(projectRoot)
+  const key = discoveryKey(projectDigest, authorized)
+  const approved = approvedDiscoveries.get(key)
+  if (!approved || typeof approved === 'symbol') {
+    throw new Error('可查询 MCP 调用要求先在当前工作区对同一服务器显式执行 mcp_discover 并获得批准')
   }
-  if (
-    approved.binding.registryItemKey !== authorized.binding.registryItemKey ||
-    approved.binding.contentDigest !== authorized.binding.contentDigest ||
-    approved.binding.capabilityDigest !== authorized.binding.capabilityDigest ||
-    approved.discovery.authorizationContext !== mcpAuthorizationContext(authorized.config)
-  ) {
-    throw new Error('MCP Plugin Registry approval changed after discovery')
+  if (approved.approvalDigest !== authorized.approvalDigest) {
+    approvedDiscoveries.delete(key)
+    throw new Error(MCP_AUTHORIZATION_CHANGED)
   }
   const toolName = requiredText(input.toolName, 'MCP toolName')
-  requireDiscoveredTool(approved.discovery, toolName, false)
+  requireDiscoveredTool(approved, toolName, false)
   const reconciliation = reconciliationInput(raw)
   if (reconciliation.toolName === toolName) {
     throw new Error('MCP 副作用工具和只读对账工具必须不同')
   }
-  requireDiscoveredTool(approved.discovery, reconciliation.toolName, true)
+  requireDiscoveredTool(approved, reconciliation.toolName, true)
   const toolArguments = record(input.arguments)
   assertSafeStoredValue(reconciliation.arguments, 'reconciliation.arguments')
-  return {
+  const target: McpEffectTarget = {
     kind: 'mcp_tool_call',
     ...persistedConfig(config),
     serverIdentityDigest,
-    pluginRegistryItemKey: approved.binding.registryItemKey,
-    pluginContentDigest: approved.binding.contentDigest,
-    pluginCapabilityDigest: approved.binding.capabilityDigest,
-    pluginServerId: approved.binding.serverId,
+    pluginRegistryItemKey: authorized.binding.registryItemKey,
+    pluginContentDigest: authorized.binding.contentDigest,
+    pluginCapabilityDigest: authorized.binding.capabilityDigest,
+    pluginServerId: authorized.binding.serverId,
+    pluginWorkspaceDigest: projectDigest,
+    pluginApprovalDigest: authorized.approvalDigest,
     discoveryDigest: approved.discoveryDigest,
     toolName,
     toolArgumentsDigest: stableValueDigest(toolArguments),
@@ -133,24 +185,42 @@ export function buildMcpEffectTarget(
     jsonPointer: reconciliation.jsonPointer,
     expectedValueDigest: stableValueDigest(reconciliation.expectedValue)
   }
+  const assertCurrent = discoveryGuard(authorized, projectRoot, projectDigest, key, approved)
+  const invalidateDiscovery = (): void => {
+    if (approvedDiscoveries.get(key) === approved) approvedDiscoveries.delete(key)
+  }
+  return { target, runtime: { config: authorized.config, assertCurrent, invalidateDiscovery } }
 }
 
 export async function executeMcpEffectTarget(
   target: McpEffectTarget,
   input: Record<string, unknown>,
-  timeoutMs?: number
+  timeoutMs?: number,
+  projectRoot?: string,
+  signal?: AbortSignal
 ): Promise<McpEffectExecutionResult> {
   try {
-    assertMcpExecutionMatchesTarget(target, input)
-    const config = authorizedConfigFromTarget(target)
-    const before = await observeMcpEffectTarget(target, timeoutMs)
+    assertRuntimeBoundTarget(target)
+    // Rebuild using the current workspace, not the root embedded in a past session's binding.
+    const prepared = prepareMcpEffect(input, projectRoot)
+    // The effect ledger also freezes the execution environment outside the MCP target builder.
+    const environment = projectRoot ? wslBindingForCwd(projectRoot) : undefined
+    if (prepared && environment) prepared.target.executionEnvironment = environment
+    if (!prepared || stableValueDigest(prepared.target) !== stableValueDigest(target)) {
+      throw new Error('MCP 工作区、授权、发现结果或调用参数与已确认目标不一致。请重新执行 mcp_discover 并确认任务。')
+    }
+    const args = cloneRecord(record(input.arguments))
+    const runtime = { ...prepared.runtime, assertCurrent: guardMcpDispatch(prepared.runtime.assertCurrent, signal) }
+    const before = await observeMcpEffectTarget(prepared.target, timeoutMs, runtime)
     if (!before.complete) return { ok: false, error: before.error ?? 'MCP 前置对账失败' }
+    runtime.assertCurrent()
     if (before.matches) return { ok: true, existing: true, result: before.result }
     const result = await callMcpTool(
-      config,
-      target.toolName,
-      record(input.arguments),
-      timeoutMs
+      runtime.config,
+      prepared.target.toolName,
+      args,
+      timeoutMs,
+      runtime.assertCurrent
     )
     return { ok: result.isError !== true, result, ...(result.isError === true ? { error: 'MCP tool returned isError=true' } : {}) }
   } catch (error) {
@@ -186,7 +256,8 @@ export async function reconcileMcpEffectTarget(
 
 async function observeMcpEffectTarget(
   target: McpEffectTarget,
-  timeoutMs?: number
+  timeoutMs?: number,
+  execution?: McpRuntime
 ): Promise<{
   complete: boolean
   matches: boolean
@@ -195,13 +266,16 @@ async function observeMcpEffectTarget(
   error?: string
 }> {
   try {
-    const config = authorizedConfigFromTarget(target)
-    const discovery = await discoverMcpServer(config, timeoutMs)
+    const { config, assertCurrent } = execution ?? authorizedConfigFromTarget(target)
+    const discovery = await discoverMcpServer(config, timeoutMs, assertCurrent)
+    assertCurrent()
     if (mcpDiscoveryDigest(discovery) !== target.discoveryDigest) {
-      return { complete: false, matches: false, error: 'MCP server capability snapshot 已变化，拒绝运行旧对账查询' }
+      execution?.invalidateDiscovery?.()
+      return { complete: false, matches: false, error: 'MCP 工具能力已变化，已停止旧对账查询。请重新执行 mcp_discover 并核对工具。' }
     }
     requireDiscoveredTool(discovery, target.queryToolName, true)
-    const result = await callMcpTool(config, target.queryToolName, cloneRecord(target.queryArguments), timeoutMs)
+    const result = await callMcpTool(config, target.queryToolName, cloneRecord(target.queryArguments), timeoutMs, assertCurrent)
+    assertCurrent()
     if (result.isError === true) {
       return { complete: false, matches: false, result, error: 'MCP 只读对账工具返回 isError=true' }
     }
@@ -218,44 +292,6 @@ async function observeMcpEffectTarget(
     }
   } catch (error) {
     return { complete: false, matches: false, error: errorText(error) }
-  }
-}
-
-function assertMcpExecutionMatchesTarget(target: McpEffectTarget, input: Record<string, unknown>): void {
-  assertRuntimeBoundTarget(target)
-  if (requiredText(input.serverId, 'MCP serverId') !== target.pluginServerId) {
-    throw new Error('MCP serverId 已偏离效果审批时 Plugin Registry 身份')
-  }
-  const requestedConfig = input.command !== undefined || input.url !== undefined
-    ? mcpServerConfigFromToolInput(input)
-    : undefined
-  const authorized = authorizeMcpRuntimeBinding({
-    binding: {
-      registryItemKey: target.pluginRegistryItemKey,
-      contentDigest: target.pluginContentDigest,
-      capabilityDigest: target.pluginCapabilityDigest,
-      serverId: target.pluginServerId
-    },
-    requestedConfig
-  })
-  if (mcpServerIdentityDigest(authorized.publicConfig) !== target.serverIdentityDigest) {
-    throw new Error('MCP server 配置已偏离效果审批时身份')
-  }
-  if (requiredText(input.toolName, 'MCP toolName') !== target.toolName) {
-    throw new Error('MCP toolName 已偏离效果审批时意图')
-  }
-  if (stableValueDigest(record(input.arguments)) !== target.toolArgumentsDigest) {
-    throw new Error('MCP arguments 已偏离效果审批时意图')
-  }
-  if (!isRecord(input.reconciliation)) throw new Error('MCP reconciliation contract 已缺失')
-  const reconciliation = reconciliationInput(input.reconciliation)
-  if (
-    reconciliation.toolName !== target.queryToolName ||
-    stableValueDigest(reconciliation.arguments) !== target.queryArgumentsDigest ||
-    reconciliation.jsonPointer !== target.jsonPointer ||
-    stableValueDigest(reconciliation.expectedValue) !== target.expectedValueDigest
-  ) {
-    throw new Error('MCP reconciliation contract 已偏离效果审批时意图')
   }
 }
 
@@ -276,7 +312,7 @@ function reconciliationInput(input: Record<string, unknown>): McpReconciliationI
 }
 
 function requireDiscoveredTool(
-  discovery: McpDiscoveryResult,
+  discovery: Pick<McpDiscoveryResult, 'tools'>,
   toolName: string,
   requireReadOnly: boolean
 ): McpToolDefinition {
@@ -372,10 +408,6 @@ function mcpDiscoveryDigest(discovery: McpDiscoveryResult): string {
   })
 }
 
-function cloneDiscovery(discovery: McpDiscoveryResult): McpDiscoveryResult {
-  return JSON.parse(JSON.stringify(discovery)) as McpDiscoveryResult
-}
-
 function persistedConfig(config: McpServerConfig): Pick<
   McpEffectTarget,
   'transport' | 'command' | 'commandArgs' | 'url'
@@ -402,10 +434,10 @@ function publicConfigFromTarget(target: McpEffectTarget): McpServerConfig {
   return config
 }
 
-function authorizedConfigFromTarget(target: McpEffectTarget): McpServerConfig {
+function authorizedConfigFromTarget(target: McpEffectTarget): McpRuntime {
   assertRuntimeBoundTarget(target)
   const publicConfig = publicConfigFromTarget(target)
-  return authorizeMcpRuntimeBinding({
+  const authorized = authorizeMcpRuntimeBinding({
     binding: {
       registryItemKey: target.pluginRegistryItemKey,
       contentDigest: target.pluginContentDigest,
@@ -413,7 +445,11 @@ function authorizedConfigFromTarget(target: McpEffectTarget): McpServerConfig {
       serverId: target.pluginServerId
     },
     requestedConfig: publicConfig
-  }).config
+  })
+  if (target.pluginApprovalDigest !== undefined && target.pluginApprovalDigest !== authorized.approvalDigest) {
+    throw new Error(MCP_AUTHORIZATION_CHANGED)
+  }
+  return authorized
 }
 
 function assertRuntimeBoundTarget(target: McpEffectTarget): asserts target is McpEffectTarget & {

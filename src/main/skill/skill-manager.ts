@@ -40,6 +40,21 @@ export class SkillManager {
     return [...this.diagnostics]
   }
 
+  /** Only discovery uses fuzzy matching. A prior workspace's ID must never select a substitute. */
+  resolveExplicit(idOrName: string): SkillDefinition {
+    const value = idOrName.trim()
+    const skills = this.list()
+    const exact = skills.filter((skill) => skill.id === value)
+    const looksLikeId = /^(?:builtin:[^:\s]+|(?:project|global):[^:\s]+:[a-f0-9]{12})$/i.test(value)
+    const matches = exact.length || looksLikeId
+      ? exact
+      : skills.filter((skill) => skill.name.toLowerCase() === value.toLowerCase())
+    if (matches.length > 1) throw new Error('当前工作区有多个同名 Skill。请用 list_skills 核对来源并指定完整 ID。')
+    if (!matches.length) throw new Error('当前工作区未找到可用的 Skill。请用 list_skills 核对技能、来源和授权状态，再选择当前 ID。')
+    this.authorize(matches[0])
+    return matches[0]
+  }
+
   match(query: string, threshold = DEFAULT_THRESHOLD): SkillMatch[] {
     const text = query.trim()
     if (!text) return []

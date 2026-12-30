@@ -55,6 +55,7 @@ import { buildGenesisPlanContract } from './task/genesis-plan-contract'
 import { resolveExistingProjectPathSync, resolveWritableProjectPathSync } from './utils/safe-project-path'
 import { OPENAI_PERMISSION_READ_ONLY_TOOLS, stableValueDigest } from './task/tool-idempotency'
 import { SkillManager } from './skill/skill-manager'
+import { serializeSkill } from './skill/skill-loader'
 import { searchMemories, type MemoryLayer } from './memory/memory-manager'
 import { taskMemoryScope } from './memory/task-memory-scope'
 import { resolveMemoryRoot } from './memory/memory-root'
@@ -62,18 +63,15 @@ import { proposeModelMemoryDraft } from './learning/memory-tool-adapter'
 import {
   builtinMcpServerTemplates,
   callMcpTool,
-  discoverMcpServer,
+  guardMcpDispatch,
   type McpServerConfig
 } from './mcp/mcp-client'
 import {
+  discoverApprovedMcpServer,
   executeMcpEffectTarget,
-  mcpServerConfigFromToolInput,
-  recordApprovedMcpDiscovery
+  mcpServerConfigFromToolInput
 } from './mcp/mcp-effect'
-import {
-  authorizeMcpRuntimeConfig,
-  authorizeSkillRuntime
-} from './plugin/plugin-runtime-authorization'
+import { authorizeMcpRuntimeConfig } from './plugin/plugin-runtime-authorization'
 import type {
   CommandTermination,
   EngineKind,
@@ -850,16 +848,18 @@ function recordArg(value: unknown): Record<string, unknown> {
 
 function authorizedMcpConfigArg(
   args: Record<string, unknown>,
-  projectRoot: string
+  projectRoot: string,
+  signal?: AbortSignal
 ) {
   const requestedConfig = args.command !== undefined || args.url !== undefined
     ? mcpServerConfigFromToolInput(args)
     : undefined
-  return authorizeMcpRuntimeConfig({
+  const authorized = authorizeMcpRuntimeConfig({
     projectRoot,
     serverId: stringArg(args, 'serverId'),
     requestedConfig
   })
+  return { ...authorized, assertCurrent: guardMcpDispatch(authorized.assertCurrent, signal) }
 }
 function engineArg(value: unknown): EngineKind | undefined {
   return value === 'anthropic' || value === 'gemini' || value === 'openai' ? value : undefined
@@ -1229,24 +1229,12 @@ async function executeCodingToolWithHostPermit(name: string, args: Record<string
             }))
         return { ok: true, output: clip(JSON.stringify({ skills, diagnostics: manager.diagnosticsView() }, null, 2)) }
       }
-      case 'load_skill': {
-        const id = stringArg(args, 'id')
-        const manager = new SkillManager({ projectRoot: cwd })
-        const skill =
-          manager.list().find((item) => item.id === id || item.name.toLowerCase() === id.toLowerCase()) ??
-          manager.match(id, 0.1)[0]?.skill
-        if (!skill) return { ok: false, output: `未找到 Skill: ${id}` }
-        authorizeSkillRuntime(cwd, skill)
-        return { ok: true, output: clip(manager.exportSkill(skill.id) ?? JSON.stringify(skill, null, 2)) }
-      }
+      case 'load_skill':
       case 'run_skill': {
         const id = stringArg(args, 'id')
         const manager = new SkillManager({ projectRoot: cwd })
-        const skill =
-          manager.list().find((item) => item.id === id || item.name.toLowerCase() === id.toLowerCase()) ??
-          manager.match(id, 0.1)[0]?.skill
-        if (!skill) return { ok: false, output: `未找到 Skill: ${id}` }
-        authorizeSkillRuntime(cwd, skill)
+        const skill = manager.resolveExplicit(id)
+        if (name === 'load_skill') return { ok: true, output: clip(serializeSkill(skill)) }
         const executionPlan = {
           id: skill.id,
           name: skill.name,
@@ -1284,23 +1272,26 @@ async function executeCodingToolWithHostPermit(name: string, args: Record<string
       }
       case 'mcp_discover': {
         const timeoutMs = numberArg(args.timeoutMs)
-        const authorized = authorizedMcpConfigArg(args, cwd)
-        const result = await discoverMcpServer(authorized.config, timeoutMs)
-        recordApprovedMcpDiscovery(authorized.publicConfig, authorized.binding, result)
+        const authorized = authorizedMcpConfigArg(args, cwd, options.signal)
+        const result = await discoverApprovedMcpServer(cwd, authorized, timeoutMs)
         return { ok: true, output: clip(JSON.stringify(result, null, 2)) }
       }
       case 'mcp_call_tool': {
         const timeoutMs = numberArg(args.timeoutMs)
         if (options.effectTarget?.kind === 'mcp_tool_call') {
-          const execution = await executeMcpEffectTarget(options.effectTarget, args, timeoutMs)
+          const execution = await executeMcpEffectTarget(options.effectTarget, args, timeoutMs, cwd, options.signal)
           return { ok: execution.ok, output: clip(JSON.stringify(execution, null, 2)) }
         }
-        const authorized = authorizedMcpConfigArg(args, cwd)
+        if (args.reconciliation !== undefined) {
+          return { ok: false, output: '缺少已确认的 MCP 对账目标。请重新执行 mcp_discover 并确认任务。' }
+        }
+        const authorized = authorizedMcpConfigArg(args, cwd, options.signal)
         const result = await callMcpTool(
           authorized.config,
           stringArg(args, 'toolName', 'name'),
           recordArg(args.arguments),
-          timeoutMs
+          timeoutMs,
+          authorized.assertCurrent
         )
         return { ok: !result.isError, output: clip(JSON.stringify(result, null, 2)) }
       }

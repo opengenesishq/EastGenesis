@@ -31,6 +31,8 @@ export interface McpNetworkRequestInit {
   body?: string | Uint8Array
   signal?: AbortSignal
   maxRedirects?: number
+  /** Main-process authorization may change during DNS resolution or a redirect. */
+  beforeDispatch?: () => void
 }
 
 export interface McpNetworkResponse {
@@ -173,6 +175,7 @@ export async function requestAuthorizedMcpUrl(
   const body = normalizeBody(init.body)
 
   for (let redirects = 0; ; redirects += 1) {
+    init.beforeDispatch?.()
     const response = await requestOnce(target, url, { ...init, method, body })
     if (!REDIRECT_STATUSES.has(response.status)) return { response, finalUrl: url }
     const location = response.headers.get('location')

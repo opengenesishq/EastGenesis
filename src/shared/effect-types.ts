@@ -382,6 +382,9 @@ export type EffectTarget = { executionEnvironment?: import('./wsl-types').WslExe
       pluginContentDigest?: string
       pluginCapabilityDigest?: string
       pluginServerId?: string
+      /** Older targets remain readable for reconciliation but cannot authorize a new write. */
+      pluginWorkspaceDigest?: string
+      pluginApprovalDigest?: string
       discoveryDigest: string
       toolName: string
       toolArgumentsDigest: string

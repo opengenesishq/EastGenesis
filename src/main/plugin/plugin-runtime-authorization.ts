@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import type { PluginRegistryItem } from '../../shared/types'
 import type { SkillDefinition, SkillLoadDiagnostic, SkillLoadResult } from '../skill/skill-loader'
-import { normalizeMcpServerConfig, type McpServerConfig } from '../mcp/mcp-client'
-import { bindMcpOAuthRuntime } from '../mcp/mcp-oauth-runtime'
+import { MCP_AUTHORIZATION_CHANGED, normalizeMcpServerConfig, type McpServerConfig } from '../mcp/mcp-client'
+import { bindMcpOAuthRuntime, mcpAuthorizationContext } from '../mcp/mcp-oauth-runtime'
 import {
   approvePluginRegistryItem,
   pluginRegistryItemKey,
@@ -13,7 +13,7 @@ import {
   setPluginRegistryItemEnabled,
   writePluginRegistryState
 } from '../pluginRegistry'
-import { inspectPluginRegistryItemTrust } from './plugin-trust'
+import { inspectPluginRegistryItemTrust, projectPluginRegistryItemTrust } from './plugin-trust'
 import {
   caogenExtensionRegistryRoots,
   isCaogenExtensionRegistryRoot
@@ -24,6 +24,8 @@ export interface AuthorizedMcpRuntimeConfig {
   config: McpServerConfig
   publicConfig: McpServerConfig
   binding: PluginRuntimeBinding
+  approvalDigest: string
+  assertCurrent: () => void
 }
 
 export interface PluginRuntimeBinding {
@@ -187,7 +189,7 @@ function authorizedMcpFromMatches(
     const reason = matches.length === 0
       ? `MCP server ${serverId} is not in the current Plugin Registry scan`
       : runtimeItemError(matches[0], `MCP server ${serverId}`)
-    throw new Error(reason ?? `MCP server ${serverId} is not authorized`)
+    throw new Error(`${reason ?? `MCP server ${serverId} is not authorized`}。请在当前工作区核对插件注册、授权和启用状态。`)
   }
 
   const resolved = authorized.flatMap((item) => {
@@ -219,12 +221,32 @@ function authorizedMcpFromMatches(
     serverId
   }
   bindMcpOAuthRuntime(config, binding)
+  const approvalDigest = mcpApprovalDigest(item, config)
   return {
     serverId,
     config,
     publicConfig,
-    binding
+    binding,
+    approvalDigest,
+    assertCurrent: () => {
+      // Reinspect only this entry, not every installed extension for every transport request.
+      if (!isCaogenExtensionRegistryRoot(item.sourceRoot)) throw new Error(MCP_AUTHORIZATION_CHANGED)
+      const entry = readPluginRegistryState(pluginRegistryStateFile()).items[binding.registryItemKey]
+      const live = projectPluginRegistryItemTrust(item, item.provenance.sourceKind, entry).item
+      if (!live.enabled || live.trust.status !== 'approved') throw new Error(MCP_AUTHORIZATION_CHANGED)
+      // Preserve the connection snapshot on the original object while obtaining the current one.
+      const currentConfig = { ...config }
+      bindMcpOAuthRuntime(currentConfig, binding)
+      if (mcpApprovalDigest(live, currentConfig) !== approvalDigest) throw new Error(MCP_AUTHORIZATION_CHANGED)
+    }
   }
+}
+
+function mcpApprovalDigest(item: PluginRegistryItem, config: McpServerConfig): string {
+  return createHash('sha256').update(JSON.stringify([
+    pluginRegistryItemKey(item), item.contentDigest, item.capabilityManifest.digest,
+    item.trust.approvedAt, item.enabledUpdatedAt, mcpAuthorizationContext(config)
+  ])).digest('hex')
 }
 
 function readMcpConfig(item: PluginRegistryItem): McpServerConfig | null {

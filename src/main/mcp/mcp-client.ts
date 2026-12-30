@@ -15,6 +15,15 @@ declare const __CAOGEN_APP_VERSION__: string
 
 export type McpTransport = 'stdio' | 'sse' | 'http'
 
+export const MCP_AUTHORIZATION_CHANGED = 'MCP 授权、连接或配置已变化。请在当前工作区核对插件，重新执行 mcp_discover 并确认任务。'
+
+export function guardMcpDispatch(assertCurrent: () => void, signal?: AbortSignal): () => void {
+  return () => {
+    if (signal?.aborted) throw new Error('操作已中断')
+    assertCurrent()
+  }
+}
+
 export interface McpServerConfig {
   command?: string
   args?: string[]
@@ -98,8 +107,12 @@ const CLIENT_VERSION =
     : process.env.CAOGEN_APP_VERSION || process.env.npm_package_version || '0.0.0'
 const CLIENT_INFO = { name: 'caogen', version: CLIENT_VERSION }
 
-export async function discoverMcpServer(config: McpServerConfig, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<McpDiscoveryResult> {
-  const client = createClient(config, timeoutMs)
+export async function discoverMcpServer(
+  config: McpServerConfig,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  beforeDispatch?: () => void
+): Promise<McpDiscoveryResult> {
+  const client = createClient(config, timeoutMs, beforeDispatch)
   try {
     const initialize = await client.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
@@ -127,9 +140,10 @@ export async function callMcpTool(
   config: McpServerConfig,
   name: string,
   args: Record<string, unknown>,
-  timeoutMs = DEFAULT_TIMEOUT_MS
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  beforeDispatch?: () => void
 ): Promise<McpCallToolResult> {
-  const client = createClient(config, timeoutMs)
+  const client = createClient(config, timeoutMs, beforeDispatch)
   try {
     await client.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
@@ -174,14 +188,14 @@ export function builtinMcpServerTemplates(): Record<string, McpServerConfig> {
   }
 }
 
-function createClient(config: McpServerConfig, timeoutMs: number): McpClient {
-  if (config.command) return createStdioClient(config, timeoutMs)
-  if (config.url && config.transport === 'sse') return createSseClient(config, timeoutMs)
-  if (config.url) return createHttpClient(config, timeoutMs)
+function createClient(config: McpServerConfig, timeoutMs: number, beforeDispatch?: () => void): McpClient {
+  if (config.command) return createStdioClient(config, timeoutMs, beforeDispatch)
+  if (config.url && config.transport === 'sse') return createSseClient(config, timeoutMs, beforeDispatch)
+  if (config.url) return createHttpClient(config, timeoutMs, beforeDispatch)
   throw new Error('MCP server 需要 command 或 url')
 }
 
-function createHttpClient(config: McpServerConfig, timeoutMs: number): McpClient {
+function createHttpClient(config: McpServerConfig, timeoutMs: number, beforeDispatch?: () => void): McpClient {
   let id = 0
   const url = config.url
   if (!url) throw new Error('MCP HTTP URL 不能为空')
@@ -192,7 +206,10 @@ function createHttpClient(config: McpServerConfig, timeoutMs: number): McpClient
       try {
         const requestId = ++id
         const body: JsonRpcRequest = { jsonrpc: '2.0', id: requestId, method, ...(params === undefined ? {} : { params }) }
+        // Header resolution can itself refresh a connection. Check again at the wire after DNS.
+        beforeDispatch?.()
         const { response } = await requestMcpNetworkUrl(url, {
+          beforeDispatch,
           method: 'POST',
           headers: { 'content-type': 'application/json', ...await mcpRuntimeHeaders(config) },
           body: JSON.stringify(body),
@@ -212,7 +229,7 @@ function createHttpClient(config: McpServerConfig, timeoutMs: number): McpClient
   }
 }
 
-function createSseClient(config: McpServerConfig, timeoutMs: number): McpClient {
+function createSseClient(config: McpServerConfig, timeoutMs: number, beforeDispatch?: () => void): McpClient {
   const url = config.url
   if (!url) throw new Error('MCP SSE URL 不能为空')
 
@@ -242,7 +259,8 @@ function createSseClient(config: McpServerConfig, timeoutMs: number): McpClient 
   }
   const ready = (async () => {
     target = await authorizeMcpNetworkUrl(url)
-    const opened = await openSseStream(target, await mcpRuntimeHeaders(config), controller, config)
+    beforeDispatch?.()
+    const opened = await openSseStream(target, await mcpRuntimeHeaders(config), controller, config, beforeDispatch)
     void consumeSseStream(opened.response, opened.finalUrl, target, (event, streamUrl, authorizedTarget) => {
       if (event.event === 'endpoint') {
         const resolved = resolveMcpSseEndpoint(authorizedTarget, streamUrl, event.data)
@@ -268,6 +286,7 @@ function createSseClient(config: McpServerConfig, timeoutMs: number): McpClient 
 
       const requestId = ++id
       const payload: JsonRpcRequest = { jsonrpc: '2.0', id: requestId, method, ...(params === undefined ? {} : { params }) }
+      beforeDispatch?.()
       const headers = await mcpRuntimeHeaders(config)
       return await new Promise<unknown>((resolvePromise, rejectPromise) => {
         const timer = setTimeout(() => {
@@ -276,6 +295,7 @@ function createSseClient(config: McpServerConfig, timeoutMs: number): McpClient 
         }, timeoutMs)
         pending.set(requestId, { resolve: resolvePromise, reject: rejectPromise, timer })
         void requestAuthorizedMcpUrl(target as AuthorizedMcpNetworkTarget, endpoint as URL, {
+          beforeDispatch,
           method: 'POST',
           headers: { 'content-type': 'application/json', ...headers },
           body: JSON.stringify(payload),
@@ -313,8 +333,9 @@ function resolveSseMessage(event: SseEvent, pending: Map<number, PendingRequest>
   }
 }
 
-function createStdioClient(config: McpServerConfig, timeoutMs: number): McpClient {
+function createStdioClient(config: McpServerConfig, timeoutMs: number, beforeDispatch?: () => void): McpClient {
   const args = Array.isArray(config.args) ? config.args : []
+  beforeDispatch?.()
   const child = spawn(config.command as string, args, {
     env: buildMcpProcessEnv(config.env),
     stdio: ['pipe', 'pipe', 'pipe']
@@ -354,6 +375,7 @@ function createStdioClient(config: McpServerConfig, timeoutMs: number): McpClien
 
   return {
     request(method: string, params?: unknown): Promise<unknown> {
+      beforeDispatch?.()
       const requestId = ++id
       const payload: JsonRpcRequest = { jsonrpc: '2.0', id: requestId, method, ...(params === undefined ? {} : { params }) }
       return new Promise((resolvePromise, rejectPromise) => {
@@ -459,9 +481,11 @@ async function openSseStream(
   target: AuthorizedMcpNetworkTarget,
   headers: Record<string, string> | undefined,
   controller: AbortController,
-  config: McpServerConfig
+  config: McpServerConfig,
+  beforeDispatch?: () => void
 ): Promise<{ response: Response; finalUrl: URL }> {
   const opened = await requestAuthorizedMcpUrl(target, target.url, {
+    beforeDispatch,
     method: 'GET',
     headers: { accept: 'text/event-stream', ...(headers ?? {}) },
     signal: controller.signal
@@ -509,6 +533,8 @@ function safeMcpNetworkError(error: unknown): Error {
   if (networkMessage !== 'MCP network request failed') return new Error(networkMessage)
   const message = error instanceof Error ? error.message : ''
   if (
+    message === MCP_AUTHORIZATION_CHANGED ||
+    message === '操作已中断' ||
     /^MCP SSE (?:GET|POST) \d+$/.test(message) ||
     /^MCP HTTP (?:401|403)：服务需要授权/.test(message) ||
     message === 'MCP SSE startup timed out' ||
