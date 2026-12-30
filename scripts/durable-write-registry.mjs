@@ -381,7 +381,7 @@ export const DURABLE_WRITE_REGISTRY = [
   journal(
     'src/main/projectRefactorJournal.ts',
     'caogen.project-refactor-journal', '1', 'atomic_fsync_rename', 'implemented_unverified',
-    'Persists digest-bound TypeScript refactor snapshots before mutation and supports bounded startup compensation or rollback.'
+    'Persists TypeScript refactor snapshots and a small journal-bound publication record. Startup compensation checks the recorded file versions before rollback.'
   ),
   domain(
     'src/main/data-lifecycle/workflow-project-purge.ts',

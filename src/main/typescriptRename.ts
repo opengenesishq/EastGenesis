@@ -10,7 +10,7 @@ export function getTypeScriptRenameWorkspaceEdit(
   projectRoot: string,
   input: TypeScriptLanguageInput,
   newName: string
-): unknown {
+) {
   const root = realpathSync(projectRoot)
   const fileName = realpathSync(path.resolve(root, input.path))
   if (!isInside(root, fileName)) throw new Error('Project file path escapes the workspace')
@@ -20,6 +20,7 @@ export function getTypeScriptRenameWorkspaceEdit(
     config.fileNames.push(fileName)
   }
   if (config.fileNames.length > MAX_PROJECT_FILES) throw new Error(`TypeScript project exceeds ${MAX_PROJECT_FILES} source files`)
+  const sources = new Map<string, string>()
   const host: ts.LanguageServiceHost = {
     getCompilationSettings: () => config.options,
     getCurrentDirectory: () => root,
@@ -29,7 +30,9 @@ export function getTypeScriptRenameWorkspaceEdit(
       try { return String(statSync(name).mtimeMs) } catch { return '0' }
     },
     getScriptSnapshot: (name) => {
-      const content = canonical(name) === normalizedSource ? input.content : ts.sys.readFile(name)
+      const key = canonical(name)
+      const content = sources.get(key) ?? (key === normalizedSource ? input.content : ts.sys.readFile(name))
+      if (content !== undefined) sources.set(key, content)
       return content === undefined ? undefined : ts.ScriptSnapshot.fromString(content)
     },
     fileExists: ts.sys.fileExists,
@@ -48,19 +51,22 @@ export function getTypeScriptRenameWorkspaceEdit(
     if (!info.canRename) throw new Error(info.localizedErrorMessage || 'TypeScript cannot rename this symbol')
     const locations = service.findRenameLocations(fileName, position, false, false, true) ?? []
     const changes: Record<string, Array<{ range: { start: Location; end: Location }; newText: string }>> = {}
+    const targetSources = new Map<string, string>()
     for (const location of locations) {
-      const content = canonical(location.fileName) === normalizedSource ? input.content : ts.sys.readFile(location.fileName)
+      // Locations are offsets into the language service snapshot, never a later disk read.
+      const content = sources.get(canonical(location.fileName))
       if (content === undefined) throw new Error('TypeScript rename target could not be read')
       const start = locationForOffset(content, location.textSpan.start)
       const end = locationForOffset(content, location.textSpan.start + location.textSpan.length)
       const uri = pathToFileURL(location.fileName).href
+      targetSources.set(path.relative(root, location.fileName).replace(/\\/g, '/'), content)
       changes[uri] ??= []
       changes[uri].push({
         range: { start, end },
         newText: `${location.prefixText ?? ''}${newName}${location.suffixText ?? ''}`
       })
     }
-    return { changes }
+    return { changes, targetSources }
   } finally {
     service.dispose()
   }

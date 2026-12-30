@@ -49,11 +49,15 @@ const RENAME_DELAYS_MS = [4, 16, 40, 100, 180]
 // lifecycle lock is held and stop after 1.9 s of requested waits.
 const GUARDED_UPDATE_DELAYS_MS = [10, 40, 150, 500, 1200]
 
+/** Scalar copy of the flushed file identity. ctime can change on rename. */
+export type PreparedFileIdentity = Readonly<Pick<BigIntStats,
+  'dev' | 'ino' | 'birthtimeNs' | 'mtimeNs' | 'size' | 'mode' | 'uid' | 'gid' | 'nlink'>>
+
 /** Publish one complete file only after its bytes and parent directory are durable. */
 export async function writeDurableFile(
   targetPath: string,
   content: string | Uint8Array,
-  options: DurableFileWriteOptions & { requireUnchangedTarget?: boolean; beforePublish?: () => undefined } = {}
+  options: DurableFileWriteOptions & { requireUnchangedTarget?: boolean; beforePublish?: (source: PreparedFileIdentity) => undefined } = {}
 ): Promise<void> {
   const target = resolve(targetPath)
   const parent = dirname(target)
@@ -72,6 +76,7 @@ export async function writeDurableFile(
   const temporary = join(parent, `.${basename(target)}.${process.pid}.${randomUUID()}.tmp`)
   let created = false
   let source: Identity = null
+  let checkPrepared: (() => undefined) | undefined
   try {
     const handle = await open(temporary, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, mode)
     created = true
@@ -79,12 +84,20 @@ export async function writeDurableFile(
       await handle.writeFile(content)
       if (beforePublish && process.platform !== 'win32') await handle.chmod(mode)
       await handle.sync()
-      if (beforePublish || (replace && process.platform === 'win32')) source = fileIdentity(await handle.stat({ bigint: true }))
+      if (beforePublish || (replace && process.platform === 'win32')) {
+        const stat = await handle.stat({ bigint: true })
+        source = fileIdentity(stat)
+        if (beforePublish) {
+          const { dev, ino, birthtimeNs, mtimeNs, size, mode, uid, gid, nlink } = stat
+          const copy = Object.freeze({ dev, ino, birthtimeNs, mtimeNs, size, mode, uid, gid, nlink })
+          checkPrepared = () => beforePublish(copy)
+        }
+      }
     } finally {
       await handle.close()
     }
     if (!beforePublish && process.platform !== 'win32') await chmod(temporary, mode)
-    await publishFile(temporary, target, replace, source, expected, beforePublish)
+    await publishFile(temporary, target, replace, source, expected, checkPrepared)
     await syncDirectory(parent)
   } catch (error) {
     if (created && (source === null || (source && pathIdentity(temporary) === source))) {

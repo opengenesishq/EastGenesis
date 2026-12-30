@@ -1,6 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, open, readFile, readdir, rename, rm, stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { lstat, mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { writeDurableFile } from './durable-file'
+import { withProjectWorkspaceLedgerShadowLock } from './project-workspace/ledger-shadow-lock'
 
 const JOURNAL_VERSION = 1
 const JOURNAL_DIRECTORY = 'project-refactor-journal'
@@ -10,7 +12,7 @@ const MAX_TOTAL_JOURNAL_BYTES = 250_000_000
 const STALE_TEMPORARY_MS = 24 * 60 * 60_000
 const OPERATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SHA256 = /^[0-9a-f]{64}$/
-const TEMPORARY_RECORD = /^\.[0-9a-f-]{36}\.\d+\.[0-9a-f-]{36}\.tmp$/i
+const TEMPORARY_RECORD = /^\.[0-9a-f-]{36}(?:\.(?:json|progress))?\.\d+\.[0-9a-f-]{36}\.tmp$/i
 
 export type ProjectRefactorJournalStage = 'applying' | 'applied' | 'rolling_back' | 'recovered' | 'superseded' | 'blocked'
 
@@ -25,6 +27,8 @@ export interface ProjectRefactorJournalSnapshot {
   after: string
   beforeDigest: string
   afterDigest: string
+  beforeVersion?: string
+  afterVersion?: string
 }
 
 export interface ProjectRefactorJournalRecord {
@@ -52,6 +56,12 @@ export function configureProjectRefactorJournal(userDataRoot: string): void {
   configuredRoot = path.resolve(userDataRoot)
 }
 
+export function withProjectRefactorLock<T>(root: string, task: () => Promise<T>): Promise<T> {
+  const key = process.platform === 'win32' ? root.toLowerCase() : root
+  const file = path.join(journalDirectory(), '.' + hash(key) + '.lock')
+  return withProjectWorkspaceLedgerShadowLock(file, Date.now, task)
+}
+
 export function createProjectRefactorJournalRecord(input: Omit<ProjectRefactorJournalRecord, 'version' | 'integrity'>): ProjectRefactorJournalRecord {
   return seal({ version: JOURNAL_VERSION, ...input })
 }
@@ -61,30 +71,68 @@ export async function writeProjectRefactorJournal(record: ProjectRefactorJournal
   validateRecord(sealed)
   const directory = await ensureJournalDirectory()
   const target = recordPath(directory, sealed.operationId)
-  const temporary = path.join(directory, `.${sealed.operationId}.${process.pid}.${randomUUID()}.tmp`)
   const body = `${JSON.stringify(sealed)}\n`
   const bodyBytes = Buffer.byteLength(body, 'utf8')
   if (bodyBytes > MAX_RECORD_BYTES) throw new Error('Project refactor journal exceeds its size limit')
-  await ensureJournalCapacity(directory, sealed.operationId, bodyBytes)
-  const handle = await open(temporary, 'wx', 0o600)
-  try {
-    await handle.writeFile(body, 'utf8')
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
-  try {
-    await rename(temporary, target)
-  } catch (error) {
-    await rm(temporary, { force: true }).catch(() => undefined)
-    throw error
-  }
+  // Different worktrees share this directory and its retention limits, but not the file edit lock.
+  await withProjectWorkspaceLedgerShadowLock(path.join(directory, '.metadata.lock'), Date.now, async () => {
+    const previous = await currentProjectRefactorJournal(sealed.operationId)
+    if (record.integrity !== (previous?.integrity ?? sealed.integrity)) {
+      throw new Error('Project refactor journal revision changed')
+    }
+    await ensureJournalCapacity(directory, sealed.operationId, bodyBytes)
+    await writeDurableFile(target, body, {
+      mode: 0o600, replace: Boolean(previous), requireUnchangedTarget: Boolean(previous)
+    })
+    if (sealed.stage === 'applied' || sealed.stage === 'recovered' || sealed.stage === 'superseded') {
+      await rm(progressPath(sealed.operationId), { force: true }).catch(() => undefined)
+    }
+  })
   return sealed
 }
 
-export async function scanProjectRefactorJournals(): Promise<ProjectRefactorJournalScan> {
+function progressPath(operationId: string): string {
+  requiredOperationId(operationId)
+  return path.join(journalDirectory(), operationId + '.progress')
+}
+
+/** Keep the per-file publication evidence small, independent of the original text size. */
+export async function recordProjectRefactorProgress(
+  record: ProjectRefactorJournalRecord, versions: string[]
+): Promise<void> {
+  if (record.stage !== 'applying' || !versions.length || versions.length > record.snapshots.length ||
+      !versions.every(version => SHA256.test(version))) throw new Error('Invalid refactor progress')
+  const previous = await readProjectRefactorProgress(record)
+  if (previous.length + 1 !== versions.length || previous.some((version, index) => versions[index] !== version)) {
+    throw new Error('Refactor progress changed during publication')
+  }
+  const body = { journal: record.integrity, versions }
+  const text = JSON.stringify({ ...body, integrity: hash(JSON.stringify(body)) })
+  await writeDurableFile(progressPath(record.operationId), text, {
+    replace: previous.length > 0, requireUnchangedTarget: previous.length > 0
+  })
+}
+
+export async function readProjectRefactorProgress(record: ProjectRefactorJournalRecord): Promise<string[]> {
+  const file = progressPath(record.operationId)
+  const info = await lstat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined
+    throw error
+  })
+  if (!info) return []
+  if (!info.isFile() || info.nlink !== 1 || info.size > 16_384) throw new Error('Invalid refactor progress file')
+  const data: unknown = JSON.parse(await readFile(file, 'utf8'))
+  if (!isRecord(data) || data.journal !== record.integrity || !Array.isArray(data.versions) ||
+      data.versions.length > record.snapshots.length || !data.versions.every(value => typeof value === 'string' && SHA256.test(value)) ||
+      data.integrity !== hash(JSON.stringify({ journal: data.journal, versions: data.versions }))) {
+    throw new Error('Refactor progress is incomplete or belongs to a different journal')
+  }
+  return data.versions
+}
+
+export async function scanProjectRefactorJournals(readOnly = false): Promise<ProjectRefactorJournalScan> {
   const directory = journalDirectory()
-  await cleanupStaleTemporaryFiles(directory)
+  if (!readOnly) await cleanupStaleTemporaryFiles(directory)
   const names = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return []
     throw error
@@ -111,7 +159,22 @@ export async function scanProjectRefactorJournals(): Promise<ProjectRefactorJour
 
 export async function removeProjectRefactorJournal(operationId: string): Promise<void> {
   requiredOperationId(operationId)
+  await withProjectWorkspaceLedgerShadowLock(path.join(journalDirectory(), '.metadata.lock'), Date.now,
+    () => removeJournalFiles(operationId))
+}
+
+async function removeJournalFiles(operationId: string): Promise<void> {
   await rm(recordPath(journalDirectory(), operationId), { force: true })
+  await rm(progressPath(operationId), { force: true })
+}
+
+export async function currentProjectRefactorJournal(operationId: string): Promise<ProjectRefactorJournalRecord | undefined> {
+  const record = await readRecord(recordPath(journalDirectory(), operationId)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined
+    throw error
+  })
+  if (record && record.operationId !== operationId) throw new Error('Project refactor journal identity mismatch')
+  return record
 }
 
 function journalDirectory(): string {
@@ -172,7 +235,7 @@ async function ensureJournalCapacity(directory: string, operationId: string, bod
   while ((names.length >= MAX_RECORDS || existingBytes + bodyBytes > MAX_TOTAL_JOURNAL_BYTES) && disposable.length > 0) {
     const oldest = disposable.shift()
     if (!oldest) break
-    await rm(path.join(directory, oldest.name), { force: true })
+    await removeJournalFiles(path.basename(oldest.name, '.json'))
     names.splice(names.indexOf(oldest.name), 1)
     existingBytes -= oldest.bytes
   }
@@ -183,16 +246,22 @@ async function ensureJournalCapacity(directory: string, operationId: string, bod
 
 async function cleanupStaleTemporaryFiles(directory: string): Promise<void> {
   const cutoff = Date.now() - STALE_TEMPORARY_MS
-  const names = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
+  const names: string[] = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return []
     throw error
   })
   for (const name of names) {
-    if (!TEMPORARY_RECORD.test(name)) continue
+    const id = path.basename(name, '.progress')
+    const orphan = name.endsWith('.progress') && OPERATION_ID.test(id) && !names.includes(id + '.json')
+    if (!orphan && !TEMPORARY_RECORD.test(name)) continue
     const filePath = path.join(directory, name)
     const info = await stat(filePath).catch(() => null)
     if (info?.isFile() && info.mtimeMs < cutoff) await rm(filePath, { force: true }).catch(() => undefined)
   }
+}
+
+function hash(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
 function seal(record: Omit<ProjectRefactorJournalRecord, 'integrity'> | ProjectRefactorJournalRecord): ProjectRefactorJournalRecord {
@@ -249,6 +318,11 @@ function validateSnapshot(value: unknown): void {
   }
   if (Buffer.byteLength(value.before, 'utf8') > 1_000_000 || Buffer.byteLength(value.after, 'utf8') > 1_000_000) {
     throw new Error('Project refactor journal snapshot exceeds its size limit')
+  }
+  if (hash(value.before) !== value.beforeDigest || hash(value.after) !== value.afterDigest ||
+      [value.beforeVersion, value.afterVersion].some(version =>
+        version !== undefined && (typeof version !== 'string' || !SHA256.test(version)))) {
+    throw new Error('Project refactor journal version or content is invalid')
   }
   const normalized = path.normalize(value.path)
   if (normalized === '..' || normalized.startsWith(`..${path.sep}`)) {

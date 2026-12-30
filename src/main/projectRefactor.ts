@@ -3,13 +3,17 @@ import { lstat, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TextDecoder } from 'node:util'
-import { writeTextFile } from './fileOps'
+import { reviewedFileVersion, writeTextFile } from './fileOps'
 import { getTypeScriptRenameWorkspaceEdit } from './typescriptRename'
 import {
   configureProjectRefactorJournal,
   createProjectRefactorJournalRecord,
+  currentProjectRefactorJournal,
+  readProjectRefactorProgress,
+  recordProjectRefactorProgress,
   removeProjectRefactorJournal,
   scanProjectRefactorJournals,
+  withProjectRefactorLock,
   writeProjectRefactorJournal,
   type ProjectRefactorJournalRecord,
   type ProjectRefactorJournalSnapshot
@@ -30,7 +34,6 @@ const MAX_FILE_BYTES = 1_000_000
 const MAX_TOTAL_BYTES = 20_000_000
 const PREVIEW_TTL_MS = 10 * 60_000
 const MAX_PREVIEWS = 100
-const MAX_OPERATIONS = 50
 const SUPPORTED_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'])
 
 interface Position {
@@ -44,12 +47,7 @@ interface TextEdit {
   newText: string
 }
 
-interface FileSnapshot {
-  path: string
-  before: string
-  after: string
-  beforeDigest: string
-  afterDigest: string
+interface FileSnapshot extends ProjectRefactorJournalSnapshot {
   edits: TextEdit[]
 }
 
@@ -61,18 +59,9 @@ interface PreviewRecord {
   expiresAt: number
 }
 
-interface OperationRecord {
-  operationId: string
-  sessionId: string
-  root: string
-  snapshots: FileSnapshot[]
-  appliedAt: string
-}
-
 type JournalFileState = 'before' | 'after' | 'drift' | 'unavailable'
 
 const previews = new Map<string, PreviewRecord>()
-const operations = new Map<string, OperationRecord>()
 const activeMutationRoots = new Set<string>()
 
 export async function previewTypeScriptRename(
@@ -84,10 +73,10 @@ export async function previewTypeScriptRename(
   validateRenameInput(input)
   const sourcePath = resolveProjectFile(root, input.path)
   const source = await readProjectFile(root, input.path)
-  if (source.content !== input.content) throw new Error('Save the active file before previewing a refactor')
+  if (source.text !== input.content) throw new Error('Save the active file before previewing a refactor')
   const rawEdit = getTypeScriptRenameWorkspaceEdit(root, {
     path: input.path,
-    content: source.content,
+    content: source.text,
     line: input.line,
     column: input.column
   }, input.newName)
@@ -103,13 +92,18 @@ export async function previewTypeScriptRename(
     const current = await readProjectFile(root, relativePath)
     totalBytes += current.bytes
     if (totalBytes > MAX_TOTAL_BYTES) throw new Error('Refactor input exceeds the size limit')
-    const after = applyTextEdits(current.content, edits)
+    if (rawEdit.targetSources.get(relativePath) !== current.text ||
+        (samePath(sourcePath, resolveProjectFile(root, relativePath)) && source.version !== current.version)) {
+      throw new Error('A rename target changed while TypeScript was preparing the preview. Refresh and retry.')
+    }
+    const after = current.bom + applyTextEdits(current.text, edits)
     if (after === current.content) continue
     snapshots.push({
       path: relativePath,
       before: current.content,
       after,
       beforeDigest: digest(current.content),
+      beforeVersion: current.version,
       afterDigest: digest(after),
       edits
     })
@@ -131,73 +125,66 @@ export async function previewTypeScriptRename(
   return preview
 }
 
+async function withMutation<T>(root: string, run: () => Promise<T>): Promise<T> {
+  const key = process.platform === 'win32' ? root.toLowerCase() : root
+  if (activeMutationRoots.has(key)) throw new Error('Another refactor mutation is already active for this workspace')
+  activeMutationRoots.add(key)
+  try {
+    return await withProjectRefactorLock(root, run)
+  } finally {
+    activeMutationRoots.delete(key)
+  }
+}
+
+class UnconfirmedPublication extends Error {}
+
 export async function applyProjectRefactor(
   rootPath: string,
   sessionId: string,
   previewId: string
 ): Promise<ProjectRefactorApplyResult> {
-  const record = requiredPreview(sessionId, previewId)
-  const requestedRoot = await normalizeRoot(rootPath)
-  if (!samePath(requestedRoot, record.root)) throw new Error('Refactor preview workspace changed')
-  if (activeMutationRoots.has(record.root)) throw new Error('Another refactor mutation is already active for this workspace')
-  activeMutationRoots.add(record.root)
-  try {
-    await reconcilePendingJournalsForRoot(record.root)
+  const root = await normalizeRoot(rootPath)
+  return withMutation(root, async () => {
+    const record = requiredPreview(sessionId, previewId)
+    if (!samePath(root, record.root)) throw new Error('Refactor preview workspace changed')
+    await reconcilePendingJournalsForRoot(root)
     previews.delete(previewId)
-    await assertSnapshotsCurrent(record.root, record.snapshots, 'before', 'Refactor preview is stale; create a new preview')
+    await assertSnapshotsCurrent(root, record.snapshots, 'before', 'Refactor preview is stale. Create a new preview.')
     const operationId = randomUUID()
     const createdAt = new Date().toISOString()
-    let journal = createProjectRefactorJournalRecord({
-      operationId,
-      sessionId,
-      root: record.root,
-      kind: 'typescript-rename',
-      stage: 'applying',
+    let journal = await writeProjectRefactorJournal(createProjectRefactorJournalRecord({
+      operationId, sessionId, root, kind: 'typescript-rename', stage: 'applying',
       snapshots: journalSnapshots(record.snapshots),
-      createdAt,
-      updatedAt: createdAt
-    })
-    journal = await writeProjectRefactorJournal(journal)
+      createdAt, updatedAt: createdAt
+    }))
     const written: FileSnapshot[] = []
+    const versions: string[] = []
     try {
       for (const snapshot of record.snapshots) {
-        await transitionSnapshot(record.root, snapshot, 'before', 'after')
+        const version = await transitionSnapshot(root, snapshot, 'before', 'after')
         written.push(snapshot)
+        versions.push(version)
+        await recordProjectRefactorProgress(journal, versions)
       }
+      await assertJournalSnapshotsCurrent(root, written, 'after')
+      const appliedAt = new Date().toISOString()
+      journal = await writeProjectRefactorJournal({
+        ...journal, snapshots: journalSnapshots(written), stage: 'applied', appliedAt, updatedAt: appliedAt
+      })
+      await assertJournalSnapshotsCurrent(root, written, 'after')
+      return { ok: true, operationId, kind: 'typescript-rename', files: written.map(snapshot => snapshot.path), appliedAt }
     } catch (error) {
-      let compensationFailed = false
-      for (const snapshot of [...written].reverse()) {
-        try {
-          await transitionSnapshot(record.root, snapshot, 'after', 'before')
-        } catch {
-          compensationFailed = true
-        }
+      let restored = await compensate(root, written, 'after', 'before', error)
+      if (restored) {
+        try { await removeProjectRefactorJournal(operationId) } catch { restored = false }
+      } else {
+        await blockJournal(journal, 'Refactor publication or compensation requires review')
       }
-      if (!compensationFailed) {
-        try {
-          await removeProjectRefactorJournal(operationId)
-        } catch {
-          compensationFailed = true
-        }
-      }
-      throw new Error(compensationFailed
-        ? `Refactor apply failed; startup recovery is required: ${errorMessage(error)}`
-        : `Refactor apply failed and was rolled back: ${errorMessage(error)}`)
+      throw new Error((restored
+        ? 'Refactor apply failed and was rolled back. '
+        : 'Refactor apply failed. Check the files and the recovery journal. ') + errorMessage(error))
     }
-    const appliedAt = new Date().toISOString()
-    journal = await writeProjectRefactorJournal({
-      ...journal,
-      stage: 'applied',
-      appliedAt,
-      updatedAt: appliedAt,
-      blockedReason: undefined
-    })
-    operations.set(operationId, { operationId, sessionId, root: record.root, snapshots: record.snapshots, appliedAt })
-    trimMap(operations, MAX_OPERATIONS)
-    return { ok: true, operationId, kind: 'typescript-rename', files: record.snapshots.map((snapshot) => snapshot.path), appliedAt }
-  } finally {
-    activeMutationRoots.delete(record.root)
-  }
+  })
 }
 
 export async function rollbackProjectRefactor(
@@ -206,45 +193,53 @@ export async function rollbackProjectRefactor(
   operationId: string
 ): Promise<ProjectRefactorRollbackResult> {
   const root = await normalizeRoot(rootPath)
-  const operation = await requiredOperation(root, sessionId, operationId)
-  if (activeMutationRoots.has(operation.root)) throw new Error('Another refactor mutation is already active for this workspace')
-  activeMutationRoots.add(operation.root)
-  try {
-    await assertSnapshotsCurrent(operation.root, operation.snapshots, 'after', 'Files changed after refactor; rollback was refused')
-    let journal = await requiredJournal(operation.root, sessionId, operationId)
-    journal = await writeProjectRefactorJournal({
-      ...journal,
-      stage: 'rolling_back',
-      updatedAt: new Date().toISOString()
+  return withMutation(root, async () => {
+    // Always use the on-disk operation under the same lock as apply and recovery.
+    const original = await requiredJournal(root, sessionId, operationId)
+    if (original.stage !== 'applied') throw new Error('Refactor operation is not available for rollback')
+    const snapshots = original.snapshots.map(snapshot => ({ ...snapshot }))
+    await assertSnapshotsCurrent(root, snapshots, 'after', 'Files changed after refactor. Rollback was refused.')
+    const journal = await writeProjectRefactorJournal({
+      ...original, stage: 'rolling_back', updatedAt: new Date().toISOString()
     })
-    const written: FileSnapshot[] = []
+    const written: ProjectRefactorJournalSnapshot[] = []
     try {
-      for (const snapshot of operation.snapshots) {
-        await transitionSnapshot(operation.root, snapshot, 'after', 'before')
+      for (const snapshot of snapshots) {
+        await transitionSnapshot(root, snapshot, 'after', 'before')
         written.push(snapshot)
       }
+      await assertJournalSnapshotsCurrent(root, written, 'before')
     } catch (error) {
-      let restorationFailed = false
-      for (const snapshot of [...written].reverse()) {
-        try {
-          await transitionSnapshot(operation.root, snapshot, 'before', 'after')
-        } catch {
-          restorationFailed = true
-        }
+      const restored = await compensate(root, written, 'before', 'after', error)
+      if (restored) {
+        await writeProjectRefactorJournal({ ...journal, snapshots, stage: 'applied', updatedAt: new Date().toISOString() })
+      } else {
+        await blockJournal(journal, 'Rollback or compensation requires review')
       }
-      if (!restorationFailed) {
-        await writeProjectRefactorJournal({ ...journal, stage: 'applied', updatedAt: new Date().toISOString() })
-      }
-      throw new Error(restorationFailed
-        ? `Refactor rollback failed; startup recovery is required: ${errorMessage(error)}`
-        : `Refactor rollback failed and was restored: ${errorMessage(error)}`)
+      throw new Error((restored
+        ? 'Refactor rollback failed and its writes were restored. '
+        : 'Refactor rollback failed. Check the files and the recovery journal. ') + errorMessage(error))
     }
-    operations.delete(operationId)
     await removeProjectRefactorJournal(operationId)
-    return { ok: true, operationId, files: operation.snapshots.map((snapshot) => snapshot.path), rolledBackAt: new Date().toISOString() }
-  } finally {
-    activeMutationRoots.delete(operation.root)
+    return { ok: true, operationId, files: snapshots.map(snapshot => snapshot.path), rolledBackAt: new Date().toISOString() }
+  })
+}
+
+async function compensate(
+  root: string,
+  written: ProjectRefactorJournalSnapshot[],
+  expected: 'before' | 'after',
+  replacement: 'before' | 'after',
+  cause: unknown
+): Promise<boolean> {
+  let restored = !(cause instanceof UnconfirmedPublication)
+  for (const snapshot of [...written].reverse()) {
+    try { await transitionSnapshot(root, snapshot, expected, replacement) } catch { restored = false }
   }
+  if (restored) {
+    try { await assertJournalSnapshotsCurrent(root, written, replacement) } catch { restored = false }
+  }
+  return restored
 }
 
 export function configureProjectRefactorRecovery(userDataRoot: string): void {
@@ -261,14 +256,17 @@ export async function reconcileProjectRefactorsAtStartup(): Promise<{
   const scan = await scanProjectRefactorJournals()
   const summary = { recovered: 0, blocked: 0, rollbackAvailable: 0, superseded: 0, corrupt: scan.corruptCount }
   for (const record of scan.records) {
-    const reconciled = await reconcileJournal(record)
+    const reconciled = await withProjectRefactorLock(record.root, async () => {
+      // The first scan may have seen a different process's in-flight journal.
+      const current = await currentProjectRefactorJournal(record.operationId)
+      if (!current || !samePath(current.root, record.root)) return undefined
+      return reconcileJournal(current)
+    })
+    if (!reconciled) continue
     if (reconciled.stage === 'recovered') summary.recovered += 1
     else if (reconciled.stage === 'blocked') summary.blocked += 1
     else if (reconciled.stage === 'superseded') summary.superseded += 1
-    else if (reconciled.stage === 'applied') {
-      rememberOperation(reconciled)
-      summary.rollbackAvailable += 1
-    }
+    else if (reconciled.stage === 'applied') summary.rollbackAvailable += 1
   }
   return summary
 }
@@ -280,15 +278,14 @@ export async function getProjectRefactorRecovery(rootPath: string, sessionId: st
   } catch {
     return { status: 'blocked', files: [], message: 'Project workspace is unavailable for refactor recovery' }
   }
-  const scan = await scanProjectRefactorJournals()
+  // This query is used by every workbench window. It must never compensate an active writer.
+  const scan = await scanProjectRefactorJournals(true)
   if (scan.corruptCount > 0) {
     return { status: 'blocked', files: [], message: 'Project refactor recovery contains an invalid private record' }
   }
   const records = scan.records.filter((record) => samePath(record.root, root))
-  const reconciled: ProjectRefactorJournalRecord[] = []
-  for (const record of records) reconciled.push(await reconcileJournal(record))
-  const blocked = reconciled
-    .filter((record) => record.stage === 'blocked')
+  const blocked = records
+    .filter((record) => ['applying', 'rolling_back', 'blocked'].includes(record.stage))
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0]
   if (blocked) {
     return {
@@ -296,16 +293,19 @@ export async function getProjectRefactorRecovery(rootPath: string, sessionId: st
       operationId: blocked.sessionId === sessionId ? blocked.operationId : undefined,
       files: blocked.sessionId === sessionId ? blocked.snapshots.map((snapshot) => snapshot.path) : [],
       occurredAt: blocked.updatedAt,
-      message: 'Interrupted refactor recovery was blocked because workspace files changed unexpectedly'
+      message: blocked.stage === 'blocked'
+        ? 'A refactor requires review. Check the workspace before continuing.'
+        : 'A refactor is in progress or awaiting recovery. Refresh after it finishes.'
     }
   }
-  const latest = reconciled
+  const latest = records
     .filter((record) => record.sessionId === sessionId && record.stage !== 'superseded')
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0]
   if (!latest) return { status: 'none', files: [] }
   const files = latest.snapshots.map((snapshot) => snapshot.path)
   if (latest.stage === 'applied') {
-    rememberOperation(latest)
+    const states = await inspectJournalSnapshots(root, latest.snapshots)
+    if (states.some(state => state !== 'after')) return { status: 'none', files: [] }
     return {
       status: 'rollback_available',
       operationId: latest.operationId,
@@ -326,9 +326,11 @@ export async function getProjectRefactorRecovery(rootPath: string, sessionId: st
 
 export async function dismissProjectRefactorRecovery(rootPath: string, sessionId: string, operationId: string): Promise<void> {
   const root = await normalizeRoot(rootPath)
-  const journal = await requiredJournal(root, sessionId, operationId)
-  if (journal.stage !== 'recovered') throw new Error('Only a completed refactor recovery notice can be dismissed')
-  await removeProjectRefactorJournal(operationId)
+  await withMutation(root, async () => {
+    const journal = await requiredJournal(root, sessionId, operationId)
+    if (journal.stage !== 'recovered') throw new Error('Only a completed refactor recovery notice can be dismissed')
+    await removeProjectRefactorJournal(operationId)
+  })
 }
 
 async function reconcileJournal(record: ProjectRefactorJournalRecord): Promise<ProjectRefactorJournalRecord> {
@@ -352,14 +354,21 @@ async function normalizeJournalRoot(record: ProjectRefactorJournalRecord): Promi
 
 async function inspectJournalSnapshots(root: string, snapshots: ProjectRefactorJournalSnapshot[]): Promise<JournalFileState[]> {
   const states: JournalFileState[] = []
+  const versions: string[] = []
   for (const snapshot of snapshots) {
     try {
       const current = await readProjectFile(root, snapshot.path)
       const currentDigest = digest(current.content)
-      states.push(currentDigest === snapshot.beforeDigest ? 'before' : currentDigest === snapshot.afterDigest ? 'after' : 'drift')
+      const isAfter = currentDigest === snapshot.afterDigest && (!snapshot.afterVersion || snapshot.afterVersion === current.version)
+      states.push(currentDigest === snapshot.beforeDigest ? 'before' : isAfter ? 'after' : 'drift')
+      versions.push(current.version)
     } catch {
       states.push('unavailable')
     }
+  }
+  if (versions.length === snapshots.length) {
+    const matches = await recheckVersions(root, snapshots, versions)
+    return states.map((state, index) => matches[index] ? state : 'drift')
   }
   return states
 }
@@ -379,10 +388,21 @@ async function reconcileInterruptedJournal(
   }
 
   try {
-    await restoreInterruptedSnapshots(root, record.snapshots, states)
-    await assertJournalSnapshotsCurrent(root, record.snapshots, 'before')
+    if (states.includes('after') && record.stage === 'blocked') return record
+    const versions = record.stage === 'applying' && states.includes('after') ? await readProjectRefactorProgress(record) : []
+    const snapshots = record.snapshots.map((snapshot, index) => ({
+      ...snapshot,
+      beforeVersion: undefined,
+      afterVersion: snapshot.afterVersion ?? versions[index]
+    }))
+    const pending = snapshots.filter((_, index) => states[index] === 'after')
+    if (pending.some(snapshot => !snapshot.afterVersion)) {
+      return blockJournal(record, 'Missing publication evidence. Automatic compensation was refused.')
+    }
+    await assertJournalSnapshotsCurrent(root, pending, 'after')
+    await restoreInterruptedSnapshots(root, snapshots, states)
+    await assertJournalSnapshotsCurrent(root, snapshots, 'before')
     const recoveredAt = new Date().toISOString()
-    operations.delete(record.operationId)
     return writeProjectRefactorJournal({
       ...record,
       stage: 'recovered',
@@ -428,7 +448,6 @@ async function blockJournal(record: ProjectRefactorJournalRecord, blockedReason:
 }
 
 async function supersedeJournal(record: ProjectRefactorJournalRecord): Promise<ProjectRefactorJournalRecord> {
-  operations.delete(record.operationId)
   return writeProjectRefactorJournal({
     ...record,
     stage: 'superseded',
@@ -437,50 +456,30 @@ async function supersedeJournal(record: ProjectRefactorJournalRecord): Promise<P
   })
 }
 
-async function requiredOperation(root: string, sessionId: string, operationId: string): Promise<OperationRecord> {
-  const existing = operations.get(operationId)
-  if (existing && existing.sessionId === sessionId && samePath(existing.root, root)) return existing
-  const journal = await requiredJournal(root, sessionId, operationId)
-  if (journal.stage !== 'applied') throw new Error('Refactor operation is not available for rollback')
-  return rememberOperation(journal)
-}
-
 async function requiredJournal(root: string, sessionId: string, operationId: string): Promise<ProjectRefactorJournalRecord> {
-  const journal = (await scanProjectRefactorJournals()).records.find((record) => record.operationId === operationId)
+  const journal = await currentProjectRefactorJournal(operationId)
   if (!journal || journal.sessionId !== sessionId || !samePath(journal.root, root)) throw new Error('Refactor operation was not found')
   return journal
 }
 
-function rememberOperation(journal: ProjectRefactorJournalRecord): OperationRecord {
-  const operation: OperationRecord = {
-    operationId: journal.operationId,
-    sessionId: journal.sessionId,
-    root: journal.root,
-    snapshots: journal.snapshots.map((snapshot) => ({ ...snapshot, edits: [] })),
-    appliedAt: journal.appliedAt ?? journal.updatedAt
-  }
-  operations.set(operation.operationId, operation)
-  trimMap(operations, MAX_OPERATIONS)
-  return operation
+function journalSnapshots(snapshots: FileSnapshot[]): ProjectRefactorJournalSnapshot[] {
+  return snapshots.map(({ edits: _edits, ...snapshot }) => snapshot)
 }
 
-function journalSnapshots(snapshots: FileSnapshot[]): ProjectRefactorJournalSnapshot[] {
-  return snapshots.map(({ path, before, after, beforeDigest, afterDigest }) => ({
-    path, before, after, beforeDigest, afterDigest
-  }))
+function matchesSnapshot(
+  current: { content: string; version: string },
+  snapshot: ProjectRefactorJournalSnapshot,
+  expected: 'before' | 'after'
+): boolean {
+  const version = expected === 'before' ? snapshot.beforeVersion : snapshot.afterVersion
+  const hash = expected === 'before' ? snapshot.beforeDigest : snapshot.afterDigest
+  return (!version || current.version === version) && digest(current.content) === hash
 }
 
 async function assertJournalSnapshotsCurrent(
-  root: string,
-  snapshots: ProjectRefactorJournalSnapshot[],
-  expected: 'before' | 'after'
+  root: string, snapshots: ProjectRefactorJournalSnapshot[], expected: 'before' | 'after'
 ): Promise<void> {
-  for (const snapshot of snapshots) {
-    const current = await readProjectFile(root, snapshot.path)
-    if (digest(current.content) !== snapshot[expected === 'before' ? 'beforeDigest' : 'afterDigest']) {
-      throw new Error('Project refactor recovery verification failed')
-    }
-  }
+  await assertSnapshotsCurrent(root, snapshots, expected, 'Project refactor recovery verification failed')
 }
 
 async function transitionSnapshot(
@@ -488,16 +487,22 @@ async function transitionSnapshot(
   snapshot: ProjectRefactorJournalSnapshot,
   expected: 'before' | 'after',
   replacement: 'before' | 'after'
-): Promise<void> {
+): Promise<string> {
   const current = await readProjectFile(root, snapshot.path)
-  if (digest(current.content) !== snapshot[`${expected}Digest`]) {
-    throw new Error('Project refactor file changed during mutation')
-  }
+  if (!matchesSnapshot(current, snapshot, expected)) throw new Error('Project refactor file changed during mutation')
   const result = await writeTextFile(root, snapshot.path, snapshot[replacement], {
     createParents: false,
-    maxBytes: MAX_FILE_BYTES
+    maxBytes: MAX_FILE_BYTES,
+    expected: { version: current.version, digest: digest(current.content) }
   })
-  if (!result.ok) throw new Error(result.error)
+  if (!result.ok) {
+    if (result.publicationUncertain) throw new UnconfirmedPublication(result.error)
+    throw new Error(result.error)
+  }
+  if (!result.version) throw new UnconfirmedPublication('Cannot confirm the published file version')
+  if (replacement === 'before') snapshot.beforeVersion = result.version
+  else snapshot.afterVersion = result.version
+  return result.version
 }
 
 function samePath(left: string, right: string): boolean {
@@ -527,28 +532,50 @@ function requiredPreview(sessionId: string, previewId: string): PreviewRecord {
   return record
 }
 
-async function assertSnapshotsCurrent(root: string, snapshots: FileSnapshot[], expected: 'before' | 'after', message: string): Promise<void> {
+async function assertSnapshotsCurrent(
+  root: string, snapshots: ProjectRefactorJournalSnapshot[], expected: 'before' | 'after', message: string
+): Promise<void> {
+  const versions: string[] = []
   for (const snapshot of snapshots) {
     const current = await readProjectFile(root, snapshot.path)
-    const expectedDigest = expected === 'before' ? snapshot.beforeDigest : snapshot.afterDigest
-    if (digest(current.content) !== expectedDigest) throw new Error(message)
+    if (!matchesSnapshot(current, snapshot, expected)) throw new Error(message)
+    versions.push(current.version)
   }
+  if ((await recheckVersions(root, snapshots, versions)).includes(false)) throw new Error(message)
 }
 
-async function readProjectFile(root: string, relativePath: string): Promise<{ content: string; bytes: number }> {
+// Earlier files can change while a later file is being read. Recheck metadata together
+// after the byte checks. This narrows the race, but cannot lock out external editors.
+function recheckVersions(root: string, snapshots: ProjectRefactorJournalSnapshot[], versions: string[]): Promise<boolean[]> {
+  return Promise.all(snapshots.map(async (snapshot, index) => {
+    try {
+      const info = await lstat(resolveProjectFile(root, snapshot.path), { bigint: true })
+      return reviewedFileVersion(info) === versions[index]
+    } catch {
+      return false
+    }
+  }))
+}
+
+async function readProjectFile(root: string, relativePath: string) {
   const target = resolveProjectFile(root, relativePath)
-  const entry = await lstat(target)
+  const entry = await lstat(target, { bigint: true })
   if (entry.isSymbolicLink()) throw new Error('Refactor target cannot be a symbolic link')
+  const version = reviewedFileVersion(entry)
   const realTarget = await realpath(target)
   if (!isInside(root, realTarget)) throw new Error('Refactor target resolves outside the workspace')
-  const info = await stat(realTarget)
-  if (!info.isFile() || info.size > MAX_FILE_BYTES) throw new Error('Refactor target is not a supported text file')
+  if (entry.size > MAX_FILE_BYTES) throw new Error('Refactor target is not a supported text file')
   const buffer = await readFile(realTarget)
+  if (reviewedFileVersion(await lstat(target, { bigint: true })) !== version) {
+    throw new Error('Project refactor file changed while reading')
+  }
   if (buffer.includes(0)) throw new Error('Refactor target is binary')
   let content: string
-  try { content = new TextDecoder('utf-8', { fatal: true }).decode(buffer) } catch { throw new Error('Refactor target is not valid UTF-8') }
+  try { content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer) } catch { throw new Error('Refactor target is not valid UTF-8') }
   if (!SUPPORTED_EXTENSIONS.has(path.extname(realTarget).toLowerCase())) throw new Error('Refactor target language is unsupported')
-  return { content, bytes: buffer.byteLength }
+  // The language service and editor strip the first BOM. Journals and digests retain those bytes.
+  const bom = content.startsWith('\uFEFF') ? '\uFEFF' : ''
+  return { content, text: content.slice(bom.length), bom, bytes: buffer.byteLength, version }
 }
 
 function parseWorkspaceEdit(raw: unknown, root: string): Map<string, TextEdit[]> {

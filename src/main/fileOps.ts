@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { lstatSync, readFileSync, realpathSync, type BigIntStats } from 'node:fs'
 import {
   lstat,
   mkdir,
@@ -11,6 +13,7 @@ import {
 } from 'node:fs/promises'
 import path from 'node:path'
 import { TextDecoder } from 'node:util'
+import { writeDurableFile, type PreparedFileIdentity } from './durable-file'
 
 const DEFAULT_MAX_READ_BYTES = 1_000_000
 const DEFAULT_MAX_WRITE_BYTES = 1_000_000
@@ -59,6 +62,8 @@ export interface ReadTextFileSuccess {
 export interface WriteTextFileOptions {
   createParents?: boolean
   maxBytes?: number
+  /** Main process only. Replacing an existing, reviewed file requires both checks. */
+  expected?: { version: string; digest: string }
 }
 
 export interface WriteTextFileSuccess {
@@ -66,6 +71,7 @@ export interface WriteTextFileSuccess {
   path: string
   bytes: number
   mtimeMs: number
+  version?: string
 }
 
 export type ProjectFileKind = 'file' | 'directory'
@@ -123,6 +129,7 @@ export interface SearchProjectTextSuccess {
 export interface FileOpsFailure {
   ok: false
   error: string
+  publicationUncertain?: boolean
 }
 
 export type ReadTextFileResult = ReadTextFileSuccess | FileOpsFailure
@@ -186,6 +193,7 @@ export async function writeTextFile(
     const maxBytes = positiveLimit(options.maxBytes, DEFAULT_MAX_WRITE_BYTES)
     if (bytes > maxBytes) return failure(`写入内容过大: ${bytes} bytes, 上限 ${maxBytes} bytes`)
 
+    if (options.expected) return replaceReviewedFile(root, target, content, maxBytes, options.expected)
     const createParents = options.createParents ?? true
     const parent = path.dirname(target.fullPath)
     if (createParents) {
@@ -211,6 +219,72 @@ export async function writeTextFile(
       await rm(tmpPath, { force: true }).catch(() => undefined)
     }
     return failure(errorMessage(err))
+  }
+}
+
+export function reviewedFileVersion(info: BigIntStats): string {
+  if (!info.isFile() || info.ino === 0n || info.nlink !== 1n || (info.mode & 0o7000n) !== 0n) {
+    throw new Error('文件身份、权限或硬链接状态不支持安全替换。')
+  }
+  return createHash('sha256').update([
+    info.dev, info.ino, info.birthtimeNs, info.ctimeNs, info.mtimeNs, info.size, info.mode, info.uid, info.gid
+  ].join('/')).digest('hex')
+}
+
+function reviewCurrentFile(root: string, file: string, maxBytes: number) {
+  const info = lstatSync(file, { bigint: true })
+  const version = reviewedFileVersion(info)
+  ensureInsideRoot(root, realpathSync(file))
+  if (info.size > BigInt(maxBytes)) throw new Error('目标文件超过重构大小限制。')
+  const digest = createHash('sha256').update(readFileSync(file)).digest('hex')
+  if (reviewedFileVersion(lstatSync(file, { bigint: true })) !== version) {
+    throw new Error('核对时文件已变化，请重新预览。')
+  }
+  return { info, version, digest }
+}
+
+function publicationIdentity(stat: PreparedFileIdentity): string {
+  return [stat.dev, stat.ino, stat.birthtimeNs, stat.mtimeNs, stat.size, stat.mode, stat.uid, stat.gid, stat.nlink].join('/')
+}
+
+async function replaceReviewedFile(
+  root: string,
+  target: { fullPath: string; relativePath: string },
+  content: string,
+  maxBytes: number,
+  expected: NonNullable<WriteTextFileOptions['expected']>
+): Promise<WriteTextFileResult> {
+  let publicationUncertain = false
+  try {
+    const check = () => {
+      const current = reviewCurrentFile(root, target.fullPath, maxBytes)
+      if (current.version !== expected.version || current.digest !== expected.digest) {
+        throw new Error('重构目标已经变化，已阻止覆盖。请重新预览。')
+      }
+      return current
+    }
+    const mode = Number(check().info.mode & 0o777n)
+    let prepared = ''
+    await writeDurableFile(target.fullPath, content, {
+      mode,
+      requireUnchangedTarget: true,
+      beforePublish: source => {
+        check()
+        prepared = publicationIdentity(source)
+        publicationUncertain = true
+        return undefined
+      }
+    })
+    const current = reviewCurrentFile(root, target.fullPath, maxBytes)
+    if (publicationIdentity(current.info) !== prepared) throw new Error('发布后文件身份发生变化，请核对工作区。')
+    if (current.digest !== createHash('sha256').update(content).digest('hex') ||
+        Number(current.info.mode & 0o777n) !== mode) throw new Error('重构发布后文件内容或权限不一致。')
+    return {
+      ok: true, path: target.relativePath, version: current.version,
+      bytes: Number(current.info.size), mtimeMs: Number(current.info.mtimeMs)
+    }
+  } catch (error) {
+    return { ok: false, error: errorMessage(error), publicationUncertain }
   }
 }
 
