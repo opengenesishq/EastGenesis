@@ -1,0 +1,189 @@
+{
+  "scope": "offline-renderer-development",
+  "releaseApproved": false,
+  "baseline": "7ec0a3c6471f3f01fe1324b744a2ccef330f0adc",
+  "runs": [
+    {
+      "id": "overflow-ui1",
+      "script": "composer-overflow-required.mjs",
+      "initialProbe": false,
+      "reducedInsets": false,
+      "browser": "HeadlessChrome/161.0.8219.4",
+      "passed": true,
+      "checksReceived": 94,
+      "failed": [],
+      "layouts": 28,
+      "externalRequests": 0,
+      "rendererErrors": 0,
+      "unexpectedIPC": 0,
+      "shutdown": 0,
+      "sha256": "d1b94c5726ab4e16f06c75e89c7455ef00aaa2e92a52e46fcac3661ef91a4706",
+      "images": 6,
+      "imagesManifestSha256": "09bc9b1844b96f21d27ed3f86bbabdf8249f1a6adf274019429777c63f8d4b36",
+      "examples": []
+    },
+    {
+      "id": "recovery-ui1",
+      "script": "verify-r404-window-recovery-ui.mjs",
+      "initialProbe": true,
+      "reducedInsets": false,
+      "browser": "HeadlessChrome/161.0.8219.4",
+      "passed": false,
+      "checksReceived": 198,
+      "failed": [
+        "en-compact-history warning 320 warning controls"
+      ],
+      "layouts": 61,
+      "externalRequests": 0,
+      "rendererErrors": 0,
+      "shutdown": 0,
+      "sha256": "f22f8229f13ff54b0a776c47031c379df240065a39405c77d74e8d0f11a65467",
+      "images": 11,
+      "imagesManifestSha256": "a4d671bcf262520e4f924022605acf1042ca4d624e0c857af99e9e585bcb8da1",
+      "examples": [
+        {
+          "group": "en-compact-history",
+          "warningBottom": 440.015625,
+          "controlsFit": false
+        }
+      ]
+    },
+    {
+      "id": "recovery-ui2",
+      "script": "verify-r404-window-recovery-ui.mjs",
+      "initialProbe": false,
+      "reducedInsets": false,
+      "browser": "HeadlessChrome/161.0.8219.4",
+      "passed": false,
+      "checksReceived": 944,
+      "failed": [
+        "en-comfortable-history warning 320 warning controls",
+        "en-compact-history warning 320 warning controls"
+      ],
+      "layouts": 288,
+      "externalRequests": 0,
+      "rendererErrors": 0,
+      "shutdown": 0,
+      "sha256": "c31549bab6a8648d180daba8fb687c4868b42ac3b183008d07597f3c2a4a781f",
+      "images": 49,
+      "imagesManifestSha256": "ce9b8b34dc451628b614485b6eda2f32a7ac1e26ed99cbb4e5e064534f766d71",
+      "examples": [
+        {
+          "group": "en-comfortable-history",
+          "warningBottom": 423.609375,
+          "controlsFit": false,
+          "buttons": [
+            {
+              "bottom": 406.34375,
+              "hit": true
+            },
+            {
+              "bottom": 406.34375,
+              "hit": true
+            },
+            {
+              "bottom": 438.34375,
+              "hit": false
+            }
+          ]
+        },
+        {
+          "group": "en-compact-history",
+          "warningBottom": 440.015625,
+          "controlsFit": false,
+          "buttons": [
+            {
+              "bottom": 422.75,
+              "hit": true
+            },
+            {
+              "bottom": 422.75,
+              "hit": true
+            },
+            {
+              "bottom": 454.75,
+              "hit": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "recovery-ui3",
+      "script": "verify-r404-window-recovery-ui.mjs",
+      "initialProbe": false,
+      "reducedInsets": true,
+      "browser": "HeadlessChrome/161.0.8219.4",
+      "passed": true,
+      "checksReceived": 944,
+      "failed": [],
+      "layouts": 288,
+      "externalRequests": 0,
+      "rendererErrors": 0,
+      "unexpectedIPC": 0,
+      "shutdown": 0,
+      "sha256": "cd29281cb44b38b11a6616d4d279cfd15b8fa817b3bd2b728267243bb0e521e5",
+      "images": 48,
+      "imagesManifestSha256": "6fcd518a2196671659ed2cc65ab886a7ad79370ce86bb5e6701c376b99b70c48",
+      "examples": [
+        {
+          "group": "en-comfortable-history",
+          "warningBottom": 423.609375,
+          "controlsFit": true,
+          "buttons": [
+            {
+              "bottom": 414.609375,
+              "hit": true
+            },
+            {
+              "bottom": 414.609375,
+              "hit": true
+            },
+            {
+              "bottom": 414.609375,
+              "hit": true
+            }
+          ]
+        },
+        {
+          "group": "en-compact-history",
+          "warningBottom": 440.015625,
+          "controlsFit": true,
+          "buttons": [
+            {
+              "bottom": 431.015625,
+              "hit": true
+            },
+            {
+              "bottom": 431.015625,
+              "hit": true
+            },
+            {
+              "bottom": 431.015625,
+              "hit": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "overflow-ui2",
+      "script": "composer-overflow-required.mjs",
+      "initialProbe": false,
+      "reducedInsets": true,
+      "browser": "HeadlessChrome/161.0.8219.4",
+      "passed": true,
+      "checksReceived": 94,
+      "failed": [],
+      "layouts": 28,
+      "externalRequests": 0,
+      "rendererErrors": 0,
+      "unexpectedIPC": 0,
+      "shutdown": 0,
+      "sha256": "32362a1999815133773eb4f8b1f4ed6da2cdd3601e058c32bea7f97be2a18e62",
+      "images": 6,
+      "imagesManifestSha256": "09bc9b1844b96f21d27ed3f86bbabdf8249f1a6adf274019429777c63f8d4b36",
+      "examples": []
+    }
+  ]
+}

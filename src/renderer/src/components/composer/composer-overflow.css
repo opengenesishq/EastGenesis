@@ -1,5 +1,6 @@
 .composer .composer-overflow {
   width: min(var(--eg-conversation-width), 100%);
+  container: composer-overflow / inline-size;
   margin-inline: auto;
   padding: var(--eg-s2);
   gap: var(--eg-s2);
@@ -37,6 +38,11 @@
   border-radius: var(--eg-r-sm);
 }
 .composer-overflow-actions .eg-btn__label { white-space: normal; }
+/* Keep Dismiss on the same row as both text actions in narrow task panes.
+   Only the horizontal inset changes. Icon and touch targets keep their size. */
+@container composer-overflow (width < 310px) {
+  .composer-overflow-actions .eg-btn:not(.eg-btn--icon) { padding-inline: var(--eg-s1); }
+}
 .composer .composer-recovery-copy {
   display: flex;
   flex-wrap: wrap;
