@@ -31,6 +31,7 @@ interface LocalResourceRoot {
   resource: ProjectResource
   rootPath: string
   filePath?: string
+  excludedPaths: readonly string[]
 }
 
 export interface ProjectKnowledgeSource {
@@ -81,9 +82,7 @@ export async function buildProjectResourceContext(
     return canonicalProjectId ? { projectId, prompt: '', items: [] } : { prompt: '', items: [] }
   }
 
-  const roots = resolveLocalResourceRoots(workspace)
-  const allowedRoots = roots.filter(({ resource }) => projectResourceEgressPolicy(resource) !== 'deny')
-  const sources = discoverProjectKnowledgeSources(workspace, allowedRoots)
+  const sources = discoverProjectKnowledgeSources(workspace)
   const external = workspace.resources.filter((resource) =>
     (resource.kind === 'connector' || resource.kind === 'url') && projectResourceIsEnabled(resource))
   const sourceIds = new Set(sources.map((source) => source.resourceId))
@@ -277,13 +276,16 @@ async function appendExternalResourceContext(
   )
 }
 
-export function discoverProjectKnowledgeSources(
-  workspace: ProjectWorkspace,
-  roots = resolveLocalResourceRoots(workspace)
-): ProjectKnowledgeSource[] {
+export function discoverProjectKnowledgeSources(workspace: ProjectWorkspace): ProjectKnowledgeSource[] {
+  const roots = resolveLocalResourceRoots(workspace)
   const candidates = new Map<string, LocalResourceRoot>()
   for (const root of roots) {
-    if (root.filePath) addCandidate(candidates, root.filePath, root)
+    // Registering one file never grants its parent, even for conventional
+    // project filenames. Preview, retrieval and prompt assembly share this rule.
+    if (root.filePath) {
+      addCandidate(candidates, root.filePath, root)
+      continue
+    }
     for (const name of ROOT_SOURCE_NAMES) addCandidate(candidates, join(root.rootPath, name), root)
     for (const directoryName of KNOWLEDGE_DIRECTORIES) {
       discoverDirectoryFiles(join(root.rootPath, directoryName), root, candidates)
@@ -302,21 +304,41 @@ export function discoverProjectKnowledgeSources(
 
 function resolveLocalResourceRoots(workspace: ProjectWorkspace): LocalResourceRoot[] {
   const roots: LocalResourceRoot[] = []
-  for (const resource of workspace.resources) {
-    if (!projectResourceIsEnabled(resource) || !resource.path?.trim()) continue
-    if (!['directory', 'repository', 'file_set', 'knowledge_base'].includes(resource.kind)) continue
+  const local = workspace.resources.filter(resource =>
+    resource.path?.trim() && ['directory', 'repository', 'file_set', 'knowledge_base'].includes(resource.kind)
+  ).map(resource => ({
+    resource,
+    requested: resolve(resource.path!),
+    policy: projectResourceIsEnabled(resource) ? projectResourceEgressPolicy(resource) : 'deny'
+  }))
+  // A broader, overlapping registration must not silently override a narrower
+  // restriction. Resolve the excluded names lexically, without opening them.
+  const denied = local.filter(item => item.policy === 'deny').map(item => item.requested)
+  const restricted = local.filter(item => item.policy !== 'allow').map(item => item.requested)
+  for (const { resource, requested, policy } of local) {
+    if (policy === 'deny') continue
+    const exclusions = policy === 'local_only' ? denied : restricted
+    if (exclusions.some(path => pathWithinRoot(requested, path))) continue
     try {
-      const requested = resolve(resource.path)
       const info = lstatSync(requested)
       if (info.isSymbolicLink()) continue
       const canonical = realpathSync(requested)
-      if (info.isDirectory()) roots.push({ resource, rootPath: canonical })
-      else if (info.isFile()) roots.push({ resource, rootPath: dirname(canonical), filePath: canonical })
+      // An ancestor may resolve through a mount point. Compare excluded children
+      // with the same canonical root used by discovery, without reading them.
+      const excludedPaths = exclusions.map(path => pathWithinRoot(path, requested)
+        ? resolve(canonical, relative(requested, path)) : path)
+      if (info.isDirectory()) roots.push({ resource, rootPath: canonical, excludedPaths })
+      else if (info.isFile()) roots.push({ resource, rootPath: dirname(canonical), filePath: canonical, excludedPaths })
     } catch {
       // Optional and stale Resources stay visible in Studio but are not injected.
     }
   }
   return roots
+}
+
+function allowedPath(path: string, root: LocalResourceRoot): boolean {
+  if (root.filePath ? path !== root.filePath : !pathWithinRoot(path, root.rootPath)) return false
+  return !root.excludedPaths.some(excluded => pathWithinRoot(path, excluded))
 }
 
 function discoverDirectoryFiles(
@@ -325,8 +347,9 @@ function discoverDirectoryFiles(
   candidates: Map<string, LocalResourceRoot>
 ): void {
   try {
+    if (!allowedPath(directoryPath, root)) return
     const canonicalDirectory = realpathSync(directoryPath)
-    if (!pathWithinRoot(canonicalDirectory, root.rootPath) || lstatSync(directoryPath).isSymbolicLink()) return
+    if (!allowedPath(canonicalDirectory, root) || lstatSync(directoryPath).isSymbolicLink()) return
     for (const entry of readdirSync(canonicalDirectory, { withFileTypes: true })
       .sort((left, right) => left.name.localeCompare(right.name))) {
       if (!entry.isFile() || entry.isSymbolicLink() || !isKnowledgeFileName(entry.name)) continue
@@ -346,8 +369,9 @@ function addRulesReference(
   const rulesRef = workspace.rulesRef?.trim()
   if (!rulesRef) return
   for (const root of roots) {
+    if (root.filePath) continue
     const candidate = isAbsolute(rulesRef) ? resolve(rulesRef) : resolve(root.rootPath, rulesRef)
-    if (!pathWithinRoot(candidate, root.rootPath)) continue
+    if (!allowedPath(candidate, root)) continue
     addCandidate(candidates, candidate, root)
     return
   }
@@ -359,11 +383,11 @@ function addCandidate(
   root: LocalResourceRoot
 ): void {
   try {
-    if (!isKnowledgeFileName(basename(requestedPath))) return
+    if (!isKnowledgeFileName(basename(requestedPath)) || !allowedPath(requestedPath, root)) return
     const info = lstatSync(requestedPath)
     if (!info.isFile() || info.isSymbolicLink() || info.size > MAX_SOURCE_BYTES) return
     const canonical = realpathSync(requestedPath)
-    if (!pathWithinRoot(canonical, root.rootPath)) return
+    if (!allowedPath(canonical, root) || candidates.get(canonical)?.filePath) return
     candidates.set(canonical, root)
   } catch {
     // Discovery is best effort; authorization stays fail-closed.
@@ -375,9 +399,11 @@ function readKnowledgeSource(path: string, root: LocalResourceRoot): ProjectKnow
     const info = lstatSync(path)
     if (!info.isFile() || info.isSymbolicLink() || info.size > MAX_SOURCE_BYTES) return undefined
     const canonical = realpathSync(path)
-    if (!pathWithinRoot(canonical, root.rootPath)) return undefined
+    if (!allowedPath(canonical, root)) return undefined
     const bytes = readFileSync(canonical)
-    const content = bytes.toString('utf8').slice(0, MAX_SOURCE_CHARS)
+    const original = bytes.toString('utf8')
+    const end = MAX_SOURCE_CHARS - Number(/[\uD800-\uDBFF]/.test(original[MAX_SOURCE_CHARS - 1]))
+    const content = original.slice(0, end)
     if (!content.trim()) return undefined
     return {
       resourceId: root.resource.id,
@@ -386,7 +412,7 @@ function readKnowledgeSource(path: string, root: LocalResourceRoot): ProjectKnow
       digest: createHash('sha256').update(bytes).digest('hex'),
       bytes: bytes.byteLength,
       modifiedAt: info.mtimeMs,
-      truncated: content.length < bytes.toString('utf8').length,
+      truncated: content.length < original.length,
       content
     }
   } catch {

@@ -11,9 +11,9 @@
  *   - Additive and isolated — it does not import sessionManager or model-router.
  */
 import {
-  buildAnswerSkeleton,
   buildCorpusStats,
   chunkDocument,
+  rerankQuery,
   retrieve,
   type KnowledgeDoc,
   type KnowledgeChunk,
@@ -81,7 +81,7 @@ export function synthesizeKnowledgeAnswer(
   options?: KnowledgeAnswerOptions
 ): Promise<KnowledgeAnswerResult> {
   const limit = options?.limit ?? 3
-  const hits = retrieve(query, index.chunks, index.stats, { limit })
+  const hits = rerankQuery(query, index.chunks, retrieve(query, index.chunks, index.stats, { limit }))
   const context = buildContextFromHits(index.chunks, hits)
   const system = (options?.systemPrompt ?? DEFAULT_SYSTEM_PROMPT) +
     (context ? `\n\n【参考资料】\n${context}` : '')

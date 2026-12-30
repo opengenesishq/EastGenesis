@@ -2,7 +2,7 @@ import type { KnowledgeDoc } from './knowledge-corpus'
 
 /** Retrieval tuning a caller may override from the renderer. */
 export interface KnowledgeAskOptions {
-  /** Max number of chunks to pull into the augmented prompt. Defaults to 3. */
+  /** Max number of quoted passages in the augmented prompt. Defaults to 3. */
   limit?: number
 }
 
@@ -23,7 +23,7 @@ export interface KnowledgeAskResult {
   sources: KnowledgeSource[]
   /** One source per numbered prompt passage. A document may occur more than once. */
   citationSources?: KnowledgeSource[]
-  /** Number of chunks that matched the query. */
+  /** Number of passages that matched the query. */
   hitCount: number
 }
 

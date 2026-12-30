@@ -44,8 +44,8 @@ function authorize(event: IpcMainInvokeEvent, sessionId: string): void {
   if (role === 'task' && taskSessionForWindow(win) !== sessionId) throw new Error('无法访问其他任务的资料。')
 }
 
-async function ensureSession(sessionId: string): Promise<void> {
-  await sessionManager.whenInitialized()
+function authorizeActiveSession(event: IpcMainInvokeEvent, sessionId: string): void {
+  authorize(event, sessionId)
   const session = sessionManager.get(sessionId)
   if (!session || session.meta.status === 'closed') throw new Error('会话不存在或已关闭。')
 }
@@ -61,17 +61,25 @@ function validateDoc(doc: unknown, index: number): KnowledgeDoc {
   return out
 }
 
-/**
- * Serialize `knowledge:store` per session so concurrent adds cannot clobber each
- * other: each read-merge-write cycle waits for the previous one, which guarantees
- * an additive merge with no lost documents under rapid submission.
- */
-const storeLocks = new Map<string, Promise<unknown>>()
-function runStoreExclusive(sessionId: string, task: () => Promise<void>): Promise<void> {
-  const chain = (storeLocks.get(sessionId) ?? Promise.resolve()).then(() => undefined, () => undefined)
-  const next = chain.then(task).then(() => undefined, (err) => { throw err })
-  storeLocks.set(sessionId, next.catch(() => undefined))
-  return next
+/** Preserve call order across stores, reads and clears in the same session.
+ * Authorization must still hold after initialization and any queued operation.
+ * A failed call releases its place without poisoning subsequent requests. */
+const storeLocks = new Map<string, Promise<void>>()
+async function withIndex<T>(event: IpcMainInvokeEvent, sessionId: string, task: () => T): Promise<T> {
+  authorize(event, sessionId)
+  const previous = storeLocks.get(sessionId) ?? Promise.resolve()
+  const next = previous.then(async () => {
+    await sessionManager.whenInitialized()
+    authorizeActiveSession(event, sessionId)
+    return task()
+  })
+  const settled = next.then(() => undefined, () => undefined)
+  storeLocks.set(sessionId, settled)
+  try {
+    return await next
+  } finally {
+    if (storeLocks.get(sessionId) === settled) storeLocks.delete(sessionId)
+  }
 }
 
 /** Merge stored and incoming documents keyed by stable document id. An incoming
@@ -113,65 +121,63 @@ function distinctSources(hits: ReturnType<typeof retrieve>): Array<{ docId: stri
   return out
 }
 
+/** Begin dispatch in order, then release the index while the session responds. */
+function beginQuestion(sessionId: string, query: string, opts: KnowledgeAnswerOptions) {
+  if (typeof query !== 'string' || query.trim().length === 0) throw new Error('查询不能为空。')
+  if (query.length > MAX_QUERY_CHARS) throw new Error(`查询长度不得超过 ${MAX_QUERY_CHARS} 字符。`)
+
+  const stored = loadDocs(sessionId)
+  if (stored.length === 0) return { accepted: false, citations: [], sources: [], hitCount: 0 }
+
+  const chunks = stored.flatMap((doc) => chunkDocument(doc))
+  const corpus = { chunks, stats: buildCorpusStats(chunks) }
+  const limit = Math.max(1, Math.min(opts?.limit ?? 3, MAX_DOCS))
+  const hits = rerankQuery(query, chunks, retrieve(query, chunks, corpus.stats, { limit }))
+  if (hits.length === 0) return { accepted: false, citations: [], sources: [], hitCount: 0 }
+
+  const skeleton = buildAnswerFromHits(hits)
+  const augmentedPrompt = `${KNOWLEDGE_SYSTEM_PROMPT}\n\n【参考资料】\n${skeleton.answer}\n\n用户问题:${query}`
+  const accepted = sessionManager.send(sessionId, { text: augmentedPrompt })
+  return {
+    accepted,
+    citations: skeleton.citations,
+    sources: distinctSources(hits),
+    citationSources: hits.map(({ docId, docTitle, source }) => ({ docId, title: docTitle, source })),
+    hitCount: skeleton.hitCount
+  }
+}
+
 export function registerKnowledgeIpc(): void {
-  ipcMain.handle('knowledge:store', async (event, sessionId: string, docs: unknown[]) => {
-    authorize(event, sessionId)
-    await ensureSession(sessionId)
+  ipcMain.handle('knowledge:store', (event, sessionId: string, docs: unknown[]) => withIndex(event, sessionId, () => {
     if (!Array.isArray(docs)) throw new Error('文档列表格式无效。')
     if (docs.length === 0) throw new Error('至少需要一份文档。')
     // A batch is rejected only when its distinct document set exceeds the store
     // limit; duplicate ids inside the batch do not inflate the raw length.
     const validated = docs.map(validateDoc)
     if (new Set(validated.map((doc) => doc.id)).size > MAX_DOCS) {
-      throw new Error(`文档数量不得超过 ${MAX_DOCS}。`) 
+      throw new Error(`文档数量不得超过 ${MAX_DOCS}。`)
     }
     mkdirSync(storeDir(), { recursive: true })
-    let storedCount = 0
-    await runStoreExclusive(sessionId, async () => {
-      const existing = loadDocs(sessionId)
-      const merged = mergeDocs(existing, validated)
-      const { uniqueNew, allowed } = countUniqueNewDocs(existing, validated, MAX_DOCS)
-      if (!allowed) {
-        throw new Error(`文档数量不得超过 ${MAX_DOCS}。已存在 ${existing.length} 份，本次新增唯一文档 ${uniqueNew} 份。`)
-      }
-      atomicWrite(storePath(sessionId), JSON.stringify(merged))
-      storedCount = merged.length
-    })
-    return { stored: storedCount }
-  })
+    const existing = loadDocs(sessionId)
+    const merged = mergeDocs(existing, validated)
+    const { uniqueNew, allowed } = countUniqueNewDocs(existing, validated, MAX_DOCS)
+    if (!allowed) {
+      throw new Error(`文档数量不得超过 ${MAX_DOCS}。已存在 ${existing.length} 份，本次新增唯一文档 ${uniqueNew} 份。`)
+    }
+    atomicWrite(storePath(sessionId), JSON.stringify(merged))
+    return { stored: merged.length }
+  }))
 
   ipcMain.handle('knowledge:ask', async (event, sessionId: string, query: string, opts: KnowledgeAnswerOptions) => {
-    authorize(event, sessionId)
-    await ensureSession(sessionId)
-    if (typeof query !== 'string' || query.trim().length === 0) throw new Error('查询不能为空。')
-    if (query.length > MAX_QUERY_CHARS) throw new Error(`查询长度不得超过 ${MAX_QUERY_CHARS} 字符。`)
-
-    const stored = loadDocs(sessionId)
-    if (stored.length === 0) return { accepted: false, citations: [], sources: [], hitCount: 0 }
-
-    const chunks = stored.flatMap((doc) => chunkDocument(doc))
-    const corpus = { chunks, stats: buildCorpusStats(chunks) }
-    const limit = Math.max(1, Math.min(opts?.limit ?? 3, MAX_DOCS))
-    const hits = rerankQuery(query, chunks, retrieve(query, chunks, corpus.stats, { limit }))
-    if (hits.length === 0) return { accepted: false, citations: [], sources: [], hitCount: 0 }
-
-    const skeleton = buildAnswerFromHits(hits)
-    const augmentedPrompt = `${KNOWLEDGE_SYSTEM_PROMPT}\n\n【参考资料】\n${skeleton.answer}\n\n用户问题:${query}`
-    const accepted = await sessionManager.send(sessionId, { text: augmentedPrompt })
-    return {
-      accepted,
-      citations: skeleton.citations,
-      sources: distinctSources(hits),
-      citationSources: hits.map(({ docId, docTitle, source }) => ({ docId, title: docTitle, source })),
-      hitCount: skeleton.hitCount
-    }
+    const result = await withIndex(event, sessionId, () => beginQuestion(sessionId, query, opts))
+    const accepted = await result.accepted
+    authorizeActiveSession(event, sessionId)
+    return { ...result, accepted }
   })
 
-  ipcMain.handle('knowledge:clear', async (event, sessionId: string) => {
-    authorize(event, sessionId)
-    await ensureSession(sessionId)
+  ipcMain.handle('knowledge:clear', (event, sessionId: string) => withIndex(event, sessionId, () => {
     const path = storePath(sessionId)
     if (existsSync(path)) rmSync(path)
     return { cleared: true }
-  })
+  }))
 }

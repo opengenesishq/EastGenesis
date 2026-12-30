@@ -65,18 +65,48 @@ function Ask({ sessionId, zh }: { sessionId: string; zh: boolean }): React.JSX.E
 }
 
 function Citations({ result, zh }: { result: KnowledgeAskResult; zh: boolean }): React.JSX.Element {
+  const entries = result.citationSources ?? result.sources
+  // Stable within this answer even if its citations are reordered. Never render a raw storage key.
+  const ids = [...new Set(entries.map(item => item.docId))].sort()
+  const numbers = new Map(ids.map((id, i) => [id, i + 1]))
+  const clean = (value?: string) => value?.replace(/\p{Bidi_Control}/gu, '').trim() || ''
+  const rows = entries.map(({ docId, title, source }: KnowledgeSource) => {
+    const name = clean(title) || (zh ? '未命名文档' : 'Untitled document')
+    const path = clean(source)
+    const key = [name, path].filter(Boolean).join(' · ').normalize('NFC').replace(/\s+/g, ' ')
+    return { docId, name, path, key }
+  })
+  const owners = new Map<string, string>()
+  const ambiguous = new Set<string>()
+  for (const { key, docId } of rows) {
+    if (owners.has(key) && owners.get(key) !== docId) ambiguous.add(key)
+    else owners.set(key, docId)
+  }
+
   return (
     <div className="knowledge-result">
       <div className="knowledge-result-head">
         <BookOpen size={14} /> {zh ? `引用 · ${result.hitCount} 处命中` : `Sources · ${result.hitCount} hits`}
       </div>
-      {!result.accepted ? <div className="knowledge-note">{zh ? '会话未接受该增强提问，请重试。' : 'The session did not accept the augmented question.'}</div> : null}
+      {!result.accepted ? (
+        <div className="knowledge-note" role="status">
+          {result.hitCount === 0
+            ? (zh ? '未找到足够相关的资料，问题未发送。请换个关键词或补充文档。' : 'No matching passages. Your question was not sent. Try another keyword or add a document.')
+            : (zh ? '会话未接受该增强提问，请重试。' : 'The session did not accept the augmented question.')}
+        </div>
+      ) : null}
       <ol className="knowledge-citations">
-        {(result.citationSources ?? result.sources).map((source: KnowledgeSource, index: number) => (
-          <li key={`${source.docId}-${index}`}>
+        {rows.map(({ docId, name, path, key }, index) => (
+          <li key={docId + '-' + index}>
             <span className="knowledge-citation-tag">[{index + 1}]</span>{' '}
-            <span className="knowledge-citation-title">{source.title ?? source.docId}</span>
-            {source.source ? <span className="knowledge-citation-source">· {source.source}</span> : null}
+            <bdi className="knowledge-citation-title">{name}</bdi>
+            {path ? <span className="knowledge-citation-source"> · <bdi>{path}</bdi></span> : null}
+            {ambiguous.has(key) ? (
+              <span className="knowledge-citation-document">
+                {' · '}{zh ? '本次文档 ' : 'Document in this answer '}{numbers.get(docId)}
+                {!path ? (zh ? '（未注明来源）' : ' (source unavailable)') : null}
+              </span>
+            ) : null}
           </li>
         ))}
       </ol>

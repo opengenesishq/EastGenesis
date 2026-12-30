@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { basename } from 'node:path'
+import { knowledgePassages, knowledgeTerms } from '../../shared/knowledge-passages'
 import type {
   ProjectKnowledgePreviewConnector,
   ProjectKnowledgeSearchConnectorError,
@@ -56,20 +58,31 @@ export async function searchProjectKnowledge(
     `${evidenceScope.goalId ?? ''}\0${evidenceScope.workItemId ?? ''}\0${evidenceScope.runId ?? ''}`
   )
   const searchedAt = Date.now()
-  const terms = searchTerms(query)
+  const terms = knowledgeTerms(query)
   const limit = normalizeLimit(input.limit)
-  const sources = discoverProjectKnowledgeSources(workspace)
+  if (!terms.length) {
+    return {
+      projectId, projectRevision: workspace.revision, query, queryDigest, searchedAt,
+      results: [], connectors: connectorViews(workspace), connectorErrors: []
+    }
+  }
+  const localCandidates = discoverProjectKnowledgeSources(workspace)
     .filter((source) => readableSource(workspace, source.resourceId))
-    .map((source) => ({ source, score: scoreSource(source.path, source.content, terms) }))
-    .filter((candidate) => candidate.score > 0)
+    .flatMap(source => sourcePassages(source.content, terms, limit, basename(source.path), query)
+      .map(passage => ({ source, ...passage })))
+  const fullLocal = localCandidates.some(row => row.score >= terms.length)
+  const sources = localCandidates
+    .filter(row => !fullLocal || row.score >= terms.length)
     .sort((left, right) => right.score - left.score || left.source.path.localeCompare(right.source.path))
+    .slice(0, limit)
 
   const localResults: ProjectKnowledgeSearchCitation[] = []
-  for (const { source, score } of sources) {
+  const recorded = new Set<string>()
+  for (const { source, snippet, score } of sources) {
     const evidenceId = `project-knowledge:${projectId}:${queryDigest.slice(7)}:${evidenceScopeDigest.slice(7)}:${source.resourceId}:${source.digest}`
     // Evidence intentionally stores only stable source identity and version,
     // never the matched text or a user-provided query.
-    await createWorkflowEvidence({
+    if (!recorded.has(evidenceId)) await createWorkflowEvidence({
       evidenceId,
       projectId,
       ...(evidenceScope.goalId ? { goalId: evidenceScope.goalId } : {}),
@@ -91,6 +104,9 @@ export async function searchProjectKnowledge(
       verifier: 'project-knowledge-search',
       observedAt: Math.max(0, Math.floor(source.modifiedAt))
     })
+    recorded.add(evidenceId)
+    // Each quotation is independently numbered, backed by the same versioned
+    // source evidence. Distant passages never get spliced into a single quote.
     localResults.push({
       resourceId: source.resourceId,
       resourceKind: source.resourceKind,
@@ -99,7 +115,7 @@ export async function searchProjectKnowledge(
       version: `sha256:${source.digest}`,
       retrievedAt: searchedAt,
       contentDigest: `sha256:${source.digest}`,
-      snippet: snippetFor(source.path, source.content, terms),
+      snippet,
       score,
       evidenceId
     })
@@ -147,7 +163,7 @@ export async function searchProjectKnowledge(
         liveCacheWritten = false
       }
       const current = await store.getWorkspace(connectorWorkspace.id)
-      if (!current) {
+      if (!current || current.status !== 'active' || current.revision !== connectorWorkspace.revision) {
         throw new Error('Project connector changed during read; result was discarded')
       }
       const currentResource = current.resources.find((candidate) => candidate.id === resource.id)
@@ -159,8 +175,8 @@ export async function searchProjectKnowledge(
         throw new Error('Project connector cache changed during read; result was discarded')
       }
       connectorWorkspace = current
-      const score = scoreSource(read.citation.source, read.data, terms)
-      if (score <= 0 || !read.citation.contentDigest) continue
+      const passages = sourcePassages(read.data, terms, limit)
+      if (!passages.length || !read.citation.contentDigest) continue
       const evidenceId = `connector-search:${workspace.id}:${resource.id}:${queryDigest.slice(7)}:${evidenceScopeDigest.slice(7)}:${read.citation.contentDigest.slice(7)}:${read.citation.retrievedAt}`
       await createWorkflowEvidence({
         evidenceId,
@@ -184,7 +200,7 @@ export async function searchProjectKnowledge(
         verifier: 'project-knowledge-search',
         observedAt: read.citation.retrievedAt
       })
-      connectorResults.push({
+      for (const { snippet, score } of passages) connectorResults.push({
         resourceId: resource.id,
         resourceKind: 'connector',
         path: read.citation.source,
@@ -192,7 +208,7 @@ export async function searchProjectKnowledge(
         version: read.citation.version,
         retrievedAt: read.citation.retrievedAt,
         contentDigest: read.citation.contentDigest,
-        snippet: snippetFor(read.citation.source, read.data, terms),
+        snippet,
         score,
         evidenceId
       })
@@ -209,13 +225,22 @@ export async function searchProjectKnowledge(
     }
   }
 
+  // Recording evidence and refreshing connectors are asynchronous. A revoked
+  // registration, closed project or newer revision invalidates the full batch.
+  const current = await store.getWorkspace(projectId)
+  if (!current || current.status !== 'active' || current.revision !== connectorWorkspace.revision) {
+    throw new Error('Project resources changed during search; results were discarded')
+  }
+  const candidates = [...localResults, ...connectorResults]
+  const complete = candidates.some(result => result.score >= terms.length)
   return {
     projectId: workspace.id,
     projectRevision: connectorWorkspace.revision,
     query,
     queryDigest,
     searchedAt,
-    results: [...localResults, ...connectorResults]
+    results: candidates
+      .filter(result => !complete || result.score >= terms.length)
       .sort((left, right) => right.score - left.score || left.path.localeCompare(right.path))
       .slice(0, limit),
     connectors: connectorViews(connectorWorkspace),
@@ -302,43 +327,21 @@ function normalizeLimit(value: unknown): number {
   return Math.min(MAX_LIMIT, value)
 }
 
-function searchTerms(query: string): string[] {
-  return [...new Set((query.toLocaleLowerCase().match(/[\p{L}\p{N}_-]+/gu) ?? [])
-    .filter((term) => term.length > 1 || /\p{Script=Han}/u.test(term)))]
-}
-
-function scoreSource(path: string, content: string, terms: readonly string[]): number {
-  const haystack = `${path}\n${content}`.toLocaleLowerCase()
-  return terms.reduce((score, term) => {
-    const occurrences = countOccurrences(haystack, term)
-    const pathBonus = path.toLocaleLowerCase().includes(term) ? 4 : 0
-    return score + Math.min(occurrences, 8) + pathBonus
-  }, 0)
-}
-
-function snippetFor(path: string, content: string, terms: readonly string[]): string {
-  const lower = content.toLocaleLowerCase()
-  const firstIndex = terms
-    .map((term) => lower.indexOf(term))
-    .filter((index) => index >= 0)
-    .sort((left, right) => left - right)[0] ?? 0
-  const start = Math.max(0, firstIndex - 96)
-  const end = Math.min(content.length, start + MAX_SNIPPET_CHARS)
-  const prefix = start > 0 ? '...' : ''
-  const suffix = end < content.length ? '...' : ''
-  return `${prefix}${content.slice(start, end).replace(/\s+/g, ' ').trim()}${suffix}` || path
-}
-
-function countOccurrences(value: string, term: string): number {
-  let count = 0
-  let offset = 0
-  while (offset < value.length) {
-    const index = value.indexOf(term, offset)
-    if (index < 0) break
-    count += 1
-    offset = index + term.length
+function sourcePassages(content: string, terms: string[], limit: number, file?: string, query?: string) {
+  const passages = knowledgePassages(content, terms, MAX_SNIPPET_CHARS, limit, '...')
+  // Keep explicit filename lookup, without matching unrelated parent directory
+  // names or letting a repeated term outrank a more complete quotation.
+  const name = file?.normalize('NFC').toLowerCase()
+  const lookup = query?.normalize('NFC').toLowerCase()
+  if (!passages.length && name && (name === lookup || name.replace(/\.[^.]+$/, '') === lookup)) {
+    const end = MAX_SNIPPET_CHARS - Number(/[\uD800-\uDBFF]/.test(content[MAX_SNIPPET_CHARS - 1]))
+    const snippet = content.slice(0, end).replace(/\s+/g, ' ').trim() + (content.length > end ? '...' : '')
+    return [{ snippet, score: terms.length }]
   }
-  return count
+  // Compactness only breaks ties, never outweighing one additional distinct term.
+  return passages.map(({ snippet, coverage, first, last }) => ({
+    snippet, score: coverage + 1 / (last - first + 1)
+  }))
 }
 
 function digestText(value: string): string {
