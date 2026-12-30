@@ -209,6 +209,12 @@ export class SessionWorkflowRuntime {
     return this.blockedRecoveries
   }
 
+  retainUnobservedTurn(sessionId: string): void {
+    // Keep the original evidence for startup reconciliation. Manual
+    // deletion or continuation must not consume it before then.
+    this.blockedRecoveries.add(sessionId)
+  }
+
   assertRecoveryResolved(sessionId: string): void {
     if (this.blockedRecoveries.has(sessionId)) {
       throw new Error(`workflow recovery is unresolved; snapshot deletion blocked:${sessionId}`)

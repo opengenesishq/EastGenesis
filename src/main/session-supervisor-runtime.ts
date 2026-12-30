@@ -61,7 +61,8 @@ export class SessionSupervisorRuntime {
     ) => Promise<boolean>,
     private readonly interruptSession: (id: string) => Promise<void>,
     private readonly flushWorkflow: (id: string) => Promise<void>,
-    private readonly writeSnapshot: SnapshotWriter
+    private readonly writeSnapshot: SnapshotWriter,
+    private readonly onUnobservedTurn?: (sessionId: string) => void
   ) {}
 
   private readonly observationTasks = new Map<string, Promise<void>>()
@@ -155,6 +156,9 @@ export class SessionSupervisorRuntime {
       .catch((error) => {
         this.runSendGates.add(run.id)
         this.sessionSendGates.add(session.meta.id)
+        if (turnCompleted && this.taskRuns.get(session.meta.id)?.id === run.id) {
+          this.onUnobservedTurn?.(session.meta.id)
+        }
         console.error(`[caogen] Supervisor accounting failed for run ${run.id}:`, error)
       })
     this.observationTasks.set(session.meta.id, next)

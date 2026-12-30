@@ -367,7 +367,8 @@ class SessionManager {
     () => app.getPath('userData'), this.sessions, this.taskRuns,
     (sessionId, prompts, options) => this.taskSnapshotReplay.start(sessionId, prompts, options),
     (id) => this.interrupt(id), (id) => this.workflow.flush(id),
-    (sessionId, reason, seq, eventKind, eventId, strict) => this.writeTaskSnapshot(sessionId, reason, seq, eventKind, eventId, strict)
+    (sessionId, reason, seq, eventKind, eventId, strict) => this.writeTaskSnapshot(sessionId, reason, seq, eventKind, eventId, strict),
+    (sessionId) => this.workflow.retainUnobservedTurn(sessionId)
   )
 
   constructor() {
@@ -3218,6 +3219,10 @@ class SessionManager {
     const owner = this.taskRuns.get(sessionId)?.id
     await this.writeTaskSnapshot(sessionId, reason, seq, eventKind, eventId, true)
     if (this.hasStoppedDag(sessionId) || this.council.snapshots(sessionId).length > 0) return
+    // Terminal cleanup may race the observer even before close() is called.
+    // A failed final observation still needs the snapshot and original event ID.
+    await this.supervisor?.settleAcceptedSend(sessionId)
+    if (this.workflow?.recoveryBlocks().has(sessionId)) return
     const current = this.taskRuns.get(sessionId)
     if (current?.id !== owner) return
     await deleteTaskSnapshot(sessionId, undefined, current)
