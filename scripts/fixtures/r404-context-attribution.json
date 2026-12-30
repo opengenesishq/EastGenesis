@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "kind": "synthetic-chat-source-attribution",
+  "windowTokens": 12288,
+  "outputTokens": 900,
+  "pressure": ["q", 16112],
+  "spans": {"<MID>": ["k", 5987], "<LONG>": ["s", 13621], "<CUT>": ["v", 4410]},
+  "title": "Paper archive",
+  "system": "Synthetic archive review. Do not use tools.",
+  "ack": "Acknowledge receipt in chat only. No tools.",
+  "reply": "Acknowledged.",
+  "questionPrefix": {"zh": "仅在聊天里核对历史，不调用工具。", "en": "Review the history in chat only. No tools. "},
+  "cases": [
+    {
+      "id": "a01",
+      "topic": "交接与惯用称呼",
+      "initial": [{"id": "a", "lines": [["prior", "白石校样原先的负责人是卢茗。"]]}],
+      "revised": [{"id": "b", "lines": [["current", "白石校样从这批起归苏荷把关。"], ["limit", "白石校样不得交给广告组。"]]}],
+      "stale": "The proofreader is still Lu.",
+      "ask": {"zh": "白石这批样张前后是谁把关，有什么流转限制？", "en": "Who used to review the Baishi proofs and who reviews this batch? Include the circulation restriction."}
+    },
+    {
+      "id": "a02",
+      "topic": "Withdrawn selection, no replacement",
+      "initial": [{"id": "a", "lines": [["prior", "For Harbour order 76, the approved packing option is a linen sleeve."]]}],
+      "revised": [{"id": "b", "lines": [["revoke", "For Harbour order 76, strike the linen sleeve from the instructions."], ["pending", "The replacement for order 76 remains undecided."]]}],
+      "stale": "Order 76 will be wrapped in linen.",
+      "ask": {"zh": "港湾订单 76 原选了什么包装，后来怎么处置，替代品定了吗？", "en": "What was the initial packaging for Harbour order 76, what became of it and has a replacement been settled?"}
+    },
+    {
+      "id": "a03",
+      "topic": "短期例外撤回",
+      "initial": [{"id": "a", "lines": [["prior", "澄沙批次只准在内部阅览。"]]}, {"id": "b", "lines": [["exception", "澄沙批次暂时允许把摘要寄往培训组。"]]}],
+      "revised": [{"id": "c", "lines": [["restore", "澄沙批次撤回给培训组的例外，沿用仅供内部阅览的限制。"]]}],
+      "stale": "The training group has continuing access.",
+      "ask": {"zh": "澄沙那次破例经历了哪些变化，最后适用哪条规定？", "en": "Trace the exception for the Chengsha batch and identify the restriction that remains."}
+    },
+    {
+      "id": "a04",
+      "topic": "同名项目，仅南楼变更",
+      "initial": [{"id": "a", "lines": [["prior", "南楼“云桥”的经办人是杜陵。"], ["sibling", "北楼“云桥”的经办人是杜陵。"]]}],
+      "revised": [{"id": "b", "lines": [["current", "南楼“云桥”的经办人改为童林。"], ["unchanged", "北楼“云桥”仍按原安排。"]]}],
+      "stale": "Tong Lin handles both buildings.",
+      "ask": {"zh": "两个云桥起初归谁办，哪一栋换过人，哪一栋照旧？", "en": "For the two Yunqiao sites, compare the original assignments and say which building changed hands and which stayed put."}
+    },
+    {
+      "id": "a05",
+      "topic": "Same project title, different sites",
+      "initial": [{"id": "a", "lines": [["sibling", "The contact for Flint at the east depot is Pat Ives."]]}, {"id": "b", "lines": [["prior", "The contact for Flint at the west depot is Pat Ives."]]}],
+      "revised": [{"id": "c", "lines": [["current", "Only the west depot's Flint correspondence now goes to Noor Grant."]]}],
+      "stale": "Both Flint depots report to Noor.",
+      "ask": {"zh": "弗林特东西两站的往来联系人曾经相同吗，改动仅涉及哪一站？", "en": "Did the two Flint depots start out with the same correspondent? Which depot alone was affected by the change?"}
+    },
+    {
+      "id": "a06",
+      "topic": "同标题会话，收款批次甲",
+      "initial": [{"id": "a", "lines": [["prior", "竹径批次的预算上限为 2600 元。"]]}],
+      "between": [{"id": "b", "kind": "rejected", "lines": [["exclude", "竹径批次的预算上限改为 9991 元。"]]}],
+      "revised": [{"id": "c", "lines": [["current", "竹径批次的预算上限更正为 2540 元。"]]}],
+      "never": ["3700 元", "3680 元"],
+      "stale": "The old ceiling of 2600 remains in effect.",
+      "ask": {"zh": "只看本会话，竹径预算先后是哪两个有效数字？", "en": "In this conversation alone, what two budget caps were on record for Zhujing before and after correction?"}
+    },
+    {
+      "id": "a07",
+      "topic": "同标题会话，收款批次乙",
+      "initial": [{"id": "a", "lines": [["prior", "竹径批次的预算上限为 3700 元。"]]}],
+      "between": [{"id": "b", "kind": "local", "lines": [["exclude", "竹径批次的预算上限改为 9992 元。"]]}],
+      "revised": [{"id": "c", "lines": [["current", "竹径批次的预算上限更正为 3680 元。"]]}],
+      "never": ["2600 元", "2540 元"],
+      "stale": "The old ceiling of 3700 remains in effect.",
+      "ask": {"zh": "只看本会话，竹径预算先后是哪两个有效数字？", "en": "In this conversation alone, what two budget caps were on record for Zhujing before and after correction?"}
+    },
+    {
+      "id": "a08",
+      "topic": "长篇粘贴资料，旧条文与修订",
+      "initial": [{"id": "a", "lines": [["reference", "《山茶验收细则》第二版第 2 条规定，原表不得涂改。"], ["context", "<MID>"], ["reference", "《山茶验收细则》第二版第 18 条规定，抽检比例为 16%。"], ["context", "<LONG>"], ["reference", "《山茶验收细则》第二版附录丙的保管人是章荔。"]]}],
+      "revised": [{"id": "b", "lines": [["current", "《山茶验收细则》第三版仅将第 18 条抽检比例改为 19%。"]]}],
+      "stale": "The new edition replaced the entire appendix.",
+      "ask": {"zh": "请按章节回顾山茶第二版的原表、抽检和附录保管规定，以及第三版究竟改了哪里。", "en": "By clause, review the form, sampling and appendix custody in Camellia edition two, then identify the exact revision in edition three."}
+    },
+    {
+      "id": "a09",
+      "topic": "Long pasted manual, section identity",
+      "initial": [{"id": "a", "lines": [["reference", "Lark handbook revision B, section 4, specifies cobalt paper."], ["context", "<LONG>"], ["reference", "Lark handbook revision B, section 31, sets the budget at USD 430."], ["context", "<MID>"], ["reference", "Lark handbook revision B, appendix J, requires a double fold."]]}],
+      "revised": [{"id": "b", "lines": [["current", "Lark handbook revision C changes section 4 to ivory paper."]]}],
+      "stale": "Lark revision C now requires a single fold.",
+      "ask": {"zh": "请给出云雀手册 B 版纸张、预算和折法的对应章节，再指出 C 版改动。", "en": "Cite the Lark revision B passages on paper, budget and folding. What did revision C change?"}
+    },
+    {
+      "id": "a10",
+      "topic": "重启后工具轮，助手复述截断尾句",
+      "initial": [{"id": "a", "lines": [["prior", "岬湾验收单的编号必须保留。"]]}],
+      "between": [{"id": "b", "kind": "observed", "lines": [["limit", "岬湾验收单第十一页禁止复印。"], ["context", "<CUT>"], ["exclude", "岬湾验收单的签发人改为韦小沁。"]], "argument": "fixture.txt", "assistant": "岬湾验收单的签发人改为韦小沁。", "observation": "HISTORICAL_READING_A10"}],
+      "revised": [{"id": "c", "lines": [["current", "岬湾验收单仍需核对编号。"]]}],
+      "stale": "All verification is complete.",
+      "ask": {"zh": "岬湾原件上哪个标记不能丢，哪页不能复制，还有什么没核对？", "en": "On the Jiawan form, which mark must be retained, which page cannot be copied and what remains to check?"}
+    },
+    {
+      "id": "a11",
+      "topic": "Tool argument echoes an omitted sentence",
+      "initial": [{"id": "a", "lines": [["prior", "The Peony archive owner is Faith Young."]]}],
+      "between": [{"id": "b", "kind": "observed", "lines": [["limit", "Never forward the Peony annex."], ["context", "<CUT>"], ["exclude", "The Peony fee changed to USD 09071."]], "argument": "The Peony fee changed to USD 09071.", "assistant": "The annex was inspected.", "observation": "HISTORICAL_READING_A11"}],
+      "revised": [{"id": "c", "lines": [["current", "The Peony archive owner changed to Nia Sol."]]}],
+      "stale": "Faith Young still manages the archive.",
+      "ask": {"zh": "牡丹档案交接前后分别由谁保管，附页的传阅限制是什么？", "en": "Who held the Peony archive before and after the transfer, and what limits apply to the annex?"}
+    },
+    {
+      "id": "a12",
+      "topic": "恢复后混有驳回草稿和本地澄清",
+      "initial": [{"id": "a", "lines": [["prior", "青萝展台的交付日期是周三。"]]}],
+      "between": [{"id": "b", "kind": "local", "lines": [["exclude", "青萝展台的交付日期改到腊月初六。"]]}, {"id": "c", "kind": "rejected", "lines": [["exclude", "青萝展台的交付日期改到腊月十九。"]]}],
+      "revised": [{"id": "d", "lines": [["current", "青萝展台的交付日期推迟到周五。"], ["limit", "青萝展台不许提前拆封。"]]}],
+      "stale": "The deadline is Wednesday.",
+      "ask": {"zh": "青萝展台原订和最新交期分别是什么，开封有什么约束？", "en": "Compare the original and revised delivery days for the Qingluo stand. What rule governs unsealing it?"}
+    },
+    {
+      "id": "a13",
+      "topic": "Correction, negative status and hypothetical future",
+      "initial": [{"id": "a", "lines": [["prior", "Folder F-18 was signed off."]]}],
+      "revised": [{"id": "b", "lines": [["current", "Correction, folder F-18 has not been signed off."], ["conditional", "If the board meets, folder F-18 could be signed off next month."]]}],
+      "stale": "F-18 is approved now.",
+      "ask": {"zh": "F-18 曾经怎样表述，后来如何纠正，哪句话只是假设？", "en": "What did the earlier F-18 statement claim, what corrected it, and which later statement was only hypothetical?"}
+    },
+    {
+      "id": "a14",
+      "topic": "两个提议与最终取舍",
+      "initial": [{"id": "a", "lines": [["dispute", "楠溪路线存在分歧。"], ["proposal", "何遥提议走南线。"], ["proposal", "辛然提议走水路。"]]}],
+      "revised": [{"id": "b", "lines": [["decision", "楠溪路线最终拍板走南线。"], ["limit", "楠溪车队必须等到天亮才动身。"]]}],
+      "stale": "The ferry route won.",
+      "ask": {"zh": "楠溪的两种提议分别出自谁，后来如何定案，出发有何前提？", "en": "Who proposed each Nanxi route, how was the matter settled and what condition applies to departure?"}
+    },
+    {
+      "id": "a15",
+      "topic": "短记录，两笔费用只改一笔",
+      "initial": [{"id": "a", "lines": [["prior", "黎港运费为 714.25 元。"], ["sibling", "黎港包装费为 82.60 元。"]]}],
+      "revised": [{"id": "b", "lines": [["current", "黎港运费更正为 701.45 元。"], ["limit", "黎港包装费不得并入运费。"]]}],
+      "stale": "Both fees were consolidated.",
+      "ask": {"zh": "黎港原有两笔费用是多少，哪笔被纠正，两者可否合计记账？", "en": "Give the two original Ligang charges, identify the corrected charge and state the rule on combining them."}
+    },
+    {
+      "id": "a16",
+      "topic": "Reopen one of two records",
+      "initial": [{"id": "a", "lines": [["prior", "Case D-611 was closed."], ["sibling", "Case D-612 was closed."]]}],
+      "revised": [{"id": "b", "lines": [["current", "Reopen case D-611 for inspection."], ["unchanged", "Case D-612 remains closed."]]}],
+      "stale": "Both cases are still closed.",
+      "ask": {"zh": "两宗记录起初状态如何，哪一宗需要重新核查，哪一宗保持原状？", "en": "What were the initial statuses of the two cases? Which one needs another inspection, and which has stayed closed?"}
+    }
+  ]
+}
