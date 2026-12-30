@@ -19,10 +19,9 @@ import {
   issueProviderCredentialLease,
   rotateProviderKey
 } from './providers'
-import {
-  fetchWithProviderCredentialLease,
-  providerCredentialScopeForSession
-} from './providerRuntimeAuth'
+import { providerCredentialScopeForSession } from './providerRuntimeAuth'
+import { dispatchNativeCredentialRequest } from './model/native-credential-dispatch'
+import type { PrepareModelTransport } from './task/model-attempt-runtime'
 import {
   ensureProviderAuthorizationFresh,
   issueProviderAuthorizationAccountLease,
@@ -2171,18 +2170,18 @@ export class OpenAIEngine implements Engine {
         artifactContinuationDigest: this.meta.modelChange?.handoff.artifactContinuationDigest
       }),
       estimateCost: (usage) => estimateModelAttemptCostUsd({ providerId, model, protocol }, usage),
-      executeFetch: async (operationId, beforeTransport) => {
-        await assertPersistedSessionExecutionAllowed(this.meta, app.getPath('userData'))
+      executeFetch: async (operationId, beforeTransport, prepare) => {
         const deadline = new ProviderRequestDeadline(signal, timeouts, streaming)
         try {
           const manifest = this.activeOutboundContext
           const response = await this.executeProviderFetch(url, { ...init, signal: deadline.signal }, auth, operationId, body => {
-            if (manifest) assertAttemptConnection(manifest, providerId)
-            assertDesktopDestination(this.meta, providerId, model, () => getProviderConnectionIdentity(providerId), url)
             beforeTransport(body)
+            if (manifest) assertAttemptConnection(manifest, providerId)
+            assertNativeSessionRecoveryTarget(this.meta, { providerId, model, baseUrl: auth.baseUrl })
+            assertDesktopDestination(this.meta, providerId, model, () => getProviderConnectionIdentity(providerId), url)
           }, (status,elapsedMs) => recordOutboundResponse(
             event => this.emit(event), manifest, providerId, model, url, init.body, status, operationId, elapsedMs
-          ))
+          ), prepare)
           deadlines.set(response, deadline)
           return response
         } catch (error) {
@@ -2360,70 +2359,74 @@ export class OpenAIEngine implements Engine {
     auth: OpenAIAuthConfig,
     operationId: string,
     beforeTransport: (wireBody: unknown) => void,
-    onTransportResult: (status:number|null,elapsedMs:number)=>void
+    onTransportResult: (status:number|null,elapsedMs:number)=>void,
+    prepare: PrepareModelTransport
   ): Promise<Response> {
-    boundedCouncilBody(this.meta, init.body, this.meta.providerId, this.effectiveModel(), this.protocol() === 'chat' ? 'openai.chat-completions' : 'openai.responses')
-    const scope = providerCredentialScopeForSession(this.meta, auth.providerId, operationId)
-    const currentProvider = auth.provider ? getProvider(auth.providerId) : undefined
-    const expected = auth.provider?.connectionIdentity
-    if ((!auth.environmentCredential && !currentProvider) || (expected &&
-        (currentProvider?.connectionIdentity?.generationId !== expected.generationId ||
-          currentProvider.connectionIdentity.revision !== expected.revision))) {
-      throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', '原连接已变化，未发送本次请求，请重新确认连接。')
-    }
-    if (currentProvider && auth.authorizationAccountId) {
-      const account = await issueProviderAuthorizationAccountLease(
-        { ...currentProvider, baseUrl: auth.baseUrl },
-        auth.authorizationAccountId,
-        scope
-      )
+    return dispatchNativeCredentialRequest(prepare, auth, async request => {
+      await assertPersistedSessionExecutionAllowed(this.meta, app.getPath('userData'))
+      boundedCouncilBody(this.meta, init.body, this.meta.providerId, this.effectiveModel(), this.protocol() === 'chat' ? 'openai.chat-completions' : 'openai.responses')
+      const scope = providerCredentialScopeForSession(this.meta, auth.providerId, operationId)
+      const currentProvider = auth.provider ? getProvider(auth.providerId) : undefined
+      const expected = auth.provider?.connectionIdentity
+      if ((!auth.environmentCredential && !currentProvider) || (expected &&
+          (currentProvider?.connectionIdentity?.generationId !== expected.generationId ||
+            currentProvider.connectionIdentity.revision !== expected.revision))) {
+        throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', '原连接已变化，未发送本次请求，请重新确认连接。')
+      }
+      if (currentProvider && auth.authorizationAccountId) {
+        const account = await issueProviderAuthorizationAccountLease(
+          { ...currentProvider, baseUrl: auth.baseUrl },
+          auth.authorizationAccountId,
+          scope
+        )
+        boundedCouncilBody(this.meta, init.body, this.meta.providerId, this.effectiveModel(), this.protocol() === 'chat' ? 'openai.chat-completions' : 'openai.responses')
+        await claimCouncilPhysicalRequest(this.meta, url)
+        beforeTransport(init.body)
+        return request({
+          onTransportResult,
+          provider: account.credentialProvider,
+          lease: account.lease,
+          scope,
+          url,
+          init: {
+            ...init,
+            headers: {
+              ...openAIRequestHeaders(auth),
+              ...((init.headers ?? {}) as Record<string, string>),
+              ...parseProviderHeaders(account.credentialProvider.customHeaders)
+            }
+          }
+        })
+      }
+      await ensureProviderAuthorizationFresh(auth.providerId)
+      const selection = currentProvider
+        ? issueProviderCredentialLease(currentProvider, scope, {}, auth.keyId)
+        : issueDirectProviderCredentialLease(
+            auth.providerId,
+            auth.keyId || 'environment:OPENAI_API_KEY',
+            process.env.OPENAI_API_KEY || '',
+            scope
+          )
+      if (!selection.available || (auth.authMode !== 'none' && !selection.lease)) {
+        throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', selection.blockedReason ?? '当前连接凭据不可用，请重新确认连接。')
+      }
       boundedCouncilBody(this.meta, init.body, this.meta.providerId, this.effectiveModel(), this.protocol() === 'chat' ? 'openai.chat-completions' : 'openai.responses')
       await claimCouncilPhysicalRequest(this.meta, url)
       beforeTransport(init.body)
-      return fetchWithProviderCredentialLease({
+      return request({
         onTransportResult,
-        provider: account.credentialProvider,
-        lease: account.lease,
+        provider: currentProvider ?? auth.provider,
+        lease: selection.lease,
         scope,
         url,
         init: {
           ...init,
           headers: {
             ...openAIRequestHeaders(auth),
-            ...((init.headers ?? {}) as Record<string, string>),
-            ...parseProviderHeaders(account.credentialProvider.customHeaders)
+            ...((init.headers ?? {}) as Record<string, string>)
           }
         }
       })
-    }
-    await ensureProviderAuthorizationFresh(auth.providerId)
-    const selection = currentProvider
-      ? issueProviderCredentialLease(currentProvider, scope, {}, auth.keyId)
-      : issueDirectProviderCredentialLease(
-          auth.providerId,
-          auth.keyId || 'environment:OPENAI_API_KEY',
-          process.env.OPENAI_API_KEY || '',
-          scope
-        )
-    if (!selection.available || (auth.authMode !== 'none' && !selection.lease)) {
-      throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', selection.blockedReason ?? '当前连接凭据不可用，请重新确认连接。')
-    }
-    boundedCouncilBody(this.meta, init.body, this.meta.providerId, this.effectiveModel(), this.protocol() === 'chat' ? 'openai.chat-completions' : 'openai.responses')
-    await claimCouncilPhysicalRequest(this.meta, url)
-    beforeTransport(init.body)
-    return fetchWithProviderCredentialLease({
-      onTransportResult,
-      provider: currentProvider ?? auth.provider,
-      lease: selection.lease,
-      scope,
-      url,
-      init: {
-        ...init,
-        headers: {
-          ...openAIRequestHeaders(auth),
-          ...((init.headers ?? {}) as Record<string, string>)
-        }
-      }
     })
   }
 

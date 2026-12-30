@@ -81,10 +81,9 @@ import { effectiveSessionModel } from './provider/engine-provider-utils'
 import { estimateModelAttemptCostUsd } from './provider/modelAttemptCost'
 import { buildProviderNeutralContextDigest } from './task/provider-neutral-context'
 import { redactProviderCredentials } from './providerCredentialRuntime'
-import {
-  fetchWithProviderCredentialLease,
-  providerCredentialScopeForSession
-} from './providerRuntimeAuth'
+import { providerCredentialScopeForSession } from './providerRuntimeAuth'
+import { dispatchNativeCredentialRequest } from './model/native-credential-dispatch'
+import { ModelRouteError } from './model/model-route-error'
 import { assertDigitalWorkerProviderDispatchAllowed } from './digital-worker/session-action-policy'
 import { TranscriptWriter } from './transcript'
 import {
@@ -681,7 +680,7 @@ export class AnthropicEngine implements Engine {
         await assertPhysicalRequestAllowed()
       },
       ...(lineage ?? {}),
-      operation: (operationId, beforeTransport) => stream({
+      operation: (operationId, beforeTransport, prepare) => stream({
         endpoint: target.endpoint,
         headers: target.headers,
         timeouts: target.timeouts,
@@ -690,31 +689,37 @@ export class AnthropicEngine implements Engine {
         onText: (text) => { if (current()) this.appendText(text) },
         onThinking: (text) => { if (current()) this.appendThinking(text) },
         fetch: async (url, init = {}) => {
-          if (!current()) throw new DOMException('Inactive stream', 'AbortError')
-          const endpoint = typeof url === 'string' ? url : 'url' in url ? url.url : url.toString()
-          await assertPhysicalRequestAllowed(endpoint)
-          const wire = boundedSideChatBody(this.meta,
-            boundedCouncilBody(this.meta, init.body, target.providerId, target.model, 'anthropic.messages'), app.getPath('userData'))
-          await claimCouncilPhysicalRequest(this.meta, endpoint)
+          // Retired SDK listeners must not re-enter a settled attempt.
           if (!receiving) throw new DOMException('Inactive stream', 'AbortError')
-          const scope = providerCredentialScopeForSession(this.meta, target.providerId, operationId)
-          const selection = target.issueCredentialLease(scope)
-          if (!selection.available || (target.credentialProvider.authMode !== 'none' && !selection.lease)) {
-            throw new Error(selection.blockedReason ?? '当前连接凭据不可用，请重新确认连接。')
-          }
-          const manifest = this.activeOutboundContext
-          if (manifest) assertAttemptConnection(manifest, target.providerId)
-          assertDesktopDestination(this.meta, target.providerId, target.model, () => getProviderConnectionIdentity(target.providerId), endpoint)
-          beforeTransport(wire)
-          return fetchWithProviderCredentialLease({
-            onTransportResult: (status,elapsedMs) => recordOutboundResponse(
-              event => this.emit(event), manifest, target.providerId, target.model, endpoint, wire, status, operationId, elapsedMs
-            ),
-            provider: target.credentialProvider,
-            lease: selection.lease,
-            scope,
-            url: endpoint,
-            init: { ...init, body: wire as RequestInit['body'], headers: target.headers }
+          return dispatchNativeCredentialRequest(prepare, target, async send => {
+            if (!current()) throw new DOMException('Inactive stream', 'AbortError')
+            const endpoint = typeof url === 'string' ? url : 'url' in url ? url.url : url.toString()
+            await assertPhysicalRequestAllowed(endpoint)
+            const wire = boundedSideChatBody(this.meta,
+              boundedCouncilBody(this.meta, init.body, target.providerId, target.model, 'anthropic.messages'), app.getPath('userData'))
+            await claimCouncilPhysicalRequest(this.meta, endpoint)
+            if (!receiving) throw new DOMException('Inactive stream', 'AbortError')
+            const manifest = this.activeOutboundContext
+            if (manifest) assertAttemptConnection(manifest, target.providerId)
+            const scope = providerCredentialScopeForSession(this.meta, target.providerId, operationId)
+            const selection = target.issueCredentialLease(scope)
+            if (!selection.available || (target.credentialProvider.authMode !== 'none' && !selection.lease)) {
+              throw new ModelRouteError('ROUTING_MANUAL_TARGET_UNAVAILABLE', selection.blockedReason ?? '当前连接凭据不可用，请重新确认连接。')
+            }
+            beforeTransport(wire)
+            if (manifest) assertAttemptConnection(manifest, target.providerId)
+            assertNativeSessionRecoveryTarget(this.meta, target, this.dependencies.listProviders(), this.dependencies.getSettings())
+            assertDesktopDestination(this.meta, target.providerId, target.model, () => getProviderConnectionIdentity(target.providerId), endpoint)
+            return send({
+              onTransportResult: (status,elapsedMs) => recordOutboundResponse(
+                event => this.emit(event), manifest, target.providerId, target.model, endpoint, wire, status, operationId, elapsedMs
+              ),
+              provider: target.credentialProvider,
+              lease: selection.lease,
+              scope,
+              url: endpoint,
+              init: { ...init, body: wire as RequestInit['body'], headers: target.headers }
+            })
           })
         }
       })

@@ -6,7 +6,8 @@ import {
   assertModelAttemptBudgetBeforeSend, captureModelAttemptBudget,
   protectModelAttemptSettlement, releaseUnsentModelBudget, reserveModelAttemptBudget, settleModelAttemptBudget
 } from './model-attempt-budget'
-import { isModelRouteError, ModelRouteError } from '../model/model-route-error'
+import { isModelRouteError } from '../model/model-route-error'
+import { ModelTransportPreflight, type BeforeModelTransport, type PrepareModelTransport } from './model-transport-preflight'
 import { nativeHttpRefusalEvidence } from '../model/native-http-refusal'
 import type {
   ModelAttemptCompleteInput,
@@ -83,7 +84,7 @@ export interface RuntimeModelAttemptBeginOptions {
   signal?: AbortSignal
 }
 
-export type BeforeModelTransport = (wireBody: unknown) => void
+export type { BeforeModelTransport, PrepareModelTransport } from './model-transport-preflight'
 
 export interface PersistedModelAttemptHandle {
   readonly attempt: ModelAttemptRecord
@@ -135,38 +136,29 @@ const DEFAULT_DEPENDENCIES: RuntimeModelAttemptDependencies = {
 
 export async function executePersistedModelAttempt<T>(
   input: RuntimeModelAttemptInput,
-  operation: (beforeTransport: BeforeModelTransport) => Promise<T>,
+  operation: (beforeTransport: BeforeModelTransport, prepare: PrepareModelTransport) => Promise<T>,
   options: RuntimeModelAttemptOptions<T> = {}
 ): Promise<T> {
   return withAdmittedModelAttempt(input, options, async (handle, assertTransport, cancelUnsent) => {
     let value: T
     let success: RuntimeModelAttemptSuccess | undefined
-    let denied: Error | undefined
-    let sent = false
-    // Native adapters may await credential refresh or a Council permit inside
-    // operation(). Recheck the exact wire body after the last such await.
-    const beforeTransport: BeforeModelTransport = body => {
-      if (sent) throw new ModelRouteError('ROUTING_INVALID_BUDGET', '一次费用预留不能重复发送请求。')
-      if (denied) throw denied
-      if (options.signal?.aborted) {
-        denied = new DOMException('Cancelled before transport', 'AbortError')
-        throw denied
-      }
+    const gate = new ModelTransportPreflight(body => {
+      if (options.signal?.aborted) throw new DOMException('Cancelled before transport', 'AbortError')
       try { assertTransport(body) }
       catch (error) {
-        denied = isModelRouteError(error) ? error : new ModelAttemptPersistenceError('start', false, handle.attempt.id, error)
-        throw denied
+        throw isModelRouteError(error) ? error : new ModelAttemptPersistenceError('start', false, handle.attempt.id, error)
       }
-      sent = true
-    }
+    })
     try {
-      value = await operation(beforeTransport)
-      if (denied) throw denied
+      try { value = await operation(gate.beforeTransport, gate.prepare) }
+      finally { gate.close() }
+      // An adapter can translate or swallow a local fetch error.
+      if (gate.denied) throw gate.denied
       success = options.success?.(value)
     } catch (error) {
-      if (denied) {
+      if (gate.denied) {
         await cancelUnsent()
-        throw denied
+        throw gate.denied
       }
       let failure: RuntimeModelAttemptFailure
       try { failure = options.failure?.(error) ?? classifyRuntimeModelFailure(error) }

@@ -408,6 +408,15 @@ export function selectProviderCredential(provider: Provider | undefined): Provid
   return credentialSelection(provider, normalizedProviderKeys(provider))
 }
 
+/** Re-explain a refused lease without issuing another one or selecting a fallback key. */
+export function boundCredentialIssue(providerId: string, keyId: string):
+  Pick<ProviderCredentialLeaseSelection, 'blockedReason' | 'blockedCode'> | undefined {
+  const provider = getProvider(providerId)
+  if (!provider) return
+  const { blockedReason, blockedCode } = credentialSelection(provider, normalizedProviderKeys(provider), keyId)
+  if (blockedCode) return { blockedReason, blockedCode }
+}
+
 function currentCredentialProvider(provider: Provider): Provider | undefined {
   const expected = provider.connectionIdentity
   if (!expected) return provider

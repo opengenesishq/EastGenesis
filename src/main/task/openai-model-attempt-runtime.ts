@@ -14,6 +14,7 @@ import {
   modelAttemptUsage,
   ModelAttemptPersistenceError,
   type BeforeModelTransport,
+  type PrepareModelTransport,
   type RuntimeModelAttemptDependencies,
   unwrapModelAttemptOperationError
 } from './model-attempt-runtime'
@@ -45,7 +46,7 @@ export interface OpenAIModelAttemptFetch<T> {
   consume: (response: Response, observe: OpenAIUsageObserver) => Promise<T>
   preflight?: () => void | Promise<void>
   fetch?: typeof fetch
-  executeFetch?: (operationId: string, beforeTransport: BeforeModelTransport) => Promise<Response>
+  executeFetch?: (operationId: string, beforeTransport: BeforeModelTransport, prepare: PrepareModelTransport) => Promise<Response>
 }
 
 interface LogicalRequest {
@@ -149,9 +150,9 @@ export class OpenAIModelAttemptTracker {
           routeReason: this.attemptRouteReason(failoverFromAttemptId),
           keyIdentity: { providerId: input.providerId, ...input.auth },
           failoverFromAttemptId
-        }, async beforeTransport => {
+        }, async (beforeTransport, prepare) => {
           const response = input.executeFetch
-            ? await input.executeFetch(logical.requestId, beforeTransport)
+            ? await input.executeFetch(logical.requestId, beforeTransport, prepare)
             : await (input.fetch ?? fetch)(input.url, input.init)
           fetchResolved = true
           try {
@@ -175,7 +176,9 @@ export class OpenAIModelAttemptTracker {
       } catch (error) {
         if (isModelRouteError(error)) throw error
         if (isModelAttemptPersistenceError(error)) throw error
-        if (isModelAttemptOperationError(error)) failoverFromAttemptId = error.attemptId
+        // Preflight and policy refusals cannot be retried as failed transports.
+        if (!isModelAttemptOperationError(error)) throw error
+        failoverFromAttemptId = error.attemptId
         if (requestWasAborted(error, input.signal)) throw error
         if (!fetchResolved && attempt < delays.length) {
           await delay(delays[attempt], undefined, { signal: input.signal })

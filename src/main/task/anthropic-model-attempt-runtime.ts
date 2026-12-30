@@ -11,6 +11,7 @@ import {
   modelAttemptUsage,
   ModelAttemptPersistenceError,
   type BeforeModelTransport,
+  type PrepareModelTransport,
   type PersistedModelAttemptHandle,
   type RuntimeModelAttemptDependencies
 } from './model-attempt-runtime'
@@ -55,7 +56,7 @@ export interface AnthropicModelAttemptInput {
   routeReason?: string
   estimateCost?: (usage: ModelAttemptUsage | undefined) => number | undefined
   preflight?: () => void | Promise<void>
-  operation: (operationId: string, beforeTransport: BeforeModelTransport) => Promise<AnthropicMessagesResult>
+  operation: (operationId: string, beforeTransport: BeforeModelTransport, prepare: PrepareModelTransport) => Promise<AnthropicMessagesResult>
 }
 
 export class AnthropicModelAttemptTracker {
@@ -78,7 +79,8 @@ export class AnthropicModelAttemptTracker {
     await input.preflight?.()
     input.signal.throwIfAborted()
     const attempt = this.attemptInput(input)
-    return executePersistedModelAttempt(attempt, beforeTransport => input.operation(attempt.requestId, beforeTransport), {
+    return executePersistedModelAttempt(attempt, (beforeTransport, prepare) =>
+      input.operation(attempt.requestId, beforeTransport, prepare), {
       dependencies: this.dependencies,
       signal: input.signal,
       success: (result) => {

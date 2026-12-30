@@ -44,7 +44,8 @@ export function nativeRequestBudgetInput(input: {
   const body = serializedBody(input.body)
   assertNativeRequestContext(input.body, profile?.contextWindow)
   const rootDir = input.rootDir ?? app.getPath('userData')
-  const meta = { ...input.meta }
+  const owner = input.meta
+  const meta = { ...owner }
   const scope = nativeBudgetScope(meta, { providerBudgetUsd: provider?.budgetUsd, rootDir })
   let deadline = scope.billingDeadlineAt
   return {
@@ -54,7 +55,16 @@ export function nativeRequestBudgetInput(input: {
       if ((provider && !current) || billingTerms(findConfiguredModelProfile(model, current?.advancedConfig?.modelProfiles)) !== terms) {
         throw new ModelRouteError('ROUTING_INVALID_BUDGET', '模型价格或窗口在排队期间发生变化，请重新核对后再试。')
       }
-      const refreshed = nativeBudgetScope(meta, { providerBudgetUsd: current?.budgetUsd, rootDir })
+      // Keep the admitted owner and the stricter limit. A budget edit during
+      // an asynchronous ledger write must take effect before the next send.
+      if (owner.id !== meta.id || owner.createdAt !== meta.createdAt || owner.sdkSessionId !== meta.sdkSessionId ||
+          owner.workspaceId !== meta.workspaceId || owner.goalId !== meta.goalId || owner.workItemId !== meta.workItemId ||
+          owner.providerId !== meta.providerId || owner.driveMode !== meta.driveMode) {
+        throw new ModelRouteError('ROUTING_INVALID_BUDGET', '请求等待期间预算归属发生变化，未发送新请求。')
+      }
+      const refreshed = nativeBudgetScope({
+        ...meta, budgetUsd: owner.budgetUsd, costUsd: Math.max(nonnegative(meta.costUsd), nonnegative(owner.costUsd))
+      }, { providerBudgetUsd: current?.budgetUsd, rootDir })
       deadline = earlierBillingDeadline(deadline, refreshed.billingDeadlineAt)
       if (deadline !== undefined) refreshed.billingDeadlineAt = deadline
       return refreshed
