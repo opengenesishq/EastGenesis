@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, mkdir, open, readFile, unlink } from 'node:fs/promises'
+import { type FileHandle, lstat, mkdir, open, readFile, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { ProjectWorkspaceError } from './errors'
 
@@ -31,16 +31,28 @@ export async function withProjectWorkspaceLedgerShadowLock<T>(
 async function acquireLock(lockPath: string, now: () => number): Promise<LockOwner> {
   await mkdir(dirname(lockPath), { recursive: true, mode: 0o700 })
   const startedAt = Date.now()
+  let transientOpens = 0
   while (Date.now() - startedAt < LOCK_TIMEOUT_MS) {
     const owner = newLockOwner(now)
+    let handle: FileHandle
     try {
-      await persistLockOwner(lockPath, owner)
-      return owner
+      handle = await open(lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      if (await reapAbandonedLock(lockPath)) continue
+      const { code, syscall } = error as NodeJS.ErrnoException
+      if (code === 'EEXIST') {
+        if (await reapAbandonedLock(lockPath)) continue
+      } else if (process.platform === 'win32' && code === 'EPERM' && syscall === 'open' &&
+                 transientOpens < 2 && Date.now() - startedAt + LOCK_WAIT_MS < LOCK_TIMEOUT_MS) {
+        // Retry only an exclusive create that did not return a handle.
+        transientOpens++
+      } else {
+        throw error
+      }
       await sleep(LOCK_WAIT_MS)
+      continue
     }
+    await persistLockOwner(lockPath, owner, handle)
+    return owner
   }
   throw new ProjectWorkspaceError('ledger_shadow_lock_timeout', 'timed out waiting for Ledger shadow command lock')
 }
@@ -49,8 +61,7 @@ function newLockOwner(now: () => number): LockOwner {
   return { schemaVersion: 1, pid: process.pid, token: randomUUID(), createdAt: now() }
 }
 
-async function persistLockOwner(lockPath: string, owner: LockOwner): Promise<void> {
-  const handle = await open(lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600)
+async function persistLockOwner(lockPath: string, owner: LockOwner, handle: FileHandle): Promise<void> {
   try {
     await handle.writeFile(`${JSON.stringify(owner)}\n`, 'utf8')
     await handle.sync()
