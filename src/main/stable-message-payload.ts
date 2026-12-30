@@ -1,7 +1,14 @@
 import { normalizeOfficeIntent } from './office-revision/input'
 import type { DocumentAttachmentView, ImageAttachmentView, SendMessagePayload } from '../shared/types'
 
-export interface StableMessagePayload {
+// Only the main process can attach this marker after checking the renderer's
+// preview. Spread retains it across prompt layers, JSON and IPC do not.
+export const verifiedResourceDigest = Symbol('verifiedResourceDigest')
+export interface VerifiedProjectInput {
+  [verifiedResourceDigest]?: string
+}
+
+export interface StableMessagePayload extends VerifiedProjectInput {
   officeRevisionIntent?: SendMessagePayload['officeRevisionIntent']
   text: string
   images: ImageAttachmentView[]
@@ -13,6 +20,8 @@ export function normalizeStableMessagePayload(input: string | SendMessagePayload
   if (typeof input === 'string') return { text: input.trim(), images: [], documents: [] }
   const messageId = typeof input.messageId === 'string' ? input.messageId.trim() : ''
   return {
+    ...(verifiedResourceDigest in input && typeof input[verifiedResourceDigest] === 'string'
+      ? { [verifiedResourceDigest]: input[verifiedResourceDigest] } : {}),
     text: typeof input.text === 'string' ? input.text.trim() : '',
     images: Array.isArray(input.images) ? input.images.filter(isImageAttachmentView) : [],
     documents: Array.isArray(input.documents) ? input.documents.filter(isDocumentAttachmentView) : [],

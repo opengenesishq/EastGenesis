@@ -51,6 +51,8 @@ export interface ProjectResourceContext {
   projectPolicyDigest?: string
   prompt: string
   promptDigest?: string
+  /** Same bounded source material without this read's generated clock line. */
+  sourceContentDigest?: string
   items: OutboundContextItemView[]
 }
 
@@ -89,10 +91,11 @@ export async function buildProjectResourceContext(
   const items = excludedResourceContextItems(workspace, sourceIds)
 
   const retrievedAt = new Date().toISOString()
+  const heading = `# EastGenesis Project Resources\nProject: ${workspace.name} (${workspace.id})`
+  const readTime = `Retrieved at: ${retrievedAt}`
   const lines = [
-    '# EastGenesis Project Resources',
-    `Project: ${workspace.name} (${workspace.id})`,
-    `Retrieved at: ${retrievedAt}`,
+    heading,
+    readTime,
     'Only the sources registered to this Project are listed here. Do not infer access to another Project or to an unlisted source.'
   ]
 
@@ -106,12 +109,16 @@ export async function buildProjectResourceContext(
 
   const hasIncluded = items.some((item) => item.decision === 'included')
   const prompt = hasIncluded ? lines.join('\n').slice(0, MAX_PROMPT_CHARS) : ''
+  // Only omit our own retrieval clock. Source paths, modification times,
+  // cached citations and even lookalike lines in a document remain bound.
+  const content = prompt && heading + prompt.slice(heading.length + 1 + readTime.length)
   return {
     projectId: workspace.id,
     projectRevision: workspace.revision,
     projectPolicyDigest: projectResourcePolicyDigest(workspace),
     prompt,
     promptDigest: prompt ? `sha256:${createHash('sha256').update(prompt).digest('hex')}` : undefined,
+    sourceContentDigest: content ? `sha256:${createHash('sha256').update(content).digest('hex')}` : undefined,
     items
   }
 }

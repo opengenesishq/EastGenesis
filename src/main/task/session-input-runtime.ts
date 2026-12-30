@@ -8,7 +8,7 @@ import { listTaskRuns } from './task-snapshot'
 import { pauseSessionContinuations } from '../routines/pause-session-continuations'
 import { SessionInputService } from './session-input-service'
 import { normalizeSendPayload } from '../ipc/session-message-input'
-import { assertOutboundAttachmentsCurrent, assertOutboundDraftCurrent } from '../project-workspace/outbound-context-policy'
+import { assertOutboundAttachmentsCurrent, verifyOutboundDraft } from '../project-workspace/outbound-context-policy'
 import { messagePayloadDigest } from '../message-payload-digest'
 import { createProjectWorkspaceReadService } from '../project-workspace/canonical-read-service'
 import { SessionFollowUpCoordinator } from './session-follow-up-coordinator'
@@ -76,7 +76,7 @@ export function getSessionInputService(rawRoot: string): SessionInputService {
       await assertScheduledInputCurrent(rootDir, record.sessionId, record.id)
       const meta = sessionManager.get(record.sessionId)?.meta
       if (!meta) throw new Error('请先恢复原任务，再继续执行')
-      assertOutboundDraftCurrent(meta, record.payload)
+      await verifyOutboundDraft(meta, rootDir, record.payload)
       assertOutboundAttachmentsCurrent(record.sessionId, rootDir, record.payload)
       if (meta.taskStrategy === 'execute') await sessionManager.assertInteractiveExecutionAuthorized(record.sessionId, '继续原任务')
     },

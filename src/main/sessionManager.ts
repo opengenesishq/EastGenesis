@@ -28,7 +28,7 @@ import { monthlyObservations, monthlyRequestUsage } from './budget/monthly-reque
 import { readBudgetDocument } from './budget/request-budget-store'
 import { checkpointRestoreEffectBoundary } from './checkpoint-effect-boundary'
 import { checkpointPreviewChanged, claimCheckpointPreview, previewCheckpoint } from './checkpoint-preview'
-import { normalizeStableMessagePayload } from './stable-message-payload'
+import { normalizeStableMessagePayload, verifiedResourceDigest } from './stable-message-payload'
 import { withSessionOperationQueue } from './session-operation-queue'
 import { applySessionModelSwitch, applySessionRoutingControl } from './ipc/session-model-switch-handler'
 import { assertSessionModelChangeReady, restoreModelChangeSourceRun, sealSessionModelChange } from './session-model-change'
@@ -138,6 +138,7 @@ import {
   assertOutboundAttachmentsCurrent,
   assertOutboundContextAllowed,
   assertOutboundDraftCurrent,
+  verifyOutboundDraft,
   prepareOutboundContext
 } from './project-workspace/outbound-context-policy'
 import { DagAdmissionDeferred, TaskDagScheduler, type DagTaskCompletion, type TaskDagSchedulerCallbacks } from './agent/dag-scheduler'
@@ -1349,7 +1350,9 @@ class SessionManager {
     if (!session || !this.isCurrentSendTarget(id, session)) return false
     if (!canSendDesktopTurn(session.meta, typeof input === 'string' ? undefined : input.messageId)) return false
     const original = session
-    if (typeof input !== 'string') assertOutboundDraftCurrent(original.meta, input)
+    const resources = typeof input === 'string' || input.outboundPreviewDigest === undefined ? undefined
+      : await verifyOutboundDraft(original.meta, app.getPath('userData'), input)
+    if (!this.isCurrentSendTarget(id, original)) return false
     const revision = options.revision
     const valid = revision && claimCheckpointPreview(original, revision.checkpointId, 'chat', revision.previewToken,
       () => this.isCurrentSendTarget(id, original))
@@ -1446,6 +1449,7 @@ class SessionManager {
     const runGateError = this.budgetError(session)
     if (runGateError) return rejectSessionSend(session, runGateError)
     const payload = normalizeStableMessagePayload(input)
+    if (resources !== undefined) payload[verifiedResourceDigest] = resources
     payload.messageId ??= randomUUID()
     // Evaluate and reserve the canonical WorkItem target before a possible
     // cross-protocol continuation.  The continuation consumes this route and
@@ -1528,7 +1532,7 @@ class SessionManager {
       assertSessionFollowUpMessageCurrent(app.getPath('userData'), id, payload.messageId, session.meta)
       // Recheck the originating selection after all asynchronous gates. An
       // explicitly enabled global route can have installed a successor engine.
-      if (typeof input !== 'string') assertOutboundDraftCurrent(original.meta, input)
+      if (typeof input !== 'string') assertOutboundDraftCurrent(original.meta, input, resources)
       assertOutboundAttachmentsCurrent(id, app.getPath('userData'), payload)
       bindDesktopSend(session.meta, payload.messageId, nextRun.id)
       // The queue is held through both gates and dispatch. Never truncate first

@@ -19,6 +19,7 @@ import {
 import { openProjectWorkspaceStore } from './store'
 import { frozenSideChatResourceContext } from '../side-chat/side-chat-policy'
 import { desktopTools } from '../desktop-assist/runtime'
+import { verifiedResourceDigest, type VerifiedProjectInput } from '../stable-message-payload'
 
 export type OutboundContextPolicyErrorCode =
   | 'OUTBOUND_CONTEXT_DENIED'
@@ -40,7 +41,7 @@ export interface PreparedOutboundContext {
 interface PrepareOutboundContextInput {
   meta: Pick<SessionMeta, 'id' | 'projectId' | 'workspaceId' | 'providerId' | 'model' | 'engine' | 'routingScope'> & Partial<SessionMeta>
   rootDir: string
-  payload: Pick<SendMessagePayload, 'text' | 'images' | 'documents'>
+  payload: Pick<SendMessagePayload, 'text' | 'images' | 'documents'> & VerifiedProjectInput
   providerId?: string
   model?: string
   /** The DAG adapter has its own app binding. Native requests use the engine. */
@@ -50,13 +51,40 @@ interface PrepareOutboundContextInput {
   now?: number
 }
 
+async function readResources(meta: PrepareOutboundContextInput['meta'], rootDir: string, scoped: boolean): Promise<ProjectResourceContext> {
+  if (scoped) return { prompt: '', items: [] }
+  return await frozenSideChatResourceContext(meta as SessionMeta, rootDir) ?? await buildProjectResourceContext(meta, rootDir)
+}
+
+function resourceDigest(context: ProjectResourceContext): string {
+  if (!context.projectId && !context.prompt && !context.items.length) return 'empty'
+  // A side chat is a frozen snapshot, including its original retrieval time.
+  const content = context.items.some(item => item.kind === 'conversation_context')
+    ? context.promptDigest : context.sourceContentDigest ?? context.promptDigest
+  return 'sha256:' + createHash('sha256').update(JSON.stringify([
+    context.projectId, context.projectPolicyDigest, content, context.items
+  ])).digest('hex')
+}
+
+/** Bind the queued draft to what the user previewed before starting a Run. */
+export async function verifyOutboundDraft(
+  meta: PrepareOutboundContextInput['meta'], rootDir: string, payload: SendMessagePayload
+): Promise<string | undefined> {
+  if (payload.outboundPreviewDigest === undefined) return
+  const current = resourceDigest(await readResources(meta, rootDir, desktopTools(meta.id) !== undefined))
+  assertOutboundDraftCurrent(meta, payload, current)
+  return current
+}
+
 export async function prepareOutboundContext(
   input: PrepareOutboundContextInput
 ): Promise<PreparedOutboundContext> {
   const scoped = desktopTools(input.meta.id) !== undefined
-  const resourceContext: ProjectResourceContext = scoped ? { prompt:'', items:[] }
-    : await frozenSideChatResourceContext(input.meta as SessionMeta, input.rootDir) ??
-      await buildProjectResourceContext(input.meta, input.rootDir)
+  const resourceContext = await readResources(input.meta, input.rootDir, scoped)
+  const verified = input.payload[verifiedResourceDigest]
+  if (verified !== undefined && verified !== resourceDigest(resourceContext)) {
+    throw new OutboundContextPolicyError('OUTBOUND_CONTEXT_STALE', '项目资料已变化，请重新核对外发内容后发送。')
+  }
   // Resolve the receiver and the click binding from the same snapshot after
   // resource reads. Do not await a second lookup between these two decisions.
   const providerId = (input.providerId ?? input.meta.providerId)?.trim() ?? ''
@@ -79,7 +107,7 @@ export async function prepareOutboundContext(
     generatedAt,
     sessionId: input.meta.id,
     ...(connectionDigest ? { connectionDigest } : {}),
-    ...(input.bindDraft ? { outboundPreviewDigest: draftDigest(input.meta, input.payload, provider, connectionDigest) } : {}),
+    ...(input.bindDraft ? { outboundPreviewDigest: draftDigest(input.meta, input.payload, provider, connectionDigest, resourceDigest(resourceContext)) } : {}),
     ...(resourceContext.projectId ? { projectId: resourceContext.projectId } : {}),
     ...(resourceContext.projectRevision !== undefined
       ? { projectRevision: resourceContext.projectRevision }
@@ -141,7 +169,10 @@ export function assertAttemptConnection(manifest: OutboundContextManifest, provi
 // Bind the selected route and the exact draft independently of generatedAt,
 // dynamic resource retrieval times and engine-owned history. Only the digest
 // crosses IPC. A match does not replace the per-attempt egress policy check.
-function draftDigest(meta: PrepareOutboundContextInput['meta'], payload: PrepareOutboundContextInput['payload'], provider: ProviderView | undefined, connectionDigest: string | undefined): string {
+function draftDigest(
+  meta: PrepareOutboundContextInput['meta'], payload: PrepareOutboundContextInput['payload'],
+  provider: ProviderView | undefined, connectionDigest: string | undefined, resources = 'empty'
+): string {
   let target
   try {
     if (provider) target = resolveProviderRuntimeTarget(provider, { appId: provider.engine, model: meta.model })
@@ -156,17 +187,18 @@ function draftDigest(meta: PrepareOutboundContextInput['meta'], payload: Prepare
     getSettings().failoverEnabled, provider?.engine, provider?.name, target,
     payload.text.trim(),
     (payload.images ?? []).map(item => [item.id, item.hash, item.mime, item.bytes]),
-    (payload.documents ?? []).map(item => [item.id, item.hash, item.mime, item.bytes, item.name, item.dataClass])
+    (payload.documents ?? []).map(item => [item.id, item.hash, item.mime, item.bytes, item.name, item.dataClass]),
+    ...(resources === 'empty' ? [] : [resources])
   ]
   return `sha256:${createHash('sha256').update(JSON.stringify(values)).digest('hex')}`
 }
 
 /** Check the click again inside the session queue, including queued follow-ups. */
-export function assertOutboundDraftCurrent(meta: PrepareOutboundContextInput['meta'], payload: SendMessagePayload): void {
+export function assertOutboundDraftCurrent(meta: PrepareOutboundContextInput['meta'], payload: SendMessagePayload, resources?: string): void {
   if (payload.outboundPreviewDigest === undefined) return
   const provider = listProviders().find(item => item.id === meta.providerId?.trim())
-  if (payload.outboundPreviewDigest !== draftDigest(meta, payload, provider, connectionStamp(provider))) {
-    throw new OutboundContextPolicyError('OUTBOUND_CONTEXT_STALE', '草稿或接收方已变化，请重新核对后发送。')
+  if (payload.outboundPreviewDigest !== draftDigest(meta, payload, provider, connectionStamp(provider), resources)) {
+    throw new OutboundContextPolicyError('OUTBOUND_CONTEXT_STALE', '草稿、项目资料或接收方已变化，请重新核对后发送。')
   }
 }
 
