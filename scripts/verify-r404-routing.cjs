@@ -20,6 +20,7 @@ const { updateSettings, getSettings } = require('../src/main/settings.ts')
 const { taskRuntimeRegistry } = require('../src/main/task/task-runtime-registry.ts')
 const { buildTaskSnapshot, saveTaskSnapshot } = require('../src/main/task/task-snapshot.ts')
 const { queryPersistedModelAttempts, startPersistedModelAttempt } = require('../src/main/task/model-attempt-api.ts')
+const release = require('./fixtures/routing-release.cjs')
 const { prepareSessionTurnRoute } = require('../src/main/model/session-turn-route.ts')
 const { resolveRuntimeSessionRoute } = require('../src/main/model/session-runtime-routing.ts')
 const { sessionImageAttachmentsRoot, persistPreparedDocumentAttachment, saveImageAttachmentBytes } = require('../src/main/attachmentOps.ts')
@@ -134,8 +135,11 @@ async function exercise(protocol, mode) {
   }
   await engine.start()
   prepareSessionTurnRoute(meta, payload, route)
-  assert(engine.send(payload))
-  await engine.activeTurn
+  const scenario = release.modes.includes(mode) ? release.inject(engine, messages, root, mode) : undefined
+  try {
+    assert(engine.send(payload))
+    await engine.activeTurn
+  } finally { scenario?.restore() }
   const results = events.filter(e => e.kind === 'turn-result')
   const attempts = (await queryPersistedModelAttempts({ runId: run.id }, root)).attempts
   assert.equal(results.length, 1)
@@ -149,6 +153,7 @@ async function exercise(protocol, mode) {
     for (const marker of [question, document, image]) assert.equal(call.body.split(marker).length, 2, 'missing or repeated ' + marker.slice(0, 9))
   }
   const final = results[0]
+  if (scenario) return scenario.check({ final, attempts, events, calls })
   if (mode.startsWith('ledger-')) {
     assert.equal(calls.length, mode === 'ledger-before-send' ? 0 : 1)
     assert.equal(attempts.length, 1)
@@ -231,7 +236,7 @@ async function exercise(protocol, mode) {
   })
   for (const protocol of ['chat', 'responses', 'messages']) {
     for (const mode of ['ordinary', 'cancel-routing', 'cancel-user', 'cancel-running', 'cancel-failover', 'late-success', 'unresolved', 'ledger-before-send', 'ledger-after-send',
-      ...(protocol === 'messages' ? ['stale', 'changed-route'] : [])]) {
+      ...(protocol === 'messages' ? ['stale', 'changed-route'] : []), ...release.modes]) {
       await check(protocol + ' ' + mode, () => exercise(protocol, mode))
     }
   }

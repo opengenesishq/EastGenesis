@@ -57,3 +57,11 @@ node node_modules/typescript/bin/tsc --noEmit -p tsconfig.node.json --pretty fal
 | `node --import tsx scripts/verify-r404-coding-protocol.cjs` | 三种协议通过 |
 
 **尚待验证。** 本轮未连接真实供应商，未测试真实 SDK 的断线行为、其他协议适配器、真实账单或桌面点击。请求发出后再取消，仍可能发生费用。已有用量应据实记录，缺少用量或落盘失败须保留不确定性并按原流程核对。
+
+## 取消与预留释放写入失败
+
+在 [23afb66](https://github.com/opengenesishq/EastGenesis/commit/23afb66e91a0da53db63039d9360933dc02de528) 导出的源码上，保留上述 33 项，再为三个协议各加四项。正常取消释放、单独释放写入失败、完成与释放同时失败、启动与释放同时失败，合计新增 12 项。两次运行采用相同的[入口](../../scripts/verify-r404-routing.cjs)和[故障注入](../../scripts/fixtures/routing-release.cjs)，SHA-256 分别为 `b34784de9c81d53034cc0d6a1d7c0838bdcd5f129b7950229fb2def552a0a35c` 和 `b3643615cf6f6747af037a8081f708edcd2e0fd853fb47273b38840d4e6b94cb`。
+
+修复前 36/45，9 项故障都只报中断。修复后 45/45。临时账本只在完成预算预留后模拟一次文件替换失败。每项断言均未发出请求、未切换连接。正常释放仍报中断。写入故障会显示账本错误与核对提示，错误中不含临时文件路径。未成功释放的预留保持 `reserved`，不声称已释放或免费。双写失败保留两条原始原因，不会掩盖首次错误。SQLite 未启动、停在 `started` 和已取消三种情况分别断言，未修改已发送请求的核算规则。
+
+运行 `npm run test:r404 -- --group routing --extended`，入口四项全部通过。只验证未发请求与本机模拟存储故障。未执行真实退款、扣费或供应商核账。

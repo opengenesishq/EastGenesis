@@ -239,9 +239,21 @@ async function beginPersistedModelAttemptWithHostPermit(input: RuntimeModelAttem
   const startedAt = effectiveInput.startedAt ?? dependencies.now()
   try { reserveModelAttemptBudget({ ...effectiveInput, id: attemptId }) }
   catch (error) { if (isModelRouteError(error)) throw error; throw new ModelAttemptPersistenceError('start', false, attemptId, error) }
+  // A failed budget write is independent of the attempt record. Do not let
+  // a raw filesystem error hide the first failure or trigger a network retry.
+  const releaseUnsent = (phase: 'start' | 'complete', prior?: unknown) => {
+    try { releaseUnsentModelBudget(attemptId, effectiveInput.budgetScope) }
+    catch (ledgerError) {
+      const notice = '请求未发送，无法确认预算预留是否释放。请先核对任务账本。'
+      const cause = prior === undefined
+        ? new Error(notice, { cause: ledgerError })
+        : new AggregateError([prior, ledgerError], notice)
+      throw new ModelAttemptPersistenceError(phase, false, attemptId, cause)
+    }
+  }
   let attempt: ModelAttemptRecord
   try { attempt = await persistRuntimeStart(effectiveInput, attemptId, startedAt, dependencies) }
-  catch (error) { releaseUnsentModelBudget(attemptId, effectiveInput.budgetScope); throw error }
+  catch (error) { releaseUnsent('start', error); throw error }
   let settlementStarted = false
 
   const settle = async (
@@ -289,7 +301,11 @@ async function beginPersistedModelAttemptWithHostPermit(input: RuntimeModelAttem
       try {
         await persistRuntimeCompletion(attempt, { status: 'cancelled', outcome: 'cancelled', costUsd: 0 },
           effectiveInput.rootDir, dependencies, undefined, false)
-      } finally { releaseUnsentModelBudget(attemptId, effectiveInput.budgetScope) }
+      } catch (error) {
+        releaseUnsent('complete', error)
+        throw error
+      }
+      releaseUnsent('complete')
     },
     succeed: (success = {}) => settle({
       status: 'succeeded',
