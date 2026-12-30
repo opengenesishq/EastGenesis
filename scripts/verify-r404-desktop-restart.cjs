@@ -92,6 +92,24 @@ function loadFixture(phase) {
   } finally {fs.mkdtempSync=allocate}
 }
 
+// Stopped opaque operations acquire one *read-only* reconciliation entry.
+// Match the complete previous effect, including the original evidence, lease,
+// input, target, generation and state. Permit no other field or evidence change.
+function recordedUnresolvedCheck(before,after) {
+  const {stableValueDigest}=require('../src/main/task/tool-idempotency.ts')
+  if(before.length!==1 || after.length!==1)return false
+  const [prior]=before,[current]=after
+  const next=current.evidence.at(-1)
+  if(prior.status!=='waiting_reconciliation'||prior.target.kind!=='unsupported'||!next?.id||
+      prior.evidence.some(e=>e.id===next.id)||!(next.observedAt>=prior.updatedAt))return false
+  const reason='该副作用没有注册只读查询器，禁止自动重放'
+  const evidenceDigest=stableValueDigest({kind:'unsupported',toolName:prior.target.toolName,reason})
+  const expected={id:next.id,kind:'reconciliation',digest:stableValueDigest({result:'unresolved',evidenceDigest,reason}),
+    observedAt:next.observedAt,verifier:'effect-reconciler-v1',generation:prior.generation}
+  return sha(current)===sha({...prior,revision:prior.revision+1,updatedAt:next.observedAt,
+    error:reason,evidence:[...prior.evidence,expected]})
+}
+
 async function worker(phase) {
   const start=performance.now()
   const kit=loadFixture(phase)
@@ -162,7 +180,8 @@ async function worker(phase) {
           assert.ok(run && s.eventId && s.eventId===current.eventId && s.id===current.sessionId,'missing terminal identity')
           row.actions={posts:s.posts.length,approvals:s.choices.length,writes:s.writes.length,receipt:scene.outcomes}
           expected.items.push({...current,runId:run.id,sdk:s.engine.meta.sdkSessionId,workItem:s.engine.meta.workItemId,
-            effectHash:sha(run.effects),receipt:scene.outcomes})
+            effectHash:sha(run.effects),receipt:scene.outcomes,
+            ...(name==='uncertain'?{unresolved:run.effects}:{})})
         } finally {
           s.resume.resolve()
           revoke()
@@ -205,7 +224,14 @@ async function worker(phase) {
       const injectedCount=injected.filter(n=>n===name).length
       fail(row,injectedCount===Number(creating?name!=='normal':phase==='first'&&name==='interrupted'),'injected fault was not hit once')
       fail(row,run?.status===expectedStatus && run.sessionId===sessionId && supervisor?.workItemId===item.workItem,'wrong task identity or status')
-      fail(row,sha(run.effects)===item.effectHash,'effects changed')
+      const currentEffectHash=sha(run.effects)
+      row.strictEffectMatch=currentEffectHash===item.effectHash
+      if(uncertain&&!creating){
+        row.unresolvedOnly=recordedUnresolvedCheck(item.unresolved,run.effects)
+        fail(row,row.unresolvedOnly,'unexpected change to unresolved effect or original evidence')
+        if(phase==='first')item.afterReconciliation=currentEffectHash
+        else fail(row,currentEffectHash===item.afterReconciliation,'reconciliation changed again')
+      }else fail(row,row.strictEffectMatch,'effects changed')
       fail(row,!manager.get(sessionId)&&!desktopTools(sessionId)?.length,'session or desktop authority active')
       fail(row,verifyConversationLedgerEntries(history).valid && terminal.length===1 && terminal[0].eventId===eventId &&
         sha(terminal[0].event.desktopReceipt?.steps.map(step=>step.outcome)??[])===sha(item.receipt),'changed receipt or ledger')
