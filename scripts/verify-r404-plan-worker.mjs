@@ -8,6 +8,7 @@ import puppeteer from 'puppeteer-core'
 import { closeRendererFixture } from './fixtures/desktop-renderer-lifecycle.mjs'
 import { memoryBridge } from './verify-r404-plan-bridge.mjs'
 import { exercise } from './verify-r404-plan-scenarios.mjs'
+import { reviewStates } from './verify-r404-plan-review.mjs'
 
 const shell = realpathSync(process.env.EG_CHROME || '')
 assert.match(basename(shell), /^chrome-headless-shell(?:\.exe)?$/i)
@@ -64,6 +65,7 @@ try {
     await page.addScriptTag({ content: bundle.outputFiles.find(f => f.path.endsWith('.js')).text })
   }
   await exercise({ pages, bridge, report, out })
+  if (!baseline) await reviewStates(pages, bridge, report)
   assert.deepEqual([report.problems, report.requests, report.blocked], [[], [], []])
   const failed = report.checks.filter(c => !c.ok).map(c => c.label)
   report.results = { total: report.checks.length, passed: report.checks.length - failed.length, cases: report.cases.length }

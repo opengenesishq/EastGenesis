@@ -108,7 +108,7 @@ import { frozenPolicyForSessionRun } from './task/frozen-routing-from-session'
 import { lastSuccessfulContinuationAttempt } from './task/frozen-routing-continuation'
 import { queryPersistedModelAttempts } from './task/model-attempt-api'
 import { assertFrozenRunRequestTarget, frozenRoutingPolicyForRun, FrozenRoutingPolicyError } from './task/frozen-routing-policy'
-import { getProvider, getProviderConnectionIdentity, listProviders, providerIsReady } from './providers'
+import { getProvider, getProviderConnectionIdentities, getProviderConnectionIdentity, listProviders, providerIsReady } from './providers'
 import { resolveProviderRuntimeTarget, resolveOpenAIProtocol } from './provider/providerRuntimeTarget'
 import { isLocalProviderUrl } from './model/routing-expert-policy'
 import { recoverTaskExecutionState } from './task/task-execution'
@@ -257,7 +257,8 @@ class SessionManager {
   private readonly sessionStarts = new SessionStartCoordinator((id) =>
     this.preservingSnapshotsOnDispose || this.closingSessions.has(id) ? undefined : this.sessions.get(id))
   private readonly taskPlans = new TaskPlanSessionCoordinator(
-    (id) => this.sessions.get(id), () => app.getPath('userData'))
+    (id) => this.sessions.get(id), () => app.getPath('userData'),
+    { list: listProviders, identities: getProviderConnectionIdentities })
   private readonly taskRuns = taskRuntimeRegistry
   /** Lazily resolved so recovery/test harnesses that compose the facade without running the constructor remain safe. */
   private sessionHistory: SessionHistoryRepository | undefined
@@ -705,7 +706,8 @@ class SessionManager {
     id: string,
     input: TaskPlanApprovalInput
   ): Promise<TaskPlanDispatchResult> {
-    const dispatchKey = `${id}:${input.version}:${input.digest}`
+    const dispatchKey = JSON.stringify([id, input.version, input.digest, input.firstModelDigest,
+      input.expectedApprovalEventId ?? null, input.expectedApprovalEventId !== undefined, input.expectedRecipientDigest])
     const pending = this.approvedPlanDispatches.get(dispatchKey)
     if (pending) return pending
     const operation = this.dispatchApprovedTaskPlanOnce(id, input)
@@ -732,6 +734,7 @@ class SessionManager {
     if (!parent || !this.isCurrentSendTarget(id, parent) || generation !== this.dagStopGeneration.get(parent)) {
       throw new Error('父任务已停止或变更，已阻止派发。')
     }
+    this.taskPlans.assertApprovedDispatch(id, approved.version, approved.approvalId)
     const result = existing
       ? { execution: this.assertMatchingTaskDag(id, dag, existing), children: [] }
       : await this.dispatchTaskDag(id, { dag, isolated: this.sessions.get(id)?.meta.isolated === true })

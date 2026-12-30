@@ -162,7 +162,8 @@ export class TaskPlanContractStore {
     sessionId: string,
     input: TaskPlanApprovalInput,
     projection?: TaskPlanProjectionReceipt,
-    actorId = 'local-user'
+    actorId = 'local-user',
+    recipientDigest?: string
   ): TaskPlanStateView {
     const id = requiredId(sessionId, 'sessionId')
     const expected = normalizeApprovalInput(input)
@@ -175,6 +176,7 @@ export class TaskPlanContractStore {
       ? undefined
       : normalizeProjectionReceipt(projection, current)
     const active = activeApproval(record)
+    if (active && active.recipientDigest !== recipientDigest) throw new Error('计划接收方已变化，请先撤销旧批准。')
     if (active?.version === current.version && active.digest === current.digest &&
       canonicalJson(active.projection) === canonicalJson(normalizedProjection)) {
       return stateView(id, record)
@@ -192,6 +194,7 @@ export class TaskPlanContractStore {
         digest: current.digest,
         actor: 'local-user',
         actorId: normalizeActorId(actorId),
+        ...(recipientDigest === undefined ? {} : { recipientDigest }),
         reason: optionalText(expected.reason, 1_000),
         projection: normalizedProjection,
         occurredAt: Date.now()
@@ -717,7 +720,9 @@ function validApprovalShape(event: TaskPlanApprovalEvent): boolean {
   return event.schemaVersion === TASK_PLAN_SCHEMA_VERSION && validApprovalKind(event.kind) &&
     typeof event.id === 'string' && Boolean(event.id) &&
     Number.isFinite(event.occurredAt) && event.occurredAt > 0 &&
-    (event.actorId === undefined || Boolean(normalizeActorId(event.actorId)))
+    (event.actorId === undefined || Boolean(normalizeActorId(event.actorId))) &&
+    (event.recipientDigest === undefined || (event.kind === 'approved' &&
+      typeof event.recipientDigest === 'string' && DIGEST_PATTERN.test(event.recipientDigest)))
 }
 
 function normalizeActorId(value: unknown): string {

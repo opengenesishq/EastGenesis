@@ -127,6 +127,7 @@ const providerStore = new ProviderStoreRepository(
 const connectionStore = providerConnectionStore({ load, diskDigest: readProviderProfileStoreDigestStrict, digest: persistedProviderStoreDigest,
   mutate: (action, operation) => withProviderStoreMutation(action, {}, operation), replace: (providers) => providerStore.replace(providers), persist: persistUnlocked })
 export const getProviderConnectionIdentity = connectionStore.identity
+export const getProviderConnectionIdentities = connectionStore.identities
 export const stageProviderAuthorizationPoolDigest = connectionStore.stageAuthorizationPool
 
 export interface ProviderProfileStoreCommitOptions {

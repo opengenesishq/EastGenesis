@@ -83,6 +83,10 @@ for (const job of jobs) {
       assert.deepEqual(results, { passed: 86, total: 86, cases: 35 })
       assert.deepEqual([report.problems, report.requests, report.blocked], [[], [], []])
       assert.ok(report.checks.length === results.total && report.checks.every(c => c.ok))
+      if (!baseline) {
+        assert.deepEqual(report.reviews?.length, 14)
+        completed.push({ job: 'review', passed: report.reviews.length })
+      }
     }
     completed.push({ job, browser: report.browser, ...results })
   } catch (error) {

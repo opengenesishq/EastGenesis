@@ -29,9 +29,11 @@ export function memoryBridge() {
   let plans, goal, item, rows, source, held, failGeneration, failSync, loseReply, meta, nextSession
   const run = { id: 'trial', ...binding, projectId: binding.workspaceId, taskId: 'proof', status: 'completed',
     revision: 2, attempt: 1, taskRunDigest: 'example' }
+  let review
   const version = () => plans.get(id).currentVersion
+  const reviewed = state => review ? { ...state, recipientReview: review } : state
   const view = () => ({ meta: structuredClone(meta), goal: structuredClone(goal), item: structuredClone(item),
-    rows: structuredClone(rows), plan: plans.get(id) })
+    rows: structuredClone(rows), plan: reviewed(plans.get(id)) })
   function create(objective = goal.objective) {
     const draft = { objective, changeReason: 'Fixture update', source: 'genesis', riskLevel: 'low', estimatedCostUsd: null,
       dataEgress: ['仅在本机规划'], expectedArtifacts: ['清单'], acceptanceCriteria: goal.contract.acceptance.map(a => a.criterion),
@@ -42,6 +44,7 @@ export function memoryBridge() {
   }
   function reset(approved = false, extra = {}) {
     assert.ok(!held, 'Pending operation must be released before reset')
+    review = undefined
     plans = new MemoryPlans()
     rows = []
     source = undefined
@@ -92,7 +95,7 @@ export function memoryBridge() {
     return row
   }
   const operations = {
-    getTaskPlan: () => plans.get(id),
+    getTaskPlan: () => reviewed(plans.get(id)),
     getProjectGoal: () => goal,
     getProjectWorkItem: () => item,
     listSessionInputs: () => rows,
@@ -127,8 +130,11 @@ export function memoryBridge() {
       return plan
     },
     createTaskPlanVersion: (session, input) => plans.createVersion(binding, input, 'local-user'),
-    approveTaskPlan: (session, input) => plans.approve(id, input),
-    revokeTaskPlanApproval: (session, input) => plans.revoke(id, input),
+    approveTaskPlan: (session, input) => reviewed(plans.approve(id, input)),
+    revokeTaskPlanApproval: (session, input) => {
+      if (review?.status === 'changed' || review?.status === 'legacy') review = { ...review, status: 'ready' }
+      return reviewed(plans.revoke(id, input))
+    },
     dispatchApprovedTaskPlan(session, input) {
       // Count the attempt before validation. Nothing is scheduled or sent.
       const approval = plans.assertExecutionAuthorized(id, true)
@@ -161,6 +167,13 @@ export function memoryBridge() {
     if (name === 'getProjectGoal') assert.equal(args[0], binding.goalId)
     else if (name === 'getProjectWorkItem') assert.equal(args[0], binding.workItemId)
     else if (name !== 'listWorkflowLedger' && name !== 'listSessions') assert.equal(args[0], id)
+    if (review && ['approveTaskPlan', 'dispatchApprovedTaskPlan', 'revokeTaskPlanApproval'].includes(name)) {
+      assert.equal(args[1]?.expectedApprovalEventId, plans.get(id).approvalEvents.at(-1)?.id ?? null)
+      if (name !== 'revokeTaskPlanApproval') {
+        assert.equal(review.status, 'ready')
+        assert.equal(args[1]?.expectedRecipientDigest, review.digest)
+      }
+    }
     calls.push({ pane, name, version: args[1]?.version, goalRevision: args[1]?.expectedGoalRevision })
     const result = structuredClone(operations[name](...args))
     // Delay the reply, not the authoritative write, to test stale UI reads.
@@ -173,5 +186,6 @@ export function memoryBridge() {
   }
   return { reset, view, create, calls, blocked, call, hold, interruptGeneration: () => { failGeneration = true },
     interruptSync: () => { failSync = true }, loseReply: () => { loseReply = true },
-    switchOnSync: state => { nextSession = state } }
+    switchOnSync: state => { nextSession = state },
+    review: status => { review = status === 'unavailable' ? { status } : { status, digest: 'sha256:' + sha(id) } } }
 }

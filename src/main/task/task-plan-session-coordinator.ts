@@ -15,6 +15,7 @@ import { isUnroutedLocalPlan } from '../session-local-plan'
 import { validateSessionRoutingControl } from '../session-routing-control'
 import { assertSessionModelChangeReady } from '../session-model-change'
 import { TaskPlanContractStore } from './task-plan-contract-store'
+import { assertApprovalEvent, assertApprovedRecipient, taskPlanRecipientDigest, type TaskPlanConnections } from './task-plan-recipient'
 import { cancelDependentProjectTests, type ProjectTestAuthority } from './project-test-lifetime'
 import { TaskPlanCanonicalProjector } from './task-plan-canonical-projection'
 import { approvedTaskPlanToDag } from './task-plan-dag'
@@ -36,9 +37,8 @@ function localPlanBlocker(meta: SessionMeta): string | undefined {
 function assertPlanRecipient(meta: SessionMeta, input: TaskPlanApprovalInput): void {
   const first = meta.modelChange?.firstConnectionDigest ? meta.modelChange : undefined
   if (input.firstModelDigest !== first?.digest) throw new Error('模型选择已变化，请重新核对接收方。')
-  if (!first) return
-  assertSessionModelChangeReady(meta)
-  validateSessionRoutingControl(meta, meta)
+  if (meta.modelChange) assertSessionModelChangeReady(meta)
+  if (first) validateSessionRoutingControl(meta, meta)
 }
 
 /** A DAG child has its own Run and no copy of its parent's model handoff.
@@ -61,10 +61,12 @@ export class TaskPlanSessionCoordinator {
   private readonly store: TaskPlanContractStore
   private readonly projector: TaskPlanCanonicalProjector
   private readonly approvalsInFlight = new Set<string>()
+  private readonly approving = new Map<string, { version: number; digest: string; cancelled: boolean }>()
 
   constructor(
     private readonly findSession: (id: string) => Engine | undefined,
-    private readonly userDataRoot: () => string
+    private readonly userDataRoot: () => string,
+    private readonly connections?: TaskPlanConnections
   ) {
     this.store = new TaskPlanContractStore(userDataRoot)
     this.projector = new TaskPlanCanonicalProjector(userDataRoot)
@@ -119,7 +121,24 @@ export class TaskPlanSessionCoordinator {
 
   get(id: string): TaskPlanStateView {
     this.requireSession(id)
-    return this.store.get(id)
+    return this.review(this.store.get(id))
+  }
+
+  // A broken or changed connection cannot prevent inspection or revocation.
+  // A review is transient. Never persist a client-supplied digest on a plan.
+  private review(state: TaskPlanStateView): TaskPlanStateView {
+    const version = state.currentVersion
+    if (!this.connections || !version) return state
+    const meta = this.requireSession(state.sessionId).meta
+    if (meta.providerId === '') return state
+    try {
+      const digest = taskPlanRecipientDigest(meta, version, this.connections)
+      const prior = state.approvalEvents.at(-1)?.recipientDigest
+      const status = state.approvalStatus !== 'approved' || prior === digest ? 'ready' : prior ? 'changed' : 'legacy'
+      return { ...state, recipientReview: { status, digest } }
+    } catch {
+      return { ...state, recipientReview: { status: 'unavailable' } }
+    }
   }
 
   async createManualVersion(id: string, draft: TaskPlanDraftInput): Promise<TaskPlanStateView> {
@@ -153,7 +172,7 @@ export class TaskPlanSessionCoordinator {
     this.assertIdle(session.meta, '更新要求计划')
     const draft = await requirementContinuationDraft(session.meta, expectedGoalRevision, this.userDataRoot())
     const current = this.store.get(id)
-    if (JSON.stringify(current.currentVersion?.requirementSource) === JSON.stringify(draft.requirementSource)) return current
+    if (JSON.stringify(current.currentVersion?.requirementSource) === JSON.stringify(draft.requirementSource)) return this.review(current)
     return this.persistEnrichedVersion(id, session, draft, 'local-user', true)
   }
 
@@ -168,7 +187,7 @@ export class TaskPlanSessionCoordinator {
         throw new Error('当前会话已有另一个目标的计划，已阻止覆盖')
       }
       await syncTaskPlanLedger(this.userDataRoot(), state)
-      return state
+      return this.review(state)
     }
     return this.persistEnrichedVersion(id, session, { ...draft, source: 'genesis', missionSource: undefined }, 'agent', true)
   }
@@ -188,7 +207,7 @@ export class TaskPlanSessionCoordinator {
       const next = this.store.createVersion(originalBinding, enriched, actor)
       cancelDependentProjectTests(id)
       await syncTaskPlanLedger(this.userDataRoot(), next)
-      return next
+      return this.review(next)
     } finally { this.approvalsInFlight.delete(id) }
   }
 
@@ -205,7 +224,7 @@ export class TaskPlanSessionCoordinator {
       if (current && !current.missionSource) throw new Error('当前会话已有其他计划，请保留该计划或创建新的规划会话')
       if (current?.missionSource?.inputDigest === draft.missionSource?.inputDigest) {
         await syncTaskPlanLedger(this.userDataRoot(), state)
-        return state
+        return this.review(state)
       }
       // A revision/resource change while reading cannot silently enter a new plan.
       const confirmed = await buildCanonicalMissionTaskPlan(session.meta, input, this.userDataRoot())
@@ -217,7 +236,7 @@ export class TaskPlanSessionCoordinator {
       const next = this.store.createVersion(binding(session.meta), draft, 'agent')
       cancelDependentProjectTests(id)
       await syncTaskPlanLedger(this.userDataRoot(), next)
-      return next
+      return this.review(next)
     } finally {
       this.approvalsInFlight.delete(id)
     }
@@ -226,9 +245,10 @@ export class TaskPlanSessionCoordinator {
   async requireApprovedVersion(
     id: string,
     input: TaskPlanApprovalInput
-  ): Promise<{ version: TaskPlanVersion; projection: TaskPlanStateView['projection'] }> {
+  ): Promise<{ version: TaskPlanVersion; projection: TaskPlanStateView['projection']; approvalId: string }> {
     const session = this.requireSession(id)
     this.assertIdle(session.meta, '执行计划')
+    this.assertApprovalIdle(id)
     const blocked = localPlanBlocker(session.meta)
     if (blocked) throw new Error(blocked)
     assertPlanRecipient(session.meta, input)
@@ -241,14 +261,40 @@ export class TaskPlanSessionCoordinator {
       state.approvedDigest !== input.digest) {
       throw new Error(`计划 v${input.version} 尚未批准或已被后续版本取代`)
     }
+    const approval = state.approvalEvents.at(-1)
+    assertApprovalEvent(input, approval)
+    if (input.expectedRecipientDigest !== undefined && input.expectedRecipientDigest !== approval?.recipientDigest) {
+      throw new Error('计划的接收方记录已变化，请刷新计划后再执行。')
+    }
+    assertApprovedRecipient(approval, taskPlanRecipientDigest(session.meta, current, this.connections))
     await this.assertMissionSourceCurrent(session.meta, current)
-    assertPlanRecipient(session.meta, input)
+    this.assertApprovalIdle(id)
+    const live = this.requireSession(id).meta
+    this.assertIdle(live, '执行计划')
+    assertPlanRecipient(live, input)
     this.store.assertExecutionAuthorized(id, true)
     const latest = this.store.get(id)
-    if (latest.currentVersion?.digest !== current.digest || latest.approvedDigest !== current.digest) {
-      throw new Error('计划执行目标已变化，请重新审查当前版本')
+    if (live !== session.meta || latest.currentVersion?.id !== current.id ||
+        latest.currentVersion.digest !== current.digest || latest.approvedDigest !== current.digest ||
+        latest.approvalEvents.at(-1)?.id !== approval?.id) {
+      throw new Error('计划执行目标或批准已变化，请重新审查当前版本')
     }
-    return { version: current, projection: state.projection }
+    assertApprovedRecipient(latest.approvalEvents.at(-1), taskPlanRecipientDigest(live, current, this.connections))
+    return { version: current, projection: latest.projection, approvalId: approval.id }
+  }
+
+  /** setStrategy can await an engine write. A later review of the very same
+   * version cannot turn the previous reviewer's dispatch into a new launch. */
+  assertApprovedDispatch(id: string, version: TaskPlanVersion, approvalId: string): void {
+    this.assertApprovalIdle(id)
+    const { meta } = this.requireSession(id)
+    requireExecuteTaskStrategy(meta, '执行已批准计划')
+    const state = this.store.get(id)
+    const approval = state.approvalEvents.at(-1)
+    if (state.currentVersion?.id !== version.id || state.approvalStatus !== 'approved' || approval?.id !== approvalId) {
+      throw new Error('保存任务策略期间计划或批准已变化，请刷新后重新核对。')
+    }
+    assertApprovedRecipient(approval, taskPlanRecipientDigest(meta, version, this.connections))
   }
 
   async approve(id: string, input: TaskPlanApprovalInput, actorId = 'local-user'): Promise<TaskPlanStateView> {
@@ -256,6 +302,9 @@ export class TaskPlanSessionCoordinator {
     this.assertIdle(session.meta, '审批计划')
     this.assertApprovalIdle(id)
     assertPlanRecipient(session.meta, input)
+    const attempt = { version: input.version, digest: input.digest, cancelled: false }
+    const strategy = session.meta.taskStrategy
+    this.approving.set(id, attempt)
     this.approvalsInFlight.add(id)
     try {
       const state = this.store.get(id)
@@ -264,7 +313,28 @@ export class TaskPlanSessionCoordinator {
       if (current.version !== input.version || current.digest !== input.digest) {
         throw new Error('计划审批目标已变化，请刷新后重试')
       }
+      const last = state.approvalEvents.at(-1)
+      assertApprovalEvent(input, last)
+      const recipientDigest = taskPlanRecipientDigest(session.meta, current, this.connections)
+      if (input.expectedRecipientDigest !== undefined && input.expectedRecipientDigest !== recipientDigest) {
+        throw new Error('接收方自上次查看后已变化，请刷新计划后重新审批。')
+      }
+      if (state.approvalStatus === 'approved') assertApprovedRecipient(last, recipientDigest)
+      const assertCurrent = (expectedId = last?.id): void => {
+        const live = this.requireSession(id).meta
+        const latest = this.store.get(id)
+        this.assertIdle(live, '审批计划')
+        if (attempt.cancelled || live !== session.meta || live.taskStrategy !== strategy ||
+            latest.currentVersion?.id !== current.id || latest.approvalEvents.at(-1)?.id !== expectedId) {
+          throw new Error('任务、计划或批准已变化，请刷新后重新核对。')
+        }
+        assertPlanRecipient(live, input)
+        if (taskPlanRecipientDigest(live, current, this.connections) !== recipientDigest) {
+          throw new Error('审批期间接收方已变化，请刷新后重新核对。')
+        }
+      }
       await this.assertMissionSourceCurrent(session.meta, current)
+      assertCurrent()
       const previousApproval = [...state.approvalEvents].reverse().find((event) => event.kind === 'approved')
       const reusePreviousReceipt = previousApproval?.version === current.version &&
         previousApproval.digest === current.digest
@@ -274,12 +344,15 @@ export class TaskPlanSessionCoordinator {
         reusePreviousReceipt
       )
       await this.assertMissionSourceCurrent(session.meta, current)
-      assertPlanRecipient(session.meta, input)
-      const next = this.store.approve(id, input, projection, actorId)
-      if (next.approvalEvents.at(-1)?.id !== state.approvalEvents.at(-1)?.id) cancelDependentProjectTests(id)
+      assertCurrent()
+      const next = this.store.approve(id, input, projection, actorId, recipientDigest)
+      if (next.approvalEvents.at(-1)?.id !== last?.id) cancelDependentProjectTests(id)
       await syncTaskPlanLedger(this.userDataRoot(), next)
-      return next
+      assertCurrent(next.approvalEvents.at(-1)?.id)
+      return this.connections && session.meta.providerId !== ''
+        ? { ...next, recipientReview: { status: 'ready', digest: recipientDigest } } : next
     } finally {
+      this.approving.delete(id)
       this.approvalsInFlight.delete(id)
     }
   }
@@ -287,10 +360,13 @@ export class TaskPlanSessionCoordinator {
   async revoke(id: string, input: TaskPlanApprovalInput, actorId = 'local-user'): Promise<TaskPlanStateView> {
     const session = this.requireSession(id)
     this.assertIdle(session.meta, '撤销计划审批')
+    assertApprovalEvent(input, this.store.get(id).approvalEvents.at(-1))
     const next = this.store.revoke(id, input, actorId)
+    const pending = this.approving.get(id)
+    if (pending?.version === input.version && pending.digest === input.digest) pending.cancelled = true
     cancelDependentProjectTests(id)
     await syncTaskPlanLedger(this.userDataRoot(), next)
-    return next
+    return this.review(next)
   }
 
   async assertInteractiveExecution(id: string, action: string): Promise<void> {
@@ -359,7 +435,9 @@ export class TaskPlanSessionCoordinator {
         requireExecuteTaskStrategy(current, '继续执行 Mission 子任务')
       }
       this.store.assertExecutionAuthorized(current.id, false)
-      authorities.push({ meta: { ...current }, version, approval: approvalEvents.at(-1) })
+      const approval = approvalEvents.at(-1)
+      if (version) assertApprovedRecipient(approval, taskPlanRecipientDigest(current, version, this.connections))
+      authorities.push({ meta: { ...current }, version, approval })
       if (!current.parentSessionId) return authorities
       const parent = this.findSession(current.parentSessionId)
       if (!parent) throw new Error('任务计划父会话不可用，已阻止子任务执行')
@@ -393,6 +471,7 @@ export class TaskPlanSessionCoordinator {
   }
 
   private assertIdle(meta: SessionMeta, action: string): void {
+    if (meta.status === 'closed') throw new Error('会话已关闭，无法继续审批或执行。')
     if (meta.status === 'running' || meta.status === 'starting') {
       throw new Error(`任务正在运行，已阻止${action}；请先等待完成或中断任务。`)
     }

@@ -29,7 +29,8 @@ const trustedEvent = { sender: trustedSender, senderFrame: trustedSender.mainFra
 const sessions = new Map<string, Engine>()
 const coordinator = new TaskPlanSessionCoordinator((id) => sessions.get(id), () => root)
 const store = new TaskPlanContractStore(() => root)
-const manager: any = Object.create(Object.getPrototypeOf(sessionManager))
+// Construct the real owner and stop registries before installing controlled collaborators.
+const manager: any = Reflect.construct(sessionManager.constructor, [])
 manager.sessions = sessions
 manager.taskPlans = coordinator
 manager.taskRuns = new Map()
@@ -47,7 +48,8 @@ let provisioned = 0
 let prompts = 0
 manager.createManaged = async (input: Partial<SessionMeta>) => {
   provisioned++
-  const meta = { ...input, id: `provisioned-${provisioned}` } as SessionMeta
+  const meta = { ...input, id: `provisioned-${provisioned}`, status: 'idle' } as SessionMeta
+  sessions.set(meta.id, { meta } as Engine)
   return meta
 }
 manager.send = async () => { prompts++; return true }
@@ -84,8 +86,10 @@ async function main(): Promise<void> {
   assert.equal(await coordinator.authorizeSend(child), true)
   checks.push('parent and child use the owning Mission source, not the child WorkItem as its source')
 
-  const childPlan = store.createVersion({ sessionId: childMeta.id }, { objective: 'Child plan', steps: [{ id: 'step', title: 'Child work' }], acceptanceCriteria: ['Review'] }, 'local-user')
-  store.approve(childMeta.id, childPlan.currentVersion!)
+  const childPlan = store.createVersion({ sessionId: childMeta.id,
+    workspaceId: childMeta.workspaceId, workItemId: childMeta.workItemId, goalId: childMeta.goalId }, { objective: 'Child plan', steps: [{ id: 'step', title: 'Child work' }], acceptanceCriteria: ['Review'] }, 'local-user')
+  await coordinator.approve(childMeta.id, childPlan.currentVersion!)
+  assert.equal(await coordinator.authorizeSend(child), true, 'The child must hold its own valid approval before the goal changes')
   await first.commands.updateGoal(first.goal.id, { constraints: ['Changed after execute'] }, { expectedRevision: first.goal.revision })
   assert.equal(await coordinator.authorizeSend(first.engine), false)
   assert.equal(await coordinator.authorizeSend(child), false)
@@ -115,7 +119,7 @@ async function main(): Promise<void> {
   const pending = coordinator.assertExecution(second.meta, 'approval race')
   store.revoke(second.meta.id, second.plan.currentVersion!)
   await assert.rejects(pending, /尚未批准|授权|变化/)
-  store.approve(second.meta.id, second.plan.currentVersion!, second.plan.projection)
+  await coordinator.approve(second.meta.id, second.plan.currentVersion!)
   const raceChild = { ...second.meta, id: 'race-child', parentSessionId: second.meta.id, workItemId: second.plan.projection!.steps[0].workItemId }
   sessions.set(raceChild.id, { meta: raceChild } as Engine)
   const relink = coordinator.assertExecution(raceChild, 'parent race')

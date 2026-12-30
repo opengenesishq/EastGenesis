@@ -148,6 +148,8 @@ export interface TaskPlanApprovalEvent {
   actor: 'local-user' | 'system'
   /** Stable host-assigned principal. Older records omit this field. */
   actorId?: string
+  /** Host-owned route and connection stamp. Older approvals are readable but need another review. */
+  recipientDigest?: string
   reason?: string
   projection?: TaskPlanProjectionReceipt
   occurredAt: number
@@ -161,6 +163,8 @@ export interface TaskPlanStateView {
   versions: TaskPlanVersion[]
   approvalEvents: TaskPlanApprovalEvent[]
   approvalStatus: 'not_created' | 'pending' | 'approved'
+  /** Transient review of the host connection. No endpoint, key or credential is serialized. */
+  recipientReview?: { status: 'ready' | 'changed' | 'legacy'; digest: string } | { status: 'unavailable' }
   approvedVersion?: number
   approvedDigest?: string
   projection?: TaskPlanProjectionReceipt
@@ -171,6 +175,10 @@ export interface TaskPlanApprovalInput {
   digest: string
   /** Binds a previously local plan's fresh review to the first explicit model selection. */
   firstModelDigest?: string
+  /** Last event visible to the reviewer, including a prior revocation. Null means no event yet. */
+  expectedApprovalEventId?: string | null
+  /** Equality precondition only. A matching host-issued stamp never grants approval. */
+  expectedRecipientDigest?: string
   reason?: string
 }
 

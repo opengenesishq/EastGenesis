@@ -95,7 +95,9 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
   const unbound = meta.providerId === ''
   const firstLock = meta.modelChange?.firstConnectionDigest ? meta.modelChange : undefined
   const bindingPending = firstLock?.state === 'prepared'
-  const canRun = !unbound && !bindingPending && (!firstLock || approved)
+  const review = state?.recipientReview
+  const reviewBlocked = !!review && review.status !== 'ready'
+  const canRun = !unbound && !bindingPending && !reviewBlocked && (!firstLock || approved)
   const provider = useStore(store => store.providers.find(item => item.id === meta.providerId))
   const routed = useStore(store => store.providers.find(item => item.id === meta.modelRoutingDecision?.providerId))
   const recipient = planRecipient(meta, provider, routed)
@@ -130,7 +132,7 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
     read()
     window.addEventListener('focus', read)
     return () => window.removeEventListener('focus', read)
-  }, [id, relevant, refresh, running])
+  }, [id, relevant, refresh, running, recipient])
 
   useEffect(() => {
     const changed = (event: Event): void => {
@@ -229,8 +231,10 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
     setDraftBase(null)
   }
   const approveOrRun = async (execute: boolean): Promise<void> => {
-    if (!current || !canPlan || editing || bindingPending || (execute && !canRun) || (!pending && !approved)) return
+    if (!current || !canPlan || editing || bindingPending || reviewBlocked || (execute && !canRun) || (!pending && !approved)) return
     const input = { version: current.version, digest: current.digest,
+      expectedApprovalEventId: state?.approvalEvents?.at(-1)?.id ?? null,
+      ...(review?.status === 'ready' ? { expectedRecipientDigest: review.digest } : {}),
       ...(firstLock ? { firstModelDigest: firstLock.digest } : {}) }
     const expectedRevision = revision.current
     const unchanged = (store: ReturnType<typeof useStore.getState>): boolean => {
@@ -279,7 +283,7 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
     if (!latest.providerId || latest.modelChange?.digest !== meta.modelChange?.digest) {
       throw new Error(zh ? '模型选择已变化，请重新核对。' : 'Model selection changed. Review again.')
     }
-    const receipt = await store.dispatchApprovedTaskPlan(id, input)
+    const receipt = await store.dispatchApprovedTaskPlan(id, { ...input, expectedApprovalEventId: event?.id ?? null })
     if (receipt) {
       setDispatched({ digest: current.digest, version: current.version, receipt })
       await useStore.getState().syncSession(id)
@@ -293,7 +297,7 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
   // Identical background reads keep focus. A changed approval receipt also
   // invalidates a press if the same version was revoked and approved again.
   const decision = JSON.stringify([versionKey, status, state?.approvalEvents?.at(-1)?.id,
-    requirements.goal?.revision, requirements.revisionEvent, objective, strategy, recipient])
+    requirements.goal?.revision, requirements.revisionEvent, objective, strategy, recipient, review])
   const statusLabel = error ? (zh ? '需核对' : 'Check plan') : busy && !state ? (zh ? '读取中' : 'Loading') :
     requirements.needsPlanUpdate ? (zh ? '待更新' : 'Outdated') :
     approved ? t('taskPlanApproved') : pending ? t('taskPlanPending') : t('taskPlanNotCreated')
@@ -353,6 +357,17 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
                   : 'Approval alone will not run this plan. Connect a model and lock it in Models & routing below the message box before reviewing.'))
               : (zh ? `执行接收方为 ${provider?.name ?? meta.providerId} / ${meta.model}，请核对外发内容。`
                 : `Execution target is ${provider?.name ?? meta.providerId} / ${meta.model}. Review the data to be shared.`)}</p>}
+        {current && !editing && !readOnly && reviewBlocked && <p role="status" data-task-plan-connection={review.status}>
+          {review.status === 'unavailable'
+            ? (zh ? '无法核对模型连接。请检查设置后刷新计划。' : 'Cannot verify the model connection. Check settings and refresh the plan.')
+            : review.status === 'legacy'
+              ? (zh ? '旧批准未记录接收方。请先撤销旧批准，再核对并批准。' :
+                'The earlier approval has no recipient record. Revoke it, review the recipient, then approve again.')
+              : (zh ? '接收方已变化。请先撤销旧批准，核对连接后再批准。' :
+                'The recipient changed. Revoke the earlier approval and review the connection before approving again.')}
+          {review.status === 'unavailable' && <EGButton variant="secondary" size="sm" disabled={locked}
+            onClick={() => void refresh(id)}>{zh ? '刷新计划' : 'Refresh plan'}</EGButton>}
+        </p>}
         {approved && state?.projection && <p className="task-plan-projection" data-task-plan-projection={state.projection.mode}>
           {state.projection.mode === 'canonical' ? t('taskPlanCanonicalProjection') : t('taskPlanConversationProjection')}
         </p>}
@@ -385,10 +400,14 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
         <EGButton variant="secondary" size="sm" data-task-plan-generate disabled={!canPlan} title={objective}
           onClick={() => void invoke(generate)}>{zh ? '按目标生成计划' : 'Generate plan from goal'}</EGButton>}
       {approved && current && <EGButton variant="secondary" size="sm" data-task-plan-revoke="true" disabled={locked || !!error}
-        onClick={() => void invoke(async () => { await useStore.getState().revokeTaskPlanApproval(id, { version: current.version, digest: current.digest }) })}>
+        onClick={() => void invoke(async () => {
+          await useStore.getState().revokeTaskPlanApproval(id, {
+            version: current.version, digest: current.digest, expectedApprovalEventId: state?.approvalEvents?.at(-1)?.id ?? null
+          })
+        })}>
         {t('taskPlanRevoke')}
       </EGButton>}
-      {pending && <EGButton variant="secondary" size="sm" data-task-plan-approve="true" disabled={!canPlan || bindingPending}
+      {pending && <EGButton variant="secondary" size="sm" data-task-plan-approve="true" disabled={!canPlan || bindingPending || reviewBlocked}
         title={t('taskPlanApproveHint')} aria-description={t('taskPlanApproveHint')}
         onClick={() => void invoke(() => approveOrRun(false))}>{t('taskPlanApprove')}</EGButton>}
       {unbound && !readOnly && !bindingPending && current && <EGButton variant="secondary" size="sm" data-task-plan-connect

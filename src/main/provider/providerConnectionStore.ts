@@ -13,13 +13,24 @@ interface ConnectionStoreDependencies {
 }
 
 export function providerConnectionStore(deps: ConnectionStoreDependencies) {
-  function identity(providerId: string) {
+  // Check one durable snapshot for the whole selection. An automatic route
+  // may have several named recipients, each with its own authorization pool.
+  function snapshot() {
     const providers = deps.load()
     if (deps.diskDigest() !== deps.digest(providers)) throw new ProviderConnectionUnavailableError('store_diverged', 'Provider memory and durable configuration differ; reload before execution.')
-    const provider = providers.find((item) => item.id === providerId)
+    return providers
+  }
+  function checked(provider?: Provider) {
     if (!provider) throw new ProviderConnectionUnavailableError('invalid_identity', 'Provider is unavailable.')
-    assertProviderAuthorizationPoolReady(provider, readProviderAuthorizationPoolDigest(app.getPath('userData'), providerId))
+    assertProviderAuthorizationPoolReady(provider, readProviderAuthorizationPoolDigest(app.getPath('userData'), provider.id))
     return readProviderConnectionIdentity(provider)
+  }
+  function identities(providerIds: readonly string[]) {
+    const byId = new Map(snapshot().map(item => [item.id, item]))
+    return new Map([...new Set(providerIds)].map(id => [id, checked(byId.get(id))] as const))
+  }
+  function identity(providerId: string) {
+    return checked(snapshot().find(item => item.id === providerId))
   }
   function stageAuthorizationPool(providerId: string, desiredDigest: string): void {
     const before = deps.load(), previous = before.find((item) => item.id === providerId)
@@ -31,7 +42,7 @@ export function providerConnectionStore(deps: ConnectionStoreDependencies) {
       try { deps.persist() } catch (error) { deps.replace(before); throw error }
     })
   }
-  return { identity, stageAuthorizationPool }
+  return { identity, identities, stageAuthorizationPool }
 }
 
 export function migrateProviderConnectionIdentity(previous: Provider, candidate: Provider): Provider {
