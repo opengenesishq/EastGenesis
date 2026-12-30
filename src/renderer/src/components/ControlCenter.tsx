@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { MonthReadout } from '../../../shared/budget'
 import { DisclosureSummary } from './DisclosureSummary'
+import { ProviderHealthStorageNotice } from './ProviderHealthStorageNotice'
 import { EGButton, EGCheck, EGInput, EGSelect } from '../design-system'
 import {
   DRIVE_MODE_OPTIONS,
@@ -382,6 +383,7 @@ export default function ControlCenter({
           </span>
           <span>{t('controlCenterMissingKeyCount', { count: view.providerSummary.missingKeys })}</span>
         </div>
+        <ProviderHealthStorageNotice health={health} language={settings.language} />
         <div className="provider-list">
           {view.providers.map((provider) => {
             const rawProvider = providers.find((item) => item.id === provider.id)

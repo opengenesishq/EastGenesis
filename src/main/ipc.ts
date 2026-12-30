@@ -782,7 +782,7 @@ export function registerIpc(): void {
     removeProviderAuthorizations(id)
   })
 
-  ipcMain.handle('providers:health', () => listHealth())
+  ipcMain.handle('providers:health', () => listHealth(() => listProviders().map(provider => provider.id)))
   ipcMain.handle('engines:list', () => listEngines())
   ipcMain.handle('environment:runtimes', async event => {
     assertTrustedWorkflowLedgerSender(event)

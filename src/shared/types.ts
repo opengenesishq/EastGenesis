@@ -446,7 +446,11 @@ export interface ProviderCircuitBreakerSettings {
   minRequests: number
 }
 
+export type ProviderHealthStorageIssue = 'read' | 'write' | 'changed'
+
 export interface ProviderHealthView {
+  /** Transient status of local health history, independent of the connection. */
+  storageIssue?: ProviderHealthStorageIssue
   /** Provider id;历史健康记录里可能出现 official,但新会话不再使用空 Provider 默认。 */
   providerId: string
   successes: number

@@ -19,6 +19,7 @@ import type {
 } from '../../../../shared/types'
 import { summarizeProviderHealth } from '../../../../shared/provider-health-contract'
 import ProviderModelCapabilitySummary from '../ProviderModelCapabilitySummary'
+import { ProviderHealthStorageNotice } from '../ProviderHealthStorageNotice'
 
 interface ProviderProbe {
   providerId: string
@@ -53,6 +54,7 @@ export default function ProviderList({
   return (
     <ProviderProfileManager providers={providers} onAdd={onAdd} onEdit={onEdit}>
       <div className="provider-list">
+        <ProviderHealthStorageNotice health={health} language={zh ? 'zh' : 'en'} />
         {providers.length === 0 && <div className="provider-empty">{t('providerEmpty')}</div>}
         {providers.map((provider) => (
           <ProviderListRow
@@ -437,7 +439,9 @@ function ProviderHealthDot({ health }: { health: ProviderHealthView | undefined 
       })
     : health.circuitState === 'half_open'
       ? t('healthCircuitHalfOpenTip')
-      : health.healthy
+    : check.state === 'unprobed'
+      ? t('controlCenterNotProbed')
+    : health.healthy
     ? t('healthOkTip', {
         s: health.successes,
         f: health.failures,

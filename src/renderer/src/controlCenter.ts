@@ -404,6 +404,8 @@ function providerHealthLabel(
   if (health.circuitState === 'half_open') {
     return `${translateControlCenter(language, 'controlCenterHalfOpenRecovery')} · ${translateControlCenter(language, 'controlCenterProbeSuccesses', { count: health.halfOpenSuccesses })}`
   }
+  if (health.storageIssue === 'read' && health.healthy && health.successes + health.failures === 0 &&
+      !health.probeFailures && !health.probeSuccesses) return translateControlCenter(language, 'controlCenterNotProbed')
   if (health.healthy) {
     return `${translateControlCenter(language, 'controlCenterHealthy')} · ${successRate ?? '-'}%${latency ? ` · ${Math.round(latency)}ms EMA` : ''}`
   }

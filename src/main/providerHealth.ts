@@ -1,9 +1,12 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { lstatSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { writeDurableFileSync } from './durable-file'
 import type {
   ProviderAdvancedConfig,
   ProviderCircuitBreakerSettings,
-  ProviderCircuitState
+  ProviderCircuitState,
+  ProviderHealthStorageIssue
 } from '../shared/types'
 import { redactProviderErrorText } from './provider/openai-provider-utils'
 import { admitRequest, advanceCircuit, settleRequest } from './provider/circuit-ownership'
@@ -36,6 +39,8 @@ export interface ProviderFailureRecord {
 }
 
 export interface ProviderHealth {
+  /** Projection only. Never stored or interpreted as a failed provider call. */
+  storageIssue?: ProviderHealthStorageIssue
   providerId: string
   successes: number
   failures: number
@@ -77,6 +82,9 @@ export const DEFAULT_PROVIDER_CIRCUIT_BREAKER: ProviderCircuitBreakerSettings = 
 }
 let baseDir = ''
 let cache: ProviderHealthFile | null = null
+// null denotes an absent file. undefined means the previous bytes could not be verified.
+let diskDigest: string | null | undefined
+let storageIssue: ProviderHealthStorageIssue | undefined
 let circuitConfig = { ...DEFAULT_PROVIDER_CIRCUIT_BREAKER }
 const providerCircuitConfigs = new Map<string, ProviderCircuitBreakerSettings>()
 
@@ -86,6 +94,8 @@ export function configureProviderHealthDir(
 ): void {
   baseDir = dir
   cache = null
+  diskDigest = undefined
+  storageIssue = undefined
   providerCircuitConfigs.clear()
   configureProviderCircuitBreaker(config)
 }
@@ -201,8 +211,13 @@ export function getHealth(providerId: string): ProviderHealth {
   return cloneHealth(health)
 }
 
-export function listHealth(): ProviderHealth[] {
+export function listHealth(visibleIds?: () => string[]): ProviderHealth[] {
   const providers = Object.values(load().providers)
+  if (!providers.length && storageIssue === 'read' && visibleIds) {
+    // The settings panel still needs to explain an unavailable file before the
+    // first probe. Do not add fabricated observations to the routing cache.
+    return [...new Set(visibleIds().map(key))].map(id => cloneHealth(defaultHealth(id)))
+  }
   const now = Date.now()
   let changed = false
   for (const health of providers) {
@@ -270,6 +285,8 @@ function isResponsesProtocolUnavailable(value: string): boolean {
 
 export function _resetProviderHealthCacheForTest(): void {
   cache = null
+  diskDigest = undefined
+  storageIssue = undefined
 }
 
 function key(providerId: string): string {
@@ -280,63 +297,102 @@ function healthFile(): string {
   return join(baseDir, 'provider-health.json')
 }
 
+function digest(data: Buffer): string {
+  return createHash('sha256').update(data).digest('hex')
+}
+
+function readRecord(): Buffer | null {
+  const file = healthFile()
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const info = lstatSync(file, { throwIfNoEntry: false })
+      if (!info) return null
+      if (!info.isFile() || info.nlink !== 1) throw new Error('Unexpected provider health record')
+      return readFileSync(file)
+    } catch (error) {
+      // One immediate retry for a temporary reader conflict, no sleep on the main thread.
+      const code = (error as NodeJS.ErrnoException)?.code
+      if (attempt || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw error
+    }
+  }
+}
+
+function diskVersion(): string | null {
+  const current = readRecord()
+  return current === null ? null : digest(current)
+}
+
 function load(): ProviderHealthFile {
   if (cache) return cache
-  if (!baseDir) {
-    cache = { version: 1, providers: {} }
-    return cache
-  }
-  try {
-    const parsed = JSON.parse(readFileSync(healthFile(), 'utf8')) as Partial<ProviderHealthFile>
-    if (parsed.version === 1 && parsed.providers && typeof parsed.providers === 'object') {
-      const providers: Record<string, ProviderHealth> = {}
-      for (const [providerId, value] of Object.entries(parsed.providers)) {
-        providers[providerId] = normalizeHealth(providerId, value)
+  const providers: Record<string, ProviderHealth> = Object.create(null)
+  if (baseDir) {
+    try {
+      const bytes = readRecord()
+      if (bytes === null) diskDigest = null
+      else {
+        const parsed: unknown = JSON.parse(bytes.toString('utf8'))
+        if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.providers)) throw new Error('Unknown format')
+        for (const [id, raw] of Object.entries(parsed.providers)) {
+          if (!isRecord(raw) || (raw.providerId !== undefined && raw.providerId !== id)) throw new Error('Invalid provider entry')
+          providers[id] = normalizeHealth(id, raw)
+        }
+        diskDigest = digest(bytes)
       }
-      cache = { version: 1, providers }
+    } catch {
+      // A damaged, unavailable or newer record is never replaced by a fresh v1 file.
+      // Avoid publishing the valid prefix of an otherwise inconsistent map.
+      storageIssue = 'read'
+      cache = { version: 1, providers: Object.create(null) }
       return cache
     }
-  } catch {
-    // Missing or damaged state starts from an empty health store.
   }
-  cache = { version: 1, providers: {} }
+  cache = { version: 1, providers }
   return cache
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
 function ensure(providerId: string): ProviderHealth {
   const id = key(providerId)
   const store = load()
-  let health = store.providers[id]
-  if (!health) {
-    health = {
-      providerId: id,
-      successes: 0,
-      failures: 0,
-      consecutiveFailures: 0,
-      probeSuccesses: 0,
-      probeFailures: 0,
-      circuitState: 'closed',
-      halfOpenSuccesses: 0,
-      circuitTotalRequests: 0,
-      circuitFailedRequests: 0,
-      recentFailures: [],
-      healthy: true
-    }
-    store.providers[id] = health
+  return store.providers[id] ??= defaultHealth(id)
+}
+
+function defaultHealth(providerId: string): ProviderHealth {
+  return {
+    providerId, successes: 0, failures: 0, consecutiveFailures: 0,
+    probeSuccesses: 0, probeFailures: 0,
+    circuitState: 'closed', halfOpenSuccesses: 0, circuitTotalRequests: 0,
+    circuitFailedRequests: 0, recentFailures: [], healthy: true
   }
-  return health
 }
 
 function persist(): void {
-  if (!baseDir || !cache) return
+  if (!baseDir || !cache || diskDigest === undefined || storageIssue === 'changed') return
+  let next: string | undefined
   try {
-    const file = healthFile()
-    const tempFile = `${file}.tmp`
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(tempFile, `${JSON.stringify(cache, null, 2)}\n`, 'utf8')
-    renameSync(tempFile, file)
+    const bytes = Buffer.from(JSON.stringify(cache, null, 2) + '\n')
+    next = digest(bytes)
+    writeDurableFileSync(healthFile(), bytes, { beforePublish: () => {
+      if (diskVersion() !== diskDigest) {
+        storageIssue = 'changed'
+        throw new Error('Provider health record changed')
+      }
+      return undefined
+    } })
+    diskDigest = next
+    storageIssue = undefined
   } catch {
-    // Health persistence must never block the active model request.
+    // Keep in-flight ownership intact and never rerun the request. A later mutation
+    // may flush our cached updates only if the known file still belongs to us.
+    storageIssue = 'write'
+    try {
+      const current = diskVersion()
+      if (current === next) diskDigest = current // e.g. directory flush failed after rename
+      else if (current !== diskDigest) storageIssue = 'changed'
+    } catch { /* Leave the last known digest in force. */ }
   }
 }
 
@@ -375,7 +431,7 @@ function normalizeHealth(providerId: string, value: unknown): ProviderHealth {
     recentFailures,
     healthy: circuitState !== 'open'
   }
-  if (health.circuitState === 'open' && !health.circuitOpenedAt) health.circuitOpenedAt = health.lastFailureAt
+  if (health.circuitState === 'open' && !health.circuitOpenedAt) health.circuitOpenedAt = health.lastFailureAt ?? Date.now()
   return health
 }
 
@@ -454,7 +510,7 @@ function normalizeFailureRecord(value: unknown): ProviderFailureRecord | null {
 }
 
 function cloneHealth(health: ProviderHealth): ProviderHealth {
-  return { ...health, recentFailures: health.recentFailures.map((failure) => ({ ...failure })) }
+  return { ...health, ...(storageIssue && { storageIssue }), recentFailures: health.recentFailures.map((failure) => ({ ...failure })) }
 }
 
 function sanitizeFailureMessage(error: string | undefined): string {

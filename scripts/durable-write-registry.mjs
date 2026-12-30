@@ -636,7 +636,7 @@ export const DURABLE_WRITE_REGISTRY = [
   ),
   domain(
     'src/main/providerHealth.ts',
-    'ProviderHealthFile', '1', 'atomic_rename', 'implemented_unverified',
+    'ProviderHealthFile', '1', 'atomic_fsync_rename', 'implemented_unverified',
     'Persists bounded Provider health and failure history for routing decisions.'
   ),
   domain(

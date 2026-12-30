@@ -126,6 +126,18 @@ export const CONTROL_CENTER_TRANSLATIONS = {
   controlCenterFailing: { zh: '异常', en: 'failing' },
   controlCenterConsecutiveFailures: { zh: '连续失败 {count} 次', en: '{count} consecutive failures' },
   controlCenterNotProbed: { zh: '未探测', en: 'not probed' },
+  healthHistoryRead: {
+    zh: '无法读取连接健康记录。当前只使用本次运行的数据，原文件已保留。请检查本机数据目录后重启。',
+    en: 'Connection history could not be read. Only this run is shown. The original file was preserved. Check the local data folder before restarting.'
+  },
+  healthHistoryChanged: {
+    zh: '连接健康记录已在别处更改。为保留新记录，本次更改未保存。请核对其他实例后重启。',
+    en: 'Connection history changed elsewhere. Local updates were left unsaved to preserve the other changes. Check other instances before restarting.'
+  },
+  healthHistoryWrite: {
+    zh: '连接健康记录未确认保存。重启后冷却状态可能过期，请检查磁盘空间和写入权限。',
+    en: 'Saving connection history could not be confirmed. Cooldown state may be stale after restarting. Check disk space and write access.'
+  },
   controlCenterProviderKeyRequired: { zh: '需要在厂商设置中填写 API Key', en: 'API key required in provider settings' },
   controlCenterProviderHealthFailing: { zh: '厂商健康检查失败', en: 'Provider health check is failing' },
   controlCenterModelListEmpty: { zh: '模型列表为空', en: 'Model list is empty' },
