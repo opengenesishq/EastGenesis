@@ -1,7 +1,8 @@
 import ts from 'typescript'
 import { createHash } from 'node:crypto'
 import { planSearchReplace, searchReplacementArgs } from './tools/search-replace'
-import { mixedNullishOperators, sameReturnSelection } from './return-selector-review'
+import { formatSelectionExample, mixedNullishOperators, reviewReturnSelection, type SelectionExample } from './return-selector-review'
+import { returnSyntaxIssue, type ReturnSyntaxIssue } from './return-js-syntax'
 
 // A small glossary for common no-argument calls, conditional on the receiver
 // being an ordinary string. Method names alone do not prove runtime types.
@@ -181,6 +182,8 @@ function expressionProblem(expression: ts.Expression, parametersOnly: boolean): 
     return ts.isBinaryExpression(node) && mixedNullishOperators(node) || !!ts.forEachChild(node, invalidMix)
   }
   if (invalidMix(expression)) return { kind: 'syntax' }
+  const issue = returnSyntaxIssue(expression)
+  if (issue) return { kind: 'syntax', issue }
   if (!parametersOnly) return
   const checker = program.getTypeChecker()
   function foreign(node: ts.Node): ts.Node | undefined {
@@ -217,26 +220,43 @@ function expressionProblem(expression: ts.Expression, parametersOnly: boolean): 
 }
 
 type ReturnReview =
-  | { kind: 'valid'; line: number; sameSelection?: boolean }
-  | { kind: 'shape' | 'syntax' | 'unverified' }
+  | { kind: 'valid'; line: number; sameSelection?: boolean; example?: SelectionExample }
+  | { kind: 'syntax'; issue?: ReturnSyntaxIssue }
+  | { kind: 'shape' | 'unverified' }
   | { kind: 'scope'; position: number }
+
+const syntaxAdvice: Record<ReturnSyntaxIssue, [string, string]> = {
+  target: ['可选链、运算结果或字面量不能作为赋值或自增自减的目标。', 'An optional chain, operation result or literal is not a valid write target.'],
+  parameters: ['嵌套函数的形参不能重名。', 'This nested function cannot have duplicate parameter names.'],
+  strict: ['带默认值、剩余参数或解构的函数体内不能声明严格模式。', 'A function with defaults, rest or destructuring cannot declare strict mode in its body.'],
+  redeclaration: ['嵌套函数体中的局部声明与形参重名。', 'A local declaration in the nested function conflicts with a parameter.'],
+  prototype: ['对象字面量中不能重复设置原型。', 'An object literal cannot have two prototype setters.']
+}
 
 /** No identifier, source text or model-supplied path is copied into the
  * rejection, which is also recorded in the local permission audit. */
 export function returnReviewProblem(result: ReturnReview, zh: boolean, retry: boolean): string | undefined {
   switch (result.kind) {
-    case 'valid':
+    case 'valid': {
       if (!result.sameSelection || !retry) return
+      const example = result.example && formatSelectionExample(result.example)
       return zh
-        ? '本次未写入。静态核对未发现新旧表达式的返回选择有变化。请逐项检查空值、布尔值、零和空字符串，' +
+        ? '本次未写入。静态核对未发现新旧表达式的返回选择有变化。' +
+          (example ? '按形参顺序举例，两者均为 ' + example + '。' : '') + '请逐项检查空值、布尔值、零和空字符串，' +
           '按用户要求在同一文件重试一次。若确实需要保持行为不变，可保留原提案。未执行代码或测试。'
-        : 'No write. Static comparison found the same value selection. Check null, undefined, booleans, zero and empty text. ' +
+        : 'No write. Static comparison found the same value selection. ' +
+          (example ? 'For example, in parameter order both give ' + example + '. ' : '') +
+          'Check null, undefined, booleans, zero and empty text. ' +
           'Retry once on this file. Repeat the proposal if keeping that behavior is intentional. No code or tests ran.'
+    }
     case 'unverified':
       return zh ? '无法核对当前版本的替换范围，未写入。请核对原文和文件版本。'
         : 'No write. The target could not be verified against the current file. Check the original lines and file version.'
     case 'syntax':
       if (!retry) return zh ? '新表达式仍有语法问题，未写入，本轮停止。' : 'Syntax is still invalid. Stopped without writing.'
+      if (result.issue) return zh
+        ? '未写入。新表达式有语法问题。' + syntaxAdvice[result.issue][0] + '请在同一文件重试一次。'
+        : 'No write. Invalid syntax. ' + syntaxAdvice[result.issue][1] + ' Retry once on this file.'
       return zh ? '未写入。新表达式不符合当前文件的语法。请核对文件语言，混合空值和逻辑运算时加括号，在同一文件重试一次。'
         : 'No write. Check the file language and expression syntax. Parenthesize any mix of ?? with && or ||. Retry once on this file.'
     case 'scope':
@@ -292,8 +312,10 @@ export async function inspectSingleReturn(
     // A paged or multi-function file still has one digest-bound edited node.
     const problem = expressionProblem(change.after, parametersOnly)
     if (problem) return problem
-    if (parametersOnly && repair && sameReturnSelection(change.before, change.after))
-      return { kind: 'valid', line, sameSelection: true }
+    if (parametersOnly && repair) {
+      const selection = reviewReturnSelection(change.before, change.after)
+      if (selection) return { kind: 'valid', line, sameSelection: true, ...selection }
+    }
     return { kind: 'valid', line }
   } catch { return { kind: 'unverified' } }
 }
