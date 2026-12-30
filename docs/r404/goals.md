@@ -21,3 +21,9 @@
 npm run test:r404 -- --group planning --group context --extended --list
 npm run test:r404 -- --group planning --group context --extended
 ```
+
+## 第六次源码快照中的目标修订中断
+
+固定源码 `e835f9e4` 的 `session-goal-revision-required` 在第三个成功标记后以 1 退出。第 103 行的通用应用路径遇到“请在原任务的定时计划中核对本次补充”。[手动应用保护](goal-dispatch.md)在 `2efb0a21` 增加了从原计划恢复已排队任务的要求，测试使用的精简运行时没有提供 `resumeScheduled`。故障时发送数为零，不能用这个结果证明未知派发已被核对。
+
+本次只向[测试运行时](../../scripts/session-goal-revision-required.ts)增加六行。先确认缺少协调器时明确拒绝、发送数为零、原输入仍在排队，再按[主进程的路径](../../src/main/task/session-input-runtime.ts)调用同一份 `RoutineHeartbeatService.resumeInput`。旧文档中的所有断言和 5 个成功标记逐行保留。未提供任何跳过检查的派发回调。单独复跑得到全部 5 个标记，包括未知结果只发送一次和目标导入核对。另跑 `verify-r404-goal-dispatch.cjs` 19/19，网络 0、采集器错误 0。第六次快照的结果保持失败。此处的模拟发送没有接触真实模型、系统定时服务或外部账单。

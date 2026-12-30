@@ -100,6 +100,12 @@ async function main(): Promise<void> {
     const active = (await listRoutines(routineRoot))[0]
     const uncertain = await reserveRoutineHeartbeat(routineRoot, active, 'heartbeat-unknown', 3, null)
     await inputs.queue(meta.id, uncertain.heartbeat!.inputRequestId, { text: uncertain.heartbeat!.prompt })
+    // A manual apply must never bypass the scheduled occurrence. Retain the
+    // disconnected case, then supply the same coordinator as the app runtime.
+    await assert.rejects(inputs.apply(meta.id, uncertain.heartbeat!.inputRequestId), /原任务的定时计划/)
+    assert.equal(sends, 0)
+    assert.equal((await inputs.list(meta.id)).find(input => input.id === uncertain.heartbeat!.inputRequestId)?.phase, 'queued')
+    Object.assign(runtime, { resumeScheduled: heartbeat.resumeInput.bind(heartbeat) })
     const unknownReceipt = await inputs.apply(meta.id, uncertain.heartbeat!.inputRequestId)
     assert.equal(unknownReceipt.phase, 'needs_reconciliation'); assert.equal(sends, 1)
     const exitUnknown = await heartbeat.retireSessionGoalMode(meta.id)
