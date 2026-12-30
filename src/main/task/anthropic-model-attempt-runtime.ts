@@ -74,10 +74,13 @@ export class AnthropicModelAttemptTracker {
 
   async execute(input: AnthropicModelAttemptInput): Promise<AnthropicMessagesResult> {
     // Policy denial must happen before the durable Attempt is opened.
+    input.signal.throwIfAborted()
     await input.preflight?.()
+    input.signal.throwIfAborted()
     const attempt = this.attemptInput(input)
     return executePersistedModelAttempt(attempt, beforeTransport => input.operation(attempt.requestId, beforeTransport), {
       dependencies: this.dependencies,
+      signal: input.signal,
       success: (result) => {
         const usage = result.reportedUsage === undefined ? modelAttemptUsage({
           input: result.usage.input,
@@ -92,9 +95,12 @@ export class AnthropicModelAttemptTracker {
   }
 
   async begin(input: Omit<AnthropicModelAttemptInput, 'operation'>): Promise<PersistedModelAttemptHandle> {
+    input.signal.throwIfAborted()
     await input.preflight?.()
+    input.signal.throwIfAborted()
     return beginPersistedModelAttempt(this.attemptInput(input), {
-      dependencies: this.dependencies
+      dependencies: this.dependencies,
+      signal: input.signal
     })
   }
 

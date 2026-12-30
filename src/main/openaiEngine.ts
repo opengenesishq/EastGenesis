@@ -335,7 +335,8 @@ export class OpenAIEngine implements Engine {
     this.recoveryExhaustedEmitted = false
     // 新一轮:重置故障切换防打转记录
     // auto 模式:跨厂商路由(openai 引擎切 Provider 无需重建,authConfig 每请求现读)
-    try { this.autoRoute(payload) } catch (error) {
+    let route: ReturnType<typeof sessionRouteEvent> | undefined
+    try { route = this.autoRoute(payload) } catch (error) {
       const resultText = error instanceof Error ? error.message : String(error)
       this.emit({ kind: 'turn-result', messageId, isError: true, resultText, subtype: 'routing-blocked', durationMs: 0 })
       this.activeMessageId = undefined
@@ -351,13 +352,19 @@ export class OpenAIEngine implements Engine {
       }
       this.rollbackRevision = rollback
     }
+    // Route validation and revision admission must finish before marking the
+    // turn busy. Register cancellation before announcing the accepted turn.
+    const controller = new AbortController()
+    this.abort = controller
+    this.recoveryState = new OpenAiRecoveryState(this.meta.providerId)
+    if (route) {
+      this.emit(route)
+      this.emit({ kind: 'meta', meta: { ...this.meta } })
+    }
     this.nativeToolRuntime.beginFileTurn(payload.text,()=>this.transcript.readAll())
     emitNativeUserMessage({ meta: this.meta, payload, messageId, localOnly: this.nativeToolRuntime.needsUserChoice(), emit: (event) => this.emit(event) })
-    // Initialize after auto routing so failover cannot select the active Provider again.
-    this.recoveryState = new OpenAiRecoveryState(this.meta.providerId)
-    this.abort = new AbortController()
     this.setStatus('running')
-    const turn = this.runResponse(payload, this.abort)
+    const turn = this.runResponse(payload, controller)
     this.activeTurn = turn
     void turn.then(
       () => {
@@ -374,7 +381,7 @@ export class OpenAIEngine implements Engine {
   private routedModel?: string
 
   /** Each turn reuses the same capability, budget and business-line policy as creation. */
-  private autoRoute(payload: SendMessagePayload): void {
+  private autoRoute(payload: SendMessagePayload): ReturnType<typeof sessionRouteEvent> | undefined {
     const route = resolveOpenAiSessionTurnRoute(this.meta, payload, this.effectiveModel())
     if (!route) return
     if (route.providerId !== this.meta.providerId || route.model !== this.effectiveModel()) {
@@ -385,8 +392,7 @@ export class OpenAIEngine implements Engine {
     this.routedModel = route.model
     this.meta.providerId = route.providerId
     this.meta.modelRoutingDecision = route.decision
-    this.emit(sessionRouteEvent(route))
-    this.emit({ kind: 'meta', meta: { ...this.meta } })
+    return sessionRouteEvent(route)
   }
 
   rejectSend(message: string): void {
@@ -397,8 +403,10 @@ export class OpenAIEngine implements Engine {
     // 先拒掉挂起的审批,否则 Agent 循环会永远等在 gateTool 上
     this.rejectAllPendingPerms('已中断')
     const activeTurn = this.activeTurn
-    if (!activeTurn) return
+    // A status listener can interrupt synchronously before the driver
+    // promise has been assigned. The turn's controller already exists.
     this.abort?.abort()
+    if (!activeTurn) return
     await activeTurn.catch(() => undefined)
   }
 
@@ -609,7 +617,9 @@ export class OpenAIEngine implements Engine {
 
   private async runResponse(payload: SendMessagePayload, controller: AbortController): Promise<void> {
     let auth: OpenAIAuthConfig | undefined
+    let acquired = false
     try {
+      controller.signal.throwIfAborted()
       if (this.nativeToolRuntime.needsUserChoice()) {
         if (this.protocol() === 'responses') {
           // A remote cursor cannot describe an entirely local clarification.
@@ -624,6 +634,7 @@ export class OpenAIEngine implements Engine {
         return
       }
       const prepared = await this.augmentPayloadWithLayeredMemory(payload)
+      controller.signal.throwIfAborted()
       this.activeOutboundContext = prepared.manifest
       auth = this.authConfig()
       const protocol = this.protocol()
@@ -634,11 +645,13 @@ export class OpenAIEngine implements Engine {
       if (!auth.available && auth.authMode !== 'none') throw new Error(this.missingKeyMessage(auth))
       if (!acquireProviderRequest(this.meta.providerId)) {
         const circuitError = 'Provider circuit is open'
-        if (await this.tryFailover(circuitError, payload)) return
+        if (await this.tryFailover(circuitError, payload, controller)) return
+        controller.signal.throwIfAborted()
         this.emitRecoveryExhausted(circuitError)
         this.finishTurn(true, this.withProviderErrorContext(circuitError), 'error')
         return
       }
+      acquired = true
       if (auth.keyId) {
         this.recoveryState.keys.add(auth.keyId)
         markProviderKeyUsed(this.meta.providerId, auth.keyId)
@@ -649,36 +662,34 @@ export class OpenAIEngine implements Engine {
       } else {
         await this.runResponsesLoop(prepared.payload, controller, auth)
       }
+      controller.signal.throwIfAborted()
       const latency = Date.now() - this.turnStartedAt
       if (auth.keyId) recordProviderKeySuccess(this.meta.providerId, auth.keyId)
       recordSuccess(this.meta.providerId, latency)
       recordModelSuccess(this.effectiveModel(), latency)
       this.finishTurn(false)
     } catch (err) {
+      if (acquired) releaseProviderRequest(this.meta.providerId)
       if (err instanceof ChoiceToolBlocked || err instanceof DesktopTurnStopped) {
         if (err instanceof ChoiceToolBlocked && this.protocol() === 'responses') {
           this.clearResponsesContext(true)
           this.emit({ kind:'meta', meta:{...this.meta} })
         }
-        releaseProviderRequest(this.meta.providerId)
         this.assistantText=''
         this.finishTurn(true,err.message,err.subtype)
         return
       }
-      const aborted = controller.signal.aborted
-      if (aborted) {
-        releaseProviderRequest(this.meta.providerId)
+      // Cancellation does not resolve a failed attempt-ledger write.
+      if (controller.signal.aborted && !isModelAttemptPersistenceError(err)) {
         this.finishTurn(true, '已中断', 'interrupted')
         return
       }
       const rejection = nativeTurnRejection(err, this.activeMessageId, this.turnHadToolEvents)
       if (rejection) {
-        releaseProviderRequest(this.meta.providerId)
         this.finishTurn(true, rejection.message, rejection.subtype, rejection.contextOverflow)
         return
       }
       if (isModelAttemptPersistenceError(err)) {
-        releaseProviderRequest(this.meta.providerId)
         const phase = err.phase === 'start' ? '启动' : '完成'
         this.finishTurn(true, `模型请求账本${phase}落盘失败，已阻止请求重放:${err.message}`, 'ledger-error')
         return
@@ -688,7 +699,6 @@ export class OpenAIEngine implements Engine {
         const refusal = nativeHttpRefusalEvidence(operationError)
         const nativeRetryReason = refusal?.outcome
         const text = errText(operationError)
-        releaseProviderRequest(this.meta.providerId)
         if (this.assistantText.length > 0 || runHasUnresolvedEffects(taskRuntimeRegistry.get(this.meta.id))) {
           recordFailure(this.meta.providerId, text)
           this.finishTurn(true, this.withProviderErrorContext(text), 'error')
@@ -696,13 +706,15 @@ export class OpenAIEngine implements Engine {
         }
         if (await this.trySameTargetRetry(text, payload, controller, nativeRetryReason)) return
         if (await this.tryProviderKeyFailover(text, payload, controller, auth, nativeRetryReason)) return
+        if (controller.signal.aborted) return this.finishTurn(true, '已中断', 'interrupted')
         recordFailure(this.meta.providerId, text)
         recordModelFailure(this.effectiveModel())
         if (await firstSuccessfulRecovery(
           () => this.tryProviderModelFailover(text, payload, controller, nativeRetryReason),
-          () => this.tryFailover(text, payload, nativeRetryReason),
+          () => this.tryFailover(text, payload, controller, nativeRetryReason),
           () => this.tryProtocolFailover(text, payload, controller, nativeRetryReason)
         )) return
+        if (controller.signal.aborted) return this.finishTurn(true, '已中断', 'interrupted')
         this.emitRecoveryExhausted(text)
         this.finishTurn(true, this.withProviderErrorContext(text), 'error')
       }, ({ message, subtype }) => this.finishTurn(true, message, subtype))
@@ -1046,6 +1058,7 @@ export class OpenAIEngine implements Engine {
               throw new Error(await formatOpenAIError(res, this.openAIErrorContext(auth)))
             }
             const responseId = await this.consumeResponse(res, recordUsage)
+            controller.signal.throwIfAborted()
             this.rememberResponsesContext(responseId, auth, body.model)
           }
         )
@@ -1063,6 +1076,7 @@ export class OpenAIEngine implements Engine {
         throw err
       }
 
+      controller.signal.throwIfAborted()
       const calls = this.pendingResponseCalls.filter((c) => c.name && c.callId)
       this.pendingResponseCalls = []
       if (calls.length === 0) return // 最终文本回复,循环结束
@@ -1188,7 +1202,7 @@ export class OpenAIEngine implements Engine {
     const settings = getSettings()
     const providerId = this.meta.providerId?.trim()
     const recoveryContext = nativeSessionRecoveryContext(this.meta, settings)
-    if (this.disposed || !providerId || !this.recoveryState.canRecover(providerId, settings.failoverEnabled, recoveryContext, nativeRetryReason)) return false
+    if (this.disposed || controller.signal.aborted || !providerId || !this.recoveryState.canRecover(providerId, settings.failoverEnabled, recoveryContext, nativeRetryReason)) return false
     const fromModel = this.effectiveModel()
     const failure = classifyFailure(errorText)
     const recovery = planOpenAiProviderModelRecovery({
@@ -1230,10 +1244,11 @@ export class OpenAIEngine implements Engine {
     return true
   }
 
-  private async tryFailover(errorText: string, payload: SendMessagePayload, nativeRetryReason?: 'rate_limited' | 'auth_failed'): Promise<boolean> {
+  private async tryFailover(errorText: string, payload: SendMessagePayload, controller: AbortController,
+    nativeRetryReason?: 'rate_limited' | 'auth_failed'): Promise<boolean> {
     const settings = getSettings()
     const recoveryContext = nativeSessionRecoveryContext(this.meta, settings)
-    if (this.disposed || !this.recoveryState.canRecover(this.meta.providerId, settings.failoverEnabled, recoveryContext, nativeRetryReason)) return false
+    if (this.disposed || controller.signal.aborted || !this.recoveryState.canRecover(this.meta.providerId, settings.failoverEnabled, recoveryContext, nativeRetryReason)) return false
     if (this.recoveryState.providers.size > OpenAIEngine.MAX_FAILOVERS_PER_TURN) return false
     const failure = classifyFailure(errorText)
     const fromId = this.meta.providerId
@@ -1278,8 +1293,7 @@ export class OpenAIEngine implements Engine {
     })
     this.emit({ kind: 'meta', meta: { ...this.meta } })
 
-    const controller = new AbortController()
-    this.abort = controller
+    // An alternate provider is still part of the same cancellable user turn.
     await this.runResponse(payload, controller)
     return true
   }
@@ -1293,7 +1307,7 @@ export class OpenAIEngine implements Engine {
     const settings = getSettings()
     const providerId = this.meta.providerId?.trim()
     const recoveryContext = nativeSessionRecoveryContext(this.meta, settings)
-    if (this.disposed || !providerId || !this.recoveryState.canRecover(providerId, settings.failoverEnabled, recoveryContext, nativeRetryReason)
+    if (this.disposed || controller.signal.aborted || !providerId || !this.recoveryState.canRecover(providerId, settings.failoverEnabled, recoveryContext, nativeRetryReason)
       || this.protocol() !== 'responses') return false
     const recovery = planOpenAiProtocolRecovery({
       recovery: recoveryContext,
@@ -1353,7 +1367,7 @@ export class OpenAIEngine implements Engine {
     if (!auth) return false
     const settings = getSettings()
     const recoveryContext = nativeSessionRecoveryContext(this.meta, settings)
-    if (this.disposed || !this.meta.providerId || !auth.keyId) return false
+    if (this.disposed || controller.signal.aborted || !this.meta.providerId || !auth.keyId) return false
     const failure = classifyFailure(errorText)
     if (!nativeRetryReason && !canRotateProviderKey(failure)) return false
     const mayRetry = this.recoveryState.canRecover(this.meta.providerId, settings.failoverEnabled, recoveryContext, nativeRetryReason)
@@ -1529,8 +1543,8 @@ export class OpenAIEngine implements Engine {
             } else await this.consumeChatStream(res, recordUsage)
           }
         )
+        if (this.disposed || controller.signal.aborted) throw new Error('已中断')
         if (verifyFields && selection) {
-          if (this.disposed || controller.signal.aborted) throw new Error('已中断')
           let answer = selection
           if (!this.pendingToolCalls.length) {
             const history = wireHistory(), entries = this.transcript.readAll()
@@ -2175,7 +2189,7 @@ export class OpenAIEngine implements Engine {
   }
 
   private appendText(text: string): void {
-    if (this.nativeToolRuntime.unverifiedFileReply()) return
+    if (this.disposed || this.abort?.signal.aborted || this.nativeToolRuntime.unverifiedFileReply()) return
     this.assistantText += text
     if (!this.nativeToolRuntime.holdChoiceText()) this.emit({ kind: 'text-delta', text })
   }
@@ -2184,7 +2198,11 @@ export class OpenAIEngine implements Engine {
     const active = this.abort
     this.abort = null
     if (this.disposed) return
-    if (active?.signal.aborted && !isError) return
+    if (active?.signal.aborted && !isError) {
+      isError = true
+      subtype = 'interrupted'
+      resultText = '已中断'
+    }
 
     const fileProblem = this.nativeToolRuntime.fileReplyProblem()
     if (!isError && fileProblem) {
@@ -2422,7 +2440,9 @@ export class OpenAIEngine implements Engine {
     const auth = this.authConfig()
     const issue = !auth.available && auth.authorizationRouteReason
     const detail = issue && !message.includes(issue) ? `${issue}。\n${message}` : message
-    return `${redactProviderErrorText(detail)}\n${formatProviderErrorContext(this.openAIErrorContext(auth))}`
+    const safe = redactProviderErrorText(detail)
+    const context = '\n' + formatProviderErrorContext(this.openAIErrorContext(auth))
+    return safe.endsWith(context) ? safe : safe + context
   }
 }
 

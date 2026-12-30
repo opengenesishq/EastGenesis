@@ -71,14 +71,16 @@ export interface RuntimeModelAttemptDependencies {
   randomId: () => string
 }
 
-export interface RuntimeModelAttemptOptions<T> {
+export interface RuntimeModelAttemptOptions<T> extends RuntimeModelAttemptBeginOptions {
   success?: (value: T) => RuntimeModelAttemptSuccess | undefined
   failure?: (error: unknown) => RuntimeModelAttemptFailure
-  dependencies?: Partial<RuntimeModelAttemptDependencies>
 }
 
 export interface RuntimeModelAttemptBeginOptions {
   dependencies?: Partial<RuntimeModelAttemptDependencies>
+  /** Only suppress a send while it is provably unsent. A dispatched
+   * operation must still settle with its real usage or uncertainty. */
+  signal?: AbortSignal
 }
 
 export type BeforeModelTransport = (wireBody: unknown) => void
@@ -145,6 +147,11 @@ export async function executePersistedModelAttempt<T>(
     // operation(). Recheck the exact wire body after the last such await.
     const beforeTransport: BeforeModelTransport = body => {
       if (sent) throw new ModelRouteError('ROUTING_INVALID_BUDGET', '一次费用预留不能重复发送请求。')
+      if (denied) throw denied
+      if (options.signal?.aborted) {
+        denied = new DOMException('Cancelled before transport', 'AbortError')
+        throw denied
+      }
       try { assertTransport(body) }
       catch (error) {
         denied = isModelRouteError(error) ? error : new ModelAttemptPersistenceError('start', false, handle.attempt.id, error)
@@ -154,6 +161,7 @@ export async function executePersistedModelAttempt<T>(
     }
     try {
       value = await operation(beforeTransport)
+      if (denied) throw denied
       success = options.success?.(value)
     } catch (error) {
       if (denied) {
@@ -183,6 +191,7 @@ async function withAdmittedModelAttempt<T>(
   options: RuntimeModelAttemptBeginOptions,
   dispatch: (handle: PersistedModelAttemptHandle, assertTransport: BeforeModelTransport, cancelUnsent: () => Promise<void>) => T | Promise<T>
 ): Promise<T> {
+  options.signal?.throwIfAborted()
   const budgetScope = captureModelAttemptBudget(input)
   const inherited = currentTaskHostExecutionContext()
   const sessionId = input.sessionId ?? budgetScope?.scope.sessionId ?? inherited?.claim.sessionId
@@ -193,6 +202,10 @@ async function withAdmittedModelAttempt<T>(
     const handle = await beginPersistedModelAttemptWithHostPermit({
       ...input, budgetScope, rootDir: input.rootDir ?? budgetScope?.rootDir
     }, options)
+    if (options.signal?.aborted) {
+      await handle.cancelUnsent()
+      throw options.signal.reason
+    }
     const finish = async <R>(operation: () => Promise<R>) => {
       try { return await operation() } finally { permit?.release() }
     }
@@ -221,6 +234,7 @@ async function beginPersistedModelAttemptWithHostPermit(input: RuntimeModelAttem
     ...(input.keyIdentity ? { keyIdentity: { ...input.keyIdentity } } : {}),
     ...(input.executorReceipt ? { executorReceipt: structuredClone(input.executorReceipt) } : {})
   }, dependencies)
+  options.signal?.throwIfAborted()
   const attemptId = effectiveInput.id ?? dependencies.randomId()
   const startedAt = effectiveInput.startedAt ?? dependencies.now()
   try { reserveModelAttemptBudget({ ...effectiveInput, id: attemptId }) }

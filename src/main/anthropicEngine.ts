@@ -268,17 +268,15 @@ export class AnthropicEngine implements Engine {
       }
       this.rollbackRevision = rollback
     }
-    this.nativeToolRuntime.beginFileTurn(payload.text,()=>this.transcript.readAll())
-    emitNativeUserMessage({ meta: this.meta, payload, messageId, localOnly: this.nativeToolRuntime.needsUserChoice(), emit: (event) => this.emit(event) })
-
     this.assistantText = ''
     this.thinkingText = ''
     this.turnUsage = undefined
     this.turnStartedAt = Date.now()
     this.recoveryExhaustedEmitted = false
-    this.recoveryState = createAnthropicRecoveryState(this.meta.providerId)
     const controller = new AbortController()
     this.abort = controller
+    this.nativeToolRuntime.beginFileTurn(payload.text,()=>this.transcript.readAll())
+    emitNativeUserMessage({ meta: this.meta, payload, messageId, localOnly: this.nativeToolRuntime.needsUserChoice(), emit: (event) => this.emit(event) })
     this.setStatus('running')
     const turn = this.runTurn(payload, controller)
     this.activeTurn = turn
@@ -295,8 +293,8 @@ export class AnthropicEngine implements Engine {
   async interrupt(): Promise<void> {
     this.nativeToolRuntime.rejectAllPending('已中断')
     const activeTurn = this.activeTurn
-    if (!activeTurn) return
     this.abort?.abort()
+    if (!activeTurn) return
     await activeTurn.catch(() => undefined)
   }
 
@@ -394,6 +392,7 @@ export class AnthropicEngine implements Engine {
 
   private async runTurn(payload: StableMessagePayload, controller: AbortController): Promise<void> {
     try {
+      controller.signal.throwIfAborted()
       if (this.nativeToolRuntime.needsUserChoice()) {
         const { text, refs } = localDecisionReview(this.transcript.readAll(), this.activeMessageId, payload.text)
         this.emit({ kind:'hook-event', event:'decision-pending-local', detail:refs.map(seq=>'#'+seq).join(' ') || 'unavailable' })
@@ -402,6 +401,10 @@ export class AnthropicEngine implements Engine {
         return
       }
       const target = resolveNativeSessionTarget({ meta: this.meta, dependencies: this.dependencies, emit: (event) => this.emit(event), payload })
+      controller.signal.throwIfAborted()
+      // Auto-routing may have selected a different provider than the one
+      // saved on the session. Only the admitted target has been tried.
+      this.recoveryState = createAnthropicRecoveryState(target.providerId)
       rememberAnthropicRecoveryTarget(this.recoveryState, target)
       this.resolvedModel = target.model
       const desktop = desktopRequest(this.meta.id)
@@ -472,6 +475,7 @@ export class AnthropicEngine implements Engine {
     for (let requestIndex = 0; requestIndex < MAX_MESSAGES_REQUESTS_PER_TURN; requestIndex += 1) {
       if (controller.signal.aborted) throw new Error('已中断')
       const response = await this.requestMessage(activeTarget, turnMessages, controller)
+      controller.signal.throwIfAborted()
       activeTarget = response.target
       const finished = await this.handleMessageResult(
         response.result,
@@ -496,6 +500,7 @@ export class AnthropicEngine implements Engine {
     let activeTarget = target
     let lineage: AnthropicAttemptLineage | undefined
     while (true) {
+      controller.signal.throwIfAborted()
       if (!this.dependencies.acquireProviderRequest(activeTarget.providerId)) {
         const recovery = this.recoverTarget(activeTarget, 'Provider circuit is open')
         if (!recovery) throw new Error('Provider circuit is open')
@@ -511,12 +516,15 @@ export class AnthropicEngine implements Engine {
           controller,
           lineage
         )
+        // A provider may finish after cancellation. Account for reported
+        // usage once, but never append a late answer or dispatch its tools.
+        this.recordUsage(result)
+        controller.signal.throwIfAborted()
         this.recordAttemptSuccess(activeTarget, Date.now() - attemptStartedAt)
         this.appendUnstreamedResult(result, textOffset, thinkingOffset)
-        this.recordUsage(result)
         return { result, offered, target: activeTarget }
       } catch (error) {
-        if (!isModelAttemptOperationError(error)) {
+        if (controller.signal.aborted || !isModelAttemptOperationError(error)) {
           this.dependencies.releaseProviderRequest(activeTarget.providerId)
           throw error
         }
@@ -551,6 +559,7 @@ export class AnthropicEngine implements Engine {
       this.dependencies.getRun(this.meta.id),
       app.getPath('userData')
     )
+    controller.signal.throwIfAborted()
     if (recoveryHandoff) {
       if (!this.activeOutboundContext) throw new Error('模型恢复缺少外发上下文清单')
       const items = anthropicAdditionalContextItems(recoveryHandoff, false).map(item => ({ ...item, id: 'context:model-recovery', label: 'Persisted model recovery evidence' }))
@@ -628,6 +637,17 @@ export class AnthropicEngine implements Engine {
         engine: this.meta.engine
       })
     }
+    let receiving = false
+    const current = () => receiving && !this.disposed && !controller.signal.aborted
+    const stream: typeof this.dependencies.streamMessage = async input => {
+      receiving = true
+      try {
+        return await this.dependencies.streamMessage(input)
+      } finally {
+        // SDK callbacks can outlive an attempt even within the same turn.
+        receiving = false
+      }
+    }
     const result = await this.dependencies.modelAttempts.execute({
       run: this.dependencies.getRun(this.meta.id),
       providerId: target.providerId,
@@ -652,20 +672,22 @@ export class AnthropicEngine implements Engine {
         await assertPhysicalRequestAllowed()
       },
       ...(lineage ?? {}),
-      operation: (operationId, beforeTransport) => this.dependencies.streamMessage({
+      operation: (operationId, beforeTransport) => stream({
         endpoint: target.endpoint,
         headers: target.headers,
         timeouts: target.timeouts,
         request,
         signal: controller.signal,
-        onText: (text) => this.appendText(text),
-        onThinking: (text) => this.appendThinking(text),
+        onText: (text) => { if (current()) this.appendText(text) },
+        onThinking: (text) => { if (current()) this.appendThinking(text) },
         fetch: async (url, init = {}) => {
+          if (!current()) throw new DOMException('Inactive stream', 'AbortError')
           const endpoint = typeof url === 'string' ? url : 'url' in url ? url.url : url.toString()
           await assertPhysicalRequestAllowed(endpoint)
           const wire = boundedSideChatBody(this.meta,
             boundedCouncilBody(this.meta, init.body, target.providerId, target.model, 'anthropic.messages'), app.getPath('userData'))
           await claimCouncilPhysicalRequest(this.meta, endpoint)
+          if (!receiving) throw new DOMException('Inactive stream', 'AbortError')
           const scope = providerCredentialScopeForSession(this.meta, target.providerId, operationId)
           const selection = target.issueCredentialLease(scope)
           if (!selection.available || (target.credentialProvider.authMode !== 'none' && !selection.lease)) {
@@ -971,14 +993,14 @@ export class AnthropicEngine implements Engine {
   }
 
   private appendText(text: string): void {
-    if (!text) return
+    if (!text || this.disposed || this.abort?.signal.aborted) return
     if (this.nativeToolRuntime.unverifiedFileReply()) return
     this.assistantText += text
     if (!this.nativeToolRuntime.holdChoiceText()) this.emit({ kind: 'text-delta', text })
   }
 
   private appendThinking(text: string): void {
-    if (!text) return
+    if (!text || this.disposed || this.abort?.signal.aborted) return
     this.thinkingText += text
     this.emit({ kind: 'thinking-delta', text })
   }

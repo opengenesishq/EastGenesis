@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import type { ModelAttemptUsage } from '../../shared/model-attempt-types'
 import { usageTotals } from '../model/provider-token-usage'
 import type { NativeRequestBudgetInput } from '../model/native-request-budget'
@@ -83,8 +84,9 @@ export class OpenAIModelAttemptTracker {
   }
 
   async fetch<T>(input: OpenAIModelAttemptFetch<T>): Promise<T> {
-    await acquireSlot()
+    await acquireSlot(input.signal)
     try {
+      input.signal.throwIfAborted()
       const logical = this.logicalRequest(input.run)
       return await this.fetchWithRetries(input, logical)
     } finally {
@@ -116,7 +118,9 @@ export class OpenAIModelAttemptTracker {
     let failoverFromAttemptId = logical.failoverFromAttemptId
     for (let attempt = 0; attempt <= delays.length; attempt += 1) {
       // Keep policy denial outside the Attempt transaction: no ledger start and no network.
+      input.signal.throwIfAborted()
       await input.preflight?.()
+      input.signal.throwIfAborted()
       let fetchResolved = false
       const usageBefore = input.readUsage?.()
       // A stream may repeat a cumulative snapshot or send its counters on separate frames.
@@ -157,6 +161,7 @@ export class OpenAIModelAttemptTracker {
           }
         }, {
           dependencies: this.dependencies,
+          signal: input.signal,
           success: () => {
             const usage = observedUsage()
             return { usage, costUsd: input.estimateCost?.(usage) }
@@ -173,7 +178,7 @@ export class OpenAIModelAttemptTracker {
         if (isModelAttemptOperationError(error)) failoverFromAttemptId = error.attemptId
         if (requestWasAborted(error, input.signal)) throw error
         if (!fetchResolved && attempt < delays.length) {
-          await delay(delays[attempt])
+          await delay(delays[attempt], undefined, { signal: input.signal })
           continue
         }
         if (failoverFromAttemptId) {
@@ -221,20 +226,30 @@ function requestWasAborted(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || (original instanceof Error && original.name === 'AbortError')
 }
 
-function acquireSlot(): Promise<void> {
+function acquireSlot(signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted()
   if (inflight < MAX_INFLIGHT) {
     inflight += 1
     return Promise.resolve()
   }
-  return new Promise((resolve) => waitQueue.push(resolve))
+  return new Promise((resolve, reject) => {
+    const grant = () => {
+      signal.removeEventListener('abort', cancel)
+      resolve()
+    }
+    const cancel = () => {
+      const index = waitQueue.indexOf(grant)
+      if (index < 0) return
+      waitQueue.splice(index, 1)
+      reject(signal.reason)
+    }
+    waitQueue.push(grant)
+    signal.addEventListener('abort', cancel, { once: true })
+  })
 }
 
 function releaseSlot(): void {
   const next = waitQueue.shift()
   if (next) next()
   else inflight = Math.max(0, inflight - 1)
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
