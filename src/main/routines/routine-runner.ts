@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { listRoutines, markRun, updateRoutine, type Routine } from '../routineStore'
+import { markRun, updateRoutine, updateRoutineFromCurrent, type Routine } from '../routineStore'
 import { writeDurableFile } from '../durable-file'
-import { goalModeGeneration } from './goal-mode-generation'
+import { currentGoalModeOccurrence, goalModeGeneration } from './goal-mode-generation'
 import type { RoutineHeartbeatRun } from '../../shared/routine-heartbeat-types'
 import type { RoutineInboxStatus } from '../../shared/types'
 import { normalizeRoutineSessionTarget, sameRoutineSessionTarget } from './routine-heartbeat-target'
@@ -127,8 +127,11 @@ export async function reserveRoutineHeartbeat(
     return { record, advance: true }
   })
   if (result.advance) {
-    await markRun(rootDir, routine.id, { ranAt: result.record.startedAt, nextRunAt, expectedSchedule: routine })
-    await updateRoutine(rootDir, routine.id, { runState: result.record.status, lastError: result.record.error ?? null })
+    await updateRoutineFromCurrent(rootDir, routine.id, current => {
+      if (!sameRoutineSessionTarget(current.executionTarget, target) || !currentGoalModeOccurrence(current, result.record)) return
+      return { lastRunAt: result.record.startedAt, nextRunAt: nextRunAt ?? undefined,
+        runState: result.record.status, lastError: result.record.error ?? null }
+    }, routine)
   }
   return result.record
 }
@@ -260,14 +263,15 @@ export async function settleRoutineRun(
     return { record, changed: true }
   })
   if (result.record && result.changed) {
-    if (result.record.heartbeat) {
-      const routine = (await listRoutines(rootDir)).find((item) => item.id === result.record!.routineId)
-      if (!sameRoutineSessionTarget(routine?.executionTarget, result.record.heartbeat.target)) return result.record
-    }
-    await updateRoutine(rootDir, result.record.routineId, {
-      lastError: result.record.error ?? null,
-      runState: result.record.status
-    })
+    const record = result.record
+    const patch = { lastError: record.error ?? null, runState: record.status }
+    if (record.heartbeat) {
+      await updateRoutineFromCurrent(rootDir, record.routineId, current => {
+        if (!sameRoutineSessionTarget(current.executionTarget, record.heartbeat?.target) ||
+            !currentGoalModeOccurrence(current, record)) return
+        return patch
+      })
+    } else await updateRoutine(rootDir, record.routineId, patch)
   }
   return result.record
 }

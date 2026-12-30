@@ -1,6 +1,6 @@
 import { currentGoalModeOccurrence } from './goal-mode-generation'
 import { createHash } from 'node:crypto'
-import { listRoutines, updateRoutineFromCurrent } from '../routineStore'
+import { listRoutines, updateRoutineFromCurrent, type Routine } from '../routineStore'
 import type { RoutineRunRecord } from './routine-runner'
 import { sameRoutineSessionTarget } from './routine-heartbeat-target'
 
@@ -43,6 +43,27 @@ export async function reserveGoalContinuationTurn(root: string, record: RoutineR
     return {goalContinuationState:{...state,turns:state.turns+1,reservedRunId:record.id,status:'active',reason:undefined}}
   })
   if (!updated) throw new Error('持续推进计划已不存在。')
+}
+
+/** Only the exact reservation acquired in this call can be restored. Earlier
+ * reservations, other generations, and changed result evidence are retained. */
+export async function restoreUnsentGoalTurn(root: string, record: RoutineRunRecord, prior: Routine): Promise<boolean> {
+  const before = prior.goalContinuationState
+  if (prior.id !== record.routineId || !prior.goalContinuation || !currentGoalModeOccurrence(prior, record) ||
+      !sameRoutineSessionTarget(prior.executionTarget, record.heartbeat?.target) ||
+      before?.reservedRunId === record.id || before?.resultRunId === record.id) return false
+  let restored = false
+  await updateRoutineFromCurrent(root, record.routineId, current => {
+    const state = current.goalContinuationState
+    if (!current.goalContinuation || !currentGoalModeOccurrence(current, record) ||
+        !sameRoutineSessionTarget(current.executionTarget, record.heartbeat?.target) ||
+        !state || state.reservedRunId !== record.id || state.turns !== (before?.turns ?? 0) + 1 ||
+        state.resultRunId !== before?.resultRunId || state.resultDigest !== before?.resultDigest ||
+        state.repeatedResults !== (before?.repeatedResults ?? 0)) return
+    restored = true
+    return { goalContinuationState: { ...state, turns: state.turns - 1, reservedRunId: before?.reservedRunId } }
+  })
+  return restored
 }
 
 export async function settleGoalContinuationTurn(root: string, record: RoutineRunRecord): Promise<void> {

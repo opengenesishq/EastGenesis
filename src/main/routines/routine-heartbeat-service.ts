@@ -1,17 +1,20 @@
-import { currentGoalModeOccurrence, goalModeGeneration } from './goal-mode-generation'
-import { dirname } from 'node:path'
+import { currentGoalModeOccurrence, goalModeGeneration, sameGoalMode } from './goal-mode-generation'
+import { dirname, resolve } from 'node:path'
+import { sameScheduledReceipt, UnsentScheduledInput } from './scheduled-input-gate'
+import { restoreUnsentGoalTurn } from './goal-continuation-progress'
 import { getTaskHostExecutionGate, taskHostSubject } from '../task-handoff/execution-gate'
 import type { SessionGoalModeClearResult } from '../../shared/session-goal-mode'
 import { createHash, randomUUID } from 'node:crypto'
 import type { SessionInputRecord } from '../../shared/session-input-types'
 import type { SessionMeta, TaskRunRecord } from '../../shared/types'
-import { listRoutines, updateRoutine, updateRoutineFromCurrent, type Routine } from '../routineStore'
+import { listRoutines, updateRoutineFromCurrent, type Routine } from '../routineStore'
 import { assertRoutineSessionTarget, sameRoutineSessionTarget } from './routine-heartbeat-target'
 import { listRoutineRuns, patchRoutineHeartbeat, reserveRoutineHeartbeat, settleRoutineRun, type RoutineRunRecord } from './routine-runner'
 import type { GoalContinuationDecision } from './goal-continuation-policy'
 
 export interface RoutineHeartbeatRuntime {
   ownershipRoot?: string
+  language?(): 'zh' | 'en'
   meta(id: string): SessionMeta | undefined
   inputs: {
     cancel?(id: string, requestId: string): Promise<SessionInputRecord>
@@ -28,10 +31,49 @@ export interface RoutineHeartbeatRuntime {
   goalSettle?(record: RoutineRunRecord): Promise<void>
 }
 
+const queues = new Map<string, Promise<unknown>>()
+
 /** Continues existing Sessions through the durable input outbox. Never creates or closes a Session. */
 export class RoutineHeartbeatService {
-  private readonly queues = new Map<string, Promise<unknown>>()
   constructor(private readonly root: string, private readonly runtime: RoutineHeartbeatRuntime) {}
+
+  /** The generic input queue can request this one occurrence, not a sweep
+   * of every outstanding plan or a fresh trigger with a new message ID. */
+  resumeInput(input: SessionInputRecord): Promise<SessionInputRecord> {
+    const { sessionId, id, messageId } = input
+    return this.serial(sessionId, async () => {
+      const en = this.runtime.language?.() === 'en'
+      const read = async () => {
+        const receipt = (await this.runtime.inputs.list(sessionId)).find(row => row.id === id)
+        if (!receipt || receipt.messageId !== messageId || receipt.sessionId !== sessionId) {
+          throw new Error(en ? 'The receipt for this scheduled input changed.' : '定时补充的原接收记录已变化。')
+        }
+        return receipt
+      }
+      const current = await read()
+      if (current.phase !== 'queued') return current
+      const matches = (await listRoutineRuns(this.root)).filter(row => row.sessionId === sessionId &&
+        row.heartbeat?.inputRequestId === id)
+      const record = matches[0]
+      const heartbeat = record?.heartbeat
+      if (matches.length !== 1 || !heartbeat || heartbeat.target.sessionId !== sessionId ||
+          heartbeat.messageId !== messageId || heartbeat.prompt !== current.payload.text ||
+          !sameScheduledReceipt(current, input) || record.status !== 'queued' || record.workflowRunId ||
+          heartbeat.phase !== 'queued') {
+        throw new Error(en ? 'The scheduled input could not be verified. Check the original task.' : '定时补充的来源或状态无法核对，请检查原任务。')
+      }
+      const result = await this.process(record)
+      const updated = await read()
+      if (updated.phase !== 'queued') return updated
+      if (result.heartbeat?.phase === 'needs_reconciliation') return { ...updated, error: en
+        ? 'Submission is unconfirmed. Check the original task before proceeding.'
+        : '本次补充是否提交尚未确认，请先在原任务中核对。' }
+      if (result.inboxStatus === 'waiting_approval') return { ...updated, error: en
+        ? 'Waiting for approval in the original task. This input is still queued.'
+        : '等待原任务审批，本次补充仍在排队。' }
+      return { ...updated, error: en ? 'Check the original task and schedule before proceeding.' : '请先检查原任务和定时计划。' }
+    })
+  }
 
   trigger(routine: Routine, nextRunAt: number | null, scheduledAt?: number): Promise<RoutineRunRecord> {
     const target = routine.executionTarget
@@ -40,6 +82,7 @@ export class RoutineHeartbeatService {
       const latest = (await listRoutines(this.root)).find((item) => item.id === routine.id)
       if (!latest?.enabled || !latest.executionTarget) throw new Error('该计划已暂停、删除或修改，请刷新后重试。')
       if (!sameRoutineSessionTarget(target, latest.executionTarget)) throw new Error('计划绑定已变化，旧触发已停止，请刷新后重试。')
+      if (!sameGoalMode(routine, latest)) throw new Error('目标代次已变化，旧触发已停止，请刷新后重试。')
       const occurrence = scheduledAt === undefined ? randomUUID() : String(scheduledAt)
       const id = `heartbeat-${createHash('sha256').update(`${routine.id}\0${occurrence}`).digest('hex').slice(0, 40)}`
       const record = await reserveRoutineHeartbeat(this.root, latest, id, scheduledAt ?? Date.now(), nextRunAt)
@@ -57,6 +100,7 @@ export class RoutineHeartbeatService {
         assertRoutineSessionTarget(routine.executionTarget!, this.runtime.meta(sessionId) ?? originalMeta)
         await updateRoutineFromCurrent(this.root,routine.id,current => {
           if (!sameRoutineSessionTarget(current.executionTarget,routine.executionTarget)) throw new Error('计划绑定已改变，请刷新原任务。')
+          if (!sameGoalMode(current, routine)) throw new Error('目标代次已改变，请刷新原任务。')
           // An exited generation cannot deliver again. Keep the charged turn
           // count and original run ledger, not a reservation in a future generation.
           return { enabled:false, ...(current.goalContinuation ? {goalContinuationState:{
@@ -100,7 +144,12 @@ export class RoutineHeartbeatService {
     for (const routine of (await listRoutines(this.root)).filter((item) => item.enabled && item.executionTarget &&
       (!sessionId || item.executionTarget.sessionId === sessionId))) {
       try { assertRoutineSessionTarget(routine.executionTarget!, this.runtime.meta(routine.executionTarget!.sessionId)) }
-      catch (error) { await updateRoutine(this.root, routine.id, { enabled: false, lastError: message(error) }) }
+      catch (error) {
+        await updateRoutineFromCurrent(this.root, routine.id, current => {
+          if (!current.enabled || !sameRoutineSessionTarget(current.executionTarget, routine.executionTarget) || !sameGoalMode(current, routine)) return
+          return { enabled: false, lastError: message(error) }
+        })
+      }
     }
   }
 
@@ -110,6 +159,8 @@ export class RoutineHeartbeatService {
     const heartbeat = record.heartbeat
     const sessionId = heartbeat.target.sessionId
     const routine = (await listRoutines(this.root)).find((item) => item.id === record.routineId)
+    let reservedFrom: Routine | undefined
+    let applying = false
     try {
       const input = (await this.runtime.inputs.list(sessionId)).find((item) => item.id === heartbeat.inputRequestId)
       if (input && (input.messageId !== heartbeat.messageId || input.payload.text !== heartbeat.prompt)) {
@@ -130,26 +181,26 @@ export class RoutineHeartbeatService {
         }
         record = await patchRoutineHeartbeat(this.root, record.id, { phase: 'accepted', status: 'running', workflowRunId: run.id,
           inboxStatus: run.status === 'waiting_approval' ? 'waiting_approval' : 'running', error: null })
-        if (routine && sameRoutineSessionTarget(routine.executionTarget, heartbeat.target) && routine.runState !== 'running') {
-          await updateRoutine(this.root, routine.id, { runState: 'running', lastError: null })
+        if (routine && routine.runState !== 'running') {
+          await updateRoutineFromCurrent(this.root, routine.id, current => {
+            if (!sameRoutineSessionTarget(current.executionTarget, heartbeat.target) || !currentGoalModeOccurrence(current, record)) return
+            return { runState: 'running', lastError: null }
+          })
         }
         if (run.status === 'completed' || run.status === 'failed' || run.status === 'cancelled') {
           const result = this.runtime.result(sessionId, heartbeat.messageId)
           const succeeded = run.status === 'completed' && !result?.isError
           // Keep an already-sent reply in its original run and transcript.
           // It must not add a new unreviewed deliverable after sign-off.
-          const latest = routine?.goalContinuation
-            ? (await listRoutines(this.root)).find(item => item.id === record.routineId)
-            : undefined
-          const signedOff = latest?.goalContinuationState?.status === 'completed' &&
-            sameRoutineSessionTarget(latest.executionTarget, heartbeat.target)
-          const evidence = succeeded && !signedOff && record.projectId && record.workItemId && this.runtime.persistResult
+          const latest = await this.owner(record)
+          const evidence = succeeded && latest && latest.goalContinuationState?.status !== 'completed' &&
+            record.projectId && record.workItemId && this.runtime.persistResult
             ? await this.runtime.persistResult(record, run, result?.text) : undefined
           const settled = await settleRoutineRun(this.root, record.id, { status: succeeded ? 'succeeded' : 'failed',
             workflowRunId: run.id, ...evidence, resultText: result?.text,
             resultObservedAt: result?.observedAt ?? run.finishedAt, error: succeeded ? undefined : run.error || result?.text || '本轮执行已停止。' })
           if (routine?.goalContinuation && settled) await this.runtime.goalSettle?.(settled)
-          if (routine && settled) this.runtime.notify?.(routine, settled)
+          if (settled) await this.notifyOwner(settled)
           return settled ?? record
         }
         assertRoutineSessionTarget(heartbeat.target, this.runtime.meta(sessionId))
@@ -193,6 +244,7 @@ export class RoutineHeartbeatService {
       if (current && !currentGoalModeOccurrence(current, record)) return this.retireOccurrence(record)
       if (!current?.enabled) return record
       if (!sameRoutineSessionTarget(current.executionTarget, heartbeat.target)) return this.pauseAndFail(record, '计划绑定已变化，旧定时补充不会发送。')
+      applying = true
       const receipt = await this.runtime.inputs.apply(sessionId, heartbeat.inputRequestId, async () => {
         const plan = (await listRoutines(this.root)).find((item) => item.id === routine.id)
         if (!plan?.enabled || !currentGoalModeOccurrence(plan, record)) throw new RoutinePausedBeforeDispatch()
@@ -203,6 +255,7 @@ export class RoutineHeartbeatService {
           const decision = await this.runtime.goalCheck!(plan, record)
           if (decision.action !== 'continue') throw new GoalContinuationDeferred(decision)
           await this.runtime.goalReserve!(record)
+          if (plan.goalContinuationState?.reservedRunId !== record.id) reservedFrom ??= plan
         }
       })
       if (receipt.phase !== 'applied') return this.uncertain(record, receipt.error || '定时补充接收结果待核对。')
@@ -211,7 +264,19 @@ export class RoutineHeartbeatService {
     } catch (error) {
       // Re-read the outbox: even a thrown send may already have reached the model.
       const receipt = await this.runtime.inputs.list(sessionId).then((items) => items.find((item) => item.id === heartbeat.inputRequestId)).catch(() => undefined)
+      if (applying && !receipt) return this.uncertain(record, '定时补充的提交回执暂时无法核对，不会自动重发。')
       if (receipt && receipt.phase !== 'queued' && receipt.phase !== 'cancelled') return this.uncertain(record, message(error))
+      if (reservedFrom && !(error instanceof UnsentScheduledInput)) {
+        return this.uncertain(record, '无法确认本轮预留对应的补充尚未提交，不会自动重发。')
+      }
+      if (error instanceof UnsentScheduledInput) {
+        if (!receipt || receipt.phase !== 'queued' || !sameScheduledReceipt(receipt, error.restored) ||
+            receipt.messageId !== heartbeat.messageId || receipt.payload.text !== heartbeat.prompt ||
+            (reservedFrom && !await restoreUnsentGoalTurn(this.root, record, reservedFrom))) {
+          return this.uncertain(record, '已停止提交，但原轮次预留与接收记录无法核对。')
+        }
+        error = error.reason
+      }
       if (error instanceof RoutinePausedBeforeDispatch) return record
       if (error instanceof GoalContinuationDeferred) return this.deferGoal(record, error.decision)
       const meta = this.runtime.meta(sessionId)
@@ -234,7 +299,7 @@ export class RoutineHeartbeatService {
   private async uncertain(record: RoutineRunRecord, error: string): Promise<RoutineRunRecord> {
     const routine = await this.pauseOriginalPlan(record, error)
     const updated = await patchRoutineHeartbeat(this.root, record.id, { phase: 'needs_reconciliation', status: 'running', inboxStatus: 'failed', error })
-    if (routine && record.heartbeat?.phase !== 'needs_reconciliation') this.runtime.notify?.(routine, updated)
+    if (routine && record.heartbeat?.phase !== 'needs_reconciliation') await this.notifyOwner(updated)
     return updated
   }
 
@@ -260,14 +325,14 @@ export class RoutineHeartbeatService {
   private async pauseAndFail(record: RoutineRunRecord, error: string): Promise<RoutineRunRecord> {
     const routine = await this.pauseOriginalPlan(record, error)
     const settled = await settleRoutineRun(this.root, record.id, { status: 'failed', error }) ?? record
-    if (routine) this.runtime.notify?.(routine, settled)
+    if (routine) await this.notifyOwner(settled)
     return settled
   }
 
   private async pauseOriginalPlan(record: RoutineRunRecord, error: string): Promise<Routine | null> {
     let applied = false
     const result = await updateRoutineFromCurrent(this.root,record.routineId,current => {
-      if (!sameRoutineSessionTarget(current.executionTarget,record.heartbeat?.target)) return
+      if (!sameRoutineSessionTarget(current.executionTarget,record.heartbeat?.target) || !currentGoalModeOccurrence(current, record)) return
       // A pending receipt can still need review after sign-off. Preserve
       // the completion marker so a later reply cannot restart the plan.
       if (current.goalContinuationState?.status === 'completed') return
@@ -281,11 +346,23 @@ export class RoutineHeartbeatService {
     return applied ? result : null
   }
 
+  private async owner(record: RoutineRunRecord): Promise<Routine | undefined> {
+    return (await listRoutines(this.root)).find(current => current.id === record.routineId &&
+      sameRoutineSessionTarget(current.executionTarget, record.heartbeat?.target) && currentGoalModeOccurrence(current, record))
+  }
+
+  private async notifyOwner(record: RoutineRunRecord): Promise<void> {
+    if (!this.runtime.notify) return
+    const recipient = await this.owner(record)
+    if (recipient) this.runtime.notify(recipient, record)
+  }
+
   private serial<T>(id: string, operation: () => Promise<T>): Promise<T> {
-    const previous = this.queues.get(id) ?? Promise.resolve()
+    const key = resolve(this.root) + '\0' + id
+    const previous = queues.get(key) ?? Promise.resolve()
     const next = previous.then(operation, operation)
-    this.queues.set(id, next)
-    void next.finally(() => { if (this.queues.get(id) === next) this.queues.delete(id) }).catch(() => undefined)
+    queues.set(key, next)
+    void next.finally(() => { if (queues.get(key) === next) queues.delete(key) }).catch(() => undefined)
     return next
   }
 }

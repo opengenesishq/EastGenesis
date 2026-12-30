@@ -68,6 +68,12 @@ export function getSessionInputService(rawRoot: string): SessionInputService {
   if (existing) return existing
   const service = new SessionInputService(rootDir, {
     meta: (id) => sessionManager.get(id)?.meta,
+    // Heartbeat orchestration itself depends on this input service. Resolve
+    // only after construction, and reuse the same per-profile dispatcher.
+    resumeScheduled: async record => {
+      const { routineHeartbeatService } = await import('../routines/routine-heartbeat-runtime')
+      return routineHeartbeatService(join(rootDir, 'routines'), rootDir).resumeInput(record)
+    },
     afterGoalRevision: async (id) => {
       await pauseSessionContinuations(join(rootDir, 'routines'), id)
       await sessionManager.setTaskStrategy(id, 'plan')

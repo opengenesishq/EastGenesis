@@ -17,6 +17,7 @@ export function routineHeartbeatService(routineRoot: string, workspaceRoot: stri
   if (service) return service
   service = new RoutineHeartbeatService(routineRoot, {
     ownershipRoot: workspaceRoot,
+    language: () => getSettings().language,
     goalCheck: (routine, record) => checkGoalContinuation(workspaceRoot, routine, record),
     goalReserve: record => reserveGoalContinuationTurn(routineRoot, record),
     goalSettle: record => settleGoalContinuationTurn(routineRoot, record),

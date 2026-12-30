@@ -1,0 +1,132 @@
+{
+  "scope": "Local heartbeat and scheduled input dispatch. SessionManager.send and approval updates are controlled. No model, window or provider calls.",
+  "node": "v24.21.0",
+  "frozen": "835da48d52e74460a4cf34906aaf2f5d667e807d",
+  "sha256": {
+    "src/main/routines/goal-continuation-progress.ts": "13dbbb44a20d65d79fda4fd9b1d5827f6142f3461b4be67bb520527a193f15a7",
+    "src/main/routines/goal-mode-generation.ts": "d44cefd3917c9ed6c102607f664e277462a4dee05c991011fec5942a09e37061",
+    "src/main/routines/routine-heartbeat-runtime.ts": "2d08edf4945fe457f5d93890dec3e1f8b8b8bda981eef3fe62313042ea078584",
+    "src/main/routines/routine-heartbeat-service.ts": "7edadee51a70e8ee2dac52f136ecd83604adc6ce873a4ba5ca7a08baf3c431e1",
+    "src/main/routines/routine-runner.ts": "1595e4241386ccd35714b4937a4cfb67690582ae8086e6dbb5c3a91be593c117",
+    "src/main/routines/scheduled-input-gate.ts": "deb162cf28c060b6ef4fcc64b7ff93b6de0c0f5fc02cde5c6253a5403908d959",
+    "src/main/task/session-input-runtime.ts": "c7c530268d5f4495b2d004f50ec5916dad42ace5d53275bee35fa1759c19d059",
+    "src/main/task/session-input-service.ts": "14660c884cbca79ed9757f3af4a7cb1e2638bfca32e80eef328efa8560b437ce",
+    "scripts/lib/r404-goal-dispatch.cjs": "77f3f458739d52012c7acdf3e186f21f03ee225615eb75cd8e6c4e6f4387f533",
+    "scripts/verify-r404-goal-dispatch.cjs": "0a8eaa84e1a5227a0944d21dfbd2112f492715785866494534202247598be7fe",
+    "scripts/verify-r404-goal-dispatch-races.cjs": "cbec7c03a982577f263e3e2da47760bca25933c82860dc0b738594768095ca1b",
+    "docs/r404/goal-dispatch-protocol.md": "4a10c90f1b92e81866eaf130cf9293589e403a7b5b5e926b4c189f6aca689f75",
+    "scripts/fixtures/r404-goal-dispatch.cjs": "b38243168eee44a19a8663716b04d85910ef45cbc20a9e4df8c814c664136f1c"
+  },
+  "comparison": {
+    "baseline": {
+      "total": 19,
+      "pass": 7,
+      "harnessErrors": 0,
+      "network": 0,
+      "results": [
+        {"name":"routine-healthy","sent":1,"turns":1,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"approval-cleared-manual","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":1,"pass":false},
+        {"name":"manual-sweep-race","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":1,"pass":false},
+        {"name":"approval-pending","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":1,"pass":false},
+        {"name":"sibling-unknown","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":1,"unreserved":1,"pass":false},
+        {"name":"sibling-unpriced","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":1,"unreserved":1,"pass":false},
+        {"name":"sibling-exhausted","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":1,"pass":false},
+        {"name":"deadline-elapsed","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":1,"pass":false},
+        {"name":"owner-replaced","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":1,"pass":false},
+        {"name":"paused","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"withdrawn","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"completed","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"same-text-new-input","sent":0,"turns":0,"manual":1,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"pause-at-final-check","sent":0,"turns":1,"manual":0,"unknown":true,"unknownCost":0,"unreserved":0,"pass":false},
+        {"name":"approval-at-final-check","sent":0,"turns":1,"manual":0,"unknown":true,"unknownCost":0,"unreserved":0,"pass":false},
+        {"name":"unknown-after-dispatch","sent":1,"turns":1,"manual":0,"unknown":true,"unknownCost":1,"unreserved":0,"pass":true},
+        {"name":"sibling-month-restart","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":1,"unreserved":1,"pass":false},
+        {"name":"late-cost-confirmed","sent":1,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":1,"pass":false},
+        {"name":"two-work-items","sent":2,"turns":2,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true}
+      ]
+    },
+    "candidate": {
+      "total": 19,
+      "pass": 19,
+      "harnessErrors": 0,
+      "network": 0,
+      "results": [
+        {"name":"routine-healthy","sent":1,"turns":1,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"approval-cleared-manual","sent":1,"turns":1,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"manual-sweep-race","sent":1,"turns":1,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"approval-pending","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"sibling-unknown","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":1,"unreserved":0,"pass":true},
+        {"name":"sibling-unpriced","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":1,"unreserved":0,"pass":true},
+        {"name":"sibling-exhausted","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"deadline-elapsed","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"owner-replaced","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"paused","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"withdrawn","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"completed","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"same-text-new-input","sent":0,"turns":0,"manual":1,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"pause-at-final-check","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"approval-at-final-check","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"unknown-after-dispatch","sent":1,"turns":1,"manual":0,"unknown":true,"unknownCost":1,"unreserved":0,"pass":true},
+        {"name":"sibling-month-restart","sent":0,"turns":0,"manual":0,"unknown":false,"unknownCost":1,"unreserved":0,"pass":true},
+        {"name":"late-cost-confirmed","sent":1,"turns":1,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true},
+        {"name":"two-work-items","sent":2,"turns":2,"manual":0,"unknown":false,"unknownCost":0,"unreserved":0,"pass":true}
+      ]
+    }
+  },
+  "exploratory": {
+    "baseline": {
+      "total": 20,
+      "pass": 6,
+      "network": 0,
+      "results": [
+        {"name":"goal removed before manual apply","pass":false},
+        {"name":"ordinary scheduled input remains available","pass":true},
+        {"name":"present generation keeps its successful result and notifies once","pass":true},
+        {"name":"superseded generation cannot pause successor","pass":false},
+        {"name":"stale trigger rejected after exit and resume","pass":false},
+        {"name":"old queued receipt cannot update schedule via sweep","pass":false},
+        {"name":"old queued receipt cannot update schedule via trigger","pass":false},
+        {"name":"retain old active reply without changing successor","pass":false},
+        {"name":"retain old complete reply without changing successor","pass":false},
+        {"name":"orphan scheduled input has no authority","pass":true},
+        {"name":"unrecognized scheduled source cannot dispatch","pass":true},
+        {"name":"duplicate manual and sweep with two services","pass":false},
+        {"name":"pause then restore previous reservation and explicitly continue","pass":false},
+        {"name":"approval then restore previous reservation and explicitly continue","pass":false},
+        {"name":"conditional receipt write loses race","pass":false},
+        {"name":"conditional receipt write loses race and cannot be reread","pass":false},
+        {"name":"waiting feedback leaves the original queue receipt intact","pass":false},
+        {"name":"same revision with different ownership cannot return the reservation","pass":false},
+        {"name":"two concurrent reservations, uncertain sibling, late duplicate and conflicting costs","pass":true},
+        {"name":"unconfirmed send never returns its turn on replay","pass":true}
+      ]
+    },
+    "candidate": {
+      "total": 20,
+      "pass": 20,
+      "network": 0,
+      "results": [
+        {"name":"goal removed before manual apply","pass":true},
+        {"name":"ordinary scheduled input remains available","pass":true},
+        {"name":"present generation keeps its successful result and notifies once","pass":true},
+        {"name":"superseded generation cannot pause successor","pass":true},
+        {"name":"stale trigger rejected after exit and resume","pass":true},
+        {"name":"old queued receipt cannot update schedule via sweep","pass":true},
+        {"name":"old queued receipt cannot update schedule via trigger","pass":true},
+        {"name":"retain old active reply without changing successor","pass":true},
+        {"name":"retain old complete reply without changing successor","pass":true},
+        {"name":"orphan scheduled input has no authority","pass":true},
+        {"name":"unrecognized scheduled source cannot dispatch","pass":true},
+        {"name":"duplicate manual and sweep with two services","pass":true},
+        {"name":"pause then restore previous reservation and explicitly continue","pass":true},
+        {"name":"approval then restore previous reservation and explicitly continue","pass":true},
+        {"name":"conditional receipt write loses race","pass":true},
+        {"name":"conditional receipt write loses race and cannot be reread","pass":true},
+        {"name":"waiting feedback leaves the original queue receipt intact","pass":true},
+        {"name":"same revision with different ownership cannot return the reservation","pass":true},
+        {"name":"two concurrent reservations, uncertain sibling, late duplicate and conflicting costs","pass":true},
+        {"name":"unconfirmed send never returns its turn on replay","pass":true}
+      ]
+    }
+  }
+}

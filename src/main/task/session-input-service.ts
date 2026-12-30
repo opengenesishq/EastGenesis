@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { isScheduledInput, sameScheduledReceipt, UnsentScheduledInput } from '../routines/scheduled-input-gate'
 import type { SendMessagePayload, SessionMeta } from '../../shared/types'
 import type { SessionInputRecord } from '../../shared/session-input-types'
 import { writeDurableFile, writeDurableFileSync } from '../durable-file'
@@ -19,10 +20,13 @@ export interface SessionInputRuntime {
   meta(sessionId: string): SessionMeta | undefined
   send(sessionId: string, payload: SendMessagePayload): Promise<boolean>
   accepted(record: SessionInputRecord): Promise<boolean>
+  resumeScheduled?(record: SessionInputRecord): Promise<SessionInputRecord>
   /** Deterministic local checks before a send barrier; rejection keeps the outbox queued. */
   afterGoalRevision?(sessionId: string): Promise<void>
   preflight?(record: SessionInputRecord): Promise<void>
 }
+
+const scheduledOperations = new Map<string, Promise<SessionInputRecord>>()
 
 /** Receipts index the existing transcript/Run. They do not own task or execution state. */
 export class SessionInputService {
@@ -45,7 +49,7 @@ export class SessionInputService {
         throw new Error('补充要求的会话身份不一致')
       }
       // A currently sending operation owns its receipt; a read cannot race its write.
-      const reconciled = this.operations.has(this.key(sessionId, record.id)) ? record : await this.reconcile(record)
+      const reconciled = this.operationsFor(record.id).has(this.key(sessionId, record.id)) ? record : await this.reconcile(record)
       records.push(reconciled.followUp && !isSessionFollowUpActive(this.rootDir, reconciled, this.runtime.meta(sessionId))
         ? { ...reconciled, followUp: { ...reconciled.followUp, state: 'paused' } } : reconciled)
     }
@@ -100,16 +104,27 @@ export class SessionInputService {
 
   apply(sessionId: string, id: string, beforeDispatch?: () => Promise<void>): Promise<SessionInputRecord> {
     const key = this.key(sessionId, id)
-    const existing = this.operations.get(key)
+    const operations = this.operationsFor(id)
+    const existing = operations.get(key)
     if (existing) return existing
-    const operation = this.performApply(sessionId, id, beforeDispatch).finally(() => this.operations.delete(key))
-    this.operations.set(key, operation)
+    // Rejoin the original occurrence outside this map. Its guarded callback
+    // re-enters apply and must not wait on its own pending manual request.
+    if (!beforeDispatch && isScheduledInput(id)) return this.resumeScheduled(sessionId, id)
+    const operation = this.performApply(sessionId, id, beforeDispatch).finally(() => operations.delete(key))
+    operations.set(key, operation)
     return operation
+  }
+
+  private async resumeScheduled(sessionId: string, id: string): Promise<SessionInputRecord> {
+    const current = this.required(sessionId, id)
+    if (current.phase !== 'queued') return this.finishedReceipt(await this.reconcile(current))
+    if (!this.runtime.resumeScheduled) throw new Error('请在原任务的定时计划中核对本次补充。')
+    return this.runtime.resumeScheduled(current)
   }
 
   cancel(sessionId: string, id: string): Promise<SessionInputRecord> {
     return withDataLifecycleMutation(this.rootDir, async () => {
-      if (this.operations.has(this.key(sessionId, id))) throw new Error('补充要求正在提交，请等待结果')
+      if (this.operationsFor(id).has(this.key(sessionId, id))) throw new Error('补充要求正在提交，请等待结果')
       const record = this.required(sessionId, id)
       if (record.phase !== 'queued') throw new Error('只能撤回尚未提交的补充要求')
       withdrawSessionFollowUp(record)
@@ -123,11 +138,15 @@ export class SessionInputService {
     if (record.phase === 'queued') await this.save(record, { phase: 'queued', error })
   }
 
-  private async performApply(sessionId: string, id: string, beforeDispatch?: () => Promise<void>): Promise<SessionInputRecord> {
-    let record = await this.reconcile(this.required(sessionId, id))
+  private finishedReceipt(record: SessionInputRecord): SessionInputRecord {
     if (record.phase === 'goal_revised') return record
     if (record.phase === 'applied' || record.phase === 'requirements_applied') return record
-    if (record.phase !== 'queued') throw new Error(record.error ?? '此补充要求不能重发，请先核对执行记录')
+    throw new Error(record.error ?? '此补充要求不能重发，请先核对执行记录')
+  }
+
+  private async performApply(sessionId: string, id: string, beforeDispatch?: () => Promise<void>): Promise<SessionInputRecord> {
+    let record = await this.reconcile(this.required(sessionId, id))
+    if (record.phase !== 'queued') return this.finishedReceipt(record)
     const meta = this.runtime.meta(sessionId)
     if (!meta) throw new Error('请先恢复原任务，再应用补充要求')
     this.assertIdentity(record, meta)
@@ -159,9 +178,16 @@ export class SessionInputService {
     await beforeDispatch?.()
     // Persist the dispatch barrier before entering the existing authorization/Run path.
     record = await this.save(record, { phase: 'dispatching', error: undefined })
+    if (beforeDispatch && isScheduledInput(id)) {
+      try { await beforeDispatch() }
+      catch (reason) {
+        const restored = await this.save(record, { phase: 'queued', error: undefined })
+        throw new UnsentScheduledInput(restored, reason)
+      }
+    }
     try {
       // A local schedule may be paused/rebound while authorization or persistence waits.
-      await beforeDispatch?.()
+      if (!isScheduledInput(id)) await beforeDispatch?.()
       const accepted = await this.runtime.send(sessionId, { ...record.payload, messageId: record.messageId })
       if (await this.runtime.accepted(record)) return this.save(record, { phase: 'applied' })
       return this.save(record, { phase: 'needs_reconciliation', error: accepted
@@ -267,8 +293,10 @@ export class SessionInputService {
     return withDataLifecycleMutation(this.rootDir, async () => {
       // Serialize with deletion/retention and compare the durable version inside the same lock.
       const current = this.required(record.sessionId, record.id)
-      if (current.revision !== record.revision || current.phase !== record.phase ||
-          current.messageId !== record.messageId || stableValueDigest(current.payload) !== stableValueDigest(record.payload)) {
+      const changed = isScheduledInput(record.id) ? !sameScheduledReceipt(current, record) :
+        current.revision !== record.revision || current.phase !== record.phase ||
+        current.messageId !== record.messageId || stableValueDigest(current.payload) !== stableValueDigest(record.payload)
+      if (changed) {
         throw new Error('补充要求回执已变化，已停止写入')
       }
       const next = { ...current, ...patch, revision: current.revision! + 1, updatedAt: Date.now() }
@@ -277,7 +305,8 @@ export class SessionInputService {
     })
   }
 
-  private key(sessionId: string, id: string): string { return `${checkedId(sessionId)}:${checkedId(id)}` }
+  private operationsFor(id: string) { return isScheduledInput(id) ? scheduledOperations : this.operations }
+  private key(sessionId: string, id: string): string { return `${resolve(this.rootDir)}\0${checkedId(sessionId)}:${checkedId(id)}` }
   private directory(sessionId: string): string {
     return join(this.rootDir, 'private', 'session-inputs', digest(checkedId(sessionId)))
   }
