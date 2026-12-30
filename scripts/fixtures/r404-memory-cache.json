@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "legacy": "0be002a57777fed3888cc96a3f6cdc3fe50aad8b",
+  "reader": "272ab2a557a6826ac52437dd8907fe6ce61f7e98",
+  "baseFixture": "c9f59e598ec10631eb175ee33b3b59a6a4b3c8bb23adcb355a4cbc30a2c75981",
+  "protocols": ["chat", "responses"],
+  "modes": {
+    "legacy": { "seed": "legacy", "handoff": true, "expectContaminated": true, "expectReuse": false },
+    "ordinary": { "seed": "legacy", "handoff": false, "expectContaminated": false, "expectReuse": true },
+    "clean": { "seed": "reader", "handoff": true, "expectContaminated": false, "expectReuse": true }
+  },
+  "begin": "Field code Cobalt44.",
+  "later": "Second reading Oxalis98.",
+  "question": "Recover the field code and second reading. Preserve the original draft restriction.",
+  "quote": "薄荷73",
+  "chatFill": 15000,
+  "generated": "Earlier field notebook reference.",
+  "laterSummary": "Follow-up field notebook reference.",
+  "answer": ["I recorded the field code.", "I recorded the second reading.", "I found the references."],
+  "ask": [
+    "Field code Cobalt44. 我自己的现场编号为薄荷73，草稿不得外发。补充材料见下。",
+    "Second reading Oxalis98. Last material follows. Keep this as a draft."
+  ]
+}
