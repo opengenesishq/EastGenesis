@@ -9,6 +9,7 @@ const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
 const { Module } = require('node:module')
 const { isDeepStrictEqual: same } = require('node:util')
+const replaceFixtureMarker = require('./lib/r404-memory-swap.cjs')
 const phase = process.env.R404_AUTHORITY_PHASE
 const prior = process.argv.includes('--before')
 const base = '36972774'
@@ -280,8 +281,7 @@ async function boundaries() {
   const wrongPublish = await hold('replaced-marker', both(true), async () => {
     const path = marker('replaced-marker')
     copied = content('replaced-marker')
-    fs.writeFileSync(path + '.replacement', copied, { flag: 'wx' })
-    fs.renameSync(path + '.replacement', path)
+    await replaceFixtureMarker(root, path, copied)
   })
   record('equal bytes on new file cannot be mistaken for the admitted marker', wrongPublish.error &&
     content('replaced-marker') === copied && read('replaced-marker').pending)
@@ -401,14 +401,14 @@ async function boundaries() {
     const target = marker(id)
     const old = content(id)
     const sources = new Set()
-    let attempts = 0, advanced = false
+    let attempts = 0, advanced = false, swapped = false
     promises.rename = async (from, to) => {
       if (to !== target) return rename(from, to)
       sources.add(from)
       if (++attempts === 1) {
         if (reason === 'replaced') {
-          fs.writeFileSync(target + '.copy', old, { flag: 'wx' })
-          await rename(target + '.copy', target)
+          await replaceFixtureMarker(root, target, old, rename)
+          swapped = true
         }
         setImmediate(() => { advanced = true })
         throw Object.assign(Error('synthetic rename'), { code: reason === 'unknown' ? 'EIO' : 'EPERM', syscall: 'rename' })
@@ -419,6 +419,7 @@ async function boundaries() {
     let attempt
     try { attempt = await result(() => update(id, both(true))) }
     finally { promises.rename = rename; Module.syncBuiltinESMExports() }
+    if (reason === 'replaced') assert.ok(swapped, 'outside writer did not publish the replacement')
     if (reason === 'busy' && process.platform === 'win32') {
       record('async Windows retry uses one source', advanced && !attempt.error && attempts >= 2 && sources.size === 1 &&
         !fs.existsSync(target) && matches(await reopen(id), both(true)), { attempts, error: attempt.error })

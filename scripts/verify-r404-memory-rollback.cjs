@@ -8,6 +8,7 @@ const { Module } = require('node:module')
 const { join, resolve, relative, sep } = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { isDeepStrictEqual: same } = require('node:util')
+const replaceFixtureMarker = require('./lib/r404-memory-swap.cjs')
 const before = process.argv.includes('--before')
 const base = '77e9d92c'
 const repo = resolve(__dirname, '..')
@@ -97,13 +98,13 @@ async function seed() {
     const initial = JSON.parse(previous)
     assert.equal(initial.denied, (!old.useSharedMemory ? 1 : 0) | (!old.contributeSharedMemory ? 2 : 0))
     const rename = fs.promises.rename
-    let attempts = 0
+    let attempts = 0, swapped = false
     fs.promises.rename = async (from, to) => {
       if (to !== marker(id)) return rename(from, to)
       attempts++
       if (replace) {
-        fs.writeFileSync(to + '.copy', previous, { flag: 'wx' })
-        await rename(to + '.copy', to)
+        await replaceFixtureMarker(root, to, previous, rename)
+        swapped = true
       }
       throw Object.assign(Error('failed replacing denial'), { syscall: 'rename', code: 'EIO' })
     }
@@ -112,6 +113,7 @@ async function seed() {
     let message
     try { message = await failure(() => persistMemoryPreferences(root, meta, denied, stores)) }
     finally { fs.promises.rename = rename; Module.syncBuiltinESMExports() }
+    if (replace) assert.ok(swapped, 'outside writer did not publish the replacement')
     record(id + ' first file preserved', attempts === 1 && content(id) === previous && same(effective(meta), denied))
     const uncertain = replace || (failed.length > 0 && initial.denied !== 3)
     record(id + ' restart warning', message.includes('勿依赖重启') === uncertain, { uncertain, message })
