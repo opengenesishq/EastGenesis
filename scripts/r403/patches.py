@@ -83,14 +83,35 @@ def inventory(archive):
     return result
 
 
+# These are decisions about an idea or a test, not a claim that a whole
+# patch can now be reversed. Keep the original R403 classification intact.
+FOLLOWUP = {
+    6: ("另行实现", "coding", "分列写入、读回和测试。不叠加两个实验分支。"),
+    7: ("另行实现", "coding", "用完整文件版本、语法树和当前函数形参检查。语义还需独立验证。"),
+    8: ("采用并调整", "context", "整轮计入容量，保留修订原文。历史逻辑探针不替代盲题。"),
+    14: ("采用并调整", "desktop", "保留 120 秒截止，在排队和绑定时重新核对。"),
+    16: ("采用并调整", "workspace-lock", "仅在独占打开阶段有限重试，回调不重放。"),
+    17: ("采用并调整", "desktop", "准备与等待重叠。保留失焦取消和首读失败记录。"),
+    18: ("采用并调整", "desktop", "基于预览期限处理旧选择、失焦和单步草稿。"),
+    24: ("采用并调整", "capacity", "轮换与补位使用既有 3/6/2 限额。"),
+    26: ("采用并调整", "charges", "仅从确认的预算错误定位原任务，点击时重新核对归属。"),
+    31: ("仅测试", "desktop", "独立运行原轮换窗口探针，保留 100 项键盘主用例。"),
+    35: ("采用并调整", "knowledge", "同名标题在当前答复内区分，不展示内部键。"),
+    37: ("另行实现", "knowledge", "保留原评分器，另做片段验证、拒答和来源隔离。"),
+}
+
+
 def render_patches(entries):
+    require(set(FOLLOWUP) == {i for i, r in enumerate(entries, 1) if r[1] == "待合入"},
+            "待评估补丁与本轮记录不符")
     counts = Counter(r[1] for r in entries)
+    results = Counter(value[0] for value in FOLLOWUP.values())
     labels = {True: "可", False: "否"}
     lines = [
-        "# R403 补丁清点",
+        "# R403 补丁清点与 R404 处置",
         "",
         "按[原始清单](../../handoff/PATCHES.md)顺序逐份核对 SHA-256。全部以交接提交 35bf3d6 为准，"
-        "分类表示接手时的处理意见。[本轮开发记录](README.md)另列随后实际采用的内容。",
+        "保留接手时的分类，单列[本轮研发](README.md)中的处理。",
         "",
         f"共 {len(entries)} 份，基线已合入 {counts['已合入']} 份，待合入评估 {counts['待合入']} 份，淘汰 {counts['淘汰']} 份。"
         f"在独立 Git 索引中，{sum(r[2] for r in entries)} 份可直接应用，{sum(r[3] for r in entries)} 份可反向撤销，"
@@ -98,6 +119,22 @@ def render_patches(entries):
         "",
         "正向与反向各自使用原始索引执行 git apply --cached --check。能应用只说明上下文匹配，"
         "不能证明行为正确。已演进的历史改动按源码、调用点和复验记录归类。淘汰项全部保留。",
+        "",
+        "## 12 份待评估补丁的后续处理",
+        "",
+        f"采用并调整 {results['采用并调整']} 份，另行实现 {results['另行实现']} 份，"
+        f"仅测试 {results['仅测试']} 份。处理指方案和测试的去向，不能据此重复应用整份补丁。"
+        "其余已合入项沿用基线，淘汰项保持停用。所有实机、模型与真人限制见各专项记录。",
+        "",
+        "| 原序号 | 本轮处理 | 实施与限制 |",
+        "| ---: | --- | --- |",
+    ]
+    for i, (decision, doc, note) in FOLLOWUP.items():
+        require((ROOT / "docs/r404" / (doc + ".md")).is_file(), "缺研发记录 " + doc)
+        lines.append(f"| {i} | [{decision}]({doc}.md) | {note} |")
+    lines += [
+        "",
+        "## 交接版原始分类",
         "",
         "| 序号 | 原件 | R403 处理 | 正向 | 反向 | 判断依据与限制 |",
         "| ---: | --- | --- | --- | --- | --- |",

@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { existsSync, mkdirSync, mkdtempSync, readFileSync } = require('node:fs')
-const { resolve, join, relative } = require('node:path')
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } = require('node:fs')
+const { resolve, join, relative, basename } = require('node:path')
 const { fileURLToPath, pathToFileURL } = require('node:url')
 const puppeteer = require('puppeteer-core')
 
@@ -19,7 +19,9 @@ async function main() {
   mkdirSync(folder, { recursive: true })
   const output = mkdtempSync(join(folder, 'run-'))
   assert(process.env.EG_CHROME, 'Supply a path to a local headless browser via EG_CHROME')
-  const browser = await puppeteer.launch({ executablePath: process.env.EG_CHROME, headless: true, pipe: true,
+  const shell = realpathSync(process.env.EG_CHROME)
+  assert.match(basename(shell), /^chrome-headless-shell(?:\.exe)?$/i)
+  const browser = await puppeteer.launch({ executablePath: shell, headless: true, pipe: true,
     args: ['--disable-gpu', '--disable-background-networking', '--disable-default-apps', '--disable-sync',
       '--no-first-run', '--disable-breakpad', '--host-resolver-rules=MAP * ~NOTFOUND'] })
   try {
@@ -58,6 +60,18 @@ async function main() {
     await page.$eval('#q', q => { q.value = '父任务再发'; q.dispatchEvent(new Event('input', { bubbles: true })) })
     assert.equal(await count(), 1)
     assert.equal(await page.$eval('article:not([hidden])', row => row.id), 'GOAL-02')
+    await page.$eval('#q', q => q.form.reset())
+    const tested = await page.$$eval('article .records', nodes => nodes.length)
+    assert(tested > 0 && tested < 43)
+    await page.select('#progress', '有专项记录')
+    assert.equal(await count(), tested)
+    assert.equal(await page.$$eval('article:not([hidden]) .records a', links => links.every(a => a.getAttribute('href').endsWith('.md'))), true)
+    await page.select('#progress', '待专项复验')
+    assert.equal(await count(), 43 - tested)
+    assert.equal(await page.$$eval('article:not([hidden]) .records', nodes => nodes.length), 0)
+    await page.evaluate(() => { location.hash = 'NEXT-01' })
+    await page.waitForSelector('#NEXT-01:not([hidden]) details[open]', { timeout: 2000 })
+    assert.equal(await count(), 43)
     assert.deepEqual(faults, [])
     console.log('PASS 43 rows, ' + urls.length + ' links, 4 widths, filters and deep link, offline.', relative(root, output))
   } finally {

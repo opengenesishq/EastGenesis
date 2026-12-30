@@ -6,6 +6,7 @@ from unittest.mock import patch
 from evidence import (B1, BUDGET, CODING, COMPOSER, FIRST, NEW, OLD, TREE, UI_RETRY, UPDATE,
                       build_rows, crosscheck)
 from identity import Archive
+from development import WORK, development
 
 
 class EvidenceTests(unittest.TestCase):
@@ -54,6 +55,20 @@ class EvidenceTests(unittest.TestCase):
             with self.subTest(name=name), patch.object(self.archive, "rows", lambda n: broken if n == name else rows(n)):
                 with self.assertRaises(ValueError):
                     build_rows(self.archive, self.missing)
+
+    def test_development_records_are_additive(self):
+        rows = build_rows(self.archive, self.missing)
+        originals = copy.deepcopy(rows)
+        updated = list(development(rows))
+        self.assertEqual(rows, originals)
+        for previous, current in zip(originals, updated, strict=True):
+            self.assertEqual(previous, {k: current[k] for k in previous})
+        for bad in [("", []), ("发现局部进展", ["missing"]), ("重复", ["coding", "coding"])]:
+            with self.subTest(bad=bad), patch.dict(WORK, {"NEXT-01": bad}):
+                with self.assertRaises(ValueError):
+                    list(development(rows))
+        with self.assertRaises(ValueError):
+            list(development(list(reversed(rows))))
 
 
 if __name__ == "__main__":

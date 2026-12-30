@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>EastGenesis · R403 证据核对</title>
+<title>EastGenesis · R403 证据与 R404 进度</title>
 <style>
 :root{color-scheme:light;--ink:#162e36;--green:#006a59;--red:#a72924;--line:#d5dfdd;--muted:#475f66}
 *{box-sizing:border-box}
@@ -48,17 +48,23 @@ li{margin:4px 0}
 code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 .hash{color:var(--muted);margin-left:7px;font-size:12px}
 .gaps{font-size:13px;color:#6b5337}
+.progress{margin:10px 0;padding:12px 14px;background:#f2f6f9;border-left:3px solid #94aebf;color:#233f53}
+.progress b{font-size:14px}
+.records{margin:5px 0 0;font-size:14px}
+.records a{display:inline-block}
 @media(max-width:600px){header div{display:block}header strong{display:inline-block;margin-top:13px}article{padding:14px}input{flex-basis:100%}select{flex:auto}form button{flex:auto}}
 @media print{form,nav,summary{display:none}article{break-inside:avoid}body,header,header p,header strong,small{color:#172e37;background:white}header div,main{padding:10px}article{box-shadow:none}}
 </style>
 </head>
 <body>
 <header><div><small>EASTGENESIS　/　0.1.9　/　WINDOWS X64</small>
-<h1>R403 验收证据核对</h1>
+<h1>R403 验收证据与 R404 研发进度</h1>
 <p>交接提交 35bf3d6　·　43 项原条件　·　本期 35 项，后续 4 项，待定 4 项</p>
 <strong>暂缓发布</strong></div></header>
 <main>
 <nav><a href="README.md">R404 研发进度</a><a href="patches.md">39 份补丁</a>
+<a href="verification.md">复跑方法</a>
+<a href="runs/23afb66e91a0.json">23afb66 · 90 项记录</a>
 <a href="../../handoff/eastgenesis-r4-20261230/current.csv">原验收表</a><a href="../../handoff/eastgenesis-r4-20261230/board-map.csv">原映射</a>
 <a href="../../handoff/eastgenesis-r4-20261230/history/r403/verified/manifest.json">构建清单</a>
 <a href="../../handoff/eastgenesis-r4-20261230/history/r403/verified/index.json">证据索引</a><a href="../../handoff/eastgenesis-r4-20261230/field-kit/README.md">真人验收</a></nav>
@@ -68,17 +74,20 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <p>真人记录 0/25。签名、安装升级和性能验收仍由 <a href="#REL-02">REL-02</a>、<a href="#QA-02">QA-02</a>、<a href="#E2E-05">E2E-05</a> 阻断。</p>
 </aside>
 <p>43 项均已关联仓库可查资料。原机索引的 526 份记录中，25 份原件可复核，501 份只保留摘要。另附的专项报告单列。汇总记录不能替代原件，单项记录也不代表整机通过。后续修复和模拟试验不计入 R403。</p>
+<p>R404 已为 <b>30 项</b>附上有关的研发记录，另有 13 项待专项复验。记录只覆盖文中列出的场景，所有发布条件仍以原验收表为准。</p>
 <form role="search">
 <input id="q" type="search" placeholder="搜索编号、目标或验收条件" aria-label="搜索条目">
 <select id="scope" aria-label="验收范围"><option value="">全部范围</option><option>本期</option><option>后续</option><option>待定</option></select>
 <select id="grade" aria-label="证据状态"><option value="">全部状态</option><option>发现失败</option><option>发布阻断</option><option>部分证据</option><option>汇总记录</option><option>专项记录</option></select>
+<select id="progress" aria-label="R404 进度"><option value="">全部研发进度</option><option>有专项记录</option><option>待专项复验</option></select>
 <button type="reset">重置</button><button type="button" id="all" aria-expanded="false">展开详情</button>
 </form>
 <output aria-live="polite"></output>
-<section aria-label="43 项验收明细"><article id="MODE-01" data-scope="本期" data-grade="专项记录">
+<section aria-label="43 项验收明细"><article id="MODE-01" data-scope="本期" data-grade="专项记录" data-progress="待专项复验">
 <div class="tags"><b class="good">专项记录</b><span>本期 · P0</span><span>桌面与任务创建</span></div>
 <h2><a href="#MODE-01">MODE-01</a>新任务遵守默认任务权限</h2>
-<p>首页和独立窗各三档，点击与回车合计 12 组。界面 25 例、策略组合 24 例、离线草稿 11 例、运行时 12 例和本地计划 16 例通过。 合并入口原件缺失，本项仅计一次。</p>
+<p><b>R403</b>　首页和独立窗各三档，点击与回车合计 12 组。界面 25 例、策略组合 24 例、离线草稿 11 例、运行时 12 例和本地计划 16 例通过。 合并入口原件缺失，本项仅计一次。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待核对首页和独立窗的三档权限、两种输入与最终策略。</div>
 <details><summary>原条件与 4 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>首页和独立窗各测 3 档 × 2 种输入，设置、提交参数、最终策略可解释且不升权。更严格的业务线约束保留，要求先审计划时不能提前执行。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -92,10 +101,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/board.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="PLAN-01" data-scope="本期" data-grade="汇总记录">
+<article id="PLAN-01" data-scope="本期" data-grade="汇总记录" data-progress="待专项复验">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>对话与工作面板</span></div>
 <h2><a href="#PLAN-01">PLAN-01</a>恢复查看、确认和撤销计划的入口</h2>
-<p>31 组按压中含 14 组键盘检查，长按 Enter 只批准一次。缺双窗原始轨迹。</p>
+<p><b>R403</b>　31 组按压中含 14 组键盘检查，长按 Enter 只批准一次。缺双窗原始轨迹。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待在两扇独立窗口验证查看、确认和撤销。</div>
 <details><summary>原条件与 2 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>在会话内按需显示一处计划入口。打开当前版本，待批可编辑、确认，已批可撤销。过期、只读、无权限有说明，两个窗口同时操作最多结算一次。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -109,10 +119,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/comparison.json</code>　仅有索引摘要 a2e02bd0552f48071579b38a65ae18e4cd26e989a065c6b99bc17bcb2af5871a</li>
 </ul></dd>
 </dl></details></article>
-<article id="PACK-01" data-scope="本期" data-grade="汇总记录">
+<article id="PACK-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>会话引擎</span></div>
 <h2><a href="#PACK-01">PACK-01</a>重启后首次追问保留摘要和原始目标</h2>
-<p>3 种目标表达、30 份接收记录、182 次逐字核对、6 次重启追问。请求正文未随仓库交接。</p>
+<p><b>R403</b>　3 种目标表达、30 份接收记录、182 次逐字核对、6 次重启追问。请求正文未随仓库交接。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　合成会话经两次压缩、三个后续进程重载。仍缺应用冷启动与真实追问。<div class="records"><a href="continuity.md">重载与交接</a>　<a href="memory.md">跨会话记忆</a></div></div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>恢复时合并有效摘要、近期原文和边界后的增量。三个样本首问均含摘要、适用目标和最新追问，近期轮次无重复。再验无效包回退、连续两次重启和工具调用不重放。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -127,10 +138,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/logs/proof/npm_test_completed-tool-handoff_required.txt</code>　仅有索引摘要 b2fe4daadd21df7fb6b29dbc835f4b6d3f49abd5d366b656368797da717f08e6</li>
 </ul></dd>
 </dl></details></article>
-<article id="CTX-01" data-scope="本期" data-grade="汇总记录">
+<article id="CTX-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>模型与请求预算</span></div>
 <h2><a href="#CTX-01">CTX-01</a>统一容量、压缩阈值与发送前检查</h2>
-<p>容量契约和进程运行入口有通过记录。各档窗口、输出预留与工具细项须补原报告。</p>
+<p><b>R403</b>　容量契约和进程运行入口有通过记录。各档窗口、输出预留与工具细项须补原报告。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　按整轮核算，回放含分隔符。需逐模型验证接收端实际请求。<div class="records"><a href="context.md">压缩与原文</a>　<a href="continuity.md">重载与交接</a></div></div>
 <details><summary>原条件与 2 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>按选定模型、配置和明确覆盖值确定同一有效窗口。标明估算方式，预留输出、工具与附件空间。覆盖 80% 和 90% 临界点、中文、模型切换和备用模型重新计算。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -143,10 +155,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/original-gates/context-pack-contract.json</code>　仅有索引摘要 575b4a4468ee39733a5ad576d2a5b6dd158def176161f18359d4f561e257bb72</li>
 </ul></dd>
 </dl></details></article>
-<article id="GOAL-01" data-scope="本期" data-grade="汇总记录">
+<article id="GOAL-01" data-scope="本期" data-grade="汇总记录" data-progress="待专项复验">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>目标与执行记录</span></div>
 <h2><a href="#GOAL-01">GOAL-01</a>目标修订后直接进入新版计划</h2>
-<p>目标创建、任务编译和计划确认有通过记录，修订后失效与重试缺原始交互证据。</p>
+<p><b>R403</b>　目标创建、任务编译和计划确认有通过记录，修订后失效与重试缺原始交互证据。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待补修订过程中旧计划失效和重试的完整交互。</div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>修订目标和交付要求后，自动定位对应版本并明确旧批准失效。生成失败保留修订结果和重试入口。两窗显示相同的目标、验收条件和待批计划，批准前不自动派发。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -161,10 +174,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/comparison.json</code>　仅有索引摘要 a2e02bd0552f48071579b38a65ae18e4cd26e989a065c6b99bc17bcb2af5871a</li>
 </ul></dd>
 </dl></details></article>
-<article id="GOAL-02" data-scope="本期" data-grade="发现失败">
+<article id="GOAL-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录">
 <div class="tags"><b class="bad">发现失败</b><span>本期 · P1</span><span>目标与调度</span></div>
 <h2><a href="#GOAL-02">GOAL-02</a>核对目标持续推进、暂停、退出和预算</h2>
-<p>并发预算 37/37，66 次尝试、128 条事件、57 次模拟发送，外部调用 0。中断后仍有 2 笔待核。失败消息留在草稿却也进入对话，重启后仅见历史，父任务再发出现底层路由错误。</p>
+<p><b>R403</b>　并发预算 37/37，66 次尝试、128 条事件、57 次模拟发送，外部调用 0。中断后仍有 2 笔待核。失败消息留在草稿却也进入对话，重启后仅见历史，父任务再发出现底层路由错误。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　核算差分、调度轮换和费用定位分开验证。失败后的并行计划仍需重新规划、审批。<div class="records"><a href="capacity.md">并发与轮换</a>　<a href="budget-index.md">账本等价性</a>　<a href="charges.md">预算提示与原任务</a></div></div>
 <details><summary>原条件与 6 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>确认绑定与无绑定时的说明，联验创建、变更、暂停、恢复、退出、达到上限、目标完成与重启。审批待定或结果未知时停派。原始约束、费用和轮数保留。</dd>
 <dt>退出依据</dt><dd>同一请求只结算一次，未知用量保留待核对。金额和截止时间任一达到上限即停止。原始约束与轮数应完整。</dd>
@@ -182,10 +196,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/meter/summary.json</code>　仅有索引摘要 cc212b3a3edd61cd4d9bf0a001d5ca0d46ab21ff39baa9caa643494f0f7d0a5a</li>
 </ul></dd>
 </dl></details></article>
-<article id="PACK-02" data-scope="本期" data-grade="发现失败">
+<article id="PACK-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录">
 <div class="tags"><b class="bad">发现失败</b><span>本期 · P1</span><span>会话引擎</span></div>
 <h2><a href="#PACK-02">PACK-02</a>让关键目标、约束和未完成事项进入压缩输入</h2>
-<p>新题 1/4，字段 17/28，收悉 10/12。旧题 4/4，模型 26/28，应用 28/28。自由摘要同时称 V-37 重新待核且没有未完成事项。</p>
+<p><b>R403</b>　新题 1/4，字段 17/28，收悉 10/12。旧题 4/4，模型 26/28，应用 28/28。自由摘要同时称 V-37 重新待核且没有未完成事项。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　已知逻辑探针 123/123。独立新题的模型响应、截断和冲突仍需复测。<div class="records"><a href="context.md">压缩与原文</a>　<a href="continuity.md">重载与交接</a></div></div>
 <details><summary>原条件与 5 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>分段覆盖旧内容。单独保留最新有效目标、硬约束、计划版本、未决事项和来源。用首中尾标记与多轮压缩验证，失效目标不能覆盖新目标。</dd>
 <dt>退出依据</dt><dd>逐条比对原句、事件序号、当前字段与真实动作。冲突时不请求模型、不写入，批准后仅执行一次。</dd>
@@ -204,10 +219,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/choices/challenged/results.json</code>　仅有索引摘要 0a2cb17dd7db7f1e92b4132c9dd919082ec9bc3dcaba5ee510485837717aad35</li>
 </ul></dd>
 </dl></details></article>
-<article id="PACK-03" data-scope="本期" data-grade="汇总记录">
+<article id="PACK-03" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>会话引擎与输入区</span></div>
 <h2><a href="#PACK-03">PACK-03</a>超窗或摘要失败时保留草稿并明确下一步</h2>
-<p>超窗恢复 130 项，摘要故障 12 组。原始草稿、附件与失败轨迹缺失。</p>
+<p><b>R403</b>　超窗恢复 130 项，摘要故障 12 组。原始草稿、附件与失败轨迹缺失。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　超出容量时拒绝发送。恢复稿、附件和摘要失败仍需逐项核对。<div class="records"><a href="continuity.md">重载与交接</a></div></div>
 <details><summary>原条件与 2 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>在压缩后和发送前复算。仍超限时提示缩短内容或调整限制，保留草稿及附件。单条超长、工具大结果和摘要失败都要有可恢复路径，无静默重试。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -221,10 +237,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/faults/summary.json</code>　仅有索引摘要 0a994b4a4224fd7eac0674d7d3239799701c026800b7e8786bdd11317a64a781</li>
 </ul></dd>
 </dl></details></article>
-<article id="CTX-02" data-scope="本期" data-grade="汇总记录">
+<article id="CTX-02" data-scope="本期" data-grade="汇总记录" data-progress="待专项复验">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>输入区与外发预览</span></div>
 <h2><a href="#CTX-02">CTX-02</a>草稿变化后废弃旧预览，静置时停止重复读取</h2>
-<p>预览 26 项、过期拒绝 9 次。静置读取和乱序细节需原件。</p>
+<p><b>R403</b>　预览 26 项、过期拒绝 9 次。静置读取和乱序细节需原件。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　需复核附件等价、接收方切换和空闲预览。</div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>相同输入静置不重复读取。文本、附件、模型或会话变化立即标记核对中，过期结果不覆盖。验证鼠标、回车、乱序、失败和切换时受限内容无外发，主进程保持复核。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -239,10 +256,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/comparison.json</code>　仅有索引摘要 a2e02bd0552f48071579b38a65ae18e4cd26e989a065c6b99bc17bcb2af5871a</li>
 </ul></dd>
 </dl></details></article>
-<article id="CTX-03" data-scope="本期" data-grade="部分证据">
+<article id="CTX-03" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>本期 · P1</span><span>上下文与模型调度</span></div>
 <h2><a href="#CTX-03">CTX-03</a>区分容量、外发范围和实际请求</h2>
-<p>传输与范围各 18 例、组合 12 例。逐条回执摘要可核，媒体与子任务组合仍欠。</p>
+<p><b>R403</b>　传输与范围各 18 例、组合 12 例。逐条回执摘要可核，媒体与子任务组合仍欠。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　复核跨协议输入、重试与接收方。尚缺媒体和子任务组合的实际外发记录。<div class="records"><a href="continuity.md">重载与交接</a>　<a href="routing.md">路由中断与重试</a></div></div>
 <details><summary>原条件与 2 份依据　·　4 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>单一入口分列已用、剩余、压缩状态与外发内容。逐项核对实际请求来源、接收方和限制。切换模型及故障转移重新核对。未覆盖的部分明确标注。</dd>
 <dt>退出依据</dt><dd>旧预览不得沿用。逐次区分未发送、已发送无回执、已响应和已结算，无法覆盖之处须在界面标明。</dd>
@@ -257,10 +275,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/provider/key-inflight-restart.json</code>　仅有索引摘要 7847d614e40fef604144ce7700fb303a28c905774109473731e8ee03de596e44</li>
 </ul></dd>
 </dl></details></article>
-<article id="CTX-04" data-scope="本期" data-grade="汇总记录">
+<article id="CTX-04" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>数据生命周期</span></div>
 <h2><a href="#CTX-04">CTX-04</a>把压缩包纳入会话残留核对</h2>
-<p>压缩包持久化和生命周期入口有通过记录。原始损坏、清理失败与跨会话隔离样本未交接。</p>
+<p><b>R403</b>　压缩包持久化和生命周期入口有通过记录。原始损坏、清理失败与跨会话隔离样本未交接。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　核对已撤销记忆与旧格式覆盖。完整压缩包的生命周期仍单独验收。<div class="records"><a href="memory.md">跨会话记忆</a></div></div>
 <details><summary>原条件与 2 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>清单覆盖会话对应的压缩包、临时文件及损坏包。分别验归档、恢复、清理和失败重试，其他会话保持原样。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -273,10 +292,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/original-gates/context-pack-persistence.json</code>　仅有索引摘要 6a1d15c7b57dc3114f40b4dc50ae7e2e3279b438d86b625aca16f413d01e78a9</li>
 </ul></dd>
 </dl></details></article>
-<article id="CORE-QA" data-scope="本期" data-grade="专项记录">
+<article id="CORE-QA" data-scope="本期" data-grade="专项记录" data-progress="有专项记录">
 <div class="tags"><b class="good">专项记录</b><span>本期 · P1</span><span>测试工程</span></div>
 <h2><a href="#CORE-QA">CORE-QA</a>修复过期测试并加入真实界面与请求断言</h2>
-<p>首轮 5 组超时已保留。核心入口首次 SIGTERM，完整复跑退出 0。必要入口 16/16，默认 67 组、核心 21 组有复用。82 条命令中 81 条退出 0。</p>
+<p><b>R403</b>　首轮 5 组超时已保留。核心入口首次 SIGTERM，完整复跑退出 0。必要入口 16/16，默认 67 组、核心 21 组有复用。82 条命令中 81 条退出 0。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　固定源码、分开运行脚本与组件检查。原有入口的首轮超时继续保留。<div class="records"><a href="verification.md">隔离复跑</a></div></div>
 <details><summary>原条件与 6 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>原入口无改写通过，短路子项全部执行。保留双窗、目标修订、点击与回车、重启请求内容、压缩边界和预览乱序样本。输出可区分未启动、断言失败、通过。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -293,10 +313,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/context/comparison.json</code>　仅有索引摘要 a2e02bd0552f48071579b38a65ae18e4cd26e989a065c6b99bc17bcb2af5871a</li>
 </ul></dd>
 </dl></details></article>
-<article id="SES-01" data-scope="本期" data-grade="汇总记录">
+<article id="SES-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>主进程</span></div>
 <h2><a href="#SES-01">SES-01</a>重启后继续原会话</h2>
-<p>重启与侧栏入口可追溯，完整复跑保留。两窗的原始状态和追问日志待补。</p>
+<p><b>R403</b>　重启与侧栏入口可追溯，完整复跑保留。两窗的原始状态和追问日志待补。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　独立进程验证本地连续性。仍待完整应用和多窗口重开。<div class="records"><a href="continuity.md">重载与交接</a>　<a href="memory.md">跨会话记忆</a></div></div>
 <details><summary>原条件与 4 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>先固定注册表 8 项及打开竞态。正常退出重启后，鼠标和回车各测一遍，两窗可见原问答、新回复及终态。追问只发 1 次，无需刷新。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -312,10 +333,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/comparison.csv</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="APR-01" data-scope="本期" data-grade="汇总记录">
+<article id="APR-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>主进程与桌面</span></div>
 <h2><a href="#APR-01">APR-01</a>双窗审批只生效一次</h2>
-<p>13 种审批场景，28 次单次效果检查。双窗与失效轨迹只留摘要。</p>
+<p><b>R403</b>　13 种审批场景，28 次单次效果检查。双窗与失效轨迹只留摘要。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　旧轮审批到达不会批准新轮。仍需两个实际窗口并发批准同一操作。<div class="records"><a href="coding-recovery.md">轮次与读回</a></div></div>
 <details><summary>原条件与 2 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>补同步中、空、有待办、失败四态和无回执核对。用两条并行请求测同意与拒绝竞争、过期、断连、撤权、重启。拒绝及过期执行 0 次，允许最多 1 次，核对不重发，两窗与实际效果一致。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -329,10 +351,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/approvals.json</code>　仅有索引摘要 61473fdfce2c99bf7d59bd825a3e8fb9c8187b86ce595385c496941c7b277fe0</li>
 </ul></dd>
 </dl></details></article>
-<article id="ROUTE-01" data-scope="本期" data-grade="汇总记录">
+<article id="ROUTE-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>模型调度</span></div>
 <h2><a href="#ROUTE-01">ROUTE-01</a>冷却期重启续聊</h2>
-<p>本机服务复查 25 组，主备回环解包样本 12 次。真实供应商与账号轮换仍需验收。</p>
+<p><b>R403</b>　本机服务复查 25 组，主备回环解包样本 12 次。真实供应商与账号轮换仍需验收。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　模拟停止、重试、接替和无连接。待核对真实重启冷却期的供应商状态。<div class="records"><a href="routing.md">路由中断与重试</a></div></div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>健康追问 1/0。明确允许跨厂商且有合格备用时，首问 1/1，冷却重启追问 0/1。同厂商不越界，固定或受阻时 0 请求并留稿，冷却到期不自动补发。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -347,10 +370,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/full/packaged-failover-loopback.json</code>　仅有索引摘要 fbf46f9ee6f91da8c70ce5ca13ab5ea4d230c8d088ec86ebf451cd5638fbcdf7</li>
 </ul></dd>
 </dl></details></article>
-<article id="REL-01" data-scope="本期" data-grade="汇总记录">
+<article id="REL-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P0</span><span>发布工程</span></div>
 <h2><a href="#REL-01">REL-01</a>构建身份与并发登记</h2>
-<p>发布门禁有报告摘要，身份登记和并发冲突要补原始证据。</p>
+<p><b>R403</b>　发布门禁有报告摘要，身份登记和并发冲突要补原始证据。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　固定源码并复建。打包身份与并发登记需在同一候选复测。<div class="records"><a href="verification.md">隔离复跑</a></div></div>
 <details><summary>原条件与 2 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>统一渠道、平台、架构、版本和产物类型。校验与登记一致，重复登记幂等，冲突阻断，并发不丢记录，写失败原件不变，扩展 17/17。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -362,10 +386,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/core/release-gates.json</code>　仅有索引摘要 6c86a789fd3f7400b3414fdbf19abc3d76ac08cb4a22b50de77721610c23337a</li>
 </ul></dd>
 </dl></details></article>
-<article id="REL-02" data-scope="本期" data-grade="发布阻断">
+<article id="REL-02" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录">
 <div class="tags"><b class="bad">发布阻断</b><span>本期 · P0</span><span>发布工程</span></div>
 <h2><a href="#REL-02">REL-02</a>绑定并验签两份实物</h2>
-<p>本地候选未签名，缺安装后实物、发布者、信任链与可信时间戳。</p>
+<p><b>R403</b>　本地候选未签名，缺安装后实物、发布者、信任链与可信时间戳。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　更新清单只使用无效安装器样本。缺正式双实物和签名校验。<div class="records"><a href="update-manifest.md">更新清单</a></div></div>
 <details><summary>原条件与 4 份依据</summary><dl>
 <dt>原验收条件</dt><dd>目标选择 8/8，保留原 24 步。缺失、歧义、异版、同文件冒充两份均阻断。核对安装器、解包程序和装后程序的版本、摘要、发布者、签名链与时间戳。</dd>
 <dt>退出依据</dt><dd>提供获授权的签名候选，保留原 24 步和目标选择 8/8。核对安装器、解包程序和装后程序各自的版本、摘要、签名发布者、信任链、时间戳与来源。验证缺失、歧义、异版及同文件冒充均停止。</dd>
@@ -376,10 +401,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><a href="../../handoff/eastgenesis-r4-20261230/packaging/r403-all/verification.json"><code>packaging/r403-all/verification.json</code></a><code class="hash" title="SHA-256 ca84bee0abee17663cc2083ecce019cab9dfeb2a7173e72b492081df4df24d57">ca84bee0abee</code></li>
 </ul></dd>
 </dl></details></article>
-<article id="QA-01" data-scope="本期" data-grade="部分证据">
+<article id="QA-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>本期 · P1</span><span>测试工程</span></div>
 <h2><a href="#QA-01">QA-01</a>固化恢复及审批回归</h2>
-<p>复验说明记载 150 行中 26 行复用。124 个独立命令与断言组合，55 个有旧反例，69 个缺具名反例。逐条对照未交接。</p>
+<p><b>R403</b>　复验说明记载 150 行中 26 行复用。124 个独立命令与断言组合，55 个有旧反例，69 个缺具名反例。逐条对照未交接。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　核对审批中断、工具读回和请求账本。未覆盖应用整机恢复。<div class="records"><a href="coding-recovery.md">轮次与读回</a>　<a href="routing.md">路由中断与重试</a></div></div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>保留原启动 11、恢复 10、历史 4、注册表 8、状态与侧栏 26、并行待办 7 项。改为稳定入口，校验旧版可失败、修后可过，保留额外渲染层 41 与流式 43 项。</dd>
 <dt>退出依据</dt><dd>旧用例逐条对应到现有命令和结果，区分通过、失败、跳过、未启动，保留原反例与复跑日志。</dd>
@@ -394,10 +420,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/comparison.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="KEY-01" data-scope="本期" data-grade="部分证据">
+<article id="KEY-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>本期 · P1</span><span>凭据与调度</span></div>
 <h2><a href="#KEY-01">KEY-01</a>准确判断凭据是否可选</h2>
-<p>身份轮换、配置重启和服务回环有记录，系统保管库故障、实账和撤权未联验。</p>
+<p><b>R403</b>　身份轮换、配置重启和服务回环有记录，系统保管库故障、实账和撤权未联验。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　无连接和故障接替有模拟检查。真实凭据可选条件另验。<div class="records"><a href="routing.md">路由中断与重试</a></div></div>
 <details><summary>原条件与 2 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>选择、绑定、发出前均复核。区分缺失、冷却、迁移、不可读、禁用、预算及免鉴权。扩展 23/23，重启读回、轮换、撤权后提示与审计一致，证据脱敏。</dd>
 <dt>退出依据</dt><dd>可读历史继续可读。不可用凭据不启动请求，恢复后不自动重发。界面与审计说明一致，只保存脱敏身份。</dd>
@@ -411,10 +438,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/provider/key-inflight-restart.json</code>　仅有索引摘要 7847d614e40fef604144ce7700fb303a28c905774109473731e8ee03de596e44</li>
 </ul></dd>
 </dl></details></article>
-<article id="AUD-01" data-scope="本期" data-grade="汇总记录">
+<article id="AUD-01" data-scope="本期" data-grade="汇总记录" data-progress="有专项记录">
 <div class="tags"><b class="">汇总记录</b><span>本期 · P1</span><span>原生工具与审计</span></div>
 <h2><a href="#AUD-01">AUD-01</a>从用户决定查到实际效果</h2>
-<p>原生工具审计与效果入口清单有报告记录，决定回环 42 例。未核对全部实际效果原文。</p>
+<p><b>R403</b>　原生工具审计与效果入口清单有报告记录，决定回环 42 例。未核对全部实际效果原文。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　写入与读回分别记账，失败保留。待核对完整用户操作因果链。<div class="records"><a href="coding-recovery.md">轮次与读回</a></div></div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>两引擎、两种存储核对同次决定、最终原因和实际效果。无来源保留未知。策略、撤权、中断分开记录。审计及效果写失败可见且可核对，保留原 20+6 样本。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -429,10 +457,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/receipts/decisions/results.json</code>　仅有索引摘要 81e96c4da229d88efd872c387d12b905eed53ad414bfb227de7b947f4946cf52</li>
 </ul></dd>
 </dl></details></article>
-<article id="QA-02" data-scope="本期" data-grade="发布阻断">
+<article id="QA-02" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录">
 <div class="tags"><b class="bad">发布阻断</b><span>本期 · P1</span><span>Windows 与独立测试</span></div>
 <h2><a href="#QA-02">QA-02</a>同一候选完成回归与安装验收</h2>
-<p>未签名解包功能 25/25，安装、升级、恢复、回退与卸载未执行。原更新清单校验失败。</p>
+<p><b>R403</b>　未签名解包功能 25/25，安装、升级、恢复、回退与卸载未执行。原更新清单校验失败。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　开发复跑不能确认同一正式候选的安装表现。<div class="records"><a href="verification.md">隔离复跑</a></div></div>
 <details><summary>原条件与 7 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>路径 6/6，导出再导入核对附件摘要。原命令 67 组及新增检查完整通过，保留发布契约 265 项。三种配置各 3 轮。完成授权安装、升级、中断恢复、防回退、卸载与数据对账，再独立裁决。</dd>
 <dt>退出依据</dt><dd>使用可回退测试机和已核验备份，全新安装、旧版升级、断点恢复、回退与防降级、卸载和重开。完成原路径 6/6、附件往返摘要、原 67 组、新回归和发布契约，三配置各至少三轮。确认历史、授权、草稿、附件和费用数据，独立给出结论。</dd>
@@ -449,10 +478,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/full/release-workflow-contract.json</code>　仅有索引摘要 11d2e42a784483e7f673e25e377b4852165ee7b9378af1ff753b36d961c61c9b</li>
 </ul></dd>
 </dl></details></article>
-<article id="UI-01" data-scope="本期" data-grade="专项记录">
+<article id="UI-01" data-scope="本期" data-grade="专项记录" data-progress="待专项复验">
 <div class="tags"><b class="good">专项记录</b><span>本期</span><span>对话输入</span></div>
 <h2><a href="#UI-01">UI-01</a>带附件时直接看见追问方式</h2>
-<p>源码和构建样式各 23 个场景、318 项检查通过。带附件追问初始可见 9/9，聚焦后 15/15，阻止原因 12/12，首条审批 12/12，停止可用 15/15。 合并入口原件缺失，本项仅计一次。</p>
+<p><b>R403</b>　源码和构建样式各 23 个场景、318 项检查通过。带附件追问初始可见 9/9，聚焦后 15/15，阻止原因 12/12，首条审批 12/12，停止可用 15/15。 合并入口原件缺失，本项仅计一次。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待复核附件占据多行时的追问与排队入口。</div>
 <details><summary>原条件与 4 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>追问方式移出附件滚动区或设固定可见入口。9/9 无需先滚动，15/15 聚焦后可见。保留阻止原因与首条审批按钮各 12/12，停止可用。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -466,10 +496,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/board.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="UI-02" data-scope="本期" data-grade="专项记录">
+<article id="UI-02" data-scope="本期" data-grade="专项记录" data-progress="待专项复验">
 <div class="tags"><b class="good">专项记录</b><span>本期</span><span>首次连接</span></div>
 <h2><a href="#UI-02">UI-02</a>360 像素厂商分类可发现</h2>
-<p>360 像素中英文与两种密度共 4 组，484 项通过。鼠标与键盘均可选中五类，返回及重载保留草稿，全程未发送。 合并入口原件缺失，本项仅计一次。</p>
+<p><b>R403</b>　360 像素中英文与两种密度共 4 组，484 项通过。鼠标与键盘均可选中五类，返回及重载保留草稿，全程未发送。 合并入口原件缺失，本项仅计一次。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待用小窗口逐项核对厂商分类和键盘选择。</div>
 <details><summary>原条件与 3 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>分类换行或增加可见的全部分类入口。360 宽中英文和两种密度下鼠标与键盘可到达每类，返回保留草稿，不触发发送。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -482,10 +513,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/board.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="UI-03" data-scope="本期" data-grade="专项记录">
+<article id="UI-03" data-scope="本期" data-grade="专项记录" data-progress="待专项复验">
 <div class="tags"><b class="good">专项记录</b><span>本期</span><span>消息查找</span></div>
 <h2><a href="#UI-03">UI-03</a>定位折叠或源码中的命中</h2>
-<p>公开消息 101 项、长消息 234 项、超高消息 234 项通过。覆盖折叠命中、源码定位、复制、阅读位置、Esc 返回焦点与私有内容隔离。 合并入口原件缺失，本项仅计一次。</p>
+<p><b>R403</b>　公开消息 101 项、长消息 234 项、超高消息 234 项通过。覆盖折叠命中、源码定位、复制、阅读位置、Esc 返回焦点与私有内容隔离。 合并入口原件缺失，本项仅计一次。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待复核折叠内容和源码命中的跳转、返回。</div>
 <details><summary>原条件与 5 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>可展开的命中定位到具体文本，纯源码命中说明位置或提供源码查看。Esc 返回原焦点，保留正文查找、复制与阅读位置，不展示内部思考。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -500,10 +532,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/qa01/r403/board.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="UI-04" data-scope="本期" data-grade="部分证据">
+<article id="UI-04" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>文案与本地化</span></div>
 <h2><a href="#UI-04">UI-04</a>补齐语言及平台键名</h2>
-<p>任务图检查 118 项，语言、平台键名、输入法和读屏仍需实机逐页核对。</p>
+<p><b>R403</b>　任务图检查 118 项，语言、平台键名、输入法和读屏仍需实机逐页核对。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　新增中英文面板与键盘交互检查。全局文案和跨平台按键另验。<div class="records"><a href="desktop.md">桌面预览与键盘</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>复查首启、路由、权限提示、确认框、空态和读屏名。中文与英文各自一致，品牌及标准术语保留。快捷键跟随系统和实际配置。</dd>
 <dt>退出依据</dt><dd>品牌和标准术语保留。快捷键符合平台与用户配置，读屏名与可见操作一致。复现并解释警告在目标机器上的影响。</dd>
@@ -517,10 +550,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/contracts/forms/results.json</code>　仅有索引摘要 ac24dc0041e7c6cb552fd9c3de139aa68b2f7fa83497ef0f60479776017679ca</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-01" data-scope="本期" data-grade="部分证据">
+<article id="DS-01" data-scope="本期" data-grade="部分证据" data-progress="待专项复验">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>设计系统</span></div>
 <h2><a href="#DS-01">DS-01</a>核对旧样式和同名操作</h2>
-<p>登记 570 处，含旧按钮类名 270 处。缺原登记差异与 68 处下拉样本重测。</p>
+<p><b>R403</b>　登记 570 处，含旧按钮类名 270 处。缺原登记差异与 68 处下拉样本重测。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待逐项核对同名操作和旧样式残留。</div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>先核对厂商高级配置、配置管理和浏览器偏好 38 处，再按页面追查覆盖。逐项对照图标、描边、尺寸、边框、颜色和焦点。保留有用途的定位类，清理冲突，复测原 68 个下拉样本。</dd>
 <dt>退出依据</dt><dd>每处对应迁移后行为或保留理由。定位类和有方向含义的图标保留必要差异。</dd>
@@ -534,10 +568,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/controls/r403/changes.csv</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-02" data-scope="本期" data-grade="部分证据">
+<article id="DS-02" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>桌面与工作台</span></div>
 <h2><a href="#DS-02">DS-02</a>复合按钮和页签补测</h2>
-<p>无基础外观按钮 70 处。桌面键盘专项另有记录，文件、Office 与冲突页仍欠。</p>
+<p><b>R403</b>　无基础外观按钮 70 处。桌面键盘专项另有记录，文件、Office 与冲突页仍欠。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　桌面面板焦点和模态框已复测。其余复合控件和页签尚缺证据。<div class="records"><a href="desktop.md">桌面预览与键盘</a></div></div>
 <details><summary>原条件与 2 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>补文件、Office 预览、演示修订、冲突文件真实按键。方向键仅移焦，激活一次，跳过禁用项，关闭还焦，未保存内容保留。复查行、树和菜单的名称及选中状态。</dd>
 <dt>退出依据</dt><dd>方向键只移动焦点，激活一次，禁用项跳过，关闭还焦，未保存内容仍在。</dd>
@@ -550,10 +585,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/controls/r403/limits.csv</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-03" data-scope="本期" data-grade="部分证据">
+<article id="DS-03" data-scope="本期" data-grade="部分证据" data-progress="待专项复验">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>表单与反馈</span></div>
 <h2><a href="#DS-03">DS-03</a>表单、通知和状态统一</h2>
-<p>表单 29 项、168 次探测。状态和通知入口仍需逐项核对。</p>
+<p><b>R403</b>　表单 29 项、168 次探测。状态和通知入口仍需逐项核对。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待复核各状态的统一通知、表单反馈和屏幕阅读器。</div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>核对标签、必填、错误关联、空值、数字类型及分组。统一三套厂商表单的可复用部分、提示、进度、空态和重试。未知用量不显示为零。保留系统文件、滑块和颜色语义。</dd>
 <dt>退出依据</dt><dd>校验失败定位并关联错误，未知费用不显示为零。保留文件、滑块及颜色语义。</dd>
@@ -567,10 +603,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/controls/r403/review.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-04" data-scope="本期" data-grade="部分证据">
+<article id="DS-04" data-scope="本期" data-grade="部分证据" data-progress="待专项复验">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>弹窗与审批</span></div>
 <h2><a href="#DS-04">DS-04</a>分类处理系统确认与业务审批</h2>
-<p>审批等待、操作中接管与未知写入有记录。首轮撤权未进入审批，系统框与业务框的逐项对照不全。</p>
+<p><b>R403</b>　审批等待、操作中接管与未知写入有记录。首轮撤权未进入审批，系统框与业务框的逐项对照不全。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待按系统确认、一次性操作和业务审批分别复核。</div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>逐项记录保留系统框或迁入统一对话框的理由。关闭和取消零提交，Esc 只退顶层并还焦。审批保留真实来源、范围、期限及只读核对，禁止用普通确认代替。</dd>
 <dt>退出依据</dt><dd>Esc 只关闭顶层并还焦，取消不提交。审批保留原始参数、范围、到期时间与只读核对。</dd>
@@ -585,10 +622,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/approval/wait.json</code>　仅有索引摘要 81a56d46611102fbc612c69ce2c143f33fdd85251783742b68b996d74a49c331</li>
 </ul></dd>
 </dl></details></article>
-<article id="DS-05" data-scope="本期" data-grade="汇总记录">
+<article id="DS-05" data-scope="本期" data-grade="汇总记录" data-progress="待专项复验">
 <div class="tags"><b class="">汇总记录</b><span>本期</span><span>工程与测试</span></div>
 <h2><a href="#DS-05">DS-05</a>防止样式再次分裂</h2>
-<p>原说明记载 203 行登记没有余量，已归档 570 处标记。原 limits 和合并结果文件缺失。</p>
+<p><b>R403</b>　原说明记载 203 行登记没有余量，已归档 570 处标记。原 limits 和合并结果文件缺失。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待复核样式约束在实际变更和持续集成中的表现。</div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>把增量扫描、控件与折叠回归、主题加载顺序接入自动检查。新增私有控件有场景与例外。更新旧聊天和附件脚本，用隔离数据与稳定定位，保留原断言。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -602,10 +640,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>ui-probes/controls/r403/limits.csv</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-01" data-scope="本期" data-grade="部分证据">
+<article id="E2E-01" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>桌面与设计</span></div>
 <h2><a href="#E2E-01">E2E-01</a>逐页签收布局与操作</h2>
-<p>已有四项界面抽样，六个设置页的操作轨迹、截图、持久化前后值未齐。</p>
+<p><b>R403</b>　已有四项界面抽样，六个设置页的操作轨迹、截图、持久化前后值未齐。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　已有局部组件和窄窗口检查。逐页真人签收仍待完成。<div class="records"><a href="desktop.md">桌面预览与键盘</a>　<a href="charges.md">预算提示与原任务</a>　<a href="knowledge.md">来源、引用与拒答</a></div></div>
 <details><summary>原条件与 3 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>逐行签收页面表，保留改前后截图、点击和键盘轨迹。重点补六个设置页的同深度检查，验证保存失败、取消、重启、通知定位、独立窗及历史兼容。</dd>
 <dt>退出依据</dt><dd>同尺寸前后图、点击和键盘轨迹、持久化前后值、旧档结论与问题清单齐备。</dd>
@@ -620,10 +659,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/display/overflow/results.json</code>　仅有索引摘要 c0ca11e9ec82125cc2262d795818fd09c69f3df971fd04b33a6dcc8553c06592</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-02" data-scope="本期" data-grade="发现失败">
+<article id="E2E-02" data-scope="本期" data-grade="发现失败" data-progress="有专项记录">
 <div class="tags"><b class="bad">发现失败</b><span>本期</span><span>系统交互</span></div>
 <h2><a href="#E2E-02">E2E-02</a>真机输入、缩放和无障碍</h2>
-<p>桌面首轮 86/87，接管 28/29、单步 30/30、教学 28/28。Chrome 冷启动首读 0/3，重开 3/3。撤权单独复跑不覆盖首次失败，实体触摸与读屏仍待实机。</p>
+<p><b>R403</b>　桌面首轮 86/87，接管 28/29、单步 30/30、教学 28/28。Chrome 冷启动首读 0/3，重开 3/3。撤权单独复跑不覆盖首次失败，实体触摸与读屏仍待实机。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　离线组件只验证授权、键盘和失效。Chrome 冷启动与真机输入仍需独立桌面。<div class="records"><a href="desktop.md">桌面预览与键盘</a></div></div>
 <details><summary>原条件与 5 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>Windows 实测 100%、125%、150%、200%，主窗和独立窗最小外框，读屏、中文选词、系统剪贴板、文件选择、拖放、录音转草稿和实体触屏。按支持平台分别记录 macOS、Linux 结论。</dd>
 <dt>退出依据</dt><dd>保留系统版本、硬件、缩放设置和操作记录。按实际支持范围另列 macOS 与 Linux。模拟数据不能替代设备结果。</dd>
@@ -641,10 +681,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>desktop/r403/core-crosscheck.json</code>　原模板路径缺件</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-03" data-scope="本期" data-grade="部分证据">
+<article id="E2E-03" data-scope="本期" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>本期</span><span>连接与会话</span></div>
 <h2><a href="#E2E-03">E2E-03</a>真实服务、发送、停止及恢复</h2>
-<p>原本机模型 7 套 41 例、165 次请求。另有长对话新题失败。真实厂商、费用及真实中断未验证。</p>
+<p><b>R403</b>　原本机模型 7 套 41 例、165 次请求。另有长对话新题失败。真实厂商、费用及真实中断未验证。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　模拟三种协议的停止、恢复和迟到回调。真实服务及实际费用待核对。<div class="records"><a href="routing.md">路由中断与重试</a>　<a href="charges.md">预算提示与原任务</a></div></div>
 <details><summary>原条件与 4 份依据　·　3 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>空配置、单厂商 provider、多厂商显式 global。检查首问、补充、队列、取消、失败留稿、真实中断。另按授权核查四种协议、本地运行时、凭据轮换和主备切换，区分回环与真实结果。</dd>
 <dt>退出依据</dt><dd>分开交付本机证据与真实服务回执。核对取消与失败留稿、实际接收方、用量及账单差额。无回执保留未知。</dd>
@@ -660,10 +701,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/provider/chat-to-responses.json</code>　仅有索引摘要 ecd93e0bd1af990bdfc905ecfb196f52f7d2501a067c5758baa8b9bc56b3939d</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-04" data-scope="本期" data-grade="发现失败">
+<article id="E2E-04" data-scope="本期" data-grade="发现失败" data-progress="有专项记录">
 <div class="tags"><b class="bad">发现失败</b><span>本期</span><span>工作台</span></div>
 <h2><a href="#E2E-04">E2E-04</a>文件、工具及自动化闭环</h2>
-<p>原 Office 缺 Git 历史，独立副本 44 项通过。Windows 原生文件链接两次 EPERM，38 个补充场景通过，原入口仍未通过。</p>
+<p><b>R403</b>　原 Office 缺 Git 历史，独立副本 44 项通过。Windows 原生文件链接两次 EPERM，38 个补充场景通过，原入口仍未通过。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　临时文件、独立写锁与版本复核通过专项。原生文件符号链接权限仍受限。<div class="records"><a href="workspace-lock.md">工作区写锁</a>　<a href="coding-recovery.md">轮次与读回</a></div></div>
 <details><summary>原条件与 5 份依据　·　4 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>受控样例验证 Office 重开和修订、文件、终端、调试、工作树、插件信任、例程并发与重启、母子任务和侧聊切换。保留执行结果、内容摘要和失败说明。</dd>
 <dt>退出依据</dt><dd>保留原命令、退出码、文件摘要、审批与回执。撤回后旧通过记录失效，重开不重复执行。普通文件子集不能代替完整工作树。</dd>
@@ -681,10 +723,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/team/failure.json</code>　仅有索引摘要 1abf6ceb55b5f90159feff6d5a7d055b9893a7c1fd7f77fbe0664da8aed29a09</li>
 </ul></dd>
 </dl></details></article>
-<article id="E2E-05" data-scope="本期" data-grade="发布阻断">
+<article id="E2E-05" data-scope="本期" data-grade="发布阻断" data-progress="有专项记录">
 <div class="tags"><b class="bad">发布阻断</b><span>本期</span><span>构建与性能</span></div>
 <h2><a href="#E2E-05">E2E-05</a>新候选、性能和升级证据</h2>
-<p>437 件载荷、184 个编译输出。解包计时与功能检查不覆盖安装升级，原始更新清单仍失败。</p>
+<p><b>R403</b>　437 件载荷、184 个编译输出。解包计时与功能检查不覆盖安装升级，原始更新清单仍失败。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　仍缺同一候选的安装、升级、回退和独立设备性能。<div class="records"><a href="update-manifest.md">更新清单</a></div></div>
 <details><summary>原条件与 4 份依据</summary><dl>
 <dt>原验收条件</dt><dd>冻结同一候选，核对源码与安装内容、打包后入口和更新失败提示。记录冷启动、首屏、长会话、大工程、面板切换和驻留内存。评估提示实际影响。升级与回滚归 QA-02。</dd>
 <dt>退出依据</dt><dd>固定机型、版本、数据集和启动条件。对照基线记录冷启动、首屏、长会话、大工程、面板切换、全进程内存、退出与失败提示。保留从首次启动到交付的文件、回执和审计记录，明确尚未解释的性能变化。</dd>
@@ -695,10 +738,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><a href="../../handoff/eastgenesis-r4-20261230/packaging/r403-launch.csv"><code>packaging/r403-launch.csv</code></a><code class="hash" title="SHA-256 5fc54c9aa468cdcd0c6282fd4a27b1da37a5df855d897cb6710dae3c7e383e95">5fc54c9aa468</code></li>
 </ul></dd>
 </dl></details></article>
-<article id="NEXT-01" data-scope="后续" data-grade="发现失败">
+<article id="NEXT-01" data-scope="后续" data-grade="发现失败" data-progress="有专项记录">
 <div class="tags"><b class="bad">发现失败</b><span>后续</span><span>代码 Agent</span></div>
 <h2><a href="#NEXT-01">NEXT-01</a>多文件编辑与逐项撤回</h2>
-<p>库存 61/61。画布 78/134，第三个文件未完成。新盲题 2721/3080，三个文件均写入并读回，选择逻辑仍错误。</p>
+<p><b>R403</b>　库存 61/61。画布 78/134，第三个文件未完成。新盲题 2721/3080，三个文件均写入并读回，选择逻辑仍错误。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　逐文件检查形参和返回式，分开显示写入、读回、测试。未重跑真实语义盲题和完整撤回。<div class="records"><a href="coding.md">多文件编辑</a>　<a href="coding-recovery.md">轮次与读回</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>两文件任务保留失败和修复后测试结果，保留一项、撤回一项，磁盘内容一致。之后评估行内建议、分块接受和跨任务切换。</dd>
 <dt>退出依据</dt><dd>提交前只接受与当前修订一致的真实测试结果。过期或重复撤回不得再次影响磁盘。</dd>
@@ -712,10 +756,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/gpu/project-local/results.json</code>　仅有索引摘要 5cd2e6965f69c28b17289847e8dc35fe76a8c0334c567a76c51396a520f72ffa</li>
 </ul></dd>
 </dl></details></article>
-<article id="NEXT-02" data-scope="后续" data-grade="部分证据">
+<article id="NEXT-02" data-scope="后续" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>后续</span><span>自动化</span></div>
 <h2><a href="#NEXT-02">NEXT-02</a>无头评审与 CI</h2>
-<p>本机无头评审命令退出正常，实际 CI、分支保护和人工放行仍待验证。</p>
+<p><b>R403</b>　本机无头评审命令退出正常，实际 CI、分支保护和人工放行仍待验证。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　本地固定提交验证可复跑。远程 CI 和人工审核未验证。<div class="records"><a href="verification.md">隔离复跑</a></div></div>
 <details><summary>原条件与 1 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>隔离运行并输出结构化评审，校验版本、格式和失败状态。进入发布仍需人工批准。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -726,10 +771,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/logs/git/npm_test_headless-review_required.txt</code>　仅有索引摘要 b7b68e8358b8ae5df1dd942cfc0c0af2c3ffb365a4080e67015803a79d7cc25d</li>
 </ul></dd>
 </dl></details></article>
-<article id="NEXT-03" data-scope="后续" data-grade="部分证据">
+<article id="NEXT-03" data-scope="后续" data-grade="部分证据" data-progress="待专项复验">
 <div class="tags"><b class="">部分证据</b><span>后续</span><span>扩展</span></div>
 <h2><a href="#NEXT-03">NEXT-03</a>技能、Hook、MCP 与工作区信任</h2>
-<p>效果入口有清单记录。跨工作区重新授权、撤权和缓存清理未全验。</p>
+<p><b>R403</b>　效果入口有清单记录。跨工作区重新授权、撤权和缓存清理未全验。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　待复核技能、Hook 和 MCP 切换工作区或撤权时的缓存。</div>
 <details><summary>原条件与 1 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>验证发现、授权、调用、撤权和重启。跨工作区需重新确认，调用有记录。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -740,10 +786,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/contracts/effect-entry-inventory.json</code>　仅有索引摘要 c20386e7b43486b60d433ef9c1e41b83fd444f7f765db469760f16fcaaf3a679</li>
 </ul></dd>
 </dl></details></article>
-<article id="NEXT-04" data-scope="后续" data-grade="发现失败">
+<article id="NEXT-04" data-scope="后续" data-grade="发现失败" data-progress="有专项记录">
 <div class="tags"><b class="bad">发现失败</b><span>后续</span><span>上下文</span></div>
 <h2><a href="#NEXT-04">NEXT-04</a>长上下文与多模态</h2>
-<p>固定长对话旧题 4/4，新题 1/4。多模态真实输入、模型容量与外发范围另验。</p>
+<p><b>R403</b>　固定长对话旧题 4/4，新题 1/4。多模态真实输入、模型容量与外发范围另验。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　合成请求含附件和切换，保留截断提示。真实多模态新盲题待测。<div class="records"><a href="context.md">压缩与原文</a>　<a href="continuity.md">重载与交接</a>　<a href="routing.md">路由中断与重试</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>按图片、长历史和视频逐项验证可用模型、容量、实际输入与外发范围。无法接管时准确说明原因。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -757,10 +804,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/original-gates/context-pack-electron-runtime.json</code>　仅有索引摘要 450bcbe5d1a7bbcf49fc49a01a03296f8348f0be58c878ca31bd77e87a9b6601</li>
 </ul></dd>
 </dl></details></article>
-<article id="IDEA-01" data-scope="待定" data-grade="部分证据">
+<article id="IDEA-01" data-scope="待定" data-grade="部分证据" data-progress="待专项复验">
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>产品设计</span></div>
 <h2><a href="#IDEA-01">IDEA-01</a>确认首页能力和设置分组</h2>
-<p>已有简化工作区回归记录，资料入口及设置分组的范围待定。</p>
+<p><b>R403</b>　已有简化工作区回归记录，资料入口及设置分组的范围待定。</p>
+<div class="progress"><b>R404 · 待专项复验</b>　首页与设置分组的产品范围待确认。</div>
 <details><summary>原条件与 2 份依据　·　1 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>确定是否扩充新任务资料入口、统一草稿传递和调整分组。保留 21 个入口、旧 office 映射和品牌。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -772,10 +820,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/series/full/simple-workspace-ui.json</code>　仅有索引摘要 c2b4a81ca5c2f6dcc9c5b2f57ae1d72bcf57d80ad009b6ce2558bd3071f4e024</li>
 </ul></dd>
 </dl></details></article>
-<article id="IDEA-02" data-scope="待定" data-grade="部分证据">
+<article id="IDEA-02" data-scope="待定" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>知识库</span></div>
 <h2><a href="#IDEA-02">IDEA-02</a>知识库召回与引用</h2>
-<p>知识库 4 组 97 项为模拟检查。另有 24 题开发对照，两种检索在无答案题中都误召回 2/6。最终回答未验证。</p>
+<p><b>R403</b>　知识库 4 组 97 项为模拟检查。另有 24 题开发对照，两种检索在无答案题中都误召回 2/6。最终回答未验证。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　同一 24 题开发对照两条路径均命中 20/20 字段、拒答 6/6。仍需独立新语料。<div class="records"><a href="knowledge.md">来源、引用与拒答</a></div></div>
 <details><summary>原条件与 2 份依据</summary><dl>
 <dt>原验收条件</dt><dd>核查重排、引用和问答接线，评估项目与自由知识库切换、向量召回和重启读回。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -788,10 +837,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><a href="../../handoff/eastgenesis-r4-20261230/ui-probes/knowledge/evidence-lab/coverage/measurement.json"><code>ui-probes/knowledge/evidence-lab/coverage/measurement.json</code></a>　coverage-v1 独立改动。</li>
 </ul></dd>
 </dl></details></article>
-<article id="IDEA-03" data-scope="待定" data-grade="部分证据">
+<article id="IDEA-03" data-scope="待定" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>办公与研究</span></div>
 <h2><a href="#IDEA-03">IDEA-03</a>文档示例和跨工具核对</h2>
-<p>Office 独立 Git 副本与研究报告回环分开验证，跨工具原文到成稿仍需串联。</p>
+<p><b>R403</b>　Office 独立 Git 副本与研究报告回环分开验证，跨工具原文到成稿仍需串联。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　原文片段与索引已隔离。跨工具写入并读回最终文档仍需复验。<div class="records"><a href="coding-recovery.md">轮次与读回</a>　<a href="knowledge.md">来源、引用与拒答</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>用示例文档验证段落修改与版本取回。用受控资料验证浏览器取材、引文、子任务核对与成稿一一对应。</dd>
 <dt>退出依据</dt><dd>对照原验收条件逐一记录输入、预期、实际结果与可复查证据。</dd>
@@ -805,10 +855,11 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/logs/report/npm_test_research-report_required.txt</code>　仅有索引摘要 c7b345bf656a2ed356a0f505aff6d66dbf9156e698341bbcb0c581a0ffa7b6a8</li>
 </ul></dd>
 </dl></details></article>
-<article id="IDEA-04" data-scope="待定" data-grade="部分证据">
+<article id="IDEA-04" data-scope="待定" data-grade="部分证据" data-progress="有专项记录">
 <div class="tags"><b class="">部分证据</b><span>待定</span><span>平台集成</span></div>
 <h2><a href="#IDEA-04">IDEA-04</a>本地推理和协作工具</h2>
-<p>本机推理、团队调度和协作会话有独立记录。未证明多后端、外部协作平台可用。</p>
+<p><b>R403</b>　本机推理、团队调度和协作会话有独立记录。未证明多后端、外部协作平台可用。</p>
+<div class="progress"><b>R404 · 有专项记录</b>　本地合成负载覆盖并发和轮换，真实推理与团队协作另验。<div class="records"><a href="capacity.md">并发与轮换</a></div></div>
 <details><summary>原条件与 3 份依据　·　2 个原件缺口</summary><dl>
 <dt>原验收条件</dt><dd>先核查现有能力、平台和需求，再决定是否安排单后端原型及协作集成。</dd>
 <dt>退出依据</dt><dd>形成可复跑的硬件与任务矩阵，并单独说明团队协作需要的权限和审计。</dd>
@@ -822,7 +873,7 @@ code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 <li><code>history/r403/evidence/team/success.json</code>　仅有索引摘要 4c9174b2708c9b7e05c40e3570dd6736ff656c32a5745f853bfbb664acb3b7ab</li>
 </ul></dd>
 </dl></details></article></section>
-<p><a href="#top">回到顶部</a>　原始归档与研发结果分开保存。此页为离线历史核对，未改写原始验收表。</p>
+<p><a href="#top">回到顶部</a>　原始归档与研发结果分开保存。此页为离线核对，未改写原始验收表。</p>
 </main>
 <script>
 const find = s => document.querySelector(s)
@@ -832,7 +883,7 @@ function filter() {
   const q = find('#q').value.toLowerCase().trim()
   const counts = new Map()
   for (const row of rows) {
-    row.hidden = ['scope','grade'].some(k => find('#'+k).value && row.dataset[k] !== find('#'+k).value)
+    row.hidden = ['scope','grade','progress'].some(k => find('#'+k).value && row.dataset[k] !== find('#'+k).value)
       || !row.textContent.toLowerCase().includes(q)
     if (!row.hidden) counts.set(row.dataset.grade, (counts.get(row.dataset.grade)||0)+1)
   }

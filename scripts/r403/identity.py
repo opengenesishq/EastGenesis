@@ -33,14 +33,18 @@ def git(*args, **kwargs):
 def tree_digests():
     """Use Git objects, not edited sources, and keep binary data out of the report."""
     require(git("rev-parse", BASE + "^").decode().strip() == SOURCE, "交接父提交不符")
-    entries = git("ls-tree", "-rz", BASE).split(b"\0")
+    return git_file_digests(BASE, 4393)
+
+
+def git_file_digests(commit, expected):
+    entries = git("ls-tree", "-rz", "--full-tree", commit).split(b"\0")
     files = {}
     for entry in filter(None, entries):
         meta, name = entry.split(b"\t", 1)
         mode, kind, oid = meta.split()
         require(kind == b"blob" and mode in (b"100644", b"100755"), "非普通文件")
         files[name.decode()] = oid
-    require(len(files) == 4393, "交接文件数不符")
+    require(len(files) == expected, "Git 树文件数不符")
     hashes = {}
     with subprocess.Popen(["git", "cat-file", "--batch"], cwd=ROOT, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as proc:

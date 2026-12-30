@@ -6,6 +6,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
+from development import development
 from evidence import build_rows, crosscheck
 from identity import ARCHIVE, BASE, MANIFEST, Archive, output
 from patches import inventory, render_patches
@@ -19,14 +20,19 @@ def link(path, sha=None):
 def render(row):
     key = row["id"]
     grade = row["grade"]
+    refs = row["reports"]
+    progress = "有专项记录" if refs else "待专项复验"
+    links = "　".join(f'<a href="{ref}.md">{escape(title)}</a>' for ref, title in refs.items())
     tone = "bad" if grade in ("发布阻断", "发现失败") else "good" if grade == "专项记录" else ""
     lines = [
-        f'<article id="{key}" data-scope="{row["scope"]}" data-grade="{grade}">',
+        f'<article id="{key}" data-scope="{row["scope"]}" data-grade="{grade}" data-progress="{progress}">',
         f'<div class="tags"><b class="{tone}">{grade}</b><span>{row["scope"]}'
         + (" · " + row["priority"] if row["priority"] in ("P0", "P1") else "")
         + f'</span><span>{escape(row["owner"])}</span></div>',
         f'<h2><a href="#{key}">{key}</a>{escape(row["title"])}</h2>',
-        f'<p>{escape(row["note"])}</p>',
+        f'<p><b>R403</b>　{escape(row["note"])}</p>',
+        f'<div class="progress"><b>R404 · {progress}</b>　{escape(row["progress"])}'
+        + (f'<div class="records">{links}</div>' if links else '') + '</div>',
         f'<details><summary>原条件与 {len(row["files"])} 份依据'
         + (f'　·　{len(row["absent"])} 个原件缺口' if row["absent"] else "") + '</summary><dl>',
         f'<dt>原验收条件</dt><dd>{escape(row["original"])}</dd>',
@@ -56,17 +62,19 @@ def main():
     archive = Archive()
     manifest, run, missing = archive.verify(args.baseline)
     crosscheck(archive, manifest, run)
-    rows = build_rows(archive, missing)
+    rows = list(development(build_rows(archive, missing)))
     patches = inventory(archive)
     template = Path(__file__).with_name("board.template.html").read_text("utf8")
+    developed = sum(bool(row["reports"]) for row in rows)
     html = template.replace("@BASE@", "../../" + ARCHIVE).replace("@ROWS@", "\n".join(map(render, rows)))
+    html = html.replace("@DEVELOPED@", str(developed)).replace("@PENDING@", str(len(rows) - developed))
     output("board.html", html, args.write)
     output("patches.md", render_patches(patches), args.write)
     record = dict(base=BASE, manifest=MANIFEST, files=len(archive.hashes), inputs=len(manifest["files"]),
                   rebuiltOutputs=len(manifest["outputs"]) if args.baseline else None,
                   missingSupport=["tsconfig.check-spec.json"], indexed=526, indexOnly=len(missing),
                   rows=len(rows), states=Counter(r["grade"] for r in rows),
-                  patches=Counter(p[1] for p in patches), releaseBlocked=True)
+                  r404Related=developed, patches=Counter(p[1] for p in patches), releaseBlocked=True)
     if args.json:
         record.update(checks=rows, archiveHashes=archive.sources, missingOriginals=missing)
     print(json.dumps(record, ensure_ascii=False, indent=2))
