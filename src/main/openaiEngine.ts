@@ -135,6 +135,7 @@ import {
   findConfirmedToolReplay,
   portableConversationReplayDetail,
   recordConfirmedToolReplay,
+  rejectedDraftSequences,
   type ConfirmedToolReplayIndex
 } from './conversation-ledger-replay'
 import { isModelAttemptPersistenceError, unwrapModelAttemptOperationError } from './task/model-attempt-runtime'
@@ -695,7 +696,7 @@ export class OpenAIEngine implements Engine {
       }
       const rejection = nativeTurnRejection(err, this.activeMessageId, this.turnHadToolEvents)
       if (rejection) {
-        this.finishTurn(true, rejection.message, rejection.subtype, rejection.contextOverflow)
+        this.finishTurn(true, rejection.message, rejection.subtype, rejection.contextOverflow, rejection.cancelledAttemptId)
         return
       }
       if (isModelAttemptPersistenceError(err)) {
@@ -837,14 +838,18 @@ export class OpenAIEngine implements Engine {
    */
   private restoreResponsesContext(): void {
     const context = this.meta.responsesContext
-    const entries = this.transcript.read()
+    const entries = this.meta.runtimeContinuation ? this.transcript.readAll() : this.transcript.read()
     if (isResponsesConversationContext(context)) {
       if (this.meta.model === AUTO_MODEL && context.providerId === this.meta.providerId) this.routedModel = context.model
       // A crash during a tool call can leave an intermediate cursor on disk.
       // Only restore a response covering the last fully committed user turn.
       const user = entries.findLast(({ event }) => event.kind === 'user-message')
       const result = entries.findLast(({ event }) => event.kind === 'turn-result')
-      if (context.userMessageId && user?.event.kind === 'user-message' && context.userMessageId === user.event.messageId &&
+      // Older cross-engine projections included locally refused drafts. The
+      // cursor receipts do not attest which user sequences were excluded.
+      // Rebuild these conversations from the sealed ledger on restart.
+      const needsLocalHistory = this.meta.runtimeContinuation && rejectedDraftSequences(entries).size > 0
+      if (!needsLocalHistory && context.userMessageId && user?.event.kind === 'user-message' && context.userMessageId === user.event.messageId &&
           result?.event.kind === 'turn-result' && result.seq > user.seq && !result.event.isError &&
           memoryFreeResponseChain(entries, context, user.seq, result.seq) &&
           !entries.some(entry => entry.seq > result.seq && entry.event.kind === 'checkpoint-restore' && entry.event.mode === 'chat') &&
@@ -2246,7 +2251,7 @@ export class OpenAIEngine implements Engine {
     if (!this.nativeToolRuntime.holdChoiceText()) this.emit({ kind: 'text-delta', text })
   }
 
-  private finishTurn(isError: boolean, resultText?: string, subtype = 'success', contextOverflow?: ContextOverflow): void {
+  private finishTurn(isError: boolean, resultText?: string, subtype = 'success', contextOverflow?: ContextOverflow, cancelledAttemptId?: string): void {
     const active = this.abort
     this.abort = null
     if (this.disposed) return
@@ -2293,6 +2298,7 @@ export class OpenAIEngine implements Engine {
       ...(this.nativeToolRuntime.needsUserChoice() ? { localOnly:true } : {}),
       ...(subtype === 'routing-blocked' && !this.turnHadToolEvents ? { messageId: this.activeMessageId } : {}),
       ...(contextOverflow ? { contextOverflow } : {}),
+      ...(cancelledAttemptId ? { cancelledAttemptId } : {}),
       subtype: isError ? subtype : 'success',
       isError,
       durationMs,

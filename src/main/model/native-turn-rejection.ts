@@ -11,6 +11,7 @@ export function nativeTurnRejection(error: unknown, messageId?: string, turnHadT
   message: string
   subtype: 'policy-denied' | 'outbound-policy-denied' | 'routing-blocked' | 'handoff-blocked'
   contextOverflow?: ContextOverflow
+  cancelledAttemptId?: string
 } | undefined {
   if (error instanceof ModelContextHandoffError) {
     return { message: error.message, subtype: 'handoff-blocked' }
@@ -33,6 +34,10 @@ export function nativeTurnRejection(error: unknown, messageId?: string, turnHadT
       }
     }
   }
-  if (isModelRouteError(error)) return { message: error.message, subtype: 'routing-blocked' }
+  if (isModelRouteError(error)) return {
+    message: error.message,
+    subtype: 'routing-blocked',
+    ...(error.cancelledAttemptId && messageId && !turnHadToolEvents ? { cancelledAttemptId: error.cancelledAttemptId } : {})
+  }
   return undefined
 }

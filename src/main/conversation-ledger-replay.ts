@@ -124,14 +124,30 @@ export function recordConfirmedToolReplay(
 /** Keep the refusal in the immutable ledger, but never send a rejected draft
  * as the next turn's history. Match the immediately preceding user event by
  * ID and sequence, so a later retry of the same text remains independent. */
-export function rejectedDraftSequences(entries: TranscriptEntry[]): Set<number> {
+export function rejectedDraftSequences(
+  entries: TranscriptEntry[],
+  options?: { requireCancellation: boolean }
+): Set<number> {
   const rejected = new Set<number>()
+  const cancellations = options?.requireCancellation ? new Set<string>() : undefined
   let user: { seq: number; id: string } | undefined
   for (const { event, seq } of entries) {
     if (event.kind === 'user-message') user = event.messageId ? { seq, id: event.messageId } : undefined
     if (event.kind === 'tool-start' || event.kind === 'tool-result' || event.kind === 'permission-request') user = undefined
+    if (options?.requireCancellation && (event.kind === 'assistant-message' ||
+      (event.kind === 'hook-event' && event.event === 'outbound-response'))) user = undefined
     if (event.kind === 'turn-result') {
-      if (user && event.isError && event.subtype === 'routing-blocked' && user.id === event.messageId) rejected.add(user.seq)
+      if (user && event.isError && event.subtype === 'routing-blocked' && user.id === event.messageId) {
+        const id = event.cancelledAttemptId
+        // Each native attempt receives a fresh UUID. One cancellation can
+        // never account for two independent submissions.
+        if (!cancellations) rejected.add(user.seq)
+        else if (typeof id === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) &&
+                 !cancellations.has(id.toLowerCase())) {
+          cancellations.add(id.toLowerCase())
+          rejected.add(user.seq)
+        }
+      }
       user = undefined
     }
   }

@@ -1,5 +1,5 @@
 import type { OutboundContextItemView, SendMessagePayload, SessionMeta, TranscriptEntry } from '../shared/types'
-import { buildPortableConversationReplay, forModelHistory, type PortableConversationReplay } from './conversation-ledger-replay'
+import { buildPortableConversationReplay, forModelHistory, rejectedDraftSequences, type PortableConversationReplay } from './conversation-ledger-replay'
 import { buildProviderNeutralContextDigest } from './task/provider-neutral-context'
 import { completedToolReplay } from './completed-tool-replay'
 import { digest } from './task/workflow-ledger-canonical'
@@ -20,8 +20,14 @@ export function prepareRuntimeContinuationContext(entries: TranscriptEntry[], pa
 export function assertPortableTextBoundary(entries: TranscriptEntry[], payload?: SendMessagePayload): PortableConversationReplay {
   if (payload?.images?.length || payload?.documents?.length) blocked('本轮含附件')
   if (!entries.length || entries.length > 900) blocked('会话账本为空或超出完整重放范围')
+  // Preserve the lossless boundary for legacy refusals. Only a durable
+  // pre-send cancellation, without any response, can prove this exclusion.
+  const rejected = rejectedDraftSequences(entries, { requireCancellation: true })
   entries = forModelHistory(entries)
-  const messages = entries.filter(({ event }) => validateTextEvent(event))
+  const messages = entries.filter(({ seq, event }) => {
+    if (event.kind === 'user-message' && rejected.has(seq) && !event.attachments?.length) return false
+    return validateTextEvent(event)
+  })
   const lastTurn = entries.filter((entry) => entry.event.kind === 'user-message' || entry.event.kind === 'turn-result').at(-1)
   if (lastTurn?.event.kind !== 'turn-result' || lastTurn.event.isError) blocked('上一文本回合尚未成功结束')
   const replay = buildPortableConversationReplay(entries, undefined, { providerNeutral: true })

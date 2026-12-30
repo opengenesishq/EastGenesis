@@ -984,7 +984,7 @@ export class AnthropicEngine implements Engine {
     }
     const rejection = nativeTurnRejection(error, this.activeMessageId, this.turnHadToolEvents)
     if (rejection) {
-      this.finishTurn(true, rejection.message, rejection.subtype, rejection.contextOverflow)
+      this.finishTurn(true, rejection.message, rejection.subtype, rejection.contextOverflow, rejection.cancelledAttemptId)
       return
     }
     if (isModelAttemptPersistenceError(error)) {
@@ -1067,7 +1067,7 @@ export class AnthropicEngine implements Engine {
     if (blocks.length > 0) this.emit({ kind: 'assistant-message', blocks })
   }
 
-  private finishTurn(isError: boolean, resultText?: string, subtype = 'success', contextOverflow?: ContextOverflow): void {
+  private finishTurn(isError: boolean, resultText?: string, subtype = 'success', contextOverflow?: ContextOverflow, cancelledAttemptId?: string): void {
     if (this.disposed) return
     const revisionNotice = finishChatRevision(this.rollbackRevision, isError, this.activeMessageId, this.turnHadToolEvents,
       () => { this.history = rebuildSessionAnthropicHistory(this.meta, this.transcript.readAll(), this.historyImageResolver) }, event => this.emit(event))
@@ -1082,6 +1082,7 @@ export class AnthropicEngine implements Engine {
       ...(this.nativeToolRuntime.needsUserChoice() ? { localOnly:true } : {}),
       ...(subtype === 'routing-blocked' && !this.turnHadToolEvents ? { messageId: this.activeMessageId } : {}),
       ...(contextOverflow ? { contextOverflow } : {}),
+      ...(cancelledAttemptId ? { cancelledAttemptId } : {}),
       subtype: isError ? subtype : 'success',
       isError,
       durationMs: this.turnStartedAt ? Date.now() - this.turnStartedAt : undefined,

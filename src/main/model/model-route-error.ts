@@ -10,7 +10,7 @@ export type ModelRouteErrorCode =
 export class ModelRouteError extends Error {
   readonly name = 'ModelRouteError'
 
-  constructor(readonly code: ModelRouteErrorCode, message: string) {
+  constructor(readonly code: ModelRouteErrorCode, message: string, readonly cancelledAttemptId?: string) {
     super(message)
   }
 }

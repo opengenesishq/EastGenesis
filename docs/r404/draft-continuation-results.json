@@ -1,0 +1,235 @@
+{
+  "engine": {
+    "draft-base1": {
+      "suite": "r404-draft-continuation",
+      "network": 0,
+      "passed": 119,
+      "checks": 160,
+      "blocked": 4,
+      "drafts": 7,
+      "failures": [
+        "draft-chat-anthropic-tool/3/history",
+        "draft-chat-anthropic-tool/4/history",
+        "draft-chat-anthropic-text/3/turn",
+        "draft-chat-anthropic-text/3/ledger",
+        "draft-chat-anthropic-text/3/history",
+        "draft-chat-anthropic-text/3/continuation",
+        "draft-responses-anthropic-tool/3/history",
+        "draft-responses-anthropic-tool/4/history",
+        "draft-responses-anthropic-text/3/turn",
+        "draft-responses-anthropic-text/3/ledger",
+        "draft-responses-anthropic-text/3/history",
+        "draft-responses-anthropic-text/3/continuation",
+        "draft-anthropic-chat-tool/3/history",
+        "draft-anthropic-chat-tool/4/history",
+        "draft-anthropic-chat-text/3/turn",
+        "draft-anthropic-chat-text/3/ledger",
+        "draft-anthropic-chat-text/3/history",
+        "draft-anthropic-chat-text/3/continuation",
+        "draft-anthropic-responses-tool/3/history",
+        "draft-anthropic-responses-tool/4/history",
+        "draft-anthropic-responses-tool/4/continuation",
+        "draft-anthropic-responses-text/3/turn",
+        "draft-anthropic-responses-text/3/ledger",
+        "draft-anthropic-responses-text/3/history",
+        "draft-anthropic-responses-text/3/continuation"
+      ],
+      "unknown": [
+        "draft-chat-anthropic-text/4/turn",
+        "draft-chat-anthropic-text/4/ledger",
+        "draft-chat-anthropic-text/4/history",
+        "draft-chat-anthropic-text/4/continuation",
+        "draft-responses-anthropic-text/4/turn",
+        "draft-responses-anthropic-text/4/ledger",
+        "draft-responses-anthropic-text/4/history",
+        "draft-responses-anthropic-text/4/continuation",
+        "draft-anthropic-chat-text/4/turn",
+        "draft-anthropic-chat-text/4/ledger",
+        "draft-anthropic-chat-text/4/history",
+        "draft-anthropic-chat-text/4/continuation",
+        "draft-anthropic-responses-text/4/turn",
+        "draft-anthropic-responses-text/4/ledger",
+        "draft-anthropic-responses-text/4/history",
+        "draft-anthropic-responses-text/4/continuation"
+      ]
+    },
+    "draft-current1": {
+      "suite": "r404-draft-continuation",
+      "network": 0,
+      "passed": 157,
+      "checks": 160,
+      "blocked": 0,
+      "drafts": 0,
+      "failures": [
+        "draft-anthropic-responses-tool/4/history",
+        "draft-anthropic-responses-tool/4/continuation",
+        "draft-anthropic-responses-text/4/history"
+      ],
+      "unknown": []
+    },
+    "draft-current2": {
+      "suite": "r404-draft-continuation",
+      "network": 0,
+      "passed": 126,
+      "checks": 160,
+      "blocked": 4,
+      "drafts": 0,
+      "failures": [
+        "draft-chat-anthropic-text/3/turn",
+        "draft-chat-anthropic-text/3/ledger",
+        "draft-chat-anthropic-text/3/history",
+        "draft-chat-anthropic-text/3/continuation",
+        "draft-responses-anthropic-text/3/turn",
+        "draft-responses-anthropic-text/3/ledger",
+        "draft-responses-anthropic-text/3/history",
+        "draft-responses-anthropic-text/3/continuation",
+        "draft-anthropic-chat-text/3/turn",
+        "draft-anthropic-chat-text/3/ledger",
+        "draft-anthropic-chat-text/3/history",
+        "draft-anthropic-chat-text/3/continuation",
+        "draft-anthropic-responses-tool/4/history",
+        "draft-anthropic-responses-tool/4/continuation",
+        "draft-anthropic-responses-text/3/turn",
+        "draft-anthropic-responses-text/3/ledger",
+        "draft-anthropic-responses-text/3/history",
+        "draft-anthropic-responses-text/3/continuation"
+      ],
+      "unknown": [
+        "draft-chat-anthropic-text/4/turn",
+        "draft-chat-anthropic-text/4/ledger",
+        "draft-chat-anthropic-text/4/history",
+        "draft-chat-anthropic-text/4/continuation",
+        "draft-responses-anthropic-text/4/turn",
+        "draft-responses-anthropic-text/4/ledger",
+        "draft-responses-anthropic-text/4/history",
+        "draft-responses-anthropic-text/4/continuation",
+        "draft-anthropic-chat-text/4/turn",
+        "draft-anthropic-chat-text/4/ledger",
+        "draft-anthropic-chat-text/4/history",
+        "draft-anthropic-chat-text/4/continuation",
+        "draft-anthropic-responses-text/4/turn",
+        "draft-anthropic-responses-text/4/ledger",
+        "draft-anthropic-responses-text/4/history",
+        "draft-anthropic-responses-text/4/continuation"
+      ]
+    },
+    "draft-current3": {
+      "suite": "r404-draft-continuation",
+      "network": 0,
+      "passed": 157,
+      "checks": 160,
+      "blocked": 0,
+      "drafts": 0,
+      "failures": [
+        "draft-anthropic-responses-tool/4/history",
+        "draft-anthropic-responses-tool/4/continuation",
+        "draft-anthropic-responses-text/4/history"
+      ],
+      "unknown": []
+    },
+    "draft-current4": {
+      "suite": "r404-draft-continuation",
+      "network": 0,
+      "passed": 160,
+      "checks": 160,
+      "blocked": 0,
+      "drafts": 0,
+      "failures": [],
+      "unknown": []
+    },
+    "draft-audit1": {
+      "suite": "r404-draft-audit",
+      "network": 0,
+      "passed": 160,
+      "checks": 160,
+      "blocked": 0,
+      "drafts": 0,
+      "failures": [],
+      "unknown": [],
+      "linkedReceipts": 8
+    }
+  },
+  "boundaries": {
+    "draft-units1": {
+      "checks": 32,
+      "passed": 16,
+      "failed": [
+        "text/rejected",
+        "text/echoed-by-receipt",
+        "text/two-refusals",
+        "text/explicit-retry",
+        "text/long-unsent",
+        "tool/rejected",
+        "tool/echoed-by-receipt",
+        "tool/two-refusals",
+        "tool/wrong-receipt-id",
+        "tool/no-receipt-id",
+        "tool/completed",
+        "tool/transport-uncertain",
+        "tool/interrupted",
+        "tool/local-only",
+        "tool/explicit-retry",
+        "tool/long-unsent"
+      ],
+      "network": 0
+    },
+    "draft-units2": {
+      "checks": 32,
+      "passed": 22,
+      "failed": [
+        "text/rejected",
+        "text/echoed-by-receipt",
+        "text/two-refusals",
+        "text/explicit-retry",
+        "text/long-unsent",
+        "tool/rejected",
+        "tool/echoed-by-receipt",
+        "tool/two-refusals",
+        "tool/explicit-retry",
+        "tool/long-unsent"
+      ],
+      "network": 0
+    },
+    "draft-units3": {
+      "checks": 32,
+      "passed": 32,
+      "failed": [],
+      "network": 0
+    },
+    "draft-current2": {
+      "checks": 32,
+      "passed": 27,
+      "failed": [
+        "text/rejected",
+        "text/echoed-by-receipt",
+        "text/two-refusals",
+        "text/explicit-retry",
+        "text/long-unsent"
+      ],
+      "network": 0
+    }
+  },
+  "receipts": {
+    "receipt-probe1": {
+      "checks": 31,
+      "passed": 23,
+      "failed": [
+        "unproven/invalid-id",
+        "duplicate cancellation cannot exempt two drafts",
+        "cursor/text/legacy-draft",
+        "cursor/text/with-cancellation",
+        "cursor/text/old-prefix",
+        "cursor/completed_tools_v1/legacy-draft",
+        "cursor/completed_tools_v1/with-cancellation",
+        "cursor/completed_tools_v1/old-prefix"
+      ],
+      "network": 0
+    },
+    "receipt-probe2": {
+      "checks": 31,
+      "passed": 31,
+      "failed": [],
+      "network": 0
+    }
+  }
+}

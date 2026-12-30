@@ -2006,6 +2006,8 @@ export type AgentEvent =
       localOnly?: true
       /** A rejected, pre-tool turn can restore only its own pending draft. */
       messageId?: string
+      /** Native preflight confirmed no transport, persisted the cancellation and released the reservation. */
+      cancelledAttemptId?: string
       contextOverflow?: ContextOverflow
       fileReceipt?: import('./file-turn-receipt').FileTurnReceipt
       desktopReceipt?: import('./desktop-assist-types').DesktopReceipt

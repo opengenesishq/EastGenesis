@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { SendMessagePayload, TranscriptEntry } from '../shared/types'
-import { forModelHistory, redactPortableReplayText, redactPortableReplayValue, type PortableConversationReplay } from './conversation-ledger-replay'
+import { forModelHistory, redactPortableReplayText, redactPortableReplayValue, rejectedDraftSequences, type PortableConversationReplay } from './conversation-ledger-replay'
 import { ModelContextHandoffError } from './model/context-handoff-error'
 
 /** Completed calls become quoted observations, never native calls to execute.
@@ -9,6 +9,10 @@ import { ModelContextHandoffError } from './model/context-handoff-error'
 export function completedToolReplay(entries: TranscriptEntry[], payload?: SendMessagePayload): PortableConversationReplay {
   if (payload?.images?.length || payload?.documents?.length) blocked('本轮含附件')
   if (!entries.length || entries.length > 900) blocked('会话账本为空或超出完整交接范围')
+  // Decide from the original sequence, before projecting out local events.
+  // A user may explicitly retry identical text with the same message ID.
+  const rejected = rejectedDraftSequences(entries)
+  let withheld = false
   entries = forModelHistory(entries)
   const calls = new Map<string, string>(), results = new Set<string>(), starts = new Map<string, string>()
   const permissions = new Map<string, boolean>(), observations: unknown[] = []
@@ -25,6 +29,8 @@ export function completedToolReplay(entries: TranscriptEntry[], payload?: SendMe
     if (event.kind === 'user-message') {
       if (!settled()) blocked('上一回合含未完成工具或审批')
       if (event.attachments?.length) blocked('历史含附件，尚未完成附件交接')
+      withheld = rejected.has(entry.seq)
+      if (withheld) continue
       messages++
       add({ kind: event.kind, text: redactCompletedText(event.text) })
     } else if (event.kind === 'assistant-message') {
@@ -58,8 +64,11 @@ export function completedToolReplay(entries: TranscriptEntry[], payload?: SendMe
       add(event)
     } else if (event.kind === 'turn-result') {
       if (!settled()) blocked('回合结束时仍有未完成工具或审批')
+      // A local refusal may quote the draft. Keep the disposition, with the
+      // unmodified detail verifiable in the sealed local ledger only.
       add({ kind: event.kind, isError: event.isError, subtype: event.subtype,
-        resultText: event.resultText === undefined ? undefined : redactCompletedText(event.resultText) })
+        resultText: withheld || event.resultText === undefined ? undefined : redactCompletedText(event.resultText) })
+      withheld = false
     } else if (event.kind === 'checkpoint') add(event)
     else if (event.kind === 'checkpoint-restore' || (event.kind === 'hook-event' && event.event === 'context-compressed')) {
       blocked('历史经过压缩或回退，需要重新准备可核对的交接边界')

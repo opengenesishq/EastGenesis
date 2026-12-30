@@ -6,7 +6,7 @@ import {
   assertModelAttemptBudgetBeforeSend, captureModelAttemptBudget,
   protectModelAttemptSettlement, releaseUnsentModelBudget, reserveModelAttemptBudget, settleModelAttemptBudget
 } from './model-attempt-budget'
-import { isModelRouteError } from '../model/model-route-error'
+import { isModelRouteError, ModelRouteError } from '../model/model-route-error'
 import { ModelTransportPreflight, type BeforeModelTransport, type PrepareModelTransport } from './model-transport-preflight'
 import { nativeHttpRefusalEvidence } from '../model/native-http-refusal'
 import type {
@@ -134,6 +134,15 @@ const DEFAULT_DEPENDENCIES: RuntimeModelAttemptDependencies = {
   randomId: randomUUID
 }
 
+// Called only after the reservation check or native transport gate vetoed
+// dispatch and both the cancellation and the budget release succeeded.
+// A previous physical request in a retry chain may already have been sent.
+function cancelledBeforeSend(error: Error, attempt: ModelAttemptRecord): Error {
+  return isModelRouteError(error) && !attempt.failoverFromAttemptId
+    ? new ModelRouteError(error.code, error.message, attempt.id)
+    : error
+}
+
 export async function executePersistedModelAttempt<T>(
   input: RuntimeModelAttemptInput,
   operation: (beforeTransport: BeforeModelTransport, prepare: PrepareModelTransport) => Promise<T>,
@@ -158,7 +167,7 @@ export async function executePersistedModelAttempt<T>(
     } catch (error) {
       if (gate.denied) {
         await cancelUnsent()
-        throw gate.denied
+        throw cancelledBeforeSend(gate.denied, handle.attempt)
       }
       let failure: RuntimeModelAttemptFailure
       try { failure = options.failure?.(error) ?? classifyRuntimeModelFailure(error) }
@@ -206,7 +215,7 @@ async function withAdmittedModelAttempt<T>(
     try { handle.assertBeforeSend() }
     catch (error) {
       await handle.cancelUnsent()
-      if (isModelRouteError(error)) throw error
+      if (isModelRouteError(error)) throw cancelledBeforeSend(error, handle.attempt)
       throw new ModelAttemptPersistenceError('start', false, handle.attempt.id, error)
     }
     return dispatch({
