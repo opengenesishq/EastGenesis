@@ -39,7 +39,7 @@ interface Props {
   onVoice(value:boolean):void
   focus:string
   highlight:(ref:string)=>void
-  consume:()=>void
+  consume:()=>boolean
   reset:()=>void
   enable:()=>void
   reviewStep?:(step:PracticeHandoff)=>void
@@ -138,9 +138,8 @@ export function LocalChecklist({view,zh,blocked,enabled,disabled,speaking,onVoic
     },850)
   }
   const begin=():void=>{
-    if(!picking||active.current||!steps.length||!enabled||blocked||disabled||speaking||draftPending||document.hidden)return
+    if(!picking||active.current||!steps.length||!enabled||blocked||disabled||speaking||draftPending||document.hidden||!consume())return
     active.current=true
-    consume()
     setPhase('starting')
     setMarks(steps.map(()=>'pending'))
     deadline.current=performance.now()+CHECKLIST_DURATION

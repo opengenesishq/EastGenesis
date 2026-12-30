@@ -26,11 +26,25 @@ export interface DesktopObservation {
   width: number
   height: number
   capturedAt: number
+  /** Local follow updates the picture without extending the original selection. */
+  previewStartedAt?: number
   /** Optional local preview. Never becomes a model tool result, message, or persistent record. */
   preview?: string
   changes?: DesktopChanges
   controls: DesktopControl[]
   truncated: boolean
+}
+/** Only the preview has this lifetime. An admitted task or a local checklist
+ * has its own deadline. A future or malformed timestamp is never trusted. */
+export const DESKTOP_PREVIEW_MS = 120_000
+export function previewRemaining(
+  {capturedAt, previewStartedAt = capturedAt}: Pick<DesktopObservation,'capturedAt'|'previewStartedAt'>,
+  now = Date.now()
+): number {
+  const age = now - previewStartedAt
+  return Number.isSafeInteger(previewStartedAt) && Number.isSafeInteger(capturedAt) && Number.isSafeInteger(now) &&
+    previewStartedAt >= 0 && previewStartedAt <= capturedAt && capturedAt <= now && age < DESKTOP_PREVIEW_MS
+    ? DESKTOP_PREVIEW_MS - age : 0
 }
 export interface DesktopAssistRequest {
   target: string

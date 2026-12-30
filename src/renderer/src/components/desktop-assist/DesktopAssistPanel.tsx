@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, Crosshair, Eye, ListChecks, Monitor, MousePointer2, RefreshCw, Search, ShieldCheck } from 'lucide-react'
 import type { DesktopAssistMode, DesktopControl, DesktopObservation, DesktopTarget } from '../../../../shared/desktop-assist-types'
-import { desktopVoicePhrases } from '../../../../shared/desktop-assist-types'
+import { desktopVoicePhrases, previewRemaining } from '../../../../shared/desktop-assist-types'
 import { localVoiceAdapter } from './local-voice'
 import { AUTO_MODEL } from '../../../../shared/types'
 import { EGButton, EGCheck, EGInput, EGModal, EGSelect, EGTextarea } from '../../design-system'
@@ -67,10 +67,23 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     models.find(m=>m.p.id===(providerId||settings.defaultProviderId)) ?? models[0])?.key ?? '')
   const receiver=models.find(option=>option.key===modelKey)
   const [targets,setTargets]=useState<DesktopTarget[]>([])
+  const [refreshNeeded,setRefreshNeeded]=useState(false)
   const [view,setView]=useState<DesktopObservation>()
   const [local,setLocal]=useState(false)
   const [single,setSingle]=useState<PracticeReview>()
   const [consumed,setConsumed]=useState(false)
+  const [invalid,setInvalid]=useState<string>()
+  const [reselect,setReselect]=useState<string>()
+  const expiryAction=useRef<HTMLDivElement>(null)
+  const deadline=useMemo(()=>view?performance.now()+previewRemaining(view):0,[view])
+  const remaining=():number=>view ? Math.min(deadline-performance.now(),previewRemaining(view)) : 0
+  const expired=Boolean(view && !consumed && (view.revision===invalid || remaining()<=0))
+  const readyNow=():boolean=>{
+    if (!view || consumed || expired) return false
+    if (remaining()>0) return true
+    setInvalid(view.revision)
+    return false
+  }
   const [follow,setFollow]=useState(false)
   const [changes,setChanges]=useState(0)
   const [onlyChanges,setOnlyChanges]=useState(false)
@@ -85,16 +98,18 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
   const [query,setQuery]=useState('')
   const [mode,setMode]=useState<DesktopAssistMode>('guide')
   const [text,setText]=useState('')
+  // A generated one-step command must never replace the user's draft.
+  const instruction=single ? single.instruction : text
   // Consent is tied to exactly one rendered proposal. A passive effect could
   // clear a new check late or briefly leave the previous check actionable.
   // Returning to a formerly selected option also requires a fresh decision.
   const proposal=useMemo(()=>Symbol(),[
     mode,local,modelKey,receiver?.p.baseUrl,receiver?.p.engine,receiver?.p.name,receiver?.p.openaiProtocol,
-    receiver?.p.activeKeyId,receiver?.p.configuredKeyId,view?.revision,point,pins,text,settings.language,
+    receiver?.p.activeKeyId,receiver?.p.configuredKeyId,view,expired,point,pins,instruction,settings.language,
     settings.guiAutomationEnabled,settings.sandboxMode,settings.driveMode,settings.limitedFileExecutionEnabled
   ])
   const [approved,setApproved]=useState<symbol>()
-  const reviewed=approved===proposal
+  const reviewed=!expired && approved===proposal
   const setReviewed=(checked:boolean):void=>setApproved(checked?proposal:undefined)
   const [busy,setBusy]=useState('')
   const search=useRef<HTMLInputElement>(null)
@@ -106,7 +121,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     const key=keyboardTarget.current
     if(busy || key===null)return
     keyboardTarget.current=null
-    if(document.activeElement!==document.body)return
+    if(!document.hasFocus() || document.activeElement!==document.body)return
     const previous=Array.from(windowList.current?.querySelectorAll<HTMLButtonElement>('[data-desktop-target]') ?? [])
       .find(button=>button.dataset.desktopTarget===key)
     const next=previous ?? search.current
@@ -152,23 +167,45 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     try { await operation(current) }
     catch(e) {
       if(current()) {
+        // A cancelled first preview can discard the main-process picker.
+        // Its old keys cannot be offered as safe choices after a failed read.
+        if(label==='list' || (label==='observe' && !view)){
+          setTargets([]);setRefreshNeeded(true)
+        }
         setWarning(e instanceof Error?e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/,''):failed)
         setReviewed(false)
       }
     } finally {if(current()){held.current=false;setBusy('')}}
   }
   const list=():void=>{void run('list',async current=>{
-    if(single){setSingle(undefined);setText('');setMode('guide')}
+    if(single){setSingle(undefined);setMode('guide')}
     setConsumed(false);setLocal(false)
     setFollow(false);setChanges(0);setOnlyChanges(false)
-    setQuery('');setView(undefined);setTargets([]);resetPins();setReviewed(false)
+    if(view)setQuery('')
+    setView(undefined);setTargets([]);resetPins();setReviewed(false)
     const choices=await api.listDesktopTargets()
-    if (current()) setTargets(choices)
+    if (current()) {setTargets(choices);setRefreshNeeded(false)}
   })}
   const observe=(key:string):void=>{void run('observe',async current=>{
-    setReviewed(false);resetPins();setQuery('');setOnlyChanges(false)
-    const observation=await api.observeDesktopTarget(key)
-    if (current()) setView(observation)
+    setReviewed(false);resetPins();setOnlyChanges(false)
+    if(view)setQuery('')
+    try {
+      const observation=await api.observeDesktopTarget(key)
+      if (current()) {
+        setQuery('');setView(observation)
+        if (expired) setNotice(t('已刷新，请重新选择控件并核对。','Preview refreshed. Select controls and review again.'))
+      }
+    } catch (error) {
+      // The main process discards the old selection before starting a new read.
+      if (current()) {
+        void api.releaseDesktopTarget(key).catch(()=>undefined)
+        if (view) {
+          setInvalid(view.revision)
+          setReselect(view.revision)
+        }
+      }
+      throw error
+    }
   })}
   useEffect(()=>{
     live.current=true
@@ -185,10 +222,38 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
       if(!submitted.current) void api.releaseDesktopTarget().catch(()=>undefined)
     }
   },[])
+  // A suspended tab may miss its timer. Recheck on resume and again on input.
+  // Never auto-capture new pixels to extend the user's review.
+  useEffect(()=>{
+    if(!view || consumed)return
+    let timer:number|undefined
+    const check=():void=>{
+      window.clearTimeout(timer)
+      const left=remaining()
+      if(left>0){timer=window.setTimeout(check,Math.ceil(left));return}
+      setInvalid(view.revision)
+    }
+    check()
+    window.addEventListener('focus',check)
+    window.addEventListener('pageshow',check)
+    document.addEventListener('visibilitychange',check)
+    return ()=>{
+      window.clearTimeout(timer)
+      window.removeEventListener('focus',check)
+      window.removeEventListener('pageshow',check)
+      document.removeEventListener('visibilitychange',check)
+    }
+  },[view,consumed,deadline])
+  useEffect(()=>{
+    if(!expired || !view)return
+    setInvalid(view.revision)
+    setFollow(false);setReviewed(false);setVoice(false);setNotice('')
+    if(document.hasFocus() && document.activeElement===document.body)expiryAction.current?.querySelector('button')?.focus()
+  },[expired,view])
   // Opt-in local observation. Never queue another read while one is pending,
   // and never make a consent decision or trigger a send in response to a change.
   useEffect(()=>{
-    if(!follow || !view || local)return
+    if(!follow || !view || local || expired)return
     let stopped=false
     let timer:number|undefined
     const stop=():void=>{
@@ -200,7 +265,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     const pauseWhenHidden=():void=>{ if(document.hidden) stop() }
     const poll=async ():Promise<void>=>{
       if(stopped || !live.current)return
-      if(document.hidden || Date.now()-view.capturedAt>=115000 || policyBlocked){
+      if(document.hidden || remaining()<=5000 || policyBlocked){
         stop();setNotice(t('本地跟随已暂停，请刷新后核对。','Local updates paused. Refresh before reviewing.'))
         return
       }
@@ -216,7 +281,7 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
         } else if(!stopped) timer=window.setTimeout(poll,1350)
       } catch {
         if(live.current) {
-          stop();setPoint('');setPins([]);setView(undefined);setTargets([])
+          stop();setPoint('');setPins([]);setView(undefined);setTargets([]);setRefreshNeeded(true);setQuery('')
           setWarning(t('已停止跟随。窗口或权限已变化，请重新选择。','Stopped following. Refresh the list and choose a window again.'))
           void api.releaseDesktopTarget(view.target.key).catch(()=>undefined)
         }
@@ -225,16 +290,15 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     document.addEventListener('visibilitychange',pauseWhenHidden)
     timer=window.setTimeout(poll,1350)
     return ()=>{stopped=true;if(timer)window.clearTimeout(timer);document.removeEventListener('visibilitychange',pauseWhenHidden)}
-  },[follow,view?.revision,policyBlocked,local])
+  },[follow,view?.revision,policyBlocked,local,expired])
   const showPoint=():void=>{void run('point',async current=>{
-    if(!view || !selected) return
+    if(!view || !selected || !readyNow()) return
     const surface=await api.pointAtDesktopControl(view.target.key,view.revision,selected.ref)
     if(current()) setNotice(surface==='window'?t('已在应用上标出位置，没有点击。','Highlighted in the app. No click was sent.'):
       t('窗口被遮挡，已在示意图标出位置。','Window covered. Position shown in a diagram.'))
   })}
   const reviewStep=(step:PracticeHandoff):void=>{void run('review',async current=>{
     setReviewed(false)
-    setText('')
     try {
       const review=await api.reviewPracticeStep(step)
       if(!current())return
@@ -243,7 +307,6 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
       setSingle(review)
       setView(review.view)
       setMode(review.mode)
-      setText(review.instruction)
       setPoint(controls[0].ref)
       setPins([controls[0].ref])
       setQuery('');setOnlyChanges(false)
@@ -266,24 +329,38 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     setLocal(next==='local')
     if(next!=='local')setMode(next)
   }
-  const canStart=Boolean(!consumed && !local && view && view.controls.length && (!pins || (pins.length>0 && (!point || pins.includes(point)))) && text.trim() && text.length<=4000 && !policyBlocked &&
+  const canStart=Boolean(!consumed && !local && view && view.controls.length && (!pins || (pins.length>0 && (!point || pins.includes(point)))) && instruction.trim() && instruction.length<=4000 && !policyBlocked &&
     settings.guiAutomationEnabled && receiver && reviewed && !voice && !busy && !follow && !polling && !submitted.current)
   const start=():void=>{void run('start',async current=>{
-    if(!view || !receiver || !canStart) return
+    if(!view || !receiver || !canStart || !readyNow()) return
     if(single)setNotice('')
-    const id=await api.startDesktopAssist({
-      target:view.target.key, revision:view.revision, point:point || undefined, sharedRefs:pins, instruction:text.trim(),
-      mode, model:receiver.name, providerId:receiver.p.id, expectedEndpoint:receiver.p.baseUrl
-    })
+    let id:string
+    try {
+      id=await api.startDesktopAssist({
+        target:view.target.key, revision:view.revision, point:point || undefined, sharedRefs:pins, instruction:instruction.trim(),
+        mode, model:receiver.name, providerId:receiver.p.id, expectedEndpoint:receiver.p.baseUrl
+      })
+    } catch (error) {
+      if(current()) {
+        void api.releaseDesktopTarget(view.target.key).catch(()=>undefined)
+        setInvalid(view.revision)
+        setReselect(view.revision)
+      }
+      throw error
+    }
     submitted.current=true
     if(!current()) {void api.takeOverDesktop(id).catch(()=>undefined);return}
-    const synced=await useStore.getState().syncSession(id)
-    if(!synced || !current()) {
-      void api.takeOverDesktop(id).catch(()=>undefined)
-      throw new Error(t('任务已提交，界面同步失败。请核对记录，勿重复提交。','Task submitted. Check its history before retrying.'))
-    }
-    useStore.getState().selectSession(id)
-    close()
+    setReviewed(false);setView(undefined);setSingle(undefined)
+    try {
+      if(await useStore.getState().syncSession(id) && current()) {
+        useStore.getState().selectSession(id)
+        close()
+        return
+      }
+    } catch { /* A rejected session lookup also leaves no visible task. */ }
+    void api.takeOverDesktop(id).catch(()=>undefined)
+    throw new Error(t('界面同步失败，已请求接管。请核对任务记录，勿重复提交。',
+      'Could not display the task. Takeover requested. Check its history before retrying.'))
   })}
   const receiveVoice=(transcript:string):void=>{
     setReviewed(false)
@@ -307,6 +384,8 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     if(point && !voice)document.querySelector<HTMLElement>('[data-assist-ref="'+point+'"]')?.scrollIntoView({block:'nearest'})
   },[point,voice])
   const disabled=Boolean(busy || voice || follow || polling || consumed)
+  const stale=expired && busy!=='start' && !submitted.current
+  const chooseAgain=Boolean(single || (view && reselect===view.revision))
   const refresh=t('刷新','Refresh')
   const status=busy==='review'?t('正在重新核对这一步…','Checking this step…'):busy==='list'?t('正在查找窗口…','Finding windows…'):busy==='observe'?t('正在读取控件…','Reading controls…'):
     busy==='start'?t('正在核对并创建独立任务…','Checking and creating a task…'):busy==='point'?t('正在核对位置…','Checking position…'):''
@@ -314,19 +393,27 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
     <EGModal open title={<span className="da-title"><Monitor size={18}/>{t('桌面协作','Desktop assistance')}</span>}
       onClose={close} lang={zh?'zh':'en'} onCloseOnOverlayClick={false} footer={<>
         <div className="da-footer-status" role={warning?'alert':'status'}>{warning || notice || status ||
+          (stale && t('未重新授权，不会自动发送。','Sharing requires a new review.')) ||
           (local?t('仅在本机练习，不创建任务。','Local practice only. No task is created.'):view?t('新任务独立运行，原草稿会保留。','A new task keeps your original draft intact.'):t('只在本地列出窗口','Window list stays on this device'))}</div>
-        <EGButton variant="secondary" type="button" data-assist-cancel onClick={close}>{local?t('关闭','Close'):t('取消','Cancel')}</EGButton>
-        {view && !local && <EGButton variant="primary" type="button" data-assist-start disabled={!canStart} onClick={start}>
+        <EGButton variant="secondary" type="button" data-assist-cancel onClick={close}>{local||submitted.current?t('关闭','Close'):t('取消','Cancel')}</EGButton>
+        {view && !local && !stale && <EGButton variant="primary" type="button" data-assist-start disabled={!canStart} onClick={start}>
           {mode==='guide'?t('开始指导','Start guidance'):t('开始协作','Start assistance')}
         </EGButton>}
       </>}>
-      {!view ? <div className="da-choose">
+      {submitted.current ? <div className="da-choose" data-assist-submitted>
+        <h3 role="status">{t('桌面任务已提交','Desktop task submitted')}</h3>
+        <p>{busy?t('正在载入任务…','Loading the task…'):t('请从最近任务中核对进度和执行结果。','Check Recent tasks for progress and results.')}</p>
+      </div> : !view ? <div className="da-choose">
         <h3>{t('选择一个应用窗口','Choose one application window')}</h3>
-        <p>{t('选中后会读取控件并在本机预览。不会操作鼠标，也不会自动发送。','Preview controls locally. No pointer movement or automatic sharing.')}</p>
+        {refreshNeeded ? <p role="status" data-assist-recover>
+          {t('请保持此面板在前台，刷新列表后重新选择窗口。','Keep this panel in front, refresh the list and choose the window again.')}
+          {text.trim() && t(' 你的要求已保留。',' Your instructions are still here.')}
+        </p> : <p>{t('选中后会读取控件并在本机预览。不会操作鼠标，也不会自动发送。','Preview controls locally. No pointer movement or automatic sharing.')}</p>}
         <div className="da-line">
           <EGInput ref={search} type="search" prefix={<Search size={15}/>} value={query} onChange={event=>setQuery(event.target.value)}
             aria-label={t('查找应用或窗口','Find an app or window')} placeholder={t('查找应用或窗口','Find an app or window')}/>
-          <EGButton icon={<RefreshCw size={15}/>} disabled={disabled} onClick={list} variant="secondary">{refresh}</EGButton>
+          <EGButton type="button" data-assist-list icon={<RefreshCw size={15}/>} disabled={disabled} onClick={list}
+            variant={refreshNeeded?'primary':'secondary'}>{refreshNeeded?t('刷新列表','Refresh list'):refresh}</EGButton>
         </div>
         <div ref={windowList} className="da-windows">
           {windows.map(w=><EGButton key={w.key} bare className="da-window" data-desktop-target={w.key}
@@ -336,7 +423,21 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
             }} disabled={disabled}>
             <Monitor size={17}/><span><strong>{w.title}</strong><small>{w.app}</small></span>
           </EGButton>)}
-          {!busy && !windows.length && <p>{t('没有可用窗口。展开应用窗口后刷新。','No matching windows. Restore a window and refresh.')}</p>}
+          {!busy && !refreshNeeded && !windows.length && <p>{t('没有可用窗口。展开应用窗口后刷新。','No matching windows. Restore a window and refresh.')}</p>}
+        </div>
+      </div> : stale ? <div className="da-choose" data-assist-expired>
+        <h3 className="da-title" role="status"><ShieldCheck size={18}/>
+          {reselect===view.revision?t('请重新选择窗口','Choose the window again'):t('预览已过期','Preview expired')}
+        </h3>
+        <p>{single ? t('这一步的授权已失效。请重新选择窗口并核对练习步骤。',
+          'This step has expired. Choose a window and review the practice step again.') :
+          t('已取消本次同意。继续前请重新核对控件和接收模型。','Consent cleared. Review the controls and receiving model before sharing.')}
+          {text.trim() && t(' 你的要求已保留。',' Your instructions are still here.')}</p>
+        <div className="da-line" ref={expiryAction}>
+          {!chooseAgain && <EGButton type="button" variant="primary" icon={<RefreshCw size={15}/>} data-assist-refresh
+            disabled={disabled} onClick={()=>observe(view.target.key)}>{t('刷新预览','Refresh preview')}</EGButton>}
+          <EGButton type="button" variant={chooseAgain?'primary':'secondary'} data-assist-back disabled={disabled}
+            onClick={list}>{t('重新选择窗口','Choose another window')}</EGButton>
         </div>
       </div> : <div className="da-work">
         {single?<PracticeReviewCard review={single} zh={zh} disabled={disabled} back={list} showPoint={showPoint}/>:
@@ -423,7 +524,11 @@ export default function DesktopAssistPanel({seed,providerId,model,close,previous
           {local ? <LocalChecklist key={view.revision} view={view} zh={zh} blocked={policyBlocked}
             enabled={settings.guiAutomationEnabled} disabled={!!busy} focus={point} highlight={setPoint}
             speaking={voice} onVoice={setVoice} reviewStep={models.length?reviewStep:undefined}
-            consume={()=>{setConsumed(true);setReviewed(false);setPins([]);setNotice('');setWarning('')}}
+            consume={()=>{
+              if (!readyNow()) return false
+              setConsumed(true);setReviewed(false);setPins([]);setNotice('');setWarning('')
+              return true
+            }}
             enable={()=>void run('setting',async()=>useStore.getState().updateSettings({guiAutomationEnabled:true}))}
             reset={list}/> : <>
           {single?<h3>{mode==='guide'?t('教我这一步','Guide me here'):t('帮我这一步','Do this step')}</h3>:<>

@@ -23,7 +23,8 @@ export async function checkRenderer(fixture, run, plugins = []) {
   assert.ok(!Object.keys(bundle.metafile.inputs).some(path => path.startsWith('src/main/')))
   const browser = await puppeteer.launch({
     ...(process.env.EG_CHROME ? { executablePath: process.env.EG_CHROME } : { channel: 'chrome' }),
-    headless: true, args: ['--disable-background-networking', '--disable-default-apps', '--disable-sync',
+    headless: true, pipe: true, args: ['--disable-gpu', '--disable-breakpad',
+      '--disable-background-networking', '--disable-default-apps', '--disable-sync',
       '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND']
   })
   try {

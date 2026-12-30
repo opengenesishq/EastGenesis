@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { sharedDesktopControls } from '../../shared/desktop-control-projection'
+import { DESKTOP_PREVIEW_MS, previewRemaining } from '../../shared/desktop-assist-types'
 import { comparePracticeState, practiceHint, type PracticeHint } from './practice'
 import type { ChecklistGoal } from '../../shared/desktop-assist-types'
 import { canReviewPracticeStep, practiceOperation } from '../../shared/desktop-practice-handoff'
@@ -36,11 +37,25 @@ export function projectTarget(target: NativeTarget): DesktopTarget {
  * could otherwise turn an approved "Save" into a click on a different item. */
 export class ControlMap {
   readonly observation: DesktopObservation
+  private expired = false
+  // Never extend a preview after a suspended process or a backwards clock adjustment.
+  isCurrentPreview(): boolean {
+    const age = performance.now() - this.previewStart.steady
+    if (!(age >= 0 && age < DESKTOP_PREVIEW_MS && previewRemaining(this.observation))) this.expired = true
+    return !this.expired
+  }
+  // Keep only the two timestamps across snapshots. No references to old
+  // pixels, control maps, or authority to reuse a former revision.
+  follow(view: NativeView): ControlMap {
+    if (this.pins || !this.isCurrentPreview()) throw new DesktopBridgeError('changed')
+    return new ControlMap(this.observation.target,view,1,Date.now(),undefined,this.previewStart)
+  }
   private readonly elements = new Map<string, string>()
   private readonly identities = new Map<string,string>()
   readonly version: string
   constructor(target: DesktopTarget, view: NativeView, readonly edition = 1, now = Date.now(),
-    private readonly pins?: ReadonlySet<string>) {
+    private readonly pins?: ReadonlySet<string>,
+    private readonly previewStart = {wall:now,steady:performance.now()}) {
     const { width, height } = frameRect(view)
     if (!nativeKey.test(view.version) || !Array.isArray(view.controls) || view.controls.length > 100) {
       throw new DesktopBridgeError('changed')
@@ -72,7 +87,7 @@ export class ControlMap {
     const preview = !masked && !view.truncated && view.preview && view.preview.length <= 2_200_000 &&
       /^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(view.preview) ? 'data:image/jpeg;base64,' + view.preview : undefined
     this.observation = { target, revision: randomUUID(), width, height, controls, preview,
-      capturedAt: now, truncated: Boolean(view.truncated || masked) }
+      capturedAt: now, previewStartedAt:previewStart.wall, truncated: Boolean(view.truncated || masked) }
   }
   /** Re-read after user confirmation. A scoped task never gains new controls
    * when the window changes, even if an old position or ref is reused. */

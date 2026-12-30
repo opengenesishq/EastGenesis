@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { channel } from 'node:diagnostics_channel'
 import { setTimeout as pause } from 'node:timers/promises'
 import { BrowserWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type { DesktopAssistEvent, DesktopAssistRequest, DesktopTarget } from '../../shared/desktop-assist-types'
@@ -214,12 +215,25 @@ async function list(owner: WebContents): Promise<DesktopTarget[]> {
   } catch (error) { discard(owner,picker); throw error }
 }
 
+function requireFreshPreview(map: ControlMap): void {
+  if (!map.isCurrentPreview()) throw new Error(getSettings().language === 'zh'
+    ? '预览已过期，请重新核对窗口。' : 'The preview expired. Review the window again.')
+}
 function validateSelection(picker: Picker, data: Partial<DesktopAssistRequest>): { map: ControlMap; target: NativeTarget } {
   const map = picker.selected
   const choice = data.target && picker.choices.get(data.target)
-  if (!map || !choice || data.target !== map.observation.target.key || data.revision !== map.observation.revision ||
-      Date.now() - map.observation.capturedAt > 120_000) throw new Error('画面已过期，请刷新当前窗口。')
+  if (!map || !choice || data.target !== map.observation.target.key || data.revision !== map.observation.revision)
+    throw new Error('画面已过期，请刷新当前窗口。')
+  requireFreshPreview(map)
   return { map,target:choice.native }
+}
+
+// Opt-in, process-local diagnostics for a first-read test. Never publish the
+// request, raw error, native IDs, window titles, controls or preview pixels.
+const chromePreview = channel('eastgenesis.desktop-assist.chrome-preview')
+const previewErrors = new Set(['browser-pending','cancelled','changed','unsupported','target','timeout','unavailable'])
+function previewError(error: unknown): string {
+  return error instanceof DesktopBridgeError && previewErrors.has(error.code) ? error.code : 'error'
 }
 
 // Only the first user-selected Chrome preview can wait for its UIA document.
@@ -228,68 +242,98 @@ async function initialChromePreview(picker: Picker, choice: Choice, window: Brow
   const target = Object.freeze({ ...choice.native })
   const key = choice.display.key
   const token = picker.preview = new AbortController()
-  const cancel = (): void => {
+  const started = performance.now()
+  const wall = Date.now()
+  const reads: {atMs:number;durationMs:number;outcome:string}[] = []
+  let replacementStarted = false
+  let outcome = 'ready'
+  let stopped: string | undefined
+  const cancel = (reason: string): void => {
+    stopped ??= token.signal.aborted ? 'revoked' : reason
     if (picker.preview === token) discard(picker.owner, picker)
   }
+  const blur = (): void => cancel('blur')
+  const hide = (): void => cancel('hide')
+  const minimize = (): void => cancel('minimize')
+  const timeout = (): void => cancel('timeout')
   const focused = window.isFocused()
   // One native read budget for the entire selection, including worker startup.
   // The retry phase is additionally capped, even if the event loop was paused.
-  let expiresAt = performance.now() + 8500
+  let expiresAt = started + 8500
+  let wallDeadline = wall + 8500
   const check = (retry: boolean): void => {
     const live = choice.native
-    if (performance.now() >= expiresAt || token.signal.aborted || picker.preview !== token || picker.choices.get(key) !== choice ||
-        live.hwnd !== target.hwnd || live.pid !== target.pid || live.stamp !== target.stamp ||
-        live.title !== target.title || live.app !== target.app || window.isDestroyed() ||
-        !window.isVisible() || window.isMinimized() || (retry && !focused) || (focused && !window.isFocused())) {
-      cancel()
-      throw new DesktopBridgeError('cancelled')
-    }
+    const now = Date.now()
+    if (performance.now() >= expiresAt || now >= wallDeadline || now < wall) timeout()
+    else if (token.signal.aborted || picker.preview !== token || picker.choices.get(key) !== choice ||
+             picker.owner.isDestroyed() || window.isDestroyed()) cancel('revoked')
+    else if (live.hwnd !== target.hwnd || live.pid !== target.pid || live.stamp !== target.stamp ||
+             live.title !== target.title || live.app !== target.app) cancel('target')
+    else if (window.isMinimized()) minimize()
+    else if (!window.isVisible()) hide()
+    else if ((retry && !focused) || (focused && !window.isFocused())) blur()
+    if (stopped) throw new DesktopBridgeError('cancelled')
     requireOwner(picker)
-    requireInspection(target)
+    try { requireInspection(target) }
+    catch (error) { cancel('denied'); throw error }
   }
-  window.on('blur', cancel)
-  window.on('hide', cancel)
-  window.on('minimize', cancel)
-  let deadline = setTimeout(cancel, 8500)
+  window.on('blur', blur)
+  window.on('hide', hide)
+  window.on('minimize', minimize)
+  let deadline = setTimeout(timeout, 8500)
   try {
     for (const [attempt, delay] of [0, 200, 500].entries()) {
       if (attempt === 1) {
         const now = performance.now()
         expiresAt = Math.min(expiresAt, now + 2500)
+        wallDeadline = Math.min(wallDeadline, Date.now() + 2500)
         clearTimeout(deadline)
-        deadline = setTimeout(cancel, Math.max(0, expiresAt - now))
+        deadline = setTimeout(timeout, Math.max(0, expiresAt - now))
+      }
+      if (attempt === 2) {
+        // After two empty documents, start only the replacement UIA process
+        // during the existing wait. Read after the delay and fresh checks.
+        check(true)
+        const previous = picker.bridge
+        try { picker.bridge = new WindowsAssistBridge() }
+        catch (error) { cancel(previewError(error)); throw error }
+        replacementStarted = true
+        previous.close()
+        check(true)
       }
       if (delay) {
         try { await pause(delay, undefined, {signal:token.signal}) }
         catch { throw new DesktopBridgeError('cancelled') }
       }
       check(delay !== 0)
-      if (attempt === 2) {
-        // Two document-less reads on the same selected Chrome window. Rebind
-        // UIA once without listing windows again or carrying any control map.
-        // No other result can enter this path, including a changed document.
-        const previous = picker.bridge
-        try { picker.bridge = new WindowsAssistBridge() }
-        catch (error) { cancel(); throw error }
-        previous.close()
-        check(true)
-      }
+      const readAt = performance.now()
+      const read = {atMs:Math.round(readAt-started),durationMs:0,outcome:'ready'}
+      reads.push(read)
       try {
         const view = await picker.bridge.observe(target, true)
         check(delay !== 0)
         return view
       } catch (error) {
+        read.outcome = previewError(error)
         if (!(error instanceof DesktopBridgeError) || error.code !== 'browser-pending' || !focused) throw error
         check(true)
+      } finally {
+        read.durationMs = Math.round(performance.now()-readAt)
       }
     }
     throw new DesktopBridgeError('browser-pending')
+  } catch (error) {
+    outcome = stopped ?? (token.signal.aborted ? 'revoked' : previewError(error))
+    throw error
   } finally {
     clearTimeout(deadline)
-    window.removeListener('blur', cancel)
-    window.removeListener('hide', cancel)
-    window.removeListener('minimize', cancel)
+    window.removeListener('blur', blur)
+    window.removeListener('hide', hide)
+    window.removeListener('minimize', minimize)
     if (picker.preview === token) picker.preview = undefined
+    if (chromePreview.hasSubscribers) chromePreview.publish({
+      initiallyFocused:focused, replacementStarted, reads, outcome, elapsedMs:Math.round(performance.now()-started)
+    })
   }
 }
 
@@ -374,18 +418,21 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
     throw new Error('请重新核对这一步，不能扩大授权范围。')
   }
   requireInspection(target)
-  const provider = listProviders().find(p => p.id === providerId)
-  if (!provider?.ready || provider.credentialSelectable === false || !model || model === AUTO_MODEL ||
-      !provider.models.includes(model) || provider.baseUrl !== request.expectedEndpoint) {
-    throw new Error('模型或接收方已变化，请重新核对。')
+  const assertSelectable = (): void => {
+    const provider = listProviders().find(p => p.id === providerId)
+    if (!provider?.ready || provider.credentialSelectable === false || !model || model === AUTO_MODEL ||
+        !provider.models.includes(model) || provider.baseUrl !== request.expectedEndpoint) {
+      throw new Error('模型或接收方已变化，请重新核对。')
+    }
   }
+  assertSelectable()
   assertEnabled()
   const identity=picker.connections.get(providerId)
   if(!identity)throw new Error('模型连接已变化，请重新选择窗口。')
   const assertReceiver=():void=>{
     const live=getProviderConnectionIdentity(providerId)
     const record=getProvider(providerId)
-    if (!record || live.generationId!==identity.generationId || live.revision!==identity.revision)
+    if (!record || !record.models.includes(model) || live.generationId!==identity.generationId || live.revision!==identity.revision)
       throw new Error('模型连接已变化，请重新选择窗口。')
     const actual=resolveProviderRuntimeTarget(record,{appId:record.engine,model})
     if(actual.model!==model || new URL(actual.baseUrl).origin!==new URL(request.expectedEndpoint).origin)
@@ -397,21 +444,34 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
   picker.starting = true
   let sessionId: string | undefined
   const { owner,bridge,indicators } = picker
+  const checkStep = (): void => {
+    if (step && (step.zh !== (getSettings().language === 'zh') || window.isMinimized() || !window.isVisible()))
+      throw new Error('请重新核对这一步。')
+    if (step) requireInspection(target,'gui_point')
+  }
+  const checkPreview = (): void => {
+    requireOwner(picker)
+    if (validateSelection(picker,request).map !== map) throw new Error('画面已更新，请重新核对。')
+    checkStep()
+    assertEnabled()
+    assertReceiver()
+    requireInspection(target)
+  }
   try {
     const view = await bridge.observe(target,false)
-    requireOwner(picker)
+    checkPreview()
     if (view.version !== map.version) throw new Error('窗口已变化，请刷新后核对再发送。')
     const scoped=map.bind(view,request.sharedRefs)
     const zh=getSettings().language==='zh'
     const text=desktopPrompt(request.instruction.trim(),mode,scoped,point,zh)
     await sessionManager.whenInitialized()
-    requireOwner(picker)
+    checkPreview()
     const meta = await createUnassignedSession({
       cwd:'', desktopAssistMode:mode, title:mode === 'guide' ? (zh?'桌面协作 · 教我做':'Desktop assistance · Guide me') : (zh?'桌面协作 · 帮我做':'Desktop assistance · Do it for me'),
       taskStrategy:mode === 'guide' ? 'view' : 'execute',
       driveMode:getSettings().driveMode, providerId, model, routingScope:'fixed', isolated:false
     })
-    requireOwner(picker)
+    checkPreview()
     const id = sessionId = meta.id
     let sequence = 0
     let shortcut: string | undefined
@@ -444,6 +504,8 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
     const timer = setTimeout(takeOver,10*60_000)
     const generation = revokeGeneration
     let started = false
+    let admitted = false
+    let dispatched = false
     const finish = (): void => {
       clearTimeout(timer)
       indicators.close(!stopping)
@@ -451,7 +513,7 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
       pendingWrite ??= mission.pendingWriteRef
       const phase = stopping ? 'stopped' : 'ended'
       let returnUntil: number | undefined
-      if (started && generation===revokeGeneration && !owner.isDestroyed() && getSettings().guiAutomationEnabled && canInspect(target)) {
+      if (dispatched && generation===revokeGeneration && !owner.isDestroyed() && getSettings().guiAutomationEnabled && canInspect(target)) {
         clearRecent()
         returnUntil=Date.now()+120_000
         recent={ owner, id, target, phase, sequence:sequence+1, until:returnUntil, timer:setTimeout(clearRecent,120_000),
@@ -461,6 +523,15 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
       finished = true
     }
     registerDesktopTurn(id, { mission, messageId, providerId, model, identity, endpoint:request.expectedEndpoint, prompt:text,
+      previewCurrent: () => map.isCurrentPreview(),
+      assertAdmission() {
+        // The picker has left the map while waiting for the session queue.
+        // Only this original selection can bind the first turn.
+        assertSelectable()
+        checkStep()
+        requireFreshPreview(map)
+        admitted = true
+      },
       assertOwner() {
         if (owner.isDestroyed() || running?.id !== id || stopping) throw new Error('桌面授权已失效。')
         assertEnabled()
@@ -470,8 +541,8 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
     running = {owner,id,takeOver}
     shortcut = await indicators.start(window,zh,takeOver,false,()=>{
       if (started && !stopping && running?.id===id && !owner.isDestroyed()) owner.send('desktop-assist:return',id)
-    })
-    requireOwner(picker)
+    },checkPreview)
+    checkPreview()
     if (stopping) throw new Error('桌面协作已停止。')
     pickers.delete(owner)
     clearTimeout(picker.timer)
@@ -480,7 +551,11 @@ async function start(picker: Picker, window: BrowserWindow, request: DesktopAssi
     started=true
     emit({phase:'running'})
     const accepted = await sessionManager.send(id,{ text:request.instruction.trim(),messageId })
-    if (!accepted) throw new Error('未能提交桌面任务，请查看任务记录。')
+    if (!accepted || !admitted) {
+      if (!admitted) requireFreshPreview(map)
+      throw new Error('未能提交桌面任务，请查看任务记录。')
+    }
+    dispatched = true
     return id
   } catch (error) {
     if (sessionId) endDesktopTurn(sessionId)
@@ -691,11 +766,14 @@ export async function handleDesktopAssistIpc(event: IpcMainInvokeEvent, action: 
   }
   if (picker.checklist)throw new Error('正在本机核对，请先停止。')
   if (action==='speech') {
-    if (!picker.selected) throw new Error('请先选择窗口。')
+    const map=picker.selected
+    if (!map) throw new Error('请先选择窗口。')
+    requireFreshPreview(map)
     const controller=picker.speech=new AbortController()
     try {
       const result=await offlineSpeech(raw as LocalSpeechInput,controller.signal)
       requireOwner(picker)
+      requireFreshPreview(map)
       if (controller.signal.aborted) throw new Error('语音输入已取消。')
       return result
     } finally { picker.speech=undefined }
@@ -725,26 +803,35 @@ export async function handleDesktopAssistIpc(event: IpcMainInvokeEvent, action: 
       // No pixels are requested while the control tree is unchanged.
       const current=await picker.bridge.observe(target,false)
       requireOwner(picker)
+      requireFreshPreview(map)
       requireInspection(target)
       if (current.version===map.version) return
       const view=await picker.bridge.observe(target,true)
       requireOwner(picker)
+      requireFreshPreview(map)
       requireInspection(target)
       if (view.version===map.version) return
-      const next=new ControlMap(map.observation.target,view)
+      const next=map.follow(view)
+      requireFreshPreview(next)
       const preview=next.compare(map)
       picker.selected=next
       return preview
     }
     if (action === 'point') {
       const {map,target} = validateSelection(picker,data)
-      requireInspection(target)
-      requireInspection(target,'gui_point')
+      const checkPoint=():void=>{
+        requireOwner(picker)
+        requireFreshPreview(map)
+        requireInspection(target)
+        requireInspection(target,'gui_point')
+      }
+      checkPoint()
       const {key,item} = map.resolve(data.point)
       const position = await picker.bridge.point(target,map.version,key)
-      requireOwner(picker)
-      const shown = position.visible ? await picker.indicators.point(position,item.ref)
-        : await picker.indicators.diagram(map.observation,item.ref,getSettings().language==='zh')
+      checkPoint()
+      const shown = position.visible ? await picker.indicators.point(position,item.ref,checkPoint)
+        : await picker.indicators.diagram(map.observation,item.ref,getSettings().language==='zh',checkPoint)
+      checkPoint()
       if (!shown) throw new Error('无法显示标注，请核对窗口位置。')
       return position.visible?'window':'diagram'
     }

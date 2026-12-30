@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
 const { Module } = require('node:module')
+const timers = require('node:timers/promises')
 require('tsx/cjs')
 const runtime = require('../src/main/desktop-assist/runtime.ts')
 const { DesktopBridgeError } = require('../src/main/desktop-assist/windows-bridge.ts')
@@ -30,15 +31,17 @@ class FakeWindow extends EventEmitter {
   }
   isDestroyed(){return !!this.destroyed}
   destroy(){this.destroyed=true;this.emit('closed')}
-  async loadURL(){}
+  async loadURL(){fixture.loading?.()}
   setAlwaysOnTop(){}
-  showInactive(){}
+  setIgnoreMouseEvents(){}
+  showInactive(){fixture.shown=(fixture.shown??0)+1}
   isVisible(){return !this.destroyed}
   static fromWebContents(){return fixture.window}
 }
 class RecordingBridge {
   constructor(){
     this.worker=++fixture.workers
+    fixture.workerStarted=performance.now()
     if(fixture.failWorker===this.worker)throw new DesktopBridgeError('unavailable')
   }
   async list(){fixture.listed++;return [fixture.native]}
@@ -47,6 +50,7 @@ class RecordingBridge {
     return fixture.read ? fixture.read(target,image,this.worker) : preview
   }
   async checklistStates(){return ['Off']}
+  async point(){return fixture.point()}
   async act(){
     fixture.writes++
     return fixture.pending ? fixture.pending.promise : changed
@@ -54,31 +58,41 @@ class RecordingBridge {
   close(){fixture.closed++}
 }
 const manager = {
-  async whenInitialized(){},
+  async whenInitialized(){fixture.initializing?.()},
   async send(id,{messageId}){
     const f=fixture
     f.messageId=messageId
     if(f.queue){ f.entered.resolve();await f.queue.promise }
-    if(!runtime.canSendDesktopTurn(f.meta,messageId))return false
+    f.canEnter=runtime.canSendDesktopTurn(f.meta,messageId)
+    if(!f.canEnter)return false
+    f.binding?.()
     runtime.bindDesktopSend(f.meta,messageId,f.run)
+    if(f.rejectSend)return false
     f.sent++
     return true
   },
   async interrupt(){fixture.interrupts++}
 }
 const mocks = {
-  electron:{BrowserWindow:FakeWindow,screen:{getDisplayMatching:()=>({workArea:{x:0,y:0,width:900}})},
+  'node:timers/promises':{...timers,setTimeout:(...args)=>(fixture?.pause ?? timers.setTimeout)(...args)},
+  electron:{BrowserWindow:FakeWindow,screen:{
+    getDisplayMatching:()=>({workArea:{x:0,y:0,width:900}}),
+    getPrimaryDisplay:()=>({workArea:{x:0,y:0,width:900,height:600}}),
+    screenToDipRect:(_win,rect)=>rect},
     globalShortcut:{register:()=>false}},
   '../desktop-window-registry':{desktopWindowRole:()=> 'main',registerDesktopWindow(){}},
   '../settings':{getSettings:()=>settings},
-  '../permission/tool-permission':{evaluateToolPermission:()=>({kind:'ask'})},
-  '../providers':{getProvider:()=>provider,listProviders:()=>[provider],getProviderConnectionIdentity:()=>identity},
+  '../permission/tool-permission':{evaluateToolPermission:(_settings,{toolName})=>({kind:fixture.denied===toolName?'deny':'ask'})},
+  '../providers':{getProvider:()=>provider,listProviders:()=>[provider],getProviderConnectionIdentity:()=>({...identity})},
   '../provider/providerRuntimeTarget':{resolveProviderRuntimeTarget:()=>({model:'demo',baseUrl:provider.baseUrl})},
   '../sessionManager':{sessionManager:manager},
   '../desktop-assist/windows-bridge':{WindowsAssistBridge:RecordingBridge,DesktopBridgeError},
-  '../desktop-assist/offline-speech':{},'../desktop-assist/practice-audio':{},
+  '../desktop-assist/offline-speech':{offlineSpeech:(...args)=>fixture.speech(...args)},'../desktop-assist/practice-audio':{},
   './workflow-ledger-handlers':{assertTrustedWorkflowLedgerSender(){}},
-  './unassigned-session':{createUnassignedSession:async options=>(fixture.meta={id:'s'+(++next),...options})}
+  './unassigned-session':{createUnassignedSession:async options=>{
+    fixture.creating?.()
+    return fixture.meta={id:'s'+(++next),...options}
+  }}
 }
 const load=Module._load
 let handle,revoke
@@ -114,6 +128,7 @@ async function open(single=false) {
   }
   const request={target:view.target.key,revision:view.revision,point:'1.1',sharedRefs:['1.1'],
     mode:'assist',instruction,providerId:'local',model:'demo',expectedEndpoint:provider.baseUrl}
+  f.request=request
   f.start=()=>ipc('start',request)
   f.click=(attempt,token='click',ref='1.1')=>runtime.runDesktopCall(f.meta,f.run,'gui_click',{ref},token,undefined,()=>true,attempt)
   f.stop=()=>ipc('stop',f.meta.id)
@@ -441,4 +456,5 @@ async function run(){
   console.log(JSON.stringify({scope:'IPC and turn runtime with fake Electron, UIA and send queue',
     passed:rows.filter(r=>r.passed).length,total:rows.length,rows},null,2))
 }
-run().catch(error=>{console.error(error);process.exitCode=1})
+if(require.main===module)run().catch(error=>{console.error(error);process.exitCode=1})
+else module.exports={check,checkPreview,rows,deferred,preview,runtime,identity,provider,settings,DesktopBridgeError,revoke}

@@ -67,6 +67,10 @@ interface Binding {
   messageId: string
   prompt: string
   assertOwner(): void
+  /** Cheap preflight before queue work and TaskRun persistence. */
+  previewCurrent(): boolean
+  /** Only at admission. Follow-up tool checks use the mission deadline. */
+  assertAdmission(): void
   finish(): void
   runId?: string
   stopped?: boolean
@@ -87,21 +91,26 @@ function matchesDesktopTurn(meta: SessionMeta, binding: Binding): boolean {
 
 /** Check at queue admission as well as dispatch. Additional instructions,
  * replay and restored history must never inherit a desktop turn or its data. */
-export function canSendDesktopTurn(meta: SessionMeta, messageId?: string): boolean {
-  const binding = bindings.get(meta.id)
+function matchesPendingSend(binding: Binding | undefined, meta: SessionMeta, messageId?: string): boolean {
   if (!binding) return !meta.desktopAssistMode && !messageId?.startsWith('desktop-assist:')
   return !binding.stopped && !binding.runId && binding.mission.active &&
     matchesDesktopTurn(meta,binding) && binding.messageId === messageId
 }
 
+export function canSendDesktopTurn(meta: SessionMeta, messageId?: string): boolean {
+  const binding = bindings.get(meta.id)
+  return matchesPendingSend(binding,meta,messageId) && (!binding || binding.previewCurrent())
+}
+
 export function bindDesktopSend(meta: SessionMeta, messageId: string | undefined, runId: string): void {
   const binding = bindings.get(meta.id)
-  if (!canSendDesktopTurn(meta,messageId)) throw new Error('请重新选择窗口，桌面任务不能追加消息或重放。')
+  if (!matchesPendingSend(binding,meta,messageId)) throw new Error('请重新选择窗口，桌面任务不能追加消息或重放。')
   if (!binding) return
   if (!runId) {
     throw new Error('桌面任务、接收方或授权已变化，请重新选择。')
   }
   binding.assertOwner()
+  binding.assertAdmission()
   binding.runId = runId
 }
 

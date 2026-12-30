@@ -40,7 +40,7 @@ export class DesktopIndicators {
   // When another app covers the target, never point at that other app. Draw
   // a local schematic using only validated numbers. No pixels, app names,
   // field values or untrusted labels enter the indicator URL.
-  async diagram(view:DesktopObservation, ref:string, zh:boolean):Promise<boolean> {
+  async diagram(view:DesktopObservation, ref:string, zh:boolean, beforeShow?:()=>void):Promise<boolean> {
     if (this.done || !/^\d{1,3}\.\d{1,3}$/.test(ref) || !view.controls.some(item=>item.ref===ref)) return false
     this.clearPoint()
     const area=screen.getPrimaryDisplay().workArea
@@ -60,13 +60,14 @@ export class DesktopIndicators {
         'i{position:absolute;background:#849bb227;outline:1px solid #738eaa6b;border-radius:3px}'+
         '.target{z-index:1;background:#0969da66;outline:3px solid #066acc;box-shadow:0 0 0 5px #fff}'))
       if (this.done || this.marker!==marker || marker.isDestroyed()) return false
+      beforeShow?.()
       marker.showInactive()
       this.markerTimer=setTimeout(()=>this.clearPoint(),4800)
       return marker.isVisible()
     } catch {if(this.marker===marker)this.clearPoint();return false}
   }
 
-  async point(rect: DesktopRect, ref: string): Promise<boolean> {
+  async point(rect: DesktopRect, ref: string, beforeShow?:()=>void): Promise<boolean> {
     if (this.done || !/^\d{1,3}\.\d{1,3}$/.test(ref)) return false
     this.clearPoint()
     // UIA reports physical pixels. Convert the origin and the size together
@@ -80,13 +81,15 @@ export class DesktopIndicators {
         'body{margin:2px;height:calc(100vh - 4px);border:3px solid #0969da;box-shadow:inset 0 0 0 2px #fff,0 0 0 2px #fff;border-radius:9px;background:#1d7efa12}' +
         'span{position:absolute;right:1px;top:0;padding:1px 5px;background:#0957ba;color:white;font-size:11px;border-radius:6px;font-weight:650}'))
       if (this.done || this.marker !== outline || outline.isDestroyed()) return false
+      beforeShow?.()
       outline.showInactive()
       this.markerTimer = setTimeout(() => this.clearPoint(), 2800)
       return outline.isVisible()
     } catch { if (this.marker === outline) this.clearPoint(); return false }
   }
 
-  async start(owner: BrowserWindow, zh: boolean, stop: () => void, local=false, showTask?: () => void): Promise<string | undefined> {
+  async start(owner: BrowserWindow, zh: boolean, stop: () => void, local=false,
+    showTask?: () => void, beforeShow?: () => void): Promise<string | undefined> {
     if (this.done || this.monitor) throw new Error('桌面协作已经结束或正在运行。')
     const { workArea } = screen.getDisplayMatching(owner.getBounds())
     this.clearPoint()
@@ -126,6 +129,7 @@ export class DesktopIndicators {
       '#mic{color:#79ebc3;font-weight:650}#show{min-width:0;padding-inline:0}b,small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '.stop{background:#fff0ed;border-radius:10px;color:#a02a19;flex:none;font-weight:600;padding:7px 17px}.stop:hover{background:#ffdcd4}'))
     if (this.done || monitor.isDestroyed()) throw new Error('无法显示接管按钮，已取消。')
+    beforeShow?.()
     monitor.showInactive()
     // Never leave an active mission without its on-screen takeover control.
     monitor.once('hide',()=>{if(!this.done)stop()})
