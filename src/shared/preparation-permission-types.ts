@@ -10,6 +10,9 @@ export interface PreparationPermissionView {
   grantedAt?: number
   revokedAt?: number
   allowedWriteTools: readonly PreparationWriteTool[]
+  /** Transient mutation receipts. Never grant or restore access from these fields. */
+  recoveredCleanup?: 'EPERM' | 'EBUSY' | 'EACCES' | 'UNKNOWN'
+  auditWriteFailed?: true
 }
 
 export interface PreparationPermissionMutation {

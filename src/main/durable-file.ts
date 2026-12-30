@@ -94,15 +94,38 @@ export async function writeDurableFile(
   }
 }
 
+/** An unlink error is ambiguous after a successful no-replace link. Recover
+ * only the exact pair we created and verify the surviving name independently. */
+function confirmLinkCleanup(temporary: string, target: string, linked: Identity, written: BigIntStats): boolean {
+  try {
+    if (pathIdentity(temporary) !== null) {
+      if (!unchanged(temporary, target, linked, linked)) return false
+      rmSync(temporary, { force: true })
+    }
+    const current = lstatSync(target, { bigint: true })
+    return pathIdentity(temporary) === null && current.isFile() && current.nlink === 1n &&
+      current.dev === written.dev && current.ino === written.ino && current.birthtimeNs === written.birthtimeNs &&
+      current.mtimeNs === written.mtimeNs && current.size === written.size && current.mode === written.mode
+  } catch { return false }
+}
+
 export function writeDurableFileSync(
   targetPath: string,
   content: string | Uint8Array,
-  options: DurableFileWriteOptions & { beforePublish?: () => undefined } = {}
+  options: DurableFileWriteOptions & {
+    beforePublish?: () => undefined
+    /** Opt in only when the caller can re-read the published bytes and report the original failure. */
+    onRecoveredLinkCleanup?: (error: unknown) => undefined
+  } = {}
 ): void {
   const target = resolve(targetPath)
   const parent = dirname(target)
   const mode = options.mode ?? 0o600
   const replace = options.replace ?? true
+  const onRecovered = options.onRecoveredLinkCleanup
+  if (onRecovered !== undefined && (typeof onRecovered !== 'function' || replace || !options.beforePublish)) {
+    throw new Error('链接清理回执仅适用于受保护的首次发布。')
+  }
   mkdirSync(parent, { recursive: true, mode: 0o700 })
   const temporary = join(parent, `.${basename(target)}.${process.pid}.${randomUUID()}.tmp`)
   let descriptor: number | undefined
@@ -139,7 +162,17 @@ export function writeDurableFileSync(
             !current || pathIdentity(target) !== current) throw new Error('无法确认刚发布文件的链接归属。')
         source = current
       }
-      unlinkSync(temporary)
+      try { unlinkSync(temporary) }
+      catch (error) {
+        if (!onRecovered || !written) throw error
+        // This owns the one guarded cleanup attempt. In particular, the outer
+        // catch must not remove a path reused after this check.
+        created = false
+        if (!confirmLinkCleanup(temporary, target, source, written)) throw error
+        syncDirectorySync(parent)
+        if (onRecovered(error) !== undefined) throw error
+        return
+      }
       syncDirectorySync(parent)
       return
     }

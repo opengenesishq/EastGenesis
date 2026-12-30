@@ -55,12 +55,15 @@ export function registerPreparationPermissionIpc(): void {
                 checkRequest()
                 return revalidate()
               })
-            writeSessionAuditLog({ ...snapshot, taskStrategy: 'plan' }, {
+            const audit = writeSessionAuditLog({ ...snapshot, taskStrategy: 'plan' }, {
               action: operation === 'grant' ? 'allow' : 'deny', source: 'user', toolName: 'preparation_permission',
               input: { operation, revision: result.revision, directory: result.directory, allowedWriteTools: result.allowedWriteTools },
-              message: operation === 'grant' ? `用户授权独立准备区 ${result.allowedWriteTools.join('、')}。` : '用户撤销独立准备区写入授权。'
+              message: operation === 'grant'
+                ? `用户授权独立准备区 ${result.allowedWriteTools.join('、')}。` +
+                  (result.recoveredCleanup ? `临时链接清理首次失败（${result.recoveredCleanup}），已核对正式授权和清理结果。` : '')
+                : '用户撤销独立准备区写入授权。'
             })
-            return result
+            return audit.ok ? result : { ...result, auditWriteFailed: true as const }
           })
       } finally { pendingGrants.delete(request) }
     }))

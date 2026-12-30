@@ -18,7 +18,7 @@ delete process.env.ELECTRON_RENDERER_URL
 require('tsx/cjs')
 global.fetch = require('node:net').Socket.prototype.connect = () => { throw Error('Network disabled') }
 
-const base = 'e35e671', before = process.argv.includes('--before')
+const base = require.main === module ? 'e35e671' : '081feb2', before = process.argv.includes('--before')
 const modules = ['durable-file', 'permission/preparation-permission-store', 'permission/preparation-permission-lifecycle',
   'ipc/preparation-permission-handlers'].map(file => 'src/main/' + file + '.ts')
 const loaded = new Set(), original = Module._extensions['.ts']
@@ -470,6 +470,10 @@ async function main() {
   console.log(JSON.stringify(report, null, 2))
   if (failures.length) process.exitCode = 1
 }
-// A missing publication must not let Node exit successfully on a pending Promise.
-const watchdog = setTimeout(() => { throw Error('Preparation permission checks did not finish') }, 90000)
-main().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => clearTimeout(watchdog))
+if (require.main === module) {
+  // A missing publication must not let Node exit successfully on a pending Promise.
+  const watchdog = setTimeout(() => { throw Error('Preparation permission checks did not finish') }, 90000)
+  main().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => clearTimeout(watchdog))
+} else {
+  module.exports = { check, results, root, openProjectWorkspaceStore, projectId, sync, fault, store, PreparationPermissionStore }
+}

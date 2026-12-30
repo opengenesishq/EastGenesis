@@ -63,7 +63,7 @@ export class PreparationPermissionStore {
     const change = operation === 'grant'
       ? this.prepareGrant(meta, raw, actorId)
       : this.prepareRevocation(meta, raw, actorId)
-    if (!change?.previous || process.platform !== 'win32') return this.persistSync(meta, change, revalidate)
+    if (!change?.previous || process.platform !== 'win32') return this.persistSync(meta, change, revalidate, true)
     const { file, bytes, beforePublish } = this.publication(change, revalidate)
     await writeDurableFile(file, bytes, { requireUnchangedTarget: true, beforePublish })
     return this.get(meta)
@@ -138,12 +138,29 @@ export class PreparationPermissionStore {
     return { identity, record: parsePreparationPermissionRecord(JSON.parse(raw), sessionId, this.directory(sessionId)) }
   }
 
-  private persistSync(meta: SessionMeta, change: PermissionChange | undefined, revalidate = () => meta): PreparationPermissionView {
-    if (change) {
-      const { file, bytes, beforePublish } = this.publication(change, revalidate)
-      writeDurableFileSync(file, bytes, { replace: !!change.previous, beforePublish })
+  private persistSync(
+    meta: SessionMeta, change: PermissionChange | undefined, revalidate = () => meta, reportCleanup = false
+  ): PreparationPermissionView {
+    if (!change) return this.get(meta)
+    const { file, bytes, beforePublish } = this.publication(change, revalidate)
+    let recoveredCleanup: PreparationPermissionView['recoveredCleanup']
+    const onRecoveredLinkCleanup = (error: unknown): undefined => {
+      // The inode was checked by the publisher. Verify the exact authorized
+      // record and current task too. Never include a path or raw error in IPC.
+      const current = this.snapshot(meta.id)
+      if (!current || readFileSync(file, 'utf8') !== bytes || recordIdentity(file) !== current.identity) throw error
+      const live = revalidate()
+      assertGrantable(live)
+      this.assertCurrent(live, current.record)
+      const code = (error as NodeJS.ErrnoException | undefined)?.code
+      recoveredCleanup = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES' ? code : 'UNKNOWN'
     }
-    return this.get(meta)
+    writeDurableFileSync(file, bytes, {
+      replace: !!change.previous, beforePublish,
+      ...(reportCleanup && !change.previous ? { onRecoveredLinkCleanup } : {})
+    })
+    const view = this.get(meta)
+    return recoveredCleanup ? { ...view, recoveredCleanup } : view
   }
 
   private publication({ previous, next }: PermissionChange, revalidate: () => SessionMeta) {
