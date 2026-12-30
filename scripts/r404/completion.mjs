@@ -31,6 +31,26 @@ const argumentReview = (r, n) => r.tested === 144*n && r.accepted === 144*n && r
   r.intendedHints === 12*n && r.otherHints === 0
 const trials = (rows, count) => rows.length === count &&
   rows.every(row => typeof row.id === 'string' && row.id.length > 0) && new Set(rows.map(row => row.id)).size === count
+const checks = (count, extra) => terminalObject(r => r.checks === count && r.passed === count && extra(r))
+const currentReplay = (suite, count) => exact(count, r => r.suite === 'r404-' + suite && r.version === 'current' &&
+  r.failed === 0 && r.indeterminate === 0)
+const dispatchCases = (size, extra) => terminalObject(r => r.total === size && r.pass === size && r.network === 0 &&
+  r.results.length === size && new Set(r.results.map(row => row.name)).size === size &&
+  r.results.every(row => typeof row.name === 'string' && row.name && row.pass === true) && extra(r))
+// Completion of a frozen retrieval measurement is distinct from answering
+// every question correctly. Preserve the original scorer and its failures.
+const measuredKnowledge = group => terminalObject(r => r.status === 'measured' && r.before === false &&
+  r.group === group && r.network === 0 && r.rejectedReads === 0 && r.queries === 48 &&
+  Number.isInteger(r.sends) && r.sends > 0 && Number.isInteger(r.evidence) && r.evidence > 0 &&
+  ['session', 'project'].every(route => {
+    const { strict, strictPositive, empty, fields, failures } = r[route]
+    const ids = values => Array.isArray(values) && new Set(values).size === values.length &&
+      values.every(id => typeof id === 'string' && id.startsWith(group) && /^[B-E](0[1-9]|[1-3]\d|4[0-8])$/.test(id))
+    return [strictPositive, empty, fields].every(n => Number.isInteger(n) && n >= 0) &&
+      strictPositive <= 32 && empty <= 16 && fields <= 36 && strictPositive + empty === strict &&
+      ids(failures) && strict + failures.length === 48 && ids(r.falseEmpty[route]) &&
+      r.falseEmpty[route].every(id => failures.includes(id))
+  }))
 const inlineResults = text => {
   const lines = text.split('\n').filter(line => line.startsWith('{'))
   try {
@@ -47,6 +67,28 @@ const inlineResults = text => {
   } catch { return false }
 }
 const completion = new Map(Object.entries({
+  'verify-r404-authorization-refresh': [checks(88, r => r.network === 0 && noFailures(r))],
+  'verify-r404-authorization-dispatch': [checks(320, r => r.network === 0 && noFailures(r) &&
+    r.extra === 0 && r.staleWrites === 0 && r.requests === 24)],
+  'verify-r404-draft-audit': [checks(160, r => r.suite === 'r404-draft-audit' && r.network === 0 && noFailures(r) &&
+    none(r.unknown) && r.blocked === 0 && r.drafts === 0 && r.linkedReceipts === 8)],
+  'verify-r404-draft-receipts': [checks(31, noTransport)],
+  'verify-r404-draft-boundaries': [checks(32, noTransport)],
+  'verify-r404-memory-transfer': [currentReplay('memory-transfer', 48)],
+  'memory-transfer-identities': [exact(17, r => r.suite === 'r404-memory-transfer-identities' &&
+    r.version === 'current' && none(r.failed))],
+  'verify-r404-window-retry': [currentReplay('window-retry', 38)],
+  'window-changes': [exact(9, r => r.suite === 'r404-window-changes' && r.version === 'current' && none(r.failed))],
+  'verify-r404-selector-oracle': [terminalObject(r => r.projects === 32 && r.files === 64 && r.inputs === 46656 &&
+    r.initialFailed === 56 && r.defaultFailed === 40 && r.initialWrong === 24064 && r.defaultWrong === 16012)],
+  'verify-r404-goal-dispatch': [dispatchCases(19, r => r.harnessErrors === 0 && r.results.every(row => row.unreserved === 0))],
+  'verify-r404-goal-dispatch-races': [dispatchCases(20, () => true)],
+  'verify-r404-goal-dispatch-cold': [terminalObject(r => r.processes === 4 && r.pass === true && r.network === 0 &&
+    r.phases.map(row => row.stage).join(',') === 'seed,recover,approve,verify' && r.phases.every(row => row.network === 0) &&
+    r.phases[1].recovered === 2 && r.phases.slice(2).every(row => row.workflowVerified === true && row.unknown === 1 &&
+      row.lastMonthUsd === 0.375 && row.currentMonthUsd === 0.25 && row.dispatches.join(',') === 'delta,gamma'))],
+  'composer-overflow': [/^composer-outbound-preview passed 94 checks at .+$/],
+  'window-recovery-ui': [/^composer-outbound-preview passed 945 checks at .+$/],
   'verify-r404-handoff-authors': [exact(45, r => noTransport(r) && r.revision === 'worktree' && r.processes === 2)],
   'verify-r404-memory-continuity': [memoryMatrix('original', 54)],
   'memory-compression-wide': [memoryMatrix('wide', 3)],
@@ -210,6 +252,13 @@ const completion = new Map(Object.entries({
   'outbound-preview': [/Composer browser checks passed: 26\b/],
   'discovery': [/job: 'translated'/, /checks: 92\b/]
 }))
+for (const [name, n] of [['focus', 56], ['facts', 94], ['relations', 88]]) {
+  completion.set('verify-r404-knowledge-' + name, [checks(n, r => r.before === false && noFailures(r))])
+}
+for (const [name, n] of [['clauses', 218], ['modals', 252]]) {
+  completion.set('verify-r404-knowledge-' + name, [checks(n, r => r.before === false && none(r.failed) && none(r.falseEmpty))])
+}
+for (const group of 'BCDE') completion.set('knowledge-measure-' + group.toLowerCase(), [measuredKnowledge(group)])
 for (const [name, count] of [['drafts', 38], ['draft-storage', 48], ['code-forge-receipts', 20], ['rounds', 10]]) {
   const id = name === 'rounds' ? 'session-follow-up-rounds' : 'verify-r404-' + name
   completion.set(id, [new RegExp('"passed":\\s*' + count + '\\b'), new RegExp('"total":\\s*' + count + '\\b'), /}\s*$/])

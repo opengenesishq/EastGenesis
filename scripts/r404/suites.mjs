@@ -25,6 +25,12 @@ add('context', 'verify-r404-context-attribution.cjs', { timeout: 540 })
 current('context', ['context-attribution-transfer', 'context-attribution-budget', 'context-attribution-review'])
 
 current('context', ['handoff-authors'])
+// This audit includes the original continuation matrix plus eight SQLite receipt joins.
+add('context', 'verify-r404-draft-audit.cjs', { timeout: 600 })
+current('context', ['draft-receipts'])
+add('context', 'verify-r404-draft-boundaries.cjs', { extended: true })
+add('memory', 'verify-r404-memory-transfer.cjs', { timeout: 900 })
+add('memory', 'verify-r404-memory-transfer.cjs', { id: 'memory-transfer-identities', extra: ['--identities'] })
 current('memory', ['memory', 'memory-actions', 'memory-projection', 'memory-rollback', 'memory-revisions'])
 add('memory', 'verify-r404-memory-authority.cjs', { timeout: 480 })
 add('memory', 'verify-r404-memory-authority.cjs', {
@@ -45,6 +51,7 @@ inherited('memory', ['memory-management-bridge'], 'mjs', [])
 current('coding', ['coding', 'coding-selectors', 'coding-protocol', 'coding-ui', 'coding-turns'], tsx)
 current('coding', ['semantic', 'semantic-tools'], tsx)
 current('coding', ['bindings-oracle', 'assertions-oracle', 'inline-oracle'])
+current('coding', ['selector-oracle'])
 current('coding', ['bindings-guards', 'assertions-scale', 'test-display', 'test-ownership', 'inline-guards'], tsx)
 current('coding', ['test-events'])
 for (const [job, timeout] of [
@@ -70,6 +77,8 @@ for (const item of ['project-git-review', 'headless-review', 'discard-source-rev
 }
 
 current('composer', ['drafts', 'home-store', 'session-source'])
+add('composer', 'verify-r404-window-retry.cjs', { timeout: 600 })
+add('composer', 'verify-r404-window-retry.cjs', { id: 'window-changes', extra: ['--changes'] })
 inherited('composer', ['session-input', 'session-follow-up', 'task-local-data-cleanup'], 'ts')
 current('render', ['render'])
 current('storage', ['draft-storage', 'code-forge-receipts'])
@@ -83,6 +92,9 @@ add('storage', 'verify-r404-draft-storage.cjs', { id: 'session-follow-up-rounds'
 inherited('planning', ['plan-confirmation-contract'], 'mjs')
 current('planning', ['plan-recipient', 'plan-host'], tsx)
 add('planning', 'verify-r404-goal-publication.cjs', { loader: tsx, timeout: 360 })
+for (const suffix of ['', '-races', '-cold']) {
+  add('planning', 'verify-r404-goal-dispatch' + suffix + '.cjs', { loader: tsx, timeout: 420 })
+}
 inherited('planning', ['local-plan-dispatch', 'local-plan-first-binding'])
 inherited('planning', ['council-lifecycle', 'mission-execution-source'], 'mjs', [])
 inherited('planning', ['automatic-task-plan', 'task-plan-institutions', 'session-requirement-revision',
@@ -93,6 +105,15 @@ inherited('planning', ['goal-due-inheritance'])
 
 current('knowledge', ['knowledge', 'knowledge-labels', 'knowledge-evidence'])
 current('knowledge', ['knowledge-storage', 'knowledge-publication', 'knowledge-selectors'])
+current('knowledge', ['knowledge-focus', 'knowledge-facts', 'knowledge-relations', 'knowledge-clauses'])
+current('knowledge', ['knowledge-modals'])
+// The four frozen sets report scores, including misses. A successful run
+// records a full measurement and does not certify 48/48 correct answers.
+for (const [set, extra] of [['B', []], ['C', ['--focus']], ['D', ['--absence']], ['E', ['--relations']]]) {
+  add('knowledge', 'verify-r404-knowledge-blind.cjs', {
+    id: 'knowledge-measure-' + set.toLowerCase(), extended: true, extra, timeout: 420
+  })
+}
 for (const name of ['corpus', 'merge', 'qa', 'rerank']) {
   add('knowledge', 'knowledge-' + name + '.spec.ts', { extended: true,
     loader: ['--require', './scripts/verify-r404-knowledge-offline.cjs', '--import', './scripts/run-spec.mjs'] })
@@ -110,6 +131,8 @@ add('routing', 'verify-r404-route-restart.cjs', { id: 'verify-r404-route-restart
 current('routing', ['health-storage', 'health-status', 'health-queue', 'key-completion'], tsx)
 current('routing', ['health-quit'])
 add('routing', 'verify-r404-routing-preflight.cjs', { loader: tsx, timeout: 540 })
+current('routing', ['authorization-refresh'], tsx)
+add('routing', 'verify-r404-authorization-dispatch.cjs', { loader: tsx, timeout: 540 })
 current('budget', ['dispatch-ledger'], tsx)
 inherited('routing', ['provider-credential-eligibility', 'frozen-continuation-eligibility'])
 inherited('routing', ['provider-capability-card'], 'ts')
@@ -166,6 +189,8 @@ export function suites({ group, extended, browser, benchmark, build }) {
       ['render-selection', 'verify-r404-render-selection', 240],
       ['welcome-task-strategy', 'welcome-task-strategy-required', 360],
       ['outbound-preview', 'composer-outbound-preview-required', 360],
+      ['composer-overflow', 'composer-overflow-required', 420],
+      ['window-recovery-ui', 'verify-r404-window-recovery-ui', 420],
       ['resource-panel', 'verify-r404-resource-panel', 240],
       ['home-entry', 'verify-r404-home-entry', 360],
       ['session-source-ui', 'verify-r404-session-source-ui', 240],

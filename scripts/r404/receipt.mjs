@@ -7,15 +7,15 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sha256 } from './source.mjs'
 import { hasCompletion } from './completion.mjs'
-import { fullOptions as options, labelsHash, lockPath, runnerFiles } from './plan-lock.mjs'
+import { fullOptions as options, labelsHash, lockPath, runnerFiles, verifyLabels } from './plan-lock.mjs'
 
 const repo = resolve(fileURLToPath(new URL('../../', import.meta.url)))
 const [id, action, ...rest] = process.argv.slice(2)
 assert(/^run-[a-zA-Z0-9]{6}$/.test(id), 'Supply a run ID from test-results/r404')
-assert(!rest.length && [undefined, '--write', '--write-failure', '--test'].includes(action))
-const failure = action === '--write-failure'
+assert(!rest.length && [undefined, '--write', '--write-failure', '--test', '--compare'].includes(action))
 const folder = join(repo, 'test-results/r404', id)
 const source = JSON.parse(readFileSync(join(folder, 'results.json'), 'utf8'))
+const failure = action === '--write-failure' || (action === '--compare' && source.passed === false)
 const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', windowsHide: true })
 const checked = new Map()
 const first = '23afb66e91a0da53db63039d9360933dc02de528'
@@ -36,11 +36,7 @@ function checkPlan(commit, jobs) {
   assert.equal(lock.schema, 1)
   assert.equal(jobs.length, lock.checks)
   assert.equal(labelsHash(jobs), lock.labels)
-  assert.equal(new Set(jobs.map(job => job.id)).size, jobs.length)
-  for (const { id, group } of jobs) {
-    assert.match(id, /^[a-z0-9][a-z0-9_-]+(?:\.spec)?$/)
-    assert.match(group, /^[a-z0-9][a-z0-9_-]+$/)
-  }
+  verifyLabels(jobs)
 }
 function verifySource(commit, files) {
   if (!checked.has(commit)) {
@@ -107,7 +103,12 @@ function receipt(data, getBytes = readLog) {
 
 const value = receipt(source)
 const filename = value.source.commit.slice(0, 12) + (failure ? '.failed.json' : '.json')
-if (action === '--write' || failure) {
+if (action === '--compare') {
+  // Regenerate from local logs and Git without rewriting the original receipt.
+  const saved = JSON.parse(readFileSync(join(repo, 'docs/r404/runs', filename), 'utf8'))
+  assert.deepEqual(JSON.parse(JSON.stringify(value)), saved, 'Local evidence differs from ' + filename)
+  console.log('Verified saved receipt', filename)
+} else if (action === '--write' || action === '--write-failure') {
   const target = join(repo, 'docs/r404/runs')
   mkdirSync(target, { recursive: true })
   writeFileSync(join(target, filename), JSON.stringify(value, null, 2) + '\n', { flag: 'wx' })

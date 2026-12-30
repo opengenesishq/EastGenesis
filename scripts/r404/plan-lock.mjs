@@ -13,8 +13,16 @@ export const runnerFiles = ['scripts/verify-r404.mjs', 'scripts/r404/suites.mjs'
 export const lockPath = 'scripts/r404/full-plan.json'
 export const labelsHash = plan => sha256(JSON.stringify(plan.map(({ id, group }) => [id, group])))
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)))
+export function verifyLabels(plan) {
+  assert.equal(new Set(plan.map(job => job.id)).size, plan.length)
+  for (const { id, group } of plan) {
+    assert.match(id, /^[a-z0-9][a-z0-9_-]+(?:\.spec)?$/)
+    assert.match(group, /^[a-z0-9][a-z0-9_-]+$/)
+  }
+}
 export function currentLock() {
   const plan = suites(fullOptions)
+  verifyLabels(plan)
   return { schema: 1, checks: plan.length, labels: labelsHash(plan), commands: sha256(JSON.stringify(plan)),
     runner: Object.fromEntries(runnerFiles.map(file => [file, sha256(readFileSync(join(root, file)))])) }
 }
