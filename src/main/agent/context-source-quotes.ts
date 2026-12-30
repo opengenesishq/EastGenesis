@@ -94,9 +94,13 @@ export function historyQuoteSuffix(prefix: TranscriptEntry[], older: ChatMessage
   const prior = new Map<number, string>()
   const priorRefs = new Set<string>()
   if (typeof previous === 'string' && index >= 0) {
-    for (const line of previous.slice(index + QUOTES.length).split('\n')) {
+    // Apply the same strict ordering as the readback path. Map insertion
+    // alone would silently accept duplicate or reordered historical IDs.
+    for (const line of quoteLines(older)) {
       const match = /^\{"seq":(\d+),/.exec(line)
       if (match) prior.set(Number(match[1]), line)
+    }
+    for (const line of previous.slice(index + QUOTES.length).split('\n')) {
       if (/^#\d+ /.test(line)) priorRefs.add(line)
     }
   }
@@ -120,7 +124,7 @@ export function historyQuoteSuffix(prefix: TranscriptEntry[], older: ChatMessage
     let mayCarryIndex = true
     if (visible === undefined && prior.get(seq) !== serialize(chosen)) {
       mayCarryIndex = false
-      for (const vocabulary of ['beforeEvidence', 'beforePlural', 'beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
+      for (const vocabulary of ['beforeTransferIntent', 'beforeEvidence', 'beforePlural', 'beforePending', 'beforeRecords', 'beforeDisputes', 'previous'] as const) {
         chosen = sourceSentences(event.text, vocabulary)
         if (prior.get(seq) === serialize(chosen)) { mayCarryIndex = true; break }
       }

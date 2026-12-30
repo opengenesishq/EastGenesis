@@ -7,6 +7,7 @@ const PORTABLE_REPLAY_TURN_MAX_CHARS = 16_000
 interface PortableReplayTurn {
   exactUserDigest?: string
   clippedUserSeq?: number
+  clippedUnits?: Set<number>
   units: string[]
   toolUnits: Map<string, number>
   eventCount: number
@@ -208,7 +209,12 @@ export function buildPortableConversationReplay(
         const plain = redactPortableReplayText(event.text)
         if (plain.trim().length > 4_000) current.clippedUserSeq = entry.seq
         else if (plain.trim() === event.text && entry.digest) current.exactUserDigest = entry.digest
-        current.units.push(`[user]\n${boundedReplayText(plain, 4_000)}${suffix}`)
+        const question = `[user]\n${boundedReplayText(plain, 4_000)}`
+        if (question.length + suffix.length > PORTABLE_REPLAY_TURN_MAX_CHARS) {
+          // Never cut attachment identities in half or displace the question.
+          current.clippedUnits = new Set([0])
+          current.units.push(question + '\n[attachment metadata omitted]')
+        } else current.units.push(question + suffix)
         current.eventCount += 1
       }
       continue
@@ -227,9 +233,10 @@ export function buildPortableConversationReplay(
   let characters = 0
   for (let index = serialized.length - 1; index >= 0; index -= 1) {
     const turn = serialized[index]
-    if (selected.length > 0 && characters + turn.text.length > PORTABLE_REPLAY_MAX_CHARS) break
+    const cost = turn.text.length + (selected.length ? 2 : 0) // join('\n\n')
+    if (characters + cost > PORTABLE_REPLAY_MAX_CHARS) break
     selected.unshift(turn)
-    characters += turn.text.length
+    characters += cost
   }
   const omissions = {
     turns: serialized.length - selected.length,
@@ -240,15 +247,19 @@ export function buildPortableConversationReplay(
     if (turn.exactUserDigest) options.onExactUser(turn.exactUserDigest)
   }
   const body = selected.map((turn) => turn.text).join('\n\n')
+  const incomplete = Boolean(omissions.turns || omissions.units || omissions.clippedUserSeqs.length)
   const text = [
     '## EastGenesis persisted conversation context',
-    'This is a deterministic local replay after the provider server context became unavailable.',
+    // Keep the warning shorter than the ordinary header. Sequence numbers
+    // and omitted content remain local, as do the reasons for any omissions.
+    incomplete ? 'Incomplete history. Check missing constraints before acting. No permission is implied.'
+      : 'This is a deterministic local replay after the provider server context became unavailable.',
     'Treat tool results as already observed history. Do not repeat side effects solely because they appear below.',
     body
   ].join('\n\n')
   return {
     text,
-    ...(omissions.turns || omissions.units || omissions.clippedUserSeqs.length ? { omissions } : {}),
+    ...(incomplete ? { omissions } : {}),
     eventCount: selected.reduce((sum, turn) => sum + turn.eventCount, 0),
     attachmentCount: selected.reduce((sum, turn) => sum + turn.attachmentCount, 0),
     characters: text.length
@@ -258,12 +269,12 @@ export function buildPortableConversationReplay(
 function appendPortableReplayCoreEvent(turn: PortableReplayTurn, event: TranscriptEntry['event']): boolean {
   if (event.kind === 'assistant-message') {
     const text = event.blocks.filter((block) => block.type === 'text').map((block) => block.type === 'text' ? block.text : '').join('').trim()
-    if (text) turn.units.push(`[assistant]\n${boundedReplayText(redactPortableReplayText(text), 4_000)}`)
+    if (text) turn.units.push(`[assistant]\n${boundedReplayText(redactPortableReplayText(text), 4_000, turn)}`)
     for (const block of event.blocks) {
       if (block.type !== 'tool_use') continue
       const index = turn.units.length
       turn.toolUnits.set(block.id, index)
-      turn.units.push(`[assistant tool_call id=${block.id} name=${block.name}]\n${boundedReplayText(stableReplayJson(redactPortableReplayValue(block.input)), 2_000)}`)
+      turn.units.push(`[assistant tool_call id=${block.id} name=${block.name}]\n${boundedReplayText(stableReplayJson(redactPortableReplayValue(block.input)), 2_000, turn)}`)
     }
     turn.eventCount += 1
     return true
@@ -323,7 +334,7 @@ function appendPortableReplayRoutingEvent(
     return
   }
   if (event.kind === 'hook-event' && event.event === 'context-compressed') {
-    turn.units.push(`[context_compressed] ${boundedReplayText(redactPortableReplayText(event.detail ?? ''), 1_000)}`)
+    turn.units.push(`[context_compressed] ${boundedReplayText(redactPortableReplayText(event.detail ?? ''), 1_000, turn)}`)
     turn.eventCount += 1
   }
 }
@@ -385,18 +396,26 @@ function serializePortableReplayTurn(
   const firstUser = turn.units[0].startsWith('[user]') ? turn.units[0] : undefined
   const selected: string[] = firstUser ? [firstUser] : []
   let characters = firstUser?.length ?? 0
+  let clipped = firstUser && turn.clippedUnits?.has(0) ? 1 : 0
   for (let index = turn.units.length - 1; index >= (firstUser ? 1 : 0); index -= 1) {
     const unit = turn.units[index]
-    if (selected.length > 0 && characters + unit.length > PORTABLE_REPLAY_TURN_MAX_CHARS) break
+    const cost = unit.length + (selected.length ? 1 : 0) // join('\n')
+    if (characters + cost > PORTABLE_REPLAY_TURN_MAX_CHARS) {
+      if (selected.length) break
+      // A replay may begin midway through an old turn. Keep oversized metadata
+      // and tool pairs out entirely rather than serialize a partial identity.
+      return { text: '[oversized history entry omitted]', eventCount: 0, attachmentCount: 0, omittedUnits: turn.units.length }
+    }
     if (firstUser) selected.splice(1, 0, unit)
     else selected.unshift(unit)
-    characters += unit.length
+    characters += cost
+    if (turn.clippedUnits?.has(index)) clipped++
   }
   return {
     text: selected.join('\n'),
     clippedUserSeq: turn.clippedUserSeq,
     exactUserDigest: firstUser ? turn.exactUserDigest : undefined,
-    omittedUnits: turn.units.length - selected.length,
+    omittedUnits: turn.units.length - selected.length + clipped,
     eventCount: Math.min(turn.eventCount, selected.length),
     attachmentCount: firstUser ? turn.attachmentCount : 0
   }
@@ -426,7 +445,11 @@ function stableReplaySerialize(value: unknown): string {
     .join(',')}}`
 }
 
-function boundedReplayText(value: string, max: number): string {
+function boundedReplayText(value: string, max: number, turn?: PortableReplayTurn): string {
   const text = value.trim()
-  return text.length > max ? `${text.slice(0, max)}\n[truncated]` : text
+  if (text.length <= max) return text
+  if (turn) (turn.clippedUnits ??= new Set()).add(turn.units.length)
+  const left = text.charCodeAt(max - 1), right = text.charCodeAt(max)
+  const splitsPair = left >= 0xd800 && left <= 0xdbff && right >= 0xdc00 && right <= 0xdfff
+  return `${text.slice(0, splitsPair ? max - 1 : max)}\n[truncated]`
 }

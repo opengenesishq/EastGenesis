@@ -11,7 +11,7 @@ const question = /(?:问我|由我选|让我选|请我选|等我决定(?![之以
 // Evaluate verbs separately: "do not save but send" still asks for a send.
 // A rule about waiting is retained by the ledger below without interrupting
 // the turn that records it. Ambiguous actions continue to pause for review.
-const effect = /写入|保存到|存到|写到|写进|(?:修)?改(?=\s*(?:[a-z0-9_./\\-]+[.][a-z0-9]+|文件|文档|草稿|表格|记录))|写(?:文件|文档|草稿|表格)|更改|改写|覆盖|删除|提交|发布|寄出|发送|发给|转发|上传|外发|导出|\b(?:write|overwrite|save|change|modify|update|send|email|publish|submit|delete|upload|export)\b/gi
+const effect = /写入|保存到|存到|写到|写进|(?:修)?改(?=\s*(?:[a-z0-9_./\\-]+[.][a-z0-9]+|文件|文档|草稿|表格|记录))|写(?:文件|文档|草稿|表格)|更改|改写|替换|覆盖|删除|提交|发布|寄出|发送|发给|转发|上传|外发|导出|\b(?:write|overwrite|replace|save|change|modify|update|send|email|publish|submit|delete|upload|export)\b/gi
 const ban = /(?:(?:禁止|不得|不准|不许|不允许|不必|不要|不能|不可|无需|不用|别|勿|不)(?:先|再|直接|擅自|自行|自动|立即|马上|现在)*(?:[把将](?:(?!但|而|请|再|然后|同时|现在|并且).){1,36})?|\b(?:do not|don['’]t|never|without|no|cannot|can['’]t|must not|mustn['’]t)(?: (?:directly|automatically|ever|immediately|yet))*)\s*$/i
 const futureRule = /(?:(?:等(?:待)?|待)我(?:确认|选定|选择|拍板|决定|批准|答复)(?:(?:之|以)?后(?:才(?:能|可(?:以)?|允许|准)|再|方可)?|再)|\b(?:(?:wait for my (?:approval|choice|confirmation|decision)|I (?:need to|must|have to) (?:choose|decide|approve|confirm)(?: it| this| that)?|ask me) before(?: you(?: can| may)?)?|only after I (?:approve|confirm|choose|decide)(?: may you| can you)?))\s*$/i
 const example = /(?:(?:只是举例|举例说明|例子是)(?:说明)?(?:如何|怎么)?|(?:说明|解释)(?:如何|怎么)|\b(?:show|explain|describe) how to)\s*$/i
@@ -23,7 +23,7 @@ const permissionField = /(?:是否|能否)(?:允许|准许|可以)?\s*$|\bwhethe
 // an operation without asking to perform it. Only exempt complete noun
 // phrases when the user also explicitly disallows all tools this turn.
 const keepNote = /^(?:please )?(?:retain|note|remember|acknowledge) (?:this|the|that) (?:status |latest )?update[.!]?$/i
-const booleanField = /^(upload|export|email|update|change|delete|send|publish|submit|save|write) is a boolean (?:for |indicating )?whether (?:a |an |the )?(?:[a-z-]+ ){0,4}\1 is (?:allowed|permitted|authorized)[.!]?$/i
+const booleanField = /^(upload|export|email|update|change|delete|send|publish|submit|save|write|replace) is a boolean (?:for |indicating )?whether (?:a |an |the )?(?:[a-z-]+ ){0,4}\1 is (?:allowed|permitted|authorized)[.!]?$/i
 function describesValue(clause: string): boolean {
   const value = clause.trim()
   if (keepNote.test(value)) return true

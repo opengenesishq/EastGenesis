@@ -22,7 +22,7 @@ export interface SourceSentence { text: string; topics: RevisionTopic[]; legacy:
 
 // Additional forms only affect newly selected messages. When validating an
 // older quote, reproduce its earlier vocabulary exactly, never add context.
-export type Vocabulary = 'current' | 'beforeEvidence' | 'beforePlural' | 'beforePending' | 'beforeRecords' | 'beforeDisputes' | 'previous'
+export type Vocabulary = 'current' | 'beforeTransferIntent' | 'beforeEvidence' | 'beforePlural' | 'beforePending' | 'beforeRecords' | 'beforeDisputes' | 'previous'
 const HANDOFF = /由[^，。；\n]{1,24}(?:接棒|接办|接任)|\b(?:owns|will own|takes responsibility for|is responsible for) (?:the |our |this |that )?(?:[\w'-]+ ){0,4}(?:handoff|register|checklist|invoice|report|project|delivery|task|case|review|schedule|shipment)\b/i
 const DEADLINE_QUALIFIER = /最迟|最晚|不迟于|不晚于|最早|\b(?:no later than|at the latest|before close of business)\b/i
 const PROTECT = /(?:别|勿|不准|不许|请勿|不要|不)(?:再)?(?:往外传|向外传|往外发|向外发|外传|外泄|转发|外送|公开|提交)|只许(?:看|读)|\b(?:leave|keep) [^.!?;\n]{1,70} (?:untouched|unaltered|unmodified|unchanged|as is)\b/i
@@ -60,15 +60,23 @@ function explanatory(sentence: string): boolean {
     !/(?:请|需要|应当|务必|记得|希望|建议)|\b(?:please|ensure|must|should|need)\b/i.test(sentence)
 }
 
+// A request to replace someone does not identify the new holder of a role.
+// Do not drop independent restrictions, amounts, or a reported past handoff.
+const replaceWithoutSuccessor = /^(?:(?:please|kindly) )?replace (?:[\p{L}'’-]+ ){1,4}as (?:[\p{L}'’-]+ ){0,4}[\p{L}'’-]+[.!]?$/iu
+const transferVerb = /交给|改由|接手|接管|转给|转交|交接|接任|\b(?:replace|take over|hand over)\b/i
+const tentativeTransfer = /请勿|别再|不得|不要|不再|尚未|并未|并非|打算|计划由|拟由|将来|将由|建议由|若由|\b(?:do not|don['’]t|never|can we|shall we|may|plan to|intend to)\b/i
+
 export function revisionTopics(sentence: string, vocabulary: Vocabulary = 'current'): RevisionTopic[] {
   const updated = vocabulary !== 'previous'
   const topics: RevisionTopic[] = []
-  const current = vocabulary === 'current'
+  const current = vocabulary === 'current' || vocabulary === 'beforeTransferIntent'
   const uncertain = current && UNCERTAIN_STATUS.test(sentence)
   const negatedStatus = current && NEGATED_STATUS.test(sentence)
   const withdrawnStatus = negatedStatus && !uncertain && !/\b(?:not|never)\b/i.test(sentence)
   const canComplete = !uncertain && !negatedStatus && !(current && DENIED_STATUS.test(sentence))
-  const handoff = vocabulary === 'current' && ROLE_HANDOFF.test(sentence)
+  const handoff = current && ROLE_HANDOFF.test(sentence)
+  const tentative = vocabulary === 'current' && (replaceWithoutSuccessor.test(sentence) ||
+    (transferVerb.test(sentence) && (uncertain || tentativeTransfer.test(sentence))))
   if (handoff || OWNER.test(sentence) || (updated && HANDOFF.test(sentence))) topics.push('owner')
   if (DUE.test(sentence) || ((TIME.test(sentence) || (updated && DEADLINE_QUALIFIER.test(sentence))) && DELIVERY.test(sentence))) topics.push('deadline')
   if (AMOUNT.test(sentence)) topics.push('amount')
@@ -77,13 +85,13 @@ export function revisionTopics(sentence: string, vocabulary: Vocabulary = 'curre
   else if (canComplete && (DONE.test(sentence) || (updated && COMPLETE.test(sentence))) && !/未|没|并非|不是|\b(?:not|never|hasn['’]t)\b|[?？]/i.test(sentence)) topics.push('completed')
   if (withdrawnStatus || REVOKE.test(sentence)) topics.push('revoked')
   if (RESUME.test(sentence)) topics.push('reinstated')
-  if (handoff || CHANGE.test(sentence) || (updated && CHANGE_OWNER.test(sentence))) topics.push('changed')
+  if (!tentative && (handoff || CHANGE.test(sentence) || (updated && CHANGE_OWNER.test(sentence)))) topics.push('changed')
   if (current && canComplete && VERIFIED_RECORD.test(sentence) && !/未|没|不|若/.test(sentence) &&
       !topics.includes('pending') && !topics.includes('completed')) topics.push('completed')
   if ((current || vocabulary === 'beforeEvidence') && canComplete && CLOSED_PAIR.test(sentence) &&
       !/\b(?:if|not|never|no|nor|neither|unless|whether|why|when|example|suppose|assume|hypothetical|before|after|until)\b/i.test(sentence) &&
       !topics.includes('pending') && !topics.includes('completed')) topics.push('completed')
-  if (vocabulary === 'current' || vocabulary === 'beforeEvidence' || vocabulary === 'beforePlural') {
+  if (current || vocabulary === 'beforeEvidence' || vocabulary === 'beforePlural') {
     if (!topics.includes('deadline') && DELIVERY_DATE.test(sentence) &&
         (TIME.test(sentence) || /\b(?:day|days|week|weeks|\d{4})\b/i.test(sentence))) topics.push('deadline')
     if (!topics.includes('restriction') && EXTERNAL_HOLD.test(sentence)) topics.push('restriction')
@@ -151,7 +159,8 @@ export function selectSourceSentences(text: string, legacyMatch: (sentence: stri
   let previous: SourceSentence | undefined
   const sentences = safe.split(/(?<=[。！？；;\n])|(?<=[.!?])(?=\s)/u).map(raw => raw.trim()).filter(Boolean)
   const contested = new Set<number>()
-  const updated = vocabulary === 'current' || vocabulary === 'beforeEvidence' || vocabulary === 'beforePlural'
+  const current = vocabulary === 'current' || vocabulary === 'beforeTransferIntent'
+  const updated = current || vocabulary === 'beforeEvidence' || vocabulary === 'beforePlural'
   const supportsDisputes = updated || vocabulary === 'beforePending' || vocabulary === 'beforeRecords'
   const wait = (sentence: string) => waitChoice.test(sentence) || (updated && needsChoice.test(sentence))
   if (supportsDisputes) {
@@ -178,11 +187,11 @@ export function selectSourceSentences(text: string, legacyMatch: (sentence: stri
     previous = { text: sentence, topics, legacy }
     // Duration is not a budget or a deadline. Preserve the literal units,
     // with no invented topic and no implicit conversion.
-    const duration = vocabulary === 'current' && DURATION.test(sentence) && !UNCERTAIN_STATUS.test(sentence) && !/未|不|没|若/.test(sentence) &&
+    const duration = current && DURATION.test(sentence) && !UNCERTAIN_STATUS.test(sentence) && !/未|不|没|若/.test(sentence) &&
       !/\b(?:if|not|never|no|unless|whether|why|when|example|suppose|assume|hypothetical|might|may|could|should|would|perhaps)\b/i.test(sentence)
     // A denial alone does not prove whether an item is pending or withdrawn.
     // Keep the user's wording without making that choice in the topic index.
-    const denial = vocabulary === 'current' && (DENIED_STATUS.test(sentence) || NEGATED_REOPEN.test(sentence)) && !UNCERTAIN_STATUS.test(sentence)
+    const denial = current && (DENIED_STATUS.test(sentence) || NEGATED_REOPEN.test(sentence)) && !UNCERTAIN_STATUS.test(sentence)
     if (legacy || topics.length || duration || denial) selected.push(previous)
   }
   return selected
