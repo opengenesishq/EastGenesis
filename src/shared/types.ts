@@ -632,8 +632,9 @@ export interface ResponsesConversationContext {
   /** Legacy records have neither binding. Restore them from the local ledger. */
   connectionIdentity?: ProviderConnectionIdentity
   userMessageId?: string
-  /** A transient tool cursor is valid inside its current turn only. */
-  memoryProjection?: 'excluded-v1' | 'transient-v1'
+  /** v2 also excludes frozen memory from workflow handoffs. A transient
+   * tool cursor is valid inside its current turn only. */
+  memoryProjection?: 'excluded-v1' | 'excluded-v2' | 'transient-v1'
   generation: number
   updatedAt: number
 }
