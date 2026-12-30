@@ -12,28 +12,39 @@ interface RequirementProps {
   binding: RequirementBinding
   requirements: ReturnType<typeof useTaskRequirements>
   canUpdate: boolean
+  retryableError?: string
   revising: boolean
   onRevising(value: boolean): void
 }
 
-export default function TaskRequirementSummary({ binding, requirements, canUpdate, revising, onRevising }: RequirementProps): React.JSX.Element {
+export default function TaskRequirementSummary({ binding, requirements, canUpdate, retryableError, revising, onRevising }: RequirementProps): React.JSX.Element {
   const zh = useStore(state => state.settings.language) === 'zh'
   const { goal, summary, error, loading, refresh, needsPlanUpdate } = requirements
   const [expanded, setExpanded] = useState(false)
   const [updating, setUpdating] = useState(false)
-  const [updateError, setUpdateError] = useState('')
+  const [failed, setFailed] = useState<{ event?: string; revision: number; version?: number; message: string }>()
+  const updateError = failed && failed.event === requirements.revisionEvent && failed.revision === goal?.revision &&
+    failed.version === summary.planVersion ? failed.message : undefined
+  const canReplan = canUpdate || Boolean(updateError && retryableError === updateError)
   const pending = useRef(false)
   const region = useId()
   const toggleLabel = expanded ? (zh ? '收起交付要求' : 'Collapse requirements') : (zh ? '展开交付要求' : 'Expand requirements')
   const update = async (): Promise<void> => {
-    if (!canUpdate || !goal || pending.current || loading) return
+    if (!canReplan || !goal || pending.current || loading) return
     pending.current = true
     setUpdating(true)
-    setUpdateError('')
+    setFailed(undefined)
     try { await replanAfterRevision(binding, goal.revision, requirements.revisionEvent) }
-    catch (cause) { setUpdateError(cause instanceof Error ? cause.message : String(cause)) }
+    catch (cause) {
+      setFailed({ event: requirements.revisionEvent, revision: goal.revision,
+        version: useStore.getState().taskPlans[binding.id]?.currentVersion?.version,
+        message: cause instanceof Error ? cause.message : String(cause) })
+    }
     finally { pending.current = false; setUpdating(false) }
   }
+  const retry = <EGButton variant="secondary" size="sm" disabled={!canReplan || !goal || updating || loading}
+    onClick={() => void update()}>{updateError ? (zh ? '重试更新计划' : 'Retry plan update') :
+      (zh ? '更新修订计划' : 'Update revision plan')}</EGButton>
   return <section className="task-requirement-summary" data-task-requirement-session={binding.id}
     data-goal-requirement-revision={summary.goalRevision} data-plan-requirement-version={summary.planVersion}>
     <header>
@@ -51,10 +62,10 @@ export default function TaskRequirementSummary({ binding, requirements, canUpdat
     </header>
     {revising && <TaskRequirementRevision sessionId={binding.id} onClose={() => onRevising(false)} />}
     {(error || updateError) && <p role="alert">{error || updateError}</p>}
+    {!error && updateError && !needsPlanUpdate && !revising && retry}
     {needsPlanUpdate && !revising && <p role="status" data-task-requirement-plan-outdated>
       {zh ? '目标或交付要求已修改，原批准已失效。请更新计划后重新核对。' : 'The goal or requirements changed. Any previous approval is invalid. Update the plan and review it again.'}{' '}
-      <EGButton variant="secondary" size="sm" disabled={!canUpdate || !goal || updating || loading}
-        onClick={() => void update()}>{zh ? '更新修订计划' : 'Update revision plan'}</EGButton>
+      {retry}
     </p>}
     {!needsPlanUpdate && summary.outdatedPlan && <p role="status" data-task-requirement-plan-outdated>
       {zh ? `目标版本已更新，计划依据目标 v${summary.planGoalRevision}。` : `Goal changed. Plan based on goal v${summary.planGoalRevision}.`}

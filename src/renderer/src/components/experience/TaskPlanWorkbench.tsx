@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { SessionMeta, TaskPlanDispatchResult, TaskPlanStateView, TaskPlanVersion } from '../../../../shared/types'
+import type { ProviderView, SessionMeta, TaskPlanDispatchResult, TaskPlanStateView, TaskPlanVersion } from '../../../../shared/types'
 import { EGActionIcon, EGButton } from '../../design-system'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
@@ -33,6 +33,18 @@ function ownsPlan(meta: SessionMeta, version: TaskPlanVersion): boolean {
 
 function approvedFor(state: TaskPlanStateView, plan: TaskPlanVersion): boolean {
   return state.approvalStatus === 'approved' && state.approvedVersion === plan.version && state.approvedDigest === plan.digest
+}
+
+// Compare the configured connection and the actual route. Budget and health
+// refreshes alone do not change a recipient. Never include tokens or headers.
+function planRecipient(meta: SessionMeta, provider?: ProviderView, routed?: ProviderView): string {
+  const connection = (p?: ProviderView) => p && [p.id, p.createdAt, p.baseUrl, p.engine, p.openaiProtocol,
+    p.authMode, p.activeKeyId, p.configuredKeyId, p.credentialRoutingMode,
+    p.authorization?.method, p.authorization?.status, p.authorization?.accountId]
+  const route = meta.modelRoutingDecision
+  return JSON.stringify([meta.providerId, meta.model, meta.routingScope, meta.routingControl,
+    meta.modelChange?.digest, meta.modelChange?.state, meta.modelChange?.firstConnectionDigest,
+    route?.providerId, route?.model, route?.decisionDigest, connection(provider), connection(routed)])
 }
 
 export default function TaskPlanWorkbench(props: TaskPlanWorkbenchProps): React.JSX.Element | null {
@@ -85,12 +97,18 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
   const bindingPending = firstLock?.state === 'prepared'
   const canRun = !unbound && !bindingPending && (!firstLock || approved)
   const provider = useStore(store => store.providers.find(item => item.id === meta.providerId))
+  const routed = useStore(store => store.providers.find(item => item.id === meta.modelRoutingDecision?.providerId))
+  const recipient = planRecipient(meta, provider, routed)
   const invalidApproval = state?.approvalStatus === 'approved' && !approved
   const readOnly = strategy === 'view' || !!meta.parentSessionId || meta.status === 'closed'
   const locked = running || working || busy || readOnly
   const error = failure || operationError || (mismatch || invalidApproval ?
     (zh ? '计划或批准回执与当前任务不一致，请刷新核对。' : 'Plan or approval mismatch. Refresh to verify this task.') : '')
   const editable = !locked && !error && !requirements.error && !requirements.loading
+  // Permit only a retry of the same failed replan. Other edits, approvals
+  // and execution remain disabled until authoritative refresh succeeds.
+  const retryableError = !locked && !editing && !mismatch && !invalidApproval && !operationError &&
+    !requirements.error && !requirements.loading && requirements.needsPlanUpdate ? failure : undefined
   const canPlan = editable && strategy === 'plan' && !requirements.needsPlanUpdate && !revising
   // A session can retain the last execution while a different version is under review.
   const receipt = current && dispatched?.version === current.version && dispatched.digest === current.digest
@@ -126,6 +144,7 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
       void refresh(id)
     })
     return () => {
+      revision.current++
       unsubscribe()
       window.removeEventListener(REQUIREMENTS_CHANGED_EVENT, changed)
     }
@@ -214,13 +233,44 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
     const input = { version: current.version, digest: current.digest,
       ...(firstLock ? { firstModelDigest: firstLock.digest } : {}) }
     const expectedRevision = revision.current
-    const result = approved ? state : await useStore.getState().approveTaskPlan(id, input)
+    const unchanged = (store: ReturnType<typeof useStore.getState>): boolean => {
+      const next = store.sessions[id]?.meta
+      return !!next && store.activeId === id && !next.parentSessionId && next.taskStrategy === 'plan' &&
+        !['closed', 'running', 'starting'].includes(next.status) && ownsPlan(next, current) &&
+        planRecipient(next, store.providers.find(p => p.id === next.providerId),
+          store.providers.find(p => p.id === next.modelRoutingDecision?.providerId)) === recipient
+    }
+    const changed = zh ? '任务或执行接收方已变化，已停止执行，请重新核对。' : 'The task or recipient changed. Review again before running.'
+    if (!unchanged(useStore.getState())) throw new Error(changed)
+    // A press may be valid when released but stale by the time approval
+    // returns. A switch away and back also invalidates that execution intent.
+    let invalidated = false
+    const stop = execute && !approved ? useStore.subscribe((next, previous) => {
+      if (next.activeId !== previous.activeId || next.providers !== previous.providers ||
+          next.sessions[id]?.meta !== previous.sessions[id]?.meta) invalidated ||= !unchanged(next)
+    }) : undefined
+    let result: TaskPlanStateView | undefined
+    try { result = approved ? state : await useStore.getState().approveTaskPlan(id, input) }
+    finally { stop?.() }
     if (!result) return
     const store = useStore.getState()
+    if (execute && (invalidated || !unchanged(store))) throw new Error(changed)
     const latest = store.sessions[id]?.meta
+    const refreshPending = revision.current !== expectedRevision || store.taskPlanBusy[id] || store.taskPlans[id] !== result
+    const event = result.approvalEvents?.at(-1)
+    // Two windows can receive the same committed approval in either order.
+    // Only reconcile an approval-only action. Never turn a delayed receipt
+    // into permission to dispatch after another review invalidated the click.
+    if (!execute && refreshPending && event?.kind === 'approved' && event.id &&
+        approvedFor(result, current) && unchanged(store)) {
+      const confirmed = await store.refreshTaskPlan(id)
+      if (confirmed?.sessionId === id && confirmed.currentVersion && ownsPlan(meta, confirmed.currentVersion) &&
+          approvedFor(confirmed, current) && confirmed.approvalEvents.at(-1)?.id === event.id &&
+          unchanged(useStore.getState())) return
+    }
     if (store.activeId !== id || !latest || latest.status === 'closed' || latest.status === 'running' ||
         latest.status === 'starting' || latest.taskStrategy !== 'plan' || !ownsPlan(latest, current) ||
-        revision.current !== expectedRevision || store.taskPlanBusy[id] || store.taskPlans[id] !== result || result.sessionId !== id ||
+        refreshPending || result.sessionId !== id ||
         !result.currentVersion || !ownsPlan(latest, result.currentVersion) || result.currentVersion.version !== current.version ||
         result.currentVersion.digest !== current.digest || !approvedFor(result, current)) {
       throw new Error(zh ? '目标、计划或批准回执已变化，已停止执行，请重新核对。' : 'Goal, plan or approval changed. Review before executing.')
@@ -243,10 +293,7 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
   // Identical background reads keep focus. A changed approval receipt also
   // invalidates a press if the same version was revoked and approved again.
   const decision = JSON.stringify([versionKey, status, state?.approvalEvents?.at(-1)?.id,
-    requirements.goal?.revision, requirements.revisionEvent, objective, strategy,
-    meta.providerId, meta.model, meta.routingScope, meta.routingControl, meta.modelChange?.digest, meta.modelChange?.state,
-    meta.modelRoutingDecision?.providerId, meta.modelRoutingDecision?.model, meta.modelRoutingDecision?.decisionDigest,
-    provider?.createdAt, provider?.baseUrl, provider?.engine, provider?.openaiProtocol, provider?.authMode, provider?.activeKeyId])
+    requirements.goal?.revision, requirements.revisionEvent, objective, strategy, recipient])
   const statusLabel = error ? (zh ? '需核对' : 'Check plan') : busy && !state ? (zh ? '读取中' : 'Loading') :
     requirements.needsPlanUpdate ? (zh ? '待更新' : 'Outdated') :
     approved ? t('taskPlanApproved') : pending ? t('taskPlanPending') : t('taskPlanNotCreated')
@@ -322,7 +369,8 @@ function TaskPlanPanel({ meta, compact = false, firstPrompt, running, onShowConv
           canEdit={canPlan && !staleDraft} onSave={() => void invoke(save)} onCancel={() => setDraftBase(null)} />
       </>}
       {(expanded || revising) && (current || requirements.bound) && <TaskRequirementSummary binding={meta}
-        requirements={requirements} canUpdate={editable && !editing} revising={revising} onRevising={setRevising} />}
+        requirements={requirements} canUpdate={editable && !editing} retryableError={retryableError}
+        revising={revising} onRevising={setRevising} />}
     </div>
     {expanded && !editing && !revising && !mismatch && !running && <TaskDecisionActions key={decision} className="task-plan-actions">
       {strategy === 'execute' && !requirements.needsPlanUpdate &&
