@@ -2092,6 +2092,9 @@ class SessionManager {
     await this.council.stopForParent(id)
     await Promise.all([session.dispose(), stoppedChildren])
     await this.workflow.flush(id)
+    // Terminal events enqueue strict snapshots and usage observations. They
+    // still need this session and its Run until the final write settles.
+    await this.supervisor.settleAcceptedSend(id)
     let run = this.taskRuns.get(id)
     const preserveRecovery = runHasUnresolvedEffects(run) || await this.modelAttemptRecoveryGate.shouldPreserveAfterRefresh(id, 'close')
     const preserveDagFinalization = this.hasStoppedDag(id) || this.dagFinalizationCoordinator.hasIncomplete(id) || this.council.snapshots(id).length > 0

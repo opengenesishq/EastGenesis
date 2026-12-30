@@ -1,0 +1,377 @@
+{
+  "base": "0d3318c88daf37978a8ed9b9b73e64fff0bdfe23",
+  "source": {
+    "file": "src/main/sessionManager.ts",
+    "before": "fb0b62ee5b54f915612e0b036e74991b843181e8a330f82ba4ff02d47ec854c2",
+    "current": "e20d825b2899aef7a6f1abae6d3f637f56fd1ea7ec3ef95126e94f7661239b14"
+  },
+  "baseline": {
+    "result": {
+      "work": "tmp\\r404\\desktop-revoke-Z09qls",
+      "passed": 1,
+      "total": 5,
+      "failed": [
+        "immediate",
+        "pending",
+        "unrelated",
+        "failed"
+      ],
+      "durationMs": 33498,
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 5
+      }
+    },
+    "cases": [
+      {
+        "mode": "drained",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "immediate",
+        "failures": [
+          "no observer outlives closed session",
+          "no background failures",
+          "final status before return",
+          "final status retained",
+          "charged once",
+          "no durable event to replay"
+        ],
+        "diagnostics": [
+          "lost-session",
+          "lost-session"
+        ],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "running",
+          "turns": 0
+        },
+        "queuedAtReturn": true,
+        "status": "waiting_approval",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 0
+        },
+        "matchingEvents": 0,
+        "attempts": 1
+      },
+      {
+        "mode": "pending",
+        "failures": [
+          "active until released",
+          "no background failures",
+          "final status before return",
+          "final status retained",
+          "charged once",
+          "no durable event to replay"
+        ],
+        "diagnostics": [
+          "lost-session"
+        ],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "closedEarly": true,
+        "atReturn": {
+          "status": "running",
+          "turns": 0
+        },
+        "queuedAtReturn": false,
+        "status": "running",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 0
+        },
+        "matchingEvents": 0,
+        "attempts": 1
+      },
+      {
+        "mode": "unrelated",
+        "failures": [
+          "no observer outlives closed session",
+          "no background failures",
+          "final status before return",
+          "final status retained",
+          "charged once",
+          "no durable event to replay"
+        ],
+        "diagnostics": [
+          "lost-session"
+        ],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "independent": true,
+        "atReturn": {
+          "status": "waiting_approval",
+          "turns": 0
+        },
+        "queuedAtReturn": true,
+        "status": "running",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 0
+        },
+        "matchingEvents": 0,
+        "attempts": 1
+      },
+      {
+        "mode": "failed",
+        "failures": [
+          "no observer outlives closed session"
+        ],
+        "diagnostics": [
+          "injected"
+        ],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "waiting_approval",
+          "turns": 0
+        },
+        "queuedAtReturn": true,
+        "status": "running",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 0
+        },
+        "matchingEvents": 0,
+        "attempts": 1
+      }
+    ]
+  },
+  "after": {
+    "result": {
+      "work": "tmp\\r404\\desktop-revoke-jelKJ5",
+      "passed": 5,
+      "total": 5,
+      "failed": [],
+      "durationMs": 32136,
+      "blocked": {
+        "network": 0,
+        "subprocess": 0,
+        "unexpected": 0,
+        "loaderPipe": 1,
+        "repositoryProbe": 5
+      }
+    },
+    "cases": [
+      {
+        "mode": "drained",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "immediate",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "pending",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "closedEarly": false,
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "unrelated",
+        "failures": [],
+        "diagnostics": [],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "independent": true,
+        "atReturn": {
+          "status": "cancelled",
+          "turns": 1
+        },
+        "queuedAtReturn": false,
+        "status": "cancelled",
+        "usage": {
+          "input": 10,
+          "output": 8,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 1
+        },
+        "matchingEvents": 1,
+        "attempts": 1
+      },
+      {
+        "mode": "failed",
+        "failures": [],
+        "diagnostics": [
+          "injected"
+        ],
+        "revoke": {
+          "posts": 1,
+          "approvals": 1,
+          "writes": 0,
+          "outcomes": [
+            "cancelled"
+          ]
+        },
+        "atReturn": {
+          "status": "running",
+          "turns": 0
+        },
+        "queuedAtReturn": false,
+        "status": "running",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheCreation": 0,
+          "costUsd": 0,
+          "turns": 0
+        },
+        "matchingEvents": 0,
+        "attempts": 1
+      }
+    ]
+  }
+}
