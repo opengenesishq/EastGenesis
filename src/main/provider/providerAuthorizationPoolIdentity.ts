@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readPoolFile, settleDevicePublication } from './providerDevicePublication'
+import { ProviderStoreRepository } from './providerStoreRepository'
+import { withProviderStoreMutationLock } from './providerStoreMutationLock'
 import { normalizeProviderAuthorizationAccountPolicy } from './providerAuthorizationRouting'
 
 interface PoolMember { providerId: string; service: string; accountId: string; policy: ReturnType<typeof normalizeProviderAuthorizationAccountPolicy> }
@@ -8,19 +9,20 @@ export const EMPTY_AUTHORIZATION_POOL_DIGEST = poolDigest([])
 
 /** Read the account authority directly; a process cache cannot certify a two-file transition. */
 export function readProviderAuthorizationPoolDigest(rootDir: string, providerId: string): string {
-  return authorizationPoolDigests(readAuthorizationPoolDocument(rootDir)).get(providerId) ?? EMPTY_AUTHORIZATION_POOL_DIGEST
+  return providerAuthorizationPoolDigest(readAuthorizationPoolDocument(rootDir), providerId)
+}
+
+export function providerAuthorizationPoolDigest(accounts: unknown, providerId: string): string {
+  return authorizationPoolDigests(accounts).get(providerId) ?? EMPTY_AUTHORIZATION_POOL_DIGEST
 }
 
 export function readAuthorizationPoolDocument(rootDir: string): unknown {
-  const file = join(rootDir, 'provider-authorizations.json')
-  try {
-    const stat = lstatSync(file)
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 2 * 1024 * 1024) throw new Error('Provider authorization store is invalid')
-    return JSON.parse(readFileSync(file, 'utf8')) as unknown
-  } catch (error) {
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return []
-    throw error
-  }
+  const raw = readPoolFile(rootDir)
+  if (Array.isArray(raw)) return raw
+  // Always re-read after taking the lock. An active writer may already have
+  // finished the publication, or a previous process may have exited.
+  return withProviderStoreMutationLock(rootDir, () =>
+    settleDevicePublication(rootDir, ProviderStoreRepository.readDigestAt(rootDir)))
 }
 
 export function changedAuthorizationPools(before: unknown, after: unknown): Array<{ providerId: string; digest: string }> {

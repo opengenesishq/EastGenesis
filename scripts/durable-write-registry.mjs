@@ -595,6 +595,11 @@ export const DURABLE_WRITE_REGISTRY = [
     'Persists digest-bound external billing statements without credentials, response bodies, source files, or remote URLs.'
   ),
   domain(
+    'src/main/provider/providerDevicePublication.ts',
+    'caogen.device-login.v1 and ProviderAuthorizationAccount', '1', 'atomic_fsync_rename', 'implemented_unverified',
+    'Stages one encrypted or session-only account change and resolves it against the durable Provider document under the shared writer lock.'
+  ),
+  domain(
     'src/main/provider/providerGatewayStore.ts',
     'ProviderGatewayDocument and ProviderGatewayUsageDocument', '1',
     'atomic_fsync_rename', 'implemented_unverified',

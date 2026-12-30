@@ -11,9 +11,11 @@ import {
   issueDirectProviderCredentialLease,
   toView,
   updateProvider,
+  updateProviderForDeviceLogin,
   updateProviderForVerifiedOAuthRefresh
 } from '../providers'
 import type { ProviderCredentialLeaseScope } from '../providerCredentialBroker'
+import { DevicePublicationUncertainError, type DeviceAuthorizationCommit } from './providerDevicePublication'
 import {
   fetchXaiOAuthModels,
   fetchXaiOAuthQuota,
@@ -106,6 +108,7 @@ export async function pollQuickProviderAuthorization(
     try {
       return completeAuthorization(created.id, { service: 'xai-oauth', tokens }, models, now)
     } catch (error) {
+      if (error instanceof DevicePublicationUncertainError) throw error
       // Only this synchronous commit can see the new, unconfigured provider.
       removeAllProviderAuthorizationAccounts(created.id)
       deleteProvider(created.id)
@@ -289,7 +292,7 @@ function completeAuthorization(
     label: identity.label,
     refreshToken: authorizationStoredCredential(credentials),
     authenticatedAt: now
-  }, () => installAuthorization(requireOpenAiProvider(providerId), credentials, identity.label, models, now, false))
+  }, commit => installAuthorization(requireOpenAiProvider(providerId), credentials, identity.label, models, now, false, commit))
   return { status: 'authorized', account, provider }
 }
 
@@ -399,7 +402,8 @@ async function configureProvider(
 }
 
 function installAuthorization(
-  previous: Provider, credentials: AuthorizationTokens, label: string, models: string[], now: number, refresh: boolean
+  previous: Provider, credentials: AuthorizationTokens, label: string, models: string[], now: number, refresh: boolean,
+  device?: DeviceAuthorizationCommit
 ): ProviderView {
   const { service, tokens } = credentials
   const { accountId } = tokens
@@ -415,7 +419,7 @@ function installAuthorization(
     accountId,
     label,
     now
-  }, refresh)
+  }, refresh, device)
 }
 
 function updateAuthorizedProvider(
@@ -433,7 +437,8 @@ function updateAuthorizedProvider(
     label: string
     now: number
   },
-  refresh: boolean
+  refresh: boolean,
+  device?: DeviceAuthorizationCommit
 ): ProviderView {
   const patch: Parameters<typeof updateProvider>[1] = {
     baseUrl: input.baseUrl,
@@ -457,6 +462,7 @@ function updateAuthorizedProvider(
       accountRoutingMode: previous.authorization?.accountRoutingMode ?? 'preferred'
     }
   }
+  if (device) return updateProviderForDeviceLogin(previous.id, patch, device)
   return refresh && previous.authorization?.provider === input.service && previous.authorization.accountId === input.accountId
     ? updateProviderForVerifiedOAuthRefresh(previous.id, patch, { service: input.service, accountId: input.accountId })
     : updateProvider(previous.id, patch)

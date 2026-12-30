@@ -93,6 +93,7 @@ import { writeAutomaticProviderProfileBackup } from './provider/providerProfileA
 import { persistedProviders } from './provider/providerPersistenceProjection'
 import { resolveProviderEngine } from './provider/providerEngine'
 import { assignProviderConnectionIdentity, type ProviderConnectionTransitionOptions } from './provider/providerConnectionIdentity'
+import { DevicePublicationUncertainError, type DeviceAuthorizationCommit } from './provider/providerDevicePublication'
 import { beginKeyUse, completeKeyUse } from './provider/key-completion'
 import { EMPTY_AUTHORIZATION_POOL_DIGEST } from './provider/providerAuthorizationPoolIdentity'
 import { migrateLegacyEngineRecord } from './native-engine-migration'
@@ -833,7 +834,12 @@ export function updateProvider(id: string, patch: Partial<ProviderInput>): Provi
 export function updateProviderForVerifiedOAuthRefresh(id: string, patch: Partial<ProviderInput>, principal: { service: string; accountId: string }): ProviderView {
   return updateProviderConnection(id, patch, { verifiedOAuthRefresh: principal })
 }
-function updateProviderConnection(id: string, patch: Partial<ProviderInput>, identityOptions: ProviderConnectionTransitionOptions = {}): ProviderView {
+export function updateProviderForDeviceLogin(id: string, patch: Partial<ProviderInput>, commit: DeviceAuthorizationCommit): ProviderView {
+  return updateProviderConnection(id, patch, { authorizationPoolDigest: commit.authorizationPoolDigest }, commit)
+}
+function updateProviderConnection(
+  id: string, patch: Partial<ProviderInput>, identityOptions: ProviderConnectionTransitionOptions = {}, device?: DeviceAuthorizationCommit
+): ProviderView {
   const list = load()
   const idx = list.findIndex((p) => p.id === id)
   if (idx === -1) throw new Error('Provider 不存在')
@@ -867,10 +873,23 @@ function updateProviderConnection(id: string, patch: Partial<ProviderInput>, ide
       const identified = assignProviderConnectionIdentity(prev, next, { ...identityOptions, credentialReplacement: patch.token !== undefined })
       const view = toView(identified)
       const nextList = [...list.slice(0, idx), identified, ...list.slice(idx + 1)]
-      if (persistedProviderStoreDigest(list) === persistedProviderStoreDigest(nextList)) { providerStore.replace(nextList); return view }
+      const before = persistedProviderStoreDigest(list), after = persistedProviderStoreDigest(nextList)
+      if (before === after && !device) { providerStore.replace(nextList); return view }
       writeAutomaticProviderProfileBackup(app.getPath('userData'), 'provider-update', list, persistedProviders(list))
+      device?.prepare(before, after)
       providerStore.replace(nextList)
-      persistUnlocked()
+      try {
+        persistUnlocked()
+      } catch (error) {
+        if (!device) throw error
+        // A replacement may have reached disk before its acknowledgement was
+        // lost. Preserve the matching runtime credentials only on exact proof.
+        let disk: string
+        try { disk = readProviderProfileStoreDigestStrict() }
+        catch (readError) { throw new DevicePublicationUncertainError(new AggregateError([error, readError])) }
+        if (disk === before) throw error
+        if (disk !== after) throw new DevicePublicationUncertainError(error)
+      }
       return view
     } catch (err) {
       providerStore.replace(list)

@@ -12,6 +12,7 @@ import {
 import { join } from 'node:path'
 import type { Provider } from '../../shared/types'
 import { writeDurableFileSync } from '../durable-file'
+import { settleDevicePublication } from './providerDevicePublication'
 import {
   ProviderProfileOperationJournal,
   ProviderProfileOperationJournalError
@@ -97,7 +98,10 @@ export class ProviderStoreRepository {
       this.mutationDepth += 1
       this.mutationOptions.push(options)
       try {
-        this.assertMutationAllowed(root, action, options)
+        const disk = this.assertMutationAllowed(root, action, options)
+        // A previous writer may have stopped between the two file replacements.
+        // Resolve its durable decision before changing the connection digest.
+        settleDevicePublication(root, disk)
         return mutation()
       } finally {
         this.mutationOptions.pop()
@@ -135,7 +139,12 @@ export class ProviderStoreRepository {
   }
 
   private readDigestStrictUnlocked(): string {
-    const file = this.providersFile()
+    return ProviderStoreRepository.readDigestAt(this.userDataDirectory())
+  }
+
+  /** Internal read used under the same provider mutation lock as the pool. */
+  static readDigestAt(root: string): string {
+    const file = join(root, 'providers.json')
     const info = fileInfo(file)
     if (!info) return digestProviderStoreValue([])
     if (info.isSymbolicLink() || !info.isFile()) throw new Error('Provider Store 必须是常规文件')
@@ -165,7 +174,7 @@ export class ProviderStoreRepository {
     root: string,
     action: string,
     options: ProviderStoreMutationOptions
-  ): void {
+  ): string {
     const diskDigest = this.readDigestStrictUnlocked()
     new ProviderProfileOperationJournal(root).assertStoreMutationAllowed(
       diskDigest,
@@ -176,12 +185,13 @@ export class ProviderStoreRepository {
       if (diskDigest !== options.expectedDiskDigest) {
         throw new ProviderStoreMutationBlockedError(`${action}被阻止:Provider Store 已被其他进程修改`)
       }
-      return
+      return diskDigest
     }
     if (this.cache !== null
       && digestProviderStoreValue(this.dependencies.serialize(this.cache)) !== diskDigest) {
       throw new ProviderStoreMutationBlockedError(`${action}被阻止:内存与磁盘 Provider Store 不一致`)
     }
+    return diskDigest
   }
 
   private migrateLoadedCache(): void {

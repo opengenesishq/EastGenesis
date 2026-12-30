@@ -8,7 +8,6 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
-  readFileSync,
   renameSync,
   unlinkSync,
   writeFileSync
@@ -31,8 +30,9 @@ import {
   storeProviderCredential
 } from '../providerCredentialRuntime'
 import { normalizeProviderAuthorizationAccountPolicy } from './providerAuthorizationRouting'
-import { getProvider, getProviderConnectionIdentity, stageProviderAuthorizationPoolDigest } from '../providers'
-import { changedAuthorizationPools, readAuthorizationPoolDocument } from './providerAuthorizationPoolIdentity'
+import { getProviderConnectionIdentity, stageProviderAuthorizationPoolDigest } from '../providers'
+import { changedAuthorizationPools, providerAuthorizationPoolDigest, readAuthorizationPoolDocument } from './providerAuthorizationPoolIdentity'
+import { DevicePublicationUncertainError, prepareDevicePublication, type DeviceAuthorizationCommit } from './providerDevicePublication'
 import { withProviderStoreMutationLock } from './providerStoreMutationLock'
 
 interface StoredProviderAuthorizationAccount {
@@ -140,35 +140,51 @@ export function storeProviderAuthorizationAccount(input: AuthorizationAccountInp
   return writeAuthorizationAccount(input)
 }
 
-/** Both stores share the same reentrant writer lock. A failed connection
- * publication must not leave a new principal or replace a working refresh
- * credential. Roll back only a known, unchanged intermediate state. */
+/** Keep the current connection usable until a single replacement publishes
+ * both the new token and its exact pool digest. A restart can then resolve
+ * the prepared pool without calling the service or replaying a device code. */
 export function commitDeviceAuthorizationAccount(
-  input: AuthorizationAccountInput, bind: () => ProviderView
+  input: AuthorizationAccountInput, bind: (commit: DeviceAuthorizationCommit) => ProviderView
 ): { account: ProviderAuthorizationAccountView; provider: ProviderView } {
-  return withProviderStoreMutationLock(app.getPath('userData'), () => {
+  const root = app.getPath('userData')
+  return withProviderStoreMutationLock(root, () => {
     const { providerId, id, service = 'xai-oauth' } = input
-    const before = clone(load())
+    getProviderConnectionIdentity(providerId)
+    const before = load()
+    assertCurrentStore(before, readAuthorizationPoolDocument(root))
     const scope = credentialRef(providerId, id, service).providerId
     const credentials = snapshotProviderCredentials(scope)
-    const account = writeAuthorizationAccount(input)
-    const staged = load()
-    const expected = getProvider(providerId)?.connectionIdentity
+    let prepared = false, committed = false
     try {
-      return { account, provider: bind() }
-    } catch (error) {
-      try {
-        // Refuse to overwrite a separately published connection, including
-        // one that reached disk before its caller observed a write error.
-        const current = getProviderConnectionIdentity(providerId)
-        if (load() !== staged || current.generationId !== expected?.generationId || current.revision !== expected.revision) {
-          throw new Error('Provider changed while completing authorization')
+      const { current, next } = prepareAuthorizationAccount(input)
+      if (!current.every(isStoredAccount)) throw new Error('Provider authorization store value is invalid')
+      const provider = bind({
+        authorizationPoolDigest: providerAuthorizationPoolDigest(current, providerId),
+        prepare: (previous, desired) => {
+          if (prepared) throw new Error('Duplicate device publication')
+          prepared = true
+          prepareDevicePublication(root, previous, desired, before, current, current.indexOf(next))
         }
-        persist(before)
-        restoreProviderCredentials(scope, credentials)
-        grants.delete(grantKey(providerId, id, service))
+      })
+      if (!prepared) throw new Error('Missing device publication')
+      committed = true
+      assertCurrentStore(current, readAuthorizationPoolDocument(root))
+      cache = clone(current)
+      grants.delete(grantKey(providerId, id, service))
+      return { account: toView(next, id), provider }
+    } catch (error) {
+      if (!committed) restoreProviderCredentials(scope, credentials)
+      if (!prepared) throw error
+      cache = null
+      grants.delete(grantKey(providerId, id, service))
+      if (error instanceof DevicePublicationUncertainError) throw error
+      if (committed) throw new DevicePublicationUncertainError(error)
+      try {
+        // This also handles a lost acknowledgement of the preparatory write.
+        assertCurrentStore(before, readAuthorizationPoolDocument(root))
+        cache = before
       } catch (recovery) {
-        throw new AggregateError([error, recovery], '授权保存失败，无法确认原账号已恢复。请先重新核对连接。')
+        throw new DevicePublicationUncertainError(new AggregateError([error, recovery]))
       }
       throw error
     }
@@ -187,34 +203,41 @@ export function rotateProviderAuthorizationAccount(grant: ProviderAuthorizationG
     authenticatedAt: previous.authenticatedAt, refreshToken }, grant)
 }
 
-function writeAuthorizationAccount(
-  input: AuthorizationAccountInput,
-  rotation?: ProviderAuthorizationGrant
-): ProviderAuthorizationAccountView {
+function prepareAuthorizationAccount(input: AuthorizationAccountInput) {
   const current = clone(load())
   const service = input.service ?? 'xai-oauth'
   const previous = current.find((account) =>
     account.providerId === input.providerId && account.id === input.id && account.service === service)
   const ref = credentialRef(input.providerId, input.id, service)
+  const now = Date.now()
+  const next: StoredProviderAuthorizationAccount = {
+    schemaVersion: 1,
+    id: validId(input.id, 'account id'),
+    providerId: validId(input.providerId, 'provider id'),
+    service,
+    label: validLabel(input.label),
+    refreshToken: storeProviderCredential(ref, input.refreshToken),
+    authenticatedAt: validTimestamp(input.authenticatedAt),
+    updatedAt: now,
+    policy: normalizeProviderAuthorizationAccountPolicy(previous?.policy),
+    lastFailureAt: previous?.lastFailureAt,
+    lastQuota: previous?.lastQuota
+  }
+  const index = previous ? current.indexOf(previous) : -1
+  if (index >= 0) current[index] = next
+  else current.push(next)
+  return { current, next }
+}
+
+function writeAuthorizationAccount(
+  input: AuthorizationAccountInput,
+  rotation?: ProviderAuthorizationGrant
+): ProviderAuthorizationAccountView {
+  const service = input.service ?? 'xai-oauth'
+  const ref = credentialRef(input.providerId, input.id, service)
   const snapshot = snapshotProviderCredentials(ref.providerId)
   try {
-    const now = Date.now()
-    const next: StoredProviderAuthorizationAccount = {
-      schemaVersion: 1,
-      id: validId(input.id, 'account id'),
-      providerId: validId(input.providerId, 'provider id'),
-      service,
-      label: validLabel(input.label),
-      refreshToken: storeProviderCredential(ref, input.refreshToken),
-      authenticatedAt: validTimestamp(input.authenticatedAt),
-      updatedAt: now,
-      policy: normalizeProviderAuthorizationAccountPolicy(previous?.policy),
-      lastFailureAt: previous?.lastFailureAt,
-      lastQuota: previous?.lastQuota
-    }
-    const index = previous ? current.indexOf(previous) : -1
-    if (index >= 0) current[index] = next
-    else current.push(next)
+    const { current, next } = prepareAuthorizationAccount(input)
     persist(current)
     if (!rotation) grants.delete(grantKey(input.providerId, input.id, service))
     return toView(next, input.id)
@@ -325,7 +348,7 @@ function load(): StoredProviderAuthorizationAccount[] {
     throw new Error('Provider authorization store is invalid')
   }
   if (process.platform !== 'win32') chmodSync(file, 0o600)
-  const value = JSON.parse(readFileSync(file, 'utf8')) as unknown
+  const value = readAuthorizationPoolDocument(app.getPath('userData'))
   if (!Array.isArray(value)) {
     throw new Error('Provider authorization store is corrupted')
   }
