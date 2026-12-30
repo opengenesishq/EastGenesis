@@ -1,4 +1,5 @@
 import { EGButton } from '../../design-system'
+import { PendingChargeTasks } from '../workbench/PendingChargeTasks'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useKeyLayer } from '../../hooks/use-focus-trap'
 import { useStore } from '../../store'
@@ -112,6 +113,7 @@ function TaskModelPicker({ sessionId, onClose }: {
     </p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
+    {error && <PendingChargeTasks key={sessionId} sessionId={sessionId} error={error} zh={zh} />}
     <EGButton variant="primary" type="button" className="btn btn-primary" disabled={busy || running || !meta ||
       (JSON.stringify(control) === JSON.stringify(sessionRoutingForm(meta)) && meta.modelChange?.state !== 'prepared')} onClick={() => void apply()}>
       {busy ? (zh ? '保存交接中…' : 'Saving handoff…') : (zh ? '应用到后续对话' : 'Apply to subsequent turns')}</EGButton>

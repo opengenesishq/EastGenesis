@@ -51,10 +51,22 @@ export function registerTaskChargeIpc(): void {
       return { ...usage, providers: [...totals].map(([providerId, usd]) => ({ providerId, usd })) }
     } catch { return { state: 'unavailable' } }
   }))
-  ipcMain.handle('taskCharges:list', sessionReadyHandler((event: IpcMainInvokeEvent, id: unknown) => {
+  ipcMain.handle('taskCharges:list', sessionReadyHandler((event: IpcMainInvokeEvent, id: unknown, includeSources?: unknown) => {
     try {
       const own = owner(event, id)
-      if (own) return listOwnCharges(own.root, own.scope)
+      if (own) {
+        if (includeSources !== true) return listOwnCharges(own.root, own.scope)
+        const active = sessionManager.list()
+        const ids = new Set(active.map(s => s.id))
+        const candidates: ChargeOwner[] = []
+        for (const item of [...active, ...listHistory().filter(s => !ids.has(s.id))]) {
+          if (item.desktopAssistMode || !item.workItemId || item.workspaceId !== own.scope.projectId || item.goalId !== own.scope.goalId ||
+              (!ids.has(item.id) && !item.sdkSessionId?.trim())) continue
+          candidates.push({ sessionId: item.id, sdkSessionId: item.sdkSessionId, createdAt: item.createdAt,
+            projectId: item.workspaceId, goalId: item.goalId, workItemId: item.workItemId })
+        }
+        return listOwnCharges(own.root, own.scope, candidates)
+      }
     } catch { /* Mask private store and host errors. */ }
     throw new Error('Task charge details unavailable')
   }))

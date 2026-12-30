@@ -37,6 +37,8 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { sessionManager } from './sessionManager'
+import { pendingGoalChargeNotice } from './model/native-request-budget'
+import { SessionRoutingBudgetError } from './session-routing-control'
 import { getTaskSnapshot } from './task/task-snapshot'
 import type { EffectResolution } from '../shared/effect-recovery-types'
 import { sessionReadyHandler } from './ipc/session-ready-handler'
@@ -616,8 +618,11 @@ export function registerIpc(): void {
         !payload.text?.trim() || payload.images?.length || payload.documents?.length || payload.officeRevisionIntent) return rejected
       assertTaskExecutionEnvironment(session.meta)
     }
-    const accepted = await sessionManager.send(id, payload, revision ? { revision } : undefined)
-    if (!accepted) return rejected
+    let rejection: string | undefined
+    const accepted = await sessionManager.send(id, payload, {
+      revision, onManualRejection: reason => { rejection = reason }
+    })
+    if (!accepted) return receipt === true && rejection ? { accepted: false, reason: rejection } : rejected
     const sessionMeta = sessionManager.get(id)?.meta
     if (
       payload.text && sessionMeta?.taskStrategy === 'execute' &&
@@ -681,14 +686,21 @@ export function registerIpc(): void {
     await sessionManager.get(id)?.setPermissionMode(mode)
   }))
 
+  const explainRoutingFailure = (id: string, error: unknown): never => {
+    if (!(error instanceof SessionRoutingBudgetError)) throw error
+    const reason = pendingGoalChargeNotice(sessionManager.get(id)?.meta, 'switch')
+    if (reason) throw new Error(reason)
+    throw error
+  }
+
   ipcMain.handle('sessions:setModel', sessionReadyHandler((_e, id: string, model: unknown) => {
     if (typeof id !== 'string' || !id.trim()) throw new Error('必须指定当前任务')
-    return sessionManager.setModel(id, model)
+    return sessionManager.setModel(id, model).catch((error: unknown) => explainRoutingFailure(id, error))
   }))
 
   ipcMain.handle('sessions:setRoutingControl', sessionReadyHandler((_e, id: string, control: unknown) => {
     if (typeof id !== 'string' || !id.trim()) throw new Error('必须指定当前任务')
-    return sessionManager.setRoutingControl(id, control)
+    return sessionManager.setRoutingControl(id, control).catch((error: unknown) => explainRoutingFailure(id, error))
   }))
 
   ipcMain.handle('sessions:rename', (_e, id: string, title: string) => {

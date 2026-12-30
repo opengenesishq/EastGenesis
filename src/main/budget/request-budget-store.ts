@@ -216,16 +216,19 @@ function taskOwnerDigest(id: string, owner: NonNullable<RequestBudgetScope['task
   return hash([id, owner.createdAt, owner.projectId, owner.goalId, owner.workItemId])
 }
 
-function ownCharges(document: RequestBudgetDocument, owner: ChargeOwner) {
-  const sessions = document.sessions.filter(s => s.sessionIds.includes(owner.sessionId))
-  if (sessions.length !== 1) return []
-  const [session] = sessions
+function matchesChargeOwner(session: RequestBudgetDocument['sessions'][number], owner: ChargeOwner): boolean {
   const goals = session.aggregateBudgetIds?.filter(id => id.startsWith('goal:')) ?? []
-  if (goals.length !== 1 || goals[0] !== 'goal:' + owner.projectId + ':' + owner.goalId ||
-      (session.sdkSessionId && session.sdkSessionId !== owner.sdkSessionId)) return []
   // An old reservation has no per-run identity. Do not assign shared or
   // transferred history to a different session on the strength of the goal alone.
-  if (session.sessionIds.length !== 1 || session.key !== owner.sessionId) return []
+  return goals.length === 1 && goals[0] === 'goal:' + owner.projectId + ':' + owner.goalId &&
+    (!session.sdkSessionId || session.sdkSessionId === owner.sdkSessionId) &&
+    session.sessionIds.length === 1 && session.key === owner.sessionId
+}
+
+function ownCharges(document: RequestBudgetDocument, owner: ChargeOwner) {
+  const sessions = document.sessions.filter(s => s.sessionIds.includes(owner.sessionId))
+  if (sessions.length !== 1 || !matchesChargeOwner(sessions[0], owner)) return []
+  const [session] = sessions
   const binding = taskOwnerDigest(owner.sessionId, owner)
   return document.reservations.filter(entry => entry.sessionKey === session.key && entry.createdAt >= owner.createdAt &&
     (entry.taskOwnerDigest === undefined ? Boolean(session.sdkSessionId && session.sdkSessionId === owner.sdkSessionId)
@@ -246,11 +249,48 @@ function chargeRow(owner: ChargeOwner, entry: RequestBudgetReservation): TaskCha
   }
 }
 
-export function listOwnCharges(rootDir: string, owner: ChargeOwner): TaskChargeList {
-  const entries = ownCharges(readBudgetDocument(rootDir), owner)
+/** Return only navigable session references, never sibling charges or tokens.
+ * A legacy row can still be reviewed in its own task. It cannot establish
+ * cross-task ownership without the exact original task binding. */
+function pendingChargeTasks(doc: RequestBudgetDocument, scope: ChargeOwner, candidates: ChargeOwner[]): NonNullable<TaskChargeList['sources']> {
+  const identities = new Map<string, RequestBudgetDocument['sessions'][number] | null>()
+  for (const session of doc.sessions) for (const id of session.sessionIds) {
+    identities.set(id, identities.has(id) ? null : session)
+  }
+  const pending = new Map<string, RequestBudgetReservation[]>()
+  for (const entry of doc.reservations) {
+    if (entry.operatorReceipt || !(entry.status === 'unknown' || (entry.status === 'settled' && entry.actualUsd === undefined))) continue
+    const existing = pending.get(entry.sessionKey)
+    if (existing) existing.push(entry)
+    else pending.set(entry.sessionKey, [entry])
+  }
+  const result: NonNullable<TaskChargeList['sources']> = []
+  const seen = new Set<string>(), ambiguous = new Set<string>()
+  for (const { sessionId } of candidates) {
+    if (seen.has(sessionId)) ambiguous.add(sessionId)
+    seen.add(sessionId)
+  }
+  for (const candidate of candidates) {
+    const { sessionId, createdAt } = candidate
+    const session = identities.get(sessionId), rows = pending.get(sessionId)
+    if (!rows || !session || ambiguous.has(sessionId) || !validTime(createdAt) || !candidate.workItemId ||
+        candidate.goalId !== scope.goalId || candidate.projectId !== scope.projectId || !matchesChargeOwner(session, candidate)) continue
+    const binding = taskOwnerDigest(sessionId, candidate)
+    const count = rows.filter(row => row.createdAt >= createdAt && (row.taskOwnerDigest === binding ||
+      (row.taskOwnerDigest === undefined && sessionId === scope.sessionId && session.sdkSessionId &&
+        session.sdkSessionId === scope.sdkSessionId && binding === taskOwnerDigest(scope.sessionId, scope)))).length
+    if (count) result.push({ sessionId, createdAt, pending: count })
+  }
+  return result
+}
+
+export function listOwnCharges(rootDir: string, owner: ChargeOwner, candidates?: ChargeOwner[]): TaskChargeList {
+  const document = readBudgetDocument(rootDir)
+  const entries = ownCharges(document, owner)
   const pending = entries.filter(e => !e.operatorReceipt)
   const reviewed = entries.filter(e => e.operatorReceipt).sort((a, b) => b.updatedAt - a.updatedAt)
   return { sessionId: owner.sessionId, goalId: owner.goalId, workItemId: owner.workItemId,
+    ...(candidates ? { sources: pendingChargeTasks(document, owner, candidates) } : {}),
     pending: pending.length, reviewed: reviewed.length,
     rows: [...pending.slice(0, 20), ...reviewed.slice(0, 5)].map(entry => chargeRow(owner, entry)) }
 }

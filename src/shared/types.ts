@@ -2689,7 +2689,7 @@ export interface AgentDeskApi extends FeedbackApi, TaskActivityApi, WorkspaceHan
   ocrImageAttachment(sessionId: string, imagePath: string): Promise<ImageOcrResult>
   sendMessage(sessionId: string, payload: string | SendMessagePayload): Promise<boolean>
   sendMessageWithReceipt?(sessionId: string, payload: SendMessagePayload, revision?: ChatRevisionRequest): Promise<
-    { accepted: true; sessionId: string; messageId: string } | { accepted: false }
+    { accepted: true; sessionId: string; messageId: string } | { accepted: false; reason?: string }
   >
   previewOutboundContext(sessionId: string, payload: SendMessagePayload): Promise<OutboundContextManifest>
   interrupt(sessionId: string): Promise<void>

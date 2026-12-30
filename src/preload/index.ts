@@ -119,7 +119,8 @@ const api: AgentDeskApi = {
   ...taskBudgetApi,
   ...({
     getMonthlyCharges: () => ipcRenderer.invoke('taskCharges:month'),
-    listTaskCharges: id => ipcRenderer.invoke('taskCharges:list', id),
+    listTaskCharges: (id, includeSources) => includeSources === true
+      ? ipcRenderer.invoke('taskCharges:list', id, true) : ipcRenderer.invoke('taskCharges:list', id),
     confirmTaskCharge: (id, input) => ipcRenderer.invoke('taskCharges:confirm', id, input)
   } satisfies TaskChargeApi),
   ...sessionInputApi,

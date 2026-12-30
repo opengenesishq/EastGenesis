@@ -106,7 +106,7 @@ import { bindFrozenRunRoutingPolicy } from './task/frozen-routing-binding'
 import { frozenPolicyForSessionRun } from './task/frozen-routing-from-session'
 import { lastSuccessfulContinuationAttempt } from './task/frozen-routing-continuation'
 import { queryPersistedModelAttempts } from './task/model-attempt-api'
-import { assertFrozenRunRequestTarget, frozenRoutingPolicyForRun } from './task/frozen-routing-policy'
+import { assertFrozenRunRequestTarget, frozenRoutingPolicyForRun, FrozenRoutingPolicyError } from './task/frozen-routing-policy'
 import { getProvider, getProviderConnectionIdentity, listProviders, providerIsReady } from './providers'
 import { resolveProviderRuntimeTarget, resolveOpenAIProtocol } from './provider/providerRuntimeTarget'
 import { isLocalProviderUrl } from './model/routing-expert-policy'
@@ -132,7 +132,7 @@ import { assertAgentRecoverySnapshot, reconcileInteractiveOperationSnapshot } fr
 import { executeInteractiveOperationEffectRemoveWorktree } from './ipc/worktree-operation-handlers'
 import { decomposeTask } from './agent/task-decomposer'
 import { createModelDagDecomposer } from './agent/model-dag-decomposer'
-import { nativeRequestBudgetInput } from './model/native-request-budget'
+import { nativeRequestBudgetInput, pendingGoalChargeNotice } from './model/native-request-budget'
 import {
   assertOutboundAttachmentsCurrent,
   assertOutboundContextAllowed,
@@ -234,6 +234,8 @@ import type { WorkflowAcceptanceFailureResult } from './task/workflow-acceptance
 const TASK_SNAPSHOT_RECONCILIATION_CONCURRENCY = 4
 
 type SessionSendOptions = {
+  /** Set by the interactive IPC entry only. Never serialized or sent to the engine. */
+  onManualRejection?: (message: string) => void
   modelAttemptRecoveryReplay?: boolean
   supervisorControlReplay?: boolean
   readOnlyGoalStart?: boolean
@@ -1417,6 +1419,17 @@ class SessionManager {
       Boolean(options.modelAttemptRecoveryReplay))
     if (!modelAttemptDecision.allowed) return this.rejectBeforeRun(session,
       modelAttemptDecision.error ?? 'ModelAttempt 恢复门禁拒绝发送')
+    // Read after the operation queue and ownership checks. A sibling could
+    // complete, or leave a hold, while the sender was queued. No Run, outgoing
+    // history entry or automatic retry is created on this rejection.
+    if (options.onManualRejection) {
+      if (!this.isCurrentSendTarget(id, session)) return false
+      const reason = pendingGoalChargeNotice(session.meta, 'send')
+      if (reason) {
+        options.onManualRejection(reason)
+        return false
+      }
+    }
     const runGateError = this.budgetError(session)
     if (runGateError) return rejectSessionSend(session, runGateError)
     const payload = normalizeStableMessagePayload(input)
@@ -1481,6 +1494,13 @@ class SessionManager {
       }
     } catch (error) {
       clearSessionTurnRoute(session.meta)
+      if (error instanceof FrozenRoutingPolicyError && error.code === 'RUN_ALREADY_STARTED') {
+        const reason = getSettings().language === 'zh'
+          ? '消息未发送。请先在恢复中心核对已有执行和未决操作。若并行任务已失败，清账后切回规划，创建新版本并重新审批。'
+          : 'Message not sent. Check existing work and pending actions in Recovery. For a failed parallel plan, settle charges, return to Plan, then create and approve a new version.'
+        options.onManualRejection?.(reason)
+        return this.rejectBeforeRun(session, reason)
+      }
       session.rejectSend(`TaskRun 持久化失败，已阻止 Provider 请求：${error instanceof Error ? error.message : String(error)}`)
       return false
     }

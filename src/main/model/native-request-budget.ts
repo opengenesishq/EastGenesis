@@ -9,6 +9,7 @@ import { ModelRouteError } from './model-route-error'
 import { monthlyObservations } from '../budget/monthly-request-usage'
 import { earlierBillingDeadline } from '../../shared/goal-billing-deadline'
 import { getSettings } from '../settings'
+import { goalChargeNotice } from '../../shared/task-charge-types'
 import { listHistory } from '../history'
 import { listProviders } from '../providers'
 import { readRequestBudgetSnapshot } from '../budget/request-budget-store'
@@ -103,6 +104,24 @@ export function nativeBudgetScope(meta: BudgetMeta, input: {
     observedSessions: [...history.map((entry) => ({ id: entry.id, sdkSessionId: entry.sdkSessionId, costUsd: nonnegative(entry.costUsd) })), ...council.observed,
       { id: current.id, sdkSessionId: current.sdkSessionId, costUsd: current.costUsd }].filter((entry) => entry.id)
   }
+}
+
+/** Early feedback only. The durable reservation and final wire checks stay authoritative. */
+export function pendingGoalChargeNotice(meta: BudgetMeta | undefined, action: 'send' | 'switch'): string | undefined {
+  if (!meta?.workspaceId || !meta.goalId || !meta.workItemId) return
+  const settings = getSettings()
+  let snapshot: ReturnType<typeof nativeBudgetSnapshot>
+  try { snapshot = nativeBudgetSnapshot(meta, { settings }) }
+  catch {
+    return settings.language === 'zh'
+      ? '无法读取目标预算。请先核对本机账本和任务状态。'
+      : 'Unable to read the goal budget. Check the local ledger and task status before retrying.'
+  }
+  const goal = snapshot.aggregateUsage?.find(row => row.id === 'goal:' + meta.workspaceId + ':' + meta.goalId)
+  if (!goal?.admissionBlocked || !goal.uncertainCount) return
+  // An in-flight request without a known upper bound also blocks a limited
+  // goal. It has no reviewable receipt and must not prompt manual settlement.
+  return goalChargeNotice(action, settings.language === 'zh', goal.uncertainCount > goal.unpricedReservedCount)
 }
 
 export function nativeBudgetSnapshot(meta: BudgetMeta, input: Parameters<typeof nativeBudgetScope>[1] = {}, rootDir = app.getPath('userData')) {

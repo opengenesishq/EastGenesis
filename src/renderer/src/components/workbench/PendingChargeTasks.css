@@ -1,0 +1,4 @@
+.pending-charge-links { display: flex; flex-wrap: wrap; gap: var(--eg-s2); margin-block: var(--eg-s2); max-block-size: 9rem; overflow: auto; }
+.pending-charge-links button { max-inline-size: 100%; height: auto; min-height: var(--eg-h-sm); white-space: normal; overflow-wrap: anywhere; }
+.pending-charge-links .eg-btn__label { white-space: normal; }
+.task-window-app .local-pending-review { flex: 0 0 auto; max-block-size: 48vh; overflow: auto; margin: 0 var(--eg-s3) var(--eg-s2); }

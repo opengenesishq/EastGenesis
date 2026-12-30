@@ -18,6 +18,9 @@ export function routingControlProjection(meta: SessionMeta, control: SessionRout
     routingScope: control.scope?.kind === 'provider' ? 'provider' : 'global', routingControl: control }
 }
 
+/** Preserve the original diagnostics unless the evaluator explicitly rejected the budget. */
+export class SessionRoutingBudgetError extends Error {}
+
 export function evaluateSessionRoutingControl(meta: SessionMeta, payload: SendMessagePayload) {
   const control = sessionRoutingControl(meta)
   const capture = captureSessionRouting({ meta, prompt: payload.text, payload })
@@ -38,7 +41,13 @@ export function evaluateSessionRoutingControl(meta: SessionMeta, payload: SendMe
     strategy: capture.context.baseStrategy, failure: control.kind === 'preferred' ? control.failure : { kind: 'pause' } }] }
   const result = evaluateRoutingRuleSet({ rules: { kind: 'draft', value: rules, sourcesById: { 'session-routing-control': { kind: 'user' } } },
     context: capture.context, snapshots: capture.snapshots })
-  if (result.status !== 'ready') throw new Error(`当前任务路由不可执行：${result.diagnostics.map(item => item.message).join('；') || '目标不符合能力、权限、环境或预算约束。'}`)
+  if (result.status !== 'ready') {
+    const message = '当前任务路由不可执行：' + (result.diagnostics.map(item => item.message).join('；') || '目标不符合能力、权限、环境或预算约束。')
+    if (result.diagnostics.length && result.diagnostics.every(d => d.code === 'HARD_CONSTRAINT_EXCLUDED' && d.path === '$.budget')) {
+      throw new SessionRoutingBudgetError(message)
+    }
+    throw new Error(message)
+  }
   return { capture, result, rules }
 }
 

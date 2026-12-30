@@ -1,4 +1,5 @@
 import { EGButton } from './design-system'
+import { OwnPendingReview } from './components/workbench/PendingChargeTasks'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, Pin, PinOff } from 'lucide-react'
 import { useStore } from './store'
@@ -135,6 +136,8 @@ export default function TaskWindowApp({ sessionId }: { sessionId: string }): Rea
       </div>
     </header>
     {error && <div className="notice notice-error" role="alert">{error}</div>}
+    {!loading && available && session?.meta.goalId && !showSettings && !showNewSession &&
+      <OwnPendingReview key={sessionId} sessionId={sessionId} zh={zh} />}
     {loading ? <div className="task-window-empty">{zh ? '正在打开原任务…' : 'Opening task…'}</div>
       : !available ? <div className="task-window-empty">{zh ? '任务已关闭或移除，请从主窗口历史记录中打开。' : 'This task is closed or removed. Open it from history in the main window.'}</div>
         : showSettings ? <Suspense fallback={<div className="task-window-empty">{zh ? '加载设置…' : 'Loading settings…'}</div>}><SettingsPage /></Suspense>

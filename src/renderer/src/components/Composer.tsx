@@ -36,6 +36,7 @@ import './composer/session-inputs.css'
 import { useAutosizeTextarea } from './useAutosizeTextarea'
 import { COMPOSER_DRAFTS_DELETED_EVENT, draftWriteFailed, exceedsComposerStorageLimit, isDeletedComposerDraft, subscribeDraftPersistence } from '../store/composer-draft-persistence'
 import VoiceDraftInput from './VoiceDraftInput'
+import { PendingChargeTasks } from './workbench/PendingChargeTasks'
 import { DesktopAssistButton } from './desktop-assist/DesktopAssist'
 import { ComposerSurface, ComposerToolbar, ComposerModelLabel } from './composer/ComposerSurface'
 import { lastTurnWasLocalReview } from './experience/task-display'
@@ -773,6 +774,7 @@ export default function Composer({ running, onModelRequest, modelOpen }: {
           </div>
         )}
         {attachmentError && <div className="composer-error">{attachmentError}</div>}
+        {attachmentError && activeId && <PendingChargeTasks key={activeId} sessionId={activeId} error={attachmentError} zh={zh} />}
         {activeSession?.meta.executionEnvironment?.kind === 'wsl' && <div className="settings-hint" data-task-execution-environment="wsl">
           WSL2 · {activeSession.meta.executionEnvironment.distribution} · {activeSession.meta.executionEnvironment.guestCwd}
         </div>}

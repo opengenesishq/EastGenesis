@@ -66,6 +66,7 @@ export async function sendActiveSessionMessage(
         }
         return
       }
+      if (reply.reason) error = new Error(reply.reason)
     } else if (await window.agentDesk.sendMessage(id, payload)) return
   } catch (cause) {
     error = cause
