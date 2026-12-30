@@ -236,4 +236,6 @@ async function main() {
   assert.equal(network, 0)
   console.log(JSON.stringify({ passed: checks.filter(Boolean).length, failed: checks.filter(x => !x).length, requests: requests.length, network }))
 }
-main().catch(error => { console.error(error); process.exitCode = 1 })
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1 })
+else module.exports = { policy, ProjectWorkspaceStore, profile, root, cwd, providers, model, normalizeSendPayload,
+  verifiedResourceDigest, normalizeStableMessagePayload, requests, intercept, network: () => network }

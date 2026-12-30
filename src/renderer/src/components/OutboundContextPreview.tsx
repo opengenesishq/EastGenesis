@@ -177,7 +177,22 @@ function PreviewDetails({ manifest, request }: { manifest: OutboundContextManife
   const { receiver, items } = manifest
   const locality = receiver.locality === 'local' ? 'outboundLocal' : receiver.locality === 'remote'
     ? 'outboundRemote' : 'outboundUnknownLocality'
-  const included = items.filter(item => item.decision === 'included')
+  const eligible = items.filter(item => item.decision === 'included')
+  const included = eligible.filter(item => item.promptCoverage !== 'omitted')
+  const resources = included.filter(item => item.kind === 'project_resource' || item.kind === 'project_resource_metadata')
+  const partial = resources.filter(item => item.promptCoverage === 'partial').length
+  const metadata = resources.filter(item => item.promptCoverage === 'metadata').length
+  const omitted = eligible.length - included.length
+  const knownBytes = resources.length > 0 && resources.every(item =>
+    Number.isSafeInteger(item.promptContentBytes) && (item.promptContentBytes ?? -1) >= 0)
+  const coverage = [
+    knownBytes && t('outboundResourceBytes', {
+      n: resources.reduce((sum, item) => sum + (item.promptContentBytes ?? 0), 0).toLocaleString()
+    }),
+    partial > 0 && t('outboundResourcePartial', { n: partial }),
+    metadata > 0 && t('outboundResourceMetadata', { n: metadata }),
+    omitted > 0 && t('outboundResourceOmitted', { n: omitted })
+  ].filter(Boolean)
   const excluded = items.filter(item => item.decision === 'excluded')
   const origin = receiverOrigin(receiver.endpointOrigin)
   const attachments = [
@@ -209,6 +224,8 @@ function PreviewDetails({ manifest, request }: { manifest: OutboundContextManife
       ].filter(Boolean).join(' · ')}</span>
       {groups.size > 0 && <span>{Array.from(groups, ([key, count]) =>
         `${t(key) === key ? t('outboundOther') : t(key)} × ${count}`).join(' · ')}</span>}
+      {coverage.length > 0 && <span data-outbound-resource-coverage>{coverage.join(' · ')}</span>}
+      {omitted > 0 && <span data-outbound-resource-policy>{t('outboundResourcePolicy')}</span>}
       {attachments.map(({ name, bytes, hash }, index) => <span key={index} data-outbound-attachment>
         {name} · {bytes.toLocaleString()} B · SHA-256 {hash.slice(0, 12)}…
       </span>)}

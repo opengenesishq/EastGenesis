@@ -4,19 +4,19 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 
 import type {
   OutboundContextItemView,
   OutboundDataClass,
+  ProjectKnowledgePreviewSource,
   ProjectResource,
   ProjectResourceEgressPolicy,
   ProjectWorkspace
 } from '../../shared/project-workspace-types'
 import type { SessionMeta } from '../../shared/types'
 import { openProjectWorkspaceStore } from './store'
+import { boundedResourceText, ProjectResourcePrompt } from './resource-prompt'
 import { connectorAuthorizationDigest, connectorResourceAvailability } from './connector-resource'
 import { readProjectConnectorCache } from './project-connector-cache'
 
 const MAX_DISCOVERED_FILES = 24
 const MAX_SOURCE_BYTES = 1024 * 1024
-const MAX_SOURCE_CHARS = 12_000
-const MAX_PROMPT_CHARS = 48_000
 const KNOWLEDGE_DIRECTORIES = ['docs', 'knowledge', 'notes', 'references', 'resources'] as const
 const ROOT_SOURCE_NAMES = [
   'AGENTS.md',
@@ -84,6 +84,17 @@ export async function buildProjectResourceContext(
     return canonicalProjectId ? { projectId, prompt: '', items: [] } : { prompt: '', items: [] }
   }
 
+  return (await assembleProjectResourceContext(workspace, rootDir)).context
+}
+
+/** Project preview needs filenames, while the outbound manifest must not
+ * acquire those extra paths. Both projections use the same source reads. */
+export async function assembleProjectResourceContext(workspace: ProjectWorkspace, rootDir: string): Promise<{
+  context: ProjectResourceContext
+  previewSources: ProjectKnowledgePreviewSource[]
+}> {
+  if (workspace.status !== 'active') throw new Error('Project is not active')
+  const previewSources: ProjectKnowledgePreviewSource[] = []
   const sources = discoverProjectKnowledgeSources(workspace)
   const external = workspace.resources.filter((resource) =>
     (resource.kind === 'connector' || resource.kind === 'url') && projectResourceIsEnabled(resource))
@@ -93,26 +104,26 @@ export async function buildProjectResourceContext(
   const retrievedAt = new Date().toISOString()
   const heading = `# EastGenesis Project Resources\nProject: ${workspace.name} (${workspace.id})`
   const readTime = `Retrieved at: ${retrievedAt}`
-  const lines = [
+  const budget = new ProjectResourcePrompt([
     heading,
     readTime,
     'Only the sources registered to this Project are listed here. Do not infer access to another Project or to an unlisted source.'
-  ]
+  ].join('\n'))
 
   for (const source of sources) {
-    appendKnowledgeSourceContext(workspace, source, items, lines)
+    const preview = appendKnowledgeSourceContext(workspace, source, items, budget)
+    if (preview) previewSources.push(preview)
   }
 
   for (const resource of external) {
-    await appendExternalResourceContext(rootDir, workspace, resource, items, lines)
+    await appendExternalResourceContext(rootDir, workspace, resource, items, budget)
   }
 
-  const hasIncluded = items.some((item) => item.decision === 'included')
-  const prompt = hasIncluded ? lines.join('\n').slice(0, MAX_PROMPT_CHARS) : ''
+  const prompt = budget.prompt
   // Only omit our own retrieval clock. Source paths, modification times,
   // cached citations and even lookalike lines in a document remain bound.
   const content = prompt && heading + prompt.slice(heading.length + 1 + readTime.length)
-  return {
+  const context: ProjectResourceContext = {
     projectId: workspace.id,
     projectRevision: workspace.revision,
     projectPolicyDigest: projectResourcePolicyDigest(workspace),
@@ -121,6 +132,7 @@ export async function buildProjectResourceContext(
     sourceContentDigest: content ? `sha256:${createHash('sha256').update(content).digest('hex')}` : undefined,
     items
   }
+  return { context, previewSources }
 }
 
 function excludedResourceContextItems(
@@ -152,10 +164,19 @@ function appendKnowledgeSourceContext(
   workspace: ProjectWorkspace,
   source: ProjectKnowledgeSource,
   items: OutboundContextItemView[],
-  lines: string[]
-): void {
+  budget: ProjectResourcePrompt
+): ProjectKnowledgePreviewSource | undefined {
   const resource = workspace.resources.find((candidate) => candidate.id === source.resourceId)
   if (!resource) return
+  const { resourceId, resourceKind, path, digest, modifiedAt, bytes, truncated } = source
+  const usage = budget.append([
+    `## ${basename(path)}`,
+    `source: ${path}`,
+    `resourceId: ${resourceId}`,
+    `resourceKind: ${resourceKind}`,
+    `version: sha256:${digest}`,
+    `modifiedAt: ${new Date(modifiedAt).toISOString()}`
+  ], source)
   items.push({
     id: `resource:${source.resourceId}:sha256:${source.digest}`,
     kind: 'project_resource',
@@ -166,20 +187,11 @@ function appendKnowledgeSourceContext(
     resourceId: source.resourceId,
     bytes: source.bytes,
     digest: `sha256:${source.digest}`,
-    ...(source.truncated ? { reason: 'Content is bounded and truncated before dispatch' } : {})
+    ...usage,
+    ...(usage.promptCoverage === 'omitted' ? { reason: 'Project prompt limit reached before this source' }
+      : usage.promptCoverage === 'partial' ? { reason: 'Content is bounded and truncated before dispatch' } : {})
   })
-  lines.push(
-    '',
-    `## ${basename(source.path)}`,
-    `source: ${source.path}`,
-    `resourceId: ${source.resourceId}`,
-    `resourceKind: ${source.resourceKind}`,
-    `version: sha256:${source.digest}`,
-    `modifiedAt: ${new Date(source.modifiedAt).toISOString()}`,
-    `bytes: ${source.bytes}${source.truncated ? ' (content truncated)' : ''}`,
-    '',
-    source.content
-  )
+  return { resourceId, resourceKind, path, digest, modifiedAt, bytes, truncated, ...usage }
 }
 
 async function appendExternalResourceContext(
@@ -187,7 +199,7 @@ async function appendExternalResourceContext(
   workspace: ProjectWorkspace,
   resource: ProjectResource,
   items: OutboundContextItemView[],
-  lines: string[]
+  budget: ProjectResourcePrompt
 ): Promise<void> {
   const dataClass = projectResourceDataClass(resource)
   const egressPolicy = projectResourceEgressPolicy(resource)
@@ -213,7 +225,16 @@ async function appendExternalResourceContext(
           cached.citation.contentDigest !== citation.contentDigest) {
         throw new Error('Connector cache metadata does not match its lifecycle state')
       }
-      const boundedContent = cached.data.slice(0, MAX_SOURCE_CHARS)
+      const content = boundedResourceText(cached.data)
+      const usage = budget.append([
+        `## ${resource.label?.trim() || resource.kind}`,
+        `resourceId: ${resource.id}`,
+        'resourceKind: connector',
+        `source: ${cached.citation.source}`,
+        `version: ${cached.citation.version}`,
+        `retrievedAt: ${new Date(cached.citation.retrievedAt).toISOString()}`,
+        `contentDigest: ${cached.citation.contentDigest}`
+      ], { content, bytes: cached.bytes, truncated: content.length < cached.data.length })
       items.push({
         id: `resource:${resource.id}:${cached.citation.contentDigest}`,
         kind: 'project_resource',
@@ -224,23 +245,10 @@ async function appendExternalResourceContext(
         resourceId: resource.id,
         bytes: cached.bytes,
         digest: cached.citation.contentDigest,
-        ...(boundedContent.length < cached.data.length
-          ? { reason: 'Connector cache content is bounded and truncated before dispatch' }
-          : {})
+        ...usage,
+        ...(usage.promptCoverage === 'omitted' ? { reason: 'Project prompt limit reached before this connector' }
+          : usage.promptCoverage === 'partial' ? { reason: 'Connector cache content is bounded and truncated before dispatch' } : {})
       })
-      lines.push(
-        '',
-        `## ${resource.label?.trim() || resource.kind}`,
-        `resourceId: ${resource.id}`,
-        'resourceKind: connector',
-        `source: ${cached.citation.source}`,
-        `version: ${cached.citation.version}`,
-        `retrievedAt: ${new Date(cached.citation.retrievedAt).toISOString()}`,
-        `contentDigest: ${cached.citation.contentDigest}`,
-        `bytes: ${cached.bytes}${boundedContent.length < cached.data.length ? ' (content truncated)' : ''}`,
-        '',
-        boundedContent
-      )
       return
     } catch {
       items.push(resourceContextItem(
@@ -253,13 +261,6 @@ async function appendExternalResourceContext(
       return
     }
   }
-  items.push(resourceContextItem(
-    resource,
-    dataClass,
-    egressPolicy,
-    'included',
-    'Registered metadata only; connector content is not injected here'
-  ))
   const connectorLines = resource.kind === 'connector' && resource.connector
     ? [
         `connectorVersion: ${resource.connector.version}`,
@@ -272,15 +273,20 @@ async function appendExternalResourceContext(
         `writePolicy: effect_required/${resource.connector.writePolicy.reconciliation}`
       ]
     : []
-  lines.push(
-    '',
+  const usage = budget.append([
     `## ${resource.label?.trim() || resource.kind}`,
     `resourceId: ${resource.id}`,
     `resourceKind: ${resource.kind}`,
     `source: ${sanitizedExternalLocation(resource)}`,
     ...connectorLines,
     'availability: registered metadata only; use the authorized connector runtime to retrieve content and preserve source/version/retrievedAt evidence.'
-  )
+  ])
+  items.push({
+    ...resourceContextItem(resource, dataClass, egressPolicy, 'included', usage.promptCoverage === 'omitted'
+      ? 'Project prompt limit reached before this metadata'
+      : 'Registered metadata only; connector content is not injected here'),
+    ...usage
+  })
 }
 
 export function discoverProjectKnowledgeSources(workspace: ProjectWorkspace): ProjectKnowledgeSource[] {
@@ -409,8 +415,7 @@ function readKnowledgeSource(path: string, root: LocalResourceRoot): ProjectKnow
     if (!allowedPath(canonical, root)) return undefined
     const bytes = readFileSync(canonical)
     const original = bytes.toString('utf8')
-    const end = MAX_SOURCE_CHARS - Number(/[\uD800-\uDBFF]/.test(original[MAX_SOURCE_CHARS - 1]))
-    const content = original.slice(0, end)
+    const content = boundedResourceText(original)
     if (!content.trim()) return undefined
     return {
       resourceId: root.resource.id,

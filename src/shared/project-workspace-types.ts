@@ -158,7 +158,15 @@ export interface ConnectorReadResult<T = unknown> {
   citation: ConnectorSourceCitation
 }
 
-export interface ProjectKnowledgePreviewSource {
+/** Coverage of the bounded Project prompt at assembly time. Original
+ * resource size, eligibility for policy checks and transport are separate. */
+export interface ProjectResourcePromptUsage {
+  promptCoverage: 'full' | 'partial' | 'metadata' | 'omitted'
+  /** UTF-8 bytes of the body only. Never includes headings or citations. */
+  promptContentBytes: number
+}
+
+export interface ProjectKnowledgePreviewSource extends Partial<ProjectResourcePromptUsage> {
   resourceId: string
   resourceKind: ProjectResourceKind
   path: string
@@ -168,7 +176,7 @@ export interface ProjectKnowledgePreviewSource {
   truncated: boolean
 }
 
-export interface ProjectKnowledgePreviewConnector {
+export interface ProjectKnowledgePreviewConnector extends Partial<ProjectResourcePromptUsage> {
   resourceId: string
   label: string
   connectorId?: string
@@ -260,7 +268,7 @@ export type OutboundContextItemKind =
 
 export type OutboundContextItemDecision = 'included' | 'excluded'
 
-export interface OutboundContextItemView {
+export interface OutboundContextItemView extends Partial<ProjectResourcePromptUsage> {
   id: string
   kind: OutboundContextItemKind
   label: string

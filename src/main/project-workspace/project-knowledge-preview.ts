@@ -1,8 +1,7 @@
 import type { ProjectKnowledgePreview } from '../../shared/project-workspace-types'
 import { connectorResourceAvailability } from './connector-resource'
 import {
-  buildProjectResourceContext,
-  discoverProjectKnowledgeSources,
+  assembleProjectResourceContext,
   projectResourcePolicyDigest
 } from './resource-context'
 import { openProjectWorkspaceStore } from './store'
@@ -14,26 +13,25 @@ export async function previewProjectKnowledge(
   const workspace = await (await openProjectWorkspaceStore(rootDir)).getWorkspace(projectId)
   if (!workspace) throw new Error(`Project not found:${projectId}`)
   if (workspace.status !== 'active') throw new Error(`Project is not active:${projectId}`)
-  const context = await buildProjectResourceContext({ workspaceId: workspace.id }, rootDir)
-  const sources = discoverProjectKnowledgeSources(workspace)
+  const { context, previewSources } = await assembleProjectResourceContext(workspace, rootDir)
   return {
     projectId: workspace.id,
     projectRevision: workspace.revision,
     policyDigest: context.projectPolicyDigest ?? projectResourcePolicyDigest(workspace),
-    sources: sources.map(({ resourceId, resourceKind, path, digest, bytes, modifiedAt, truncated }) => ({
-      resourceId, resourceKind, path, digest, bytes, modifiedAt, truncated
-    })),
+    sources: previewSources,
     connectors: workspace.resources
       .filter((resource) => resource.kind === 'connector')
       .sort((left, right) => left.id.localeCompare(right.id))
       .map((resource) => {
         const contract = resource.connector
         const availability = connectorResourceAvailability(resource)
+        const usage = context.items.find(item => item.resourceId === resource.id && item.promptCoverage)
         return {
           resourceId: resource.id,
           label: resource.label?.trim() || resource.id,
           ...(contract?.connectorId === undefined ? {} : { connectorId: contract.connectorId }),
           available: availability.available,
+          ...(usage ? { promptCoverage: usage.promptCoverage, promptContentBytes: usage.promptContentBytes } : {}),
           ...(availability.reason ? { reason: availability.reason } : {}),
           authorization: contract?.authorization.status ?? 'revoked',
           enabled: contract?.lifecycle?.enabled !== false,

@@ -38,6 +38,14 @@ export const OUTBOUND_CONTEXT_TRANSLATIONS = {
   outboundBlockedLabel: { zh: '已阻止外发', en: 'Sending blocked' },
   outboundLocalPlanChooseModel: { zh: '请先选择模型。草稿已保留。', en: 'Choose a model first. Your draft is still here.' },
   outboundIdentifiedItems: { zh: '已识别 {n} 项', en: 'Identified · {n}' },
+  outboundResourceBytes: { zh: '资料正文 {n} B', en: 'Resource text · {n} B' },
+  outboundResourcePartial: { zh: '正文截短 {n} 项', en: 'Truncated · {n}' },
+  outboundResourceMetadata: { zh: '仅元数据 {n} 项', en: 'Metadata only · {n}' },
+  outboundResourceOmitted: { zh: '因长度限制未纳入 {n} 项', en: 'Omitted for length · {n}' },
+  outboundResourcePolicy: {
+    zh: '外发限制仍按全部候选资料核对。',
+    en: 'Outbound rules still apply to all candidate resources.'
+  },
   outboundPartialScope: {
     zh: '仅预览部分范围。历史、摘要、记忆、工具结果、编辑器、规则及交接资料可能未列出。发送前会再次核对。',
     en: 'Partial scope. History, summaries, memory, tool results, editor context, instructions and handoffs may be missing. Policy is checked again before sending.'

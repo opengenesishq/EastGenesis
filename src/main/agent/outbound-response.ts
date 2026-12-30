@@ -18,7 +18,7 @@ export function recordOutboundResponse(
     const safe = (value: string) => redactSensitiveText(value).replace(/https?:\/\/\S+/gi, '[URL]').slice(0, 128)
     const provider = manifest.receiver.providerId === providerId ? manifest.receiver.providerName : providerId
     const items = new Set<string>(sources.phase === 'summary' ? ['conversation_context'] :
-      manifest.items.filter(item => item.decision === 'included').map(item => item.kind))
+      manifest.items.filter(item => item.decision === 'included' && item.promptCoverage !== 'omitted').map(item => item.kind))
     if (sources.instructions) items.add('instructions')
     if (sources.summary) items.add('summary')
     if (sources.toolResults) items.add('tool_result')
