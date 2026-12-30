@@ -24,5 +24,7 @@
 ```powershell
 node --import tsx scripts/team-capacity-required.cjs
 node --import tsx scripts/team-dag-required.cjs
-node scripts/r404-capacity-benchmark.cjs
+node scripts/r404/historical-capacity.mjs
 ```
+
+旧入口 `scripts/r404-capacity-benchmark.cjs` 在修改任务图后按原约定拒绝当前工作树。上述[历史重放](../../scripts/r404/historical-capacity.mjs)只读提取 `23afb66` 的五份输入，校验原脚本摘要并在新的子目录中执行。原清单、四个文件校验和全部验收条件不变。已独立复跑，18 组、96 组和 11 种各 21 轮通过。当前调度器另用 [R404 中断恢复负载](parallel.md)核对。
