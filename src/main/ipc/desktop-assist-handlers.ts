@@ -77,11 +77,13 @@ function clearRecent(): void {
   recent = undefined
 }
 
-function discard(owner: WebContents, expected?: Picker): void {
+const pickerStops = ['revoked','released','superseded','navigation','renderer-gone','expired'] as const
+type PickerStop = typeof pickerStops[number]
+function discard(owner: WebContents, expected?: Picker, reason: PickerStop = 'revoked'): void {
   const picker = pickers.get(owner)
   if (!picker || (expected && picker !== expected)) return
   pickers.delete(owner)
-  picker.preview?.abort()
+  picker.preview?.abort(reason)
   clearTimeout(picker.timer)
   picker.detachReview?.()
   picker.speech?.abort()
@@ -102,19 +104,19 @@ function discard(owner: WebContents, expected?: Picker): void {
 // admits it. Closing that same dialog must also revoke this pending grant.
 function releasePicker(picker: Picker): void {
   if (preparing === picker && running?.owner === picker.owner) running.takeOver()
-  discard(picker.owner,picker)
+  discard(picker.owner,picker,'released')
 }
 function listen(owner: WebContents): void {
   if (observed.has(owner)) return
   observed.add(owner)
-  const retire = (): void => {
-    discard(owner)
+  const retire = (reason:PickerStop): void => {
+    discard(owner,undefined,reason)
     if (recent?.owner===owner) clearRecent()
     if (running?.owner === owner) { revokeGeneration++; running.takeOver() }
   }
-  owner.once('destroyed',retire)
-  owner.on('render-process-gone',retire)
-  owner.on('did-start-navigation', (_event,_url,inPlace,main) => { if (main && !inPlace) retire() })
+  owner.once('destroyed',() => retire('renderer-gone'))
+  owner.on('render-process-gone',() => retire('renderer-gone'))
+  owner.on('did-start-navigation', (_event,_url,inPlace,main) => { if (main && !inPlace) retire('navigation') })
 }
 export function revokeDesktopAccess(): void {
   revokeGeneration++
@@ -137,10 +139,10 @@ function requireOwner(picker: Picker): void {
 function newPicker(owner: WebContents): Picker {
   recent?.watch?.abort()
   if (running || preparing) throw new Error('已有桌面协作，请先接管或等待结束。')
-  discard(owner)
+  discard(owner,undefined,'superseded')
   const picker: Picker = { owner, busy:true, bridge:new WindowsAssistBridge(), indicators:new DesktopIndicators(),
     connections:new Map(listProviders().filter(p=>p.ready).map(p=>[p.id,getProviderConnectionIdentity(p.id)])),
-    choices:new Map(), timer:setTimeout(() => discard(owner,picker),5*60_000) }
+    choices:new Map(), timer:setTimeout(() => discard(owner,picker,'expired'),5*60_000) }
   pickers.set(owner,picker)
   return picker
 }
@@ -248,9 +250,20 @@ async function initialChromePreview(picker: Picker, choice: Choice, window: Brow
   let replacementStarted = false
   let outcome = 'ready'
   let stopped: string | undefined
+  const aborted = (): PickerStop => pickerStops.find(reason => reason === token.signal.reason) ?? 'revoked'
   const cancel = (reason: string): void => {
-    stopped ??= token.signal.aborted ? 'revoked' : reason
+    stopped ??= token.signal.aborted ? aborted() : reason
     if (picker.preview === token) discard(picker.owner, picker)
+  }
+  // A pipe can disappear between reads, including while Add-Type is running.
+  // Only the current worker may invalidate this picker.
+  const lost = (): void => cancel(replacementStarted && reads.length < 3 ? 'startup' : 'disconnected')
+  let transport: AbortSignal | undefined
+  const watchTransport = (): void => {
+    transport?.removeEventListener('abort',lost)
+    transport = picker.bridge.disconnected
+    if (transport?.aborted) lost()
+    else transport?.addEventListener('abort',lost,{once:true})
   }
   const blur = (): void => cancel('blur')
   const hide = (): void => cancel('hide')
@@ -282,6 +295,7 @@ async function initialChromePreview(picker: Picker, choice: Choice, window: Brow
   window.on('minimize', minimize)
   let deadline = setTimeout(timeout, 8500)
   try {
+    watchTransport()
     for (const [attempt, delay] of [0, 200, 500].entries()) {
       if (attempt === 1) {
         const now = performance.now()
@@ -295,14 +309,22 @@ async function initialChromePreview(picker: Picker, choice: Choice, window: Brow
         // during the existing wait. Read after the delay and fresh checks.
         check(true)
         const previous = picker.bridge
-        try { picker.bridge = new WindowsAssistBridge() }
-        catch (error) { cancel(previewError(error)); throw error }
+        try { picker.bridge = new WindowsAssistBridge({confirmCompilation:true}) }
+        catch (error) { cancel('startup'); throw error }
         replacementStarted = true
+        watchTransport()
         previous.close()
         check(true)
       }
       if (delay) {
-        try { await pause(delay, undefined, {signal:token.signal}) }
+        // Never queue a target in the replacement's stdin before compilation.
+        // The original deadline still covers both the wait and the read.
+        try {
+          const [,compiled] = await Promise.all([
+            pause(delay, undefined, {signal:token.signal}), picker.bridge.compilation
+          ])
+          if (compiled === false) cancel('startup')
+        }
         catch { throw new DesktopBridgeError('cancelled') }
       }
       check(delay !== 0)
@@ -323,10 +345,12 @@ async function initialChromePreview(picker: Picker, choice: Choice, window: Brow
     }
     throw new DesktopBridgeError('browser-pending')
   } catch (error) {
-    outcome = stopped ?? (token.signal.aborted ? 'revoked' : previewError(error))
+    outcome = stopped ?? (token.signal.aborted ? aborted() : previewError(error))
+    if (outcome === 'startup' || outcome === 'disconnected') throw new DesktopBridgeError('unavailable')
     throw error
   } finally {
     clearTimeout(deadline)
+    transport?.removeEventListener('abort',lost)
     window.removeListener('blur', blur)
     window.removeListener('hide', hide)
     window.removeListener('minimize', minimize)

@@ -51,48 +51,84 @@ export class DesktopBridgeError extends Error {
 
 // No -ExecutionPolicy override, profile, prompt, third-party module, untrusted command
 // interpolation or disk script. JSON lines can never be interpreted as shell input.
-const PROGRAM = [
+const program = (confirmCompilation:boolean): string => [
   "$ErrorActionPreference='Stop'",
   '[Console]::InputEncoding=New-Object Text.UTF8Encoding($false)',
   '[Console]::OutputEncoding=New-Object Text.UTF8Encoding($false)',
   '$source=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine()))',
   'Add-Type -TypeDefinition $source -ReferencedAssemblies System.Drawing,System.Web.Extensions,UIAutomationClient,UIAutomationTypes,WindowsBase,System.Core',
+  // This marker acknowledges Add-Type only. It does not inspect a window
+  // or imply that Chrome's UIA document is available.
+  ...(confirmCompilation ? ["[Console]::WriteLine('uia-compiled')", '[Console]::Out.Flush()'] : []),
   '[EastGenesisAssist]::Run()'
 ].join(';')
+
+// Keep in sync with the narrow set emitted by EastGenesisAssist.Run().
+// Unknown frames cannot prove that an in-flight action did not take effect.
+const workerErrors = new Set(['unconfirmed','unsupported','target','changed','browser-pending','unavailable'])
+const actionVerification: Record<NativeOperation,NativeActionResult['verified']> = {
+  invoke:'changed', toggle:'toggle', select:'selected', set:'value', up:'scrolled', down:'scrolled'
+}
 
 /** Single flight. Killing the child revokes pending reads, including a hung UIA provider. */
 export class WindowsAssistBridge implements WindowBridge {
   private readonly child: ChildProcessWithoutNullStreams
+  private readonly disconnect = new AbortController()
+  get disconnected(): AbortSignal { return this.disconnect.signal }
+  readonly compilation?: Promise<boolean>
+  private compiled?: (success:boolean) => void
   private dead = false
   private buffer = ''
-  private pending?: { finish: (result: unknown) => void; fail: (code: string) => void; mutating: boolean }
+  private pending?: { finish: (result: unknown) => void; fail: (code: string) => void; mutating?: NativeOperation }
 
-  constructor() {
+  constructor(options?: {confirmCompilation:true}) {
     if (process.platform !== 'win32') throw new DesktopBridgeError('unsupported')
     const exe = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-    this.child = spawn(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Mta', '-Command', PROGRAM], {
+    const confirm = options?.confirmCompilation === true
+    if (confirm) this.compilation = new Promise(resolve => { this.compiled = resolve })
+    this.child = spawn(exe, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Mta', '-Command', program(confirm)], {
       windowsHide: true, stdio: 'pipe', env: buildMinimalSubprocessEnv()
     })
     const lost = (): void => this.terminate('unavailable')
     this.child.on('error', lost)
     this.child.on('exit', lost)
-    this.child.stdin.on('error', lost)
-    this.child.stderr.resume()
+    this.child.on('close', lost)
+    this.child.stdin.on('error', lost).on('close', lost)
+    this.child.stderr.on('error', lost).resume()
+    this.child.stdout.on('error', lost).on('end', lost).on('close', lost)
     this.child.stdout.setEncoding('utf8').on('data', (data: string) => {
       if (this.dead) return
       this.buffer += data
-      if (this.buffer.length > 3_000_000) return lost()
-      if (!this.buffer.includes('\n')) return
+      if (this.compiled) {
+        const lf = 'uia-compiled\n', crlf = 'uia-compiled\r\n'
+        if (this.buffer === lf || this.buffer === crlf) {
+          this.buffer = ''
+          this.compiled(true)
+          this.compiled = undefined
+        } else if (!lf.startsWith(this.buffer) && !crlf.startsWith(this.buffer)) lost()
+        return
+      }
       const pending = this.pending
       if (!pending) return lost()
+      if (this.buffer.length > 3_000_000) return lost()
+      const end = this.buffer.indexOf('\n')
+      if (end < 0) return
+      if (end !== this.buffer.length - 1) return lost()
       try {
         const reply = JSON.parse(this.buffer)
         this.buffer = ''
-        if (reply.ok === true) pending.finish(reply.result)
-        else pending.fail(reply.error)
+        if (reply.ok === true && reply.result != null && !Object.hasOwn(reply,'error')) {
+          const result = reply.result
+          if (pending.mutating && (result.verified !== actionVerification[pending.mutating] ||
+              typeof result.after?.version !== 'string' || !Array.isArray(result.after.controls))) return lost()
+          pending.finish(result)
+        } else if (reply.ok === false && workerErrors.has(reply.error) && !Object.hasOwn(reply,'result')) {
+          pending.fail(reply.error)
+        } else lost()
       } catch { lost() }
     })
-    this.child.stdin.write(Buffer.from(WINDOWS_WORKER_SOURCE, 'utf8').toString('base64') + '\n')
+    try { this.child.stdin.write(Buffer.from(WINDOWS_WORKER_SOURCE, 'utf8').toString('base64') + '\n') }
+    catch { lost() }
   }
   list(): Promise<NativeTarget[]> { return this.request({ op: 'list' }) }
   observe(target: NativeTarget, preview: boolean): Promise<NativeView> {
@@ -102,7 +138,7 @@ export class WindowsAssistBridge implements WindowBridge {
     return this.request({ op: 'point', target, version, key })
   }
   act(target: NativeTarget, version: string, key: string, op: NativeOperation, text?: string): Promise<NativeActionResult> {
-    return this.request({ target, version, key, op, text }, true)
+    return this.request({ target, version, key, op, text }, op)
   }
   checklistStates(target:NativeTarget,scopes:string[],version?:string):Promise<string[]> {
     return this.request({op:'checklist',target,scopes,version})
@@ -117,13 +153,16 @@ export class WindowsAssistBridge implements WindowBridge {
   private terminate(code: string): void {
     if (this.dead) return
     this.dead = true
+    this.compiled?.(false)
+    this.compiled = undefined
     this.pending?.fail(this.pending.mutating ? 'unconfirmed' : code)
     this.buffer = ''
+    if (code === 'unavailable') this.disconnect.abort()
     this.child.stdin.destroy()
     if (this.child.exitCode === null) this.child.kill()
   }
-  private request<T>(data: Record<string, unknown>, mutating = false): Promise<T> {
-    if (this.dead || this.pending) return Promise.reject(new DesktopBridgeError('unavailable'))
+  private request<T>(data: Record<string, unknown>, mutating?: NativeOperation): Promise<T> {
+    if (this.dead || this.compiled || this.pending) return Promise.reject(new DesktopBridgeError('unavailable'))
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => this.terminate('timeout'), 8500)
       const clear = (): void => { clearTimeout(timeout); this.pending = undefined }
@@ -132,7 +171,8 @@ export class WindowsAssistBridge implements WindowBridge {
         finish: value => { clear(); resolve(value as T) },
         fail: code => { clear(); reject(new DesktopBridgeError(code)) }
       }
-      this.child.stdin.write(JSON.stringify({ ...data, self: process.pid }) + '\n')
+      try { this.child.stdin.write(JSON.stringify({ ...data, self: process.pid }) + '\n') }
+      catch { this.terminate('unavailable') }
     })
   }
 }
